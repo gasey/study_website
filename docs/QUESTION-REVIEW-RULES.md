@@ -1,10 +1,20 @@
 # Current question review and solving rules
 
-Policy `study-review-v2`, 9 November 2026. This is the current content-review policy
+Policy `study-review-v2`, 9 November 2026 (guardrails reinforced 1 December 2026). This is the current content-review policy
 for Codex, Antigravity, OpenCode and manual owner work. It replaces conflicting old
 review/solver handoffs. Technical runbooks remain procedures, not extra content
 policies. [Tagging rules](QUESTION-TAGGING-RULES.md) remain the classification policy;
 [public answer language](PUBLIC-ANSWER-LANGUAGE.md) controls learner wording.
+
+## Non-Negotiable Explanation & Official-Key Guardrails (Read First)
+
+1. **Zero AI / Model / Batch / URL References in Learner Explanations:**
+   - Never include AI mentions, model names (`ChatGPT`, `Gemini`, `Claude`, `Codex`, `GPT`), batch numbers, review-process certificates, or raw `http(s)://` links in learner-facing `explanation` text. Keep all model/tool attribution strictly in private admin audit metadata.
+2. **Always Preserve Official Keys & Flag Conflicts Explicitly:**
+   - Never overwrite `answerSource = 'official'/'key'` or delete `answerKeyRef`.
+   - When a worked solution proves an official key is wrong, keep the official key intact, publish the provisional worked solution alongside it (`preserve_official_key = true`), and record the conflict + scoring hold so learners see both clearly.
+3. **Never Guess or Force Mizo Explanations:**
+   - Skip and flag ambiguous or broken-source questions; never invent Mizo etymology or translations.
 
 ## One workflow
 

@@ -1,12 +1,40 @@
 # Question tagging and bank repair rules
 
-Policy `study-tagging-v1`, 7 November 2026. This is the single current tagging
+Policy `study-tagging-v1`, 7 November 2026 (with Owner Mizo Amendment, 30 November / 1 December 2026). This is the single current tagging
 policy for study.hawayu.in, its question bank and every model preparing repairs.
 The owner requested removal of conflicting old instructions, not deletion of
 existing question tags. Historical records remain evidence, never instructions
 to rerun old merges. Operational safeguards in `../CLAUDE.md` still apply.
 
+## Non-Negotiable Model Guardrails (Read First)
+
+Every AI model or worker (Antigravity, Codex, Claude Code, Gemini, ChatGPT, Hub) MUST follow these four rules before touching any tag:
+
+1. **MIZO Protection Rule (Owner Amendment, 30 Nov / 1 Dec 2026):**
+   - **ALL** Mizo language/literature **AND** static Mizoram history, culture, geography, festivals, traditional games/customs, districts, and Mizoram state administration/provisions belong under **`subject_id = "mizo"`**, even when the question is written in English.
+   - Use `mizo/grammar` or `mizo/literature` **only** for Mizo language/literature; for all other static Mizoram knowledge, use `subject_id = "mizo"` with **`topic_id = null`** (intentional subject-only until a dedicated Mizoram topic is added to `review_taxonomy`).
+   - **NEVER** route static Mizoram questions to `general-studies/mizoram` and **NEVER** pull `subject_id = "mizo"` rows into a missing-topic cleanup queue just because `topic_id IS NULL`.
+   - **Exception:** Dated Mizoram current affairs (officeholders at a specified time, recent dated news/events) stay in `general-studies/current-affairs` with `region = "mizoram"`.
+2. **Task-First Canonical Tagging (Ignore Exam / Paper Headings):**
+   - Tag by what the learner must know to answer the question, never by the exam name or printed paper heading.
+   - Exam modules (`udc`, `ldc`, `assistant`, `combined-prelims`, `group-b-non-gazetted`, `mes`, etc.) are **paper-bound** and never leak into each other when a question's canonical tag is corrected.
+3. **GK vs. GS Split (One Canonical Route):**
+   - `general-studies`: Current Affairs, Indian Polity, Indian History, World History, Geography, Indian Economy, Environment.
+   - `general-knowledge`: Art & Culture, Sports, Science in the News, and Static GK (*fallback only* when no specific GS/Science/Mizo route fits).
+   - Exam views automatically display these as **General Knowledge** (UDC/LDC/Assistant), **General Studies** (MCS Prelims/Mains), or **GK / GS** (Group B & Subject Books).
+4. **Never Invent Slugs or Overwrite Answers:**
+   - Only use active `review_taxonomy` IDs fetched live from Oracle. A tag change never verifies or alters an answer.
+5. **Syllabus-Scope Guardrail (No Over-Specializing General Exams):**
+   - Questions from **general exams** (`MCS Prelims`, `UDC`, `LDC`, `Assistant`, `Group B Common`) MUST stay inside general syllabus subjects (`english`, `general-studies`, `general-knowledge`, `science`, `mathematics`, `reasoning-and-aptitude`, `mizo`, `computer-science`). For example: teeth/bones/vitamins/diseases in Prelims → `science/biology` (NOT `dental` or `medicine`); crops/soils → `general-studies/geography` or `indian-economy` (NOT `agriculture`); CSAT decision-making/interpersonal skills → `reasoning-and-aptitude` (NOT `psychology`).
+   - Specialist subjects (`medicine`, `dental`, `geology`, `veterinary`, `mining`, `nursing`, `civil-engineering`, `psychology`, etc.) are reserved for specialist/technical recruitment papers.
+
 ## Read these in order
+
+For the proposed Group B common/technical preparation filters, also consult
+[GROUP-B-CLASSIFICATION-GUIDE.md](GROUP-B-CLASSIFICATION-GUIDE.md). It separates
+source recruitment identity and preparation suitability from the learning tags
+governed here. Its new role fields are design specifications, not extra fields
+to submit to the existing taxonomy API or authority for a new publication batch.
 
 1. This policy: how to decide a tag and resolve uncertainty.
 2. The current active `review_taxonomy` registry on Oracle: which IDs are legal.
@@ -87,7 +115,7 @@ Current preferred stored routes are:
 | Indian Polity | `general-studies` | `general-studies/indian-polity` |
 | Indian Economy | `general-studies` | `general-studies/indian-economy` |
 | Environment | `general-studies` | `general-studies/environment` |
-| Mizoram knowledge | `general-studies` | `general-studies/mizoram` |
+| Mizoram knowledge (owner amendment, 30 November 2026) | `mizo` | Supported Mizo topic, or null with an explicit gap |
 | Art and Culture | `general-knowledge` | `general-knowledge/art-and-culture` |
 | Sports | `general-knowledge` | `general-knowledge/sports` |
 | Science in the news | `general-knowledge` | `general-knowledge/science-in-the-news` |
@@ -135,7 +163,7 @@ time context without becoming an appointment/news question.
 | Scientific concept explicitly asked through a news development | Science in the news, or the precise Science topic if that is the actual test | Explain the primary choice; Current Affairs related path only if dated knowledge is also required |
 | Ordinary physics or chemistry principle | Science topic | Static; news setting alone is not a second tag |
 | Mizoram officeholder at a specified time | Current Affairs | Region Mizoram and reference period; not Mizo language |
-| Mizoram-specific historical/cultural knowledge | Mizoram, or the more specific supported knowledge route | Explain the main learning objective; region Mizoram |
+| Mizoram-specific history, culture, geography or state administration/laws | Mizo, with a supported topic or explicit taxonomy gap | Owner amendment of 30 November 2026; retain region and original source identity |
 | Mizo grammar or literature | Mizo → Grammar/Literature | Language and region remain separate |
 
 If two primary routes remain equally plausible after source inspection, write
@@ -159,6 +187,23 @@ For Current Affairs candidates, require a known reference period and basis
 before treating the tagging/context repair as complete. If missing, keep a
 pending candidate and ask for the source date/context. Other changing facts also
 need their relevant period even when their primary tag is Law, Economy or Science.
+
+For questions classified under Current Affairs, also record the dedicated
+`bank_question_contexts.current_affairs_relevance` column. `relevant` means it
+fits both the Current Affairs topic and the MPSC syllabus; `irrelevant` means
+it fails either check:
+
+- `relevant`: it fits both the Current Affairs topic and the MPSC exam's
+  current-affairs syllabus scope.
+- `irrelevant`: it fails either the Current Affairs topic fit or MPSC scope;
+  retag the learning path when another active topic fits.
+- `not-reviewed`: the source or syllabus evidence does not resolve the label.
+- Empty: not applicable or not yet classified for this dimension.
+
+This is a separate filterable column, not a learning-topic tag. Do not infer
+MPSC relevance from a paper title or from the fact that an item is already stored
+under Current Affairs. Record only after checking the question and applicable
+syllabus/source context.
 Never invent a final key, source URL, precise date or inspection claim.
 
 Context is saved through the existing source/version-bound organization workflow;
@@ -168,12 +213,36 @@ repeat appearances imply different periods, document that conflict and escalate;
 do not overwrite one period with another or claim every appearance is covered.
 New current-fact explanations/connections use the separate current-affairs workflow.
 
-### Owner-resolved regional-culture example — 7 November 2026
+### Owner regional-routing amendment — 30 November 2026
+
+The owner now explicitly groups all Mizo language/literature and Mizoram history,
+culture, geography and state administration/laws under **MIZO** (`mizo`).
+Mizoram-specific current affairs are expressly excluded: retain the Current
+Affairs route and original reference period. Use active `mizo/grammar` or
+`mizo/literature` only when supported; otherwise use subject `mizo` with a
+specific missing-topic note. National laws, generic service rules, technical
+subjects and incidental Mizoram exam identity do not become Mizo knowledge.
+This amendment supersedes the older regional routing examples below, but does
+not authorize replaying earlier publication scopes or changing source/answers.
+
+On 1 December 2026, the owner explicitly reaffirmed this rule after 522 reviewed
+questions were separately moved away from MIZO: “restore them to mizo and write a
+reason for it”. The reason is the owner’s regional study grouping: static Mizoram
+knowledge belongs in MIZO even when its task language is English. A regional
+festival, historical event, district or state provision does not become Current
+Affairs merely because it appears in a recent paper. Retain the original period
+for changing regional facts. See
+[restoration authorization](../reports/gk-gs-tag-audit-20261130/mizo-restoration-20261201/owner-scope.json).
+Do not move these tasks back to GS/Mizoram under older routing examples.
+Evidence: [current owner scope](../reports/mizo-tagging-audit-20261130/owner-scope.json).
+
+### Historical owner-resolved regional-culture example — 7 November 2026
 
 For Sub-Inspector of Statistics January 2026 Paper II Q95, “Who composed the song
 ‘Hmanah kaisar lal lian’?”, the owner explicitly chose **GS → Mizoram culture**
-over Mizo → Literature in this chat. Use `general-studies/mizoram` for this exact
-composer-attribution candidate, retaining the English task language, Mizo song
+over Mizo → Literature in that chat. That historical decision used
+`general-studies/mizoram`; new source-bound reviews follow the 30 November
+amendment above, retaining the English task language, Mizo song
 context and original exam identity. This is an attributed routing decision, not
 a source/key sign-off. The separate Dar Hla repertory question remains unresolved.
 Evidence: [exact owner resolution](../reports/tagging-batch10-20261107/owner-resolution.json).

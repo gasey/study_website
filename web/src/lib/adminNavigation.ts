@@ -36,8 +36,10 @@ export const ADMIN_SECTIONS=[
  ['privacy','Privacy requests','inbox','owner','Review and resolve owned account privacy and correction requests.'],
 
  // 2. Making and correcting bank content.
+ ['triage','Quick Review','bank','staff','Touch-friendly endless bank & exam browser for iPad and phone to quickly mark wrong answers, tags or instructions.'],
+ ['questions','All questions','bank','staff','Find a question, inspect its source, edit wording/tags, and record a reviewed decision.'],
+ ['banks','Banks','bank','staff','Inspect public, first-party, community and scoped question banks.'],
  ['edit','Authoring console','bank','staff','Keyboard-first queue for fast text, tag, context and explanation edits.'],
- ['questions','Questions','bank','staff','Find a question, inspect its source and record a reviewed decision.'],
  ['retag','Learning tags','bank','inventory','Find reported or missing tags and apply authorised admin corrections.'],
  ['quality','Bank quality','bank','staff','Find coverage gaps and questions that need source or answer review.'],
  ['organization','Modules & schemes','bank','inventory','Reuse sources, manage current and legacy schemes, and check original-paper readiness.'],
@@ -68,7 +70,8 @@ export const ADMIN_SECTIONS=[
  ['users','Account viewer','system','owner','Find account, access, study, economy and community summaries.'],
  ['rewards','Rewards & accounts','system','owner','Manage monthly prices, extra Pro days, reward receipts and account events.'],
  ['people','People & permissions','system','owner','Manage explicitly granted staff roles and subject access.'],
- ['database','Database map','system','owner','Inspect how bank, review and learning records are connected.'],
+ ['database','Data model','system','owner','Inspect how bank, review and learning records are connected.'],
+ ['add-exam','Add an exam','system','owner','Configure a new exam, syllabus version, paper pattern and scoring scheme as data.'],
 ] as const
 
 export function canOpenAdminTab(tab:string,grants:readonly AdminGrant[]){
@@ -85,4 +88,177 @@ export function canOpenAdminTab(tab:string,grants:readonly AdminGrant[]){
  *  than being a second way to address a section. */
 export function adminTabHref(tab:string){
  return '/admin/bank?'+new URLSearchParams({tab,...tab==='questions'?{answer_status:'needs-review'}:{}})
+}
+
+export type ControlCentreSectionId =
+ | 'today'
+ | 'triage'
+ | 'questions'
+ | 'modules'
+ | 'content'
+ | 'community'
+ | 'events'
+ | 'people'
+ | 'insights'
+ | 'system'
+
+export interface ControlCentreSubTab {
+ tab: string
+ label: string
+ short?: string
+}
+
+export interface ControlCentreSection {
+ id: ControlCentreSectionId
+ label: string
+ description: string
+ defaultTab: string
+ tabs: readonly ControlCentreSubTab[]
+}
+
+/** 9-section Control Centre navigation (Claude Design handoff, Phase 0).
+ *  Groups all 40 existing admin tools by operator job without losing any
+ *  legacy `/admin/bank?tab=...` route or permission boundary. */
+export const CONTROL_CENTRE_SECTIONS: readonly ControlCentreSection[] = [
+ {
+  id: 'today',
+  label: 'Today',
+  description: 'Work inbox ordered by learner impact, recent activity and live system health.',
+  defaultTab: 'overview',
+  tabs: [{ tab: 'overview', label: 'Inbox' }],
+ },
+ {
+  id: 'triage',
+  label: 'Quick Review',
+  description: 'iPad & phone endless-scroll bank and exam viewer to quickly mark wrong answers, tags, and instructions.',
+  defaultTab: 'triage',
+  tabs: [{ tab: 'triage', label: 'Quick Review' }],
+ },
+ {
+  id: 'questions',
+  label: 'Questions',
+  description: 'Author, verify answers, resolve conflicts & reports, fix tags, and import papers.',
+  defaultTab: 'questions',
+  tabs: [
+   { tab: 'questions', label: 'All questions' },
+   { tab: 'banks', label: 'Banks' },
+   { tab: 'edit', label: 'Authoring console' },
+   { tab: 'conflicts', label: 'Answer conflicts' },
+   { tab: 'reports', label: 'Reported' },
+   { tab: 'retag', label: 'Learning tags' },
+   { tab: 'editorial', label: 'Editorial review' },
+   { tab: 'exams', label: 'Papers & exams' },
+   { tab: 'pdf-library', label: 'PDF Library' },
+   { tab: 'intake', label: 'Paper pipeline' },
+   { tab: 'workbench', label: 'Paper workbench' },
+   { tab: 'mcq-solver', label: 'AI solver drafts' },
+   { tab: 'taxonomy', label: 'Taxonomy' },
+  ],
+ },
+ {
+  id: 'modules',
+  label: 'Modules & exams',
+  description: 'Schemes, exam modules, collections, and practice discovery pools.',
+  defaultTab: 'organization',
+  tabs: [
+   { tab: 'organization', label: 'Modules & schemes' },
+   { tab: 'modules', label: 'Module comparisons' },
+   { tab: 'learning', label: 'Collections' },
+   { tab: 'discovery', label: 'Discovery pools' },
+  ],
+ },
+ {
+  id: 'content',
+  label: 'Content',
+  description: 'Concept guides, notes & lessons, current affairs, calendar notices, Atlas, and Topic Trail.',
+  defaultTab: 'guides-studio',
+  tabs: [
+   { tab: 'guides-studio', label: 'Concept guides' },
+   { tab: 'content', label: 'Notes & lessons' },
+   { tab: 'current-affairs', label: 'Current affairs' },
+   { tab: 'ca-automation', label: 'CA automation' },
+   { tab: 'calendar', label: 'Calendar & notices' },
+   { tab: 'atlas', label: 'Atlas studio' },
+   { tab: 'atlas-bindings', label: 'Atlas bindings' },
+   { tab: 'topic-trail', label: 'Topic Trail' },
+  ],
+ },
+ {
+  id: 'community',
+  label: 'Community',
+  description: 'Moderation queue, discussions, study desk reports, and community proposals.',
+  defaultTab: 'moderation',
+  tabs: [
+   { tab: 'moderation', label: 'Moderation' },
+   { tab: 'discussions', label: 'Discussions' },
+   { tab: 'desks', label: 'Desk reports' },
+   { tab: 'review', label: 'Community corrections' },
+   { tab: 'workflow', label: 'Review queue' },
+  ],
+ },
+ {
+  id: 'events',
+  label: 'Events',
+  description: 'Daily Five, Weekly Cup leaderboard sets, and scheduled events.',
+  defaultTab: 'leaderboard-picker',
+  tabs: [{ tab: 'leaderboard-picker', label: 'Leaderboard picker' }],
+ },
+ {
+  id: 'people',
+  label: 'People & billing',
+  description: 'Learner accounts, Pro access & rewards, privacy requests, and staff grants.',
+  defaultTab: 'users',
+  tabs: [
+   { tab: 'users', label: 'Accounts' },
+   { tab: 'rewards', label: 'Plans & rewards' },
+   { tab: 'privacy', label: 'Privacy requests' },
+   { tab: 'people', label: 'Staff access' },
+  ],
+ },
+ {
+  id: 'insights',
+  label: 'Insights',
+  description: 'Bank coverage gaps, quality checks, and publication history.',
+  defaultTab: 'quality',
+  tabs: [
+   { tab: 'quality', label: 'Bank quality' },
+   { tab: 'publications', label: 'Publications' },
+  ],
+ },
+ {
+  id: 'system',
+  label: 'System',
+  description: 'Data model, exam onboarding wizard, background jobs, and audit trail.',
+  defaultTab: 'database',
+  tabs: [
+   { tab: 'database', label: 'Data model' },
+   { tab: 'add-exam', label: 'Add an exam' },
+   { tab: 'ops', label: 'Jobs & ops' },
+   { tab: 'audit', label: 'Audit log' },
+  ],
+ },
+] as const
+
+export const PINNED_ADMIN_VIEWS: readonly { tab: string; label: string; badgeKey?: 'defects' | 'missing_answers' | 'held' }[] = [
+ { tab: 'triage', label: 'Quick Review (iPad/Phone)' },
+ { tab: 'questions', label: 'All questions' },
+ { tab: 'conflicts', label: 'Answer conflicts' },
+ { tab: 'reports', label: 'Reported questions' },
+ { tab: 'retag', label: 'Learning tags' },
+ { tab: 'pdf-library', label: 'PDF Library' },
+] as const
+
+export function sectionForAdminTab(tab: string): ControlCentreSection {
+ return (
+  CONTROL_CENTRE_SECTIONS.find((section) =>
+   section.tabs.some((item) => item.tab === tab),
+  ) || CONTROL_CENTRE_SECTIONS[0]
+ )
+}
+
+export function visibleControlCentreSections(grants: readonly AdminGrant[]) {
+ return CONTROL_CENTRE_SECTIONS.map((section) => {
+  const allowedTabs = section.tabs.filter((t) => canOpenAdminTab(t.tab, grants))
+  return { ...section, tabs: allowedTabs }
+ }).filter((section) => section.tabs.length > 0)
 }

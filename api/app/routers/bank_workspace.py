@@ -3,6 +3,7 @@ from ..config import settings
 from typing import Annotated, Literal
 import copy
 import json
+import time
 from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
@@ -46,16 +47,93 @@ class TagReport(Strict):
     note:str=Field(min_length=20,max_length=4000)
 
 class QuestionReport(Strict):
-    kind:Literal['wrong_key','typo_ocr','outdated','ambiguous']
-    note:str=Field(min_length=20,max_length=4000)
+    kind:Literal['wrong_key','typo_ocr','outdated','ambiguous','subject','duplicate'] = 'ambiguous'
+    note:str=Field(min_length=1,max_length=4000)
     paper_id:str|None=Field(default=None,min_length=1,max_length=500)
+
+QUESTION_MARKER_KINDS=('wrong_key','typo_ocr','outdated','ambiguous','subject','duplicate')
+
+async def _own_report_marker(cur,qid,actor_id):
+    await cur.execute("""SELECT id,kind,note,status FROM content_reports
+      WHERE canonical_id=%s AND reporter_id=%s AND kind=ANY(%s)
+      ORDER BY (status IN ('open','confirmed')) DESC,(status='withdrawn') DESC,
+        (SELECT max(e.id) FROM contribution_events e WHERE e.action='question_report_unmarked'
+          AND e.detail->>'report_id'=content_reports.id::text) DESC NULLS LAST,id DESC LIMIT 1""",
+      (qid,actor_id,list(QUESTION_MARKER_KINDS)))
+    report=await cur.fetchone()
+    result={'report':report}
+    if report and report['status']=='withdrawn':
+        await cur.execute("""SELECT detail->>'undo_key' AS undo_key FROM contribution_events
+          WHERE action='question_report_unmarked' AND actor_id=%s AND detail->>'report_id'=%s
+          ORDER BY id DESC LIMIT 1""",(actor_id,str(report['id'])))
+        event=await cur.fetchone()
+        if event:result['undo_key']=event['undo_key']
+    return result
+
+@router.get('/api/review/questions/{qid}/report')
+async def own_question_report(qid:str,actor:Account):
+    """Restore only this account's marker and note, never another reporter's data."""
+    async with cursor() as cur:
+        return await _own_report_marker(cur,qid,actor.id)
+
+class QuestionMarkerAction(Strict):
+    action:Literal['unmark','restore']
+    undo_key:str|None=Field(default=None,min_length=1,max_length=40)
+
+@router.post('/api/review/questions/{qid}/report-marker')
+async def question_report_marker(qid:str,body:QuestionMarkerAction,actor:Account):
+    async with cursor() as cur:
+        # Serialize this account's marker changes across issue kinds, including
+        # simultaneous quick mark, unmark and undo from different browser tabs.
+        await cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',('question-marker:'+actor.id+':'+qid,))
+        if body.action=='unmark':
+            await cur.execute("""SELECT id,status FROM content_reports
+              WHERE canonical_id=%s AND reporter_id=%s AND kind=ANY(%s)
+                AND status IN ('open','confirmed') ORDER BY id FOR UPDATE""",
+              (qid,actor.id,list(QUESTION_MARKER_KINDS)))
+            reports=await cur.fetchall()
+            if reports:
+                key=uuid4().hex
+                for report in reports:
+                    await cur.execute("UPDATE content_reports SET status='withdrawn' WHERE id=%s",(report['id'],))
+                    await service.event(cur,None,actor.id,'question_report_unmarked',{
+                      'report_id':report['id'],'question':qid,'previous_status':report['status'],'undo_key':key})
+        else:
+            if not body.undo_key:raise HTTPException(422,'Choose the unmark action to undo')
+            await cur.execute("""SELECT detail FROM contribution_events
+              WHERE action='question_report_unmarked' AND actor_id=%s
+                AND detail->>'question'=%s AND detail->>'undo_key'=%s ORDER BY id""",
+              (actor.id,qid,body.undo_key))
+            events=await cur.fetchall()
+            if not events:raise HTTPException(404,'Unmark action not found')
+            ids=[e['detail']['report_id'] for e in events]
+            await cur.execute("""SELECT id,status FROM content_reports WHERE id=ANY(%s)
+              AND canonical_id=%s AND reporter_id=%s AND kind=ANY(%s) ORDER BY id FOR UPDATE""",
+              (ids,qid,actor.id,list(QUESTION_MARKER_KINDS)))
+            reports=await cur.fetchall()
+            if len(reports)!=len(events) or any(r['status']!='withdrawn' for r in reports):
+                service.conflict('The report changed. Refresh before undoing.')
+            for event in events:
+                detail=event['detail']
+                await cur.execute("""SELECT detail->>'undo_key' AS undo_key FROM contribution_events
+                  WHERE action='question_report_unmarked' AND detail->>'report_id'=%s
+                  ORDER BY id DESC LIMIT 1""",(str(detail['report_id']),))
+                latest=await cur.fetchone()
+                if not latest or latest['undo_key']!=body.undo_key:
+                    service.conflict('A newer unmark action replaced this Undo')
+                if detail['previous_status'] not in {'open','confirmed'}:service.conflict('Invalid previous report state')
+                await cur.execute('UPDATE content_reports SET status=%s WHERE id=%s',(detail['previous_status'],detail['report_id']))
+                await service.event(cur,None,actor.id,'question_report_restored',{
+                  'report_id':detail['report_id'],'question':qid,'status':detail['previous_status'],'undo_key':body.undo_key})
+        return await _own_report_marker(cur,qid,actor.id)
 
 @router.post('/api/review/questions/{qid}/report')
 async def report_question(qid:str,body:QuestionReport,actor:Account):
     """Private learner feedback; never changes an answer or its scoring status."""
     note=body.note.strip()
-    if len(note)<20:raise HTTPException(422,'Describe the issue in at least 20 characters')
+    if not note:raise HTTPException(422,'Describe the issue before sending')
     async with cursor() as cur:
+        await cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',('question-marker:'+actor.id+':'+qid,))
         await cur.execute('''SELECT 1 FROM canonical_questions c
           WHERE c.id=%s AND c.status IN ('live','held')
           AND (%s::text IS NULL OR EXISTS (SELECT 1 FROM appearances a
@@ -68,6 +146,18 @@ async def report_question(qid:str,body:QuestionReport,actor:Account):
         if not report:
             await cur.execute('SELECT id,status FROM content_reports WHERE canonical_id=%s AND kind=%s AND reporter_id=%s',(qid,body.kind,actor.id))
             report=await cur.fetchone()
+            await cur.execute('SELECT note,status FROM content_reports WHERE id=%s FOR UPDATE',(report['id'],))
+            saved=await cur.fetchone()
+            if saved['status']=='withdrawn':
+                restored_note=saved['note'] if note=='Marked for review.' else note
+                await cur.execute("UPDATE content_reports SET status='open',note=%s,evidence_paper=coalesce(%s,evidence_paper) WHERE id=%s",(restored_note,body.paper_id,report['id']))
+                await service.event(cur,None,actor.id,'question_report_restored',{'report_id':report['id'],'question':qid,'status':'open','source':'remark'})
+                report['status']='open'
+            elif saved['note'] != note:
+                if saved['status'] not in {'open','confirmed'}:
+                    raise HTTPException(409,'This report is already resolved. Contact an admin to reopen it.')
+                await service.event(cur,None,actor.id,'question_report_updated',{'report_id':report['id'],'previous_note':saved['note'],'note':note,'paper_id':body.paper_id})
+                await cur.execute('UPDATE content_reports SET note=%s,evidence_paper=%s WHERE id=%s',(note,body.paper_id,report['id']))
         return report
 
 @router.post('/api/review/questions/{qid}/tag-report')
@@ -100,7 +190,8 @@ async def session(actor:Account):
     return {'user_id':actor.id,'csrf':actor.csrf,'grants':permissions,'mfa_required':bool(permissions) and staff_required(actor.id) and not actor.mfa_verified}
 
 @router.get('/api/review/taxonomy')
-async def taxonomy(actor:Account):
+async def taxonomy(actor:Account,response:Response):
+    response.headers['Cache-Control']='private, max-age=120'
     async with cursor() as cur:
         await cur.execute('SELECT * FROM review_taxonomy WHERE active ORDER BY id')
         return await cur.fetchall()
@@ -322,6 +413,8 @@ async def resolve_appeal(appeal_id:int,body:AppealDecision,actor:Account):
         await service.event(cur,c['id'],actor.id,'appeal_denied',{'reason':body.reason})
         return {'state':'denied'}
 
+_overview_cache: dict[str, tuple[tuple, float, dict]] = {}
+
 @router.get('/api/admin/bank/summary')
 async def admin_summary(actor:Account):
     async with cursor() as cur:
@@ -331,8 +424,10 @@ async def admin_summary(actor:Account):
         await cur.execute("""SELECT count(*)::int AS questions,count(*) FILTER(WHERE type='mcq' AND answer_text IS NULL)::int AS missing_answers,
             count(*) FILTER(WHERE answer_source IN ('official','key'))::int AS keyed,
             count(*) FILTER(WHERE source_defect IS NOT NULL)::int AS defects,
-            count(*) FILTER(WHERE status='held')::int AS held FROM canonical_questions""")
+            count(*) FILTER(WHERE status='held')::int AS held,
+            current_database() AS _db FROM canonical_questions""")
         health=await cur.fetchone()
+        db_name=health.pop('_db','')
         await cur.execute('''SELECT state,count(*)::int AS count FROM bank_contributions c WHERE EXISTS(
             SELECT 1 FROM review_grants g WHERE g.user_id=%s AND g.revoked_at IS NULL AND (g.subject_id IS NULL OR g.subject_id=c.subject_id)) GROUP BY state''',(actor.id,))
         health['queue']=await cur.fetchall()
@@ -347,8 +442,30 @@ async def admin_summary(actor:Account):
         await cur.execute("SELECT 1 FROM review_grants WHERE user_id=%s AND revoked_at IS NULL AND subject_id IS NULL AND role IN ('owner','publisher','senior','reviewer')",(actor.id,))
         health['overview']=None
         if await cur.fetchone():
-            from ..services.bank_overview import overview
-            health['overview']=await overview(cur)
+            await cur.execute("""SELECT
+              (SELECT count(*) FROM papers)::int AS papers,
+              (SELECT count(*) FROM bank_paper_profiles WHERE scheme_id IS NOT NULL)::int AS mapped,
+              (SELECT count(*) FROM bank_scheme_revisions)::int AS schemes,
+              (SELECT count(*) FROM editorial_checks)::int AS checks,
+              (SELECT count(*) FROM collections WHERE kind='exam' AND live_version IS NOT NULL)::int AS exams,
+              (SELECT count(*) FROM collection_papers WHERE allow_browse)::int AS cp_browse,
+              (SELECT count(*) FROM question_classifications WHERE review_status='approved')::int AS cls""")
+            wm_row=await cur.fetchone()
+            pub_count=sum(q['count'] for q in health['queue'] if q['state']=='published')
+            watermark=(
+                health['questions'],health['missing_answers'],health['keyed'],health['defects'],health['held'],
+                health['sync']['bank_checksum'] if health['sync'] else None,
+                pub_count,wm_row['papers'],wm_row['mapped'],wm_row['schemes'],wm_row['checks'],wm_row['exams'],wm_row['cp_browse'],wm_row['cls'],
+            )
+            cached=_overview_cache.get(db_name)
+            now=time.monotonic()
+            if cached and cached[0]==watermark and cached[1]>now:
+                health['overview']=cached[2]
+            else:
+                from ..services.bank_overview import overview
+                ov=await overview(cur)
+                _overview_cache[db_name]=(watermark,now+20.0,ov)
+                health['overview']=ov
     return health
 
 @router.get('/api/admin/bank/grants')
@@ -691,18 +808,72 @@ async def visibility(body:Visibility,actor:Account):
 
 
 @router.get('/api/admin/bank/reports')
-async def legacy_reports(actor:Account,before:int|None=None,limit:int=Query(30,ge=1,le=100),report_id:int|None=Query(None,ge=1)):
+async def legacy_reports(actor:Account,before:int|None=None,limit:int=Query(30,ge=1,le=100),report_id:int|None=Query(None,ge=1),status:Literal['unresolved','all','open','confirmed','fixed','rejected','withdrawn']='unresolved',q:str=Query('',max_length=160)):
     async with cursor() as cur:
         await cur.execute('SELECT 1 FROM review_grants WHERE user_id=%s AND revoked_at IS NULL LIMIT 1',(actor.id,))
         if not await cur.fetchone():raise HTTPException(403,'A review permission is required')
-        await cur.execute('''SELECT r.id,r.canonical_id,r.kind,r.note,r.evidence_page,r.status,r.created_at,q.question,
+        await cur.execute('''SELECT r.id,r.canonical_id,r.kind,r.note,r.evidence_page,r.status,r.created_at,r.resolved_at,r.resolved_by,q.question,
+            (SELECT e.detail FROM contribution_events e WHERE e.action IN ('legacy_report_fixed','legacy_report_rejected')
+             AND e.detail->>'report_id'=r.id::text ORDER BY e.id DESC LIMIT 1) AS resolution,
             qc.subject_id,qc.subject_label FROM content_reports r JOIN canonical_questions q ON q.id=r.canonical_id
             LEFT JOIN question_classifications qc ON qc.question_id=q.id
-            WHERE r.status IN ('open','confirmed') AND (%s::bigint IS NULL OR r.id<%s) AND (%s::bigint IS NULL OR r.id=%s)
+            WHERE (%s='all' OR (%s='unresolved' AND r.status IN ('open','confirmed')) OR r.status=%s) AND (%s::bigint IS NULL OR r.id<%s) AND (%s::bigint IS NULL OR r.id=%s)
+            AND (%s='' OR q.question ILIKE %s OR r.note ILIKE %s OR r.canonical_id=%s OR r.id::text=%s)
             AND EXISTS (SELECT 1 FROM review_grants g WHERE g.user_id=%s AND g.revoked_at IS NULL
                 AND (g.subject_id IS NULL OR g.subject_id=qc.subject_id))
-            ORDER BY r.id DESC LIMIT %s''',(before,before,report_id,report_id,actor.id,limit))
+            ORDER BY r.id DESC LIMIT %s''',(status,status,status,before,before,report_id,report_id,q,'%'+q+'%','%'+q+'%',q,q,actor.id,limit))
         return await cur.fetchall()
+
+@router.get('/api/admin/bank/reports/progress')
+async def report_progress(actor:Account):
+    async with cursor() as cur:
+        await _report_staff(cur,actor.id)
+        await cur.execute("""SELECT r.status,count(*)::int AS count FROM content_reports r
+          LEFT JOIN question_classifications qc ON qc.question_id=r.canonical_id
+          WHERE EXISTS (SELECT 1 FROM review_grants g WHERE g.user_id=%s AND g.revoked_at IS NULL
+            AND (g.subject_id IS NULL OR g.subject_id=qc.subject_id)) GROUP BY r.status""",(actor.id,))
+        counts={key:0 for key in ('open','confirmed','fixed','rejected','withdrawn')}
+        counts.update({r['status']:r['count'] for r in await cur.fetchall()})
+        return {'counts':counts,'total':sum(counts.values())-counts['withdrawn']}
+
+async def _report_staff(cur,actor_id):
+    await cur.execute('SELECT 1 FROM review_grants WHERE user_id=%s AND revoked_at IS NULL LIMIT 1',(actor_id,))
+    if not await cur.fetchone():raise HTTPException(403,'A review permission is required')
+
+class ReportProgress(Strict):
+    status:Literal['open','confirmed']
+
+@router.post('/api/admin/bank/reports/{report_id}/progress')
+async def update_report_progress(report_id:int,body:ReportProgress,actor:Account):
+    async with cursor() as cur:
+        await _report_staff(cur,actor.id)
+        await cur.execute('SELECT * FROM content_reports WHERE id=%s FOR UPDATE',(report_id,))
+        report=await cur.fetchone()
+        if not report:raise HTTPException(404,'Report not found')
+        snap=await service.snapshot(cur,report['canonical_id'])
+        await require_role(cur,actor.id,snap['record']['classification'].get('subject_id'))
+        if report['status'] not in {'open','confirmed'}:service.conflict('Report has already been resolved')
+        if report['status']!=body.status:
+            await cur.execute('UPDATE content_reports SET status=%s WHERE id=%s',(body.status,report_id))
+            await service.event(cur,None,actor.id,'question_report_progress',{'report_id':report_id,'previous_status':report['status'],'status':body.status})
+    return {'status':body.status}
+
+@router.get('/api/admin/bank/reports/{report_id}/history')
+async def report_history(report_id:int,actor:Account,before:int|None=None):
+    async with cursor() as cur:
+        await _report_staff(cur,actor.id)
+        await cur.execute("""SELECT r.id,r.created_at,r.status,r.resolved_at,r.resolved_by FROM content_reports r
+          LEFT JOIN question_classifications qc ON qc.question_id=r.canonical_id
+          WHERE r.id=%s AND EXISTS (SELECT 1 FROM review_grants g WHERE g.user_id=%s AND g.revoked_at IS NULL
+            AND (g.subject_id IS NULL OR g.subject_id=qc.subject_id))""",(report_id,actor.id))
+        report=await cur.fetchone()
+        if not report:raise HTTPException(404,'Report not found')
+        await cur.execute("""SELECT id,actor_id,action,detail,created_at FROM contribution_events
+          WHERE action IN ('question_report_updated','question_report_progress','question_report_unmarked','question_report_restored','legacy_report_fixed','legacy_report_rejected')
+            AND detail->>'report_id'=%s AND (%s::bigint IS NULL OR id<%s)
+          ORDER BY id DESC LIMIT 31""",(str(report_id),before,before))
+        events=await cur.fetchall()
+        return {'report':report,'events':events[:30],'next_cursor':events[29]['id'] if len(events)>30 else None}
 
 class ReportResolution(Strict):
     status: Literal['fixed','rejected']
