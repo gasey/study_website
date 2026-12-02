@@ -10,13 +10,22 @@ community / calendar / admin-console build, `docs/FINNAPLAN.md` is the
 design authority (owner-decided, 16 November 2026); implement in its
 Part V order and respect its V.0 gates and V.8 never-list.
 For question review/solving read
-`docs/QUESTION-REVIEW-RULES.md`. Use `docs/AI-QUESTION-REVIEW-HANDOFF.md` and its
+`docs/QUESTION-REVIEW-RULES.md`, and use `docs/AI-FAST-SOLVING-WORKFLOW.md` for
+fast 50–100 question batch solving and atomic single-sync publication (instead
+of slow 1-by-1 publication loops). Use `docs/AI-QUESTION-REVIEW-HANDOFF.md` and its
 checkpoint only for the explanation-backfill queue.
 Read the relevant specialist runbook before operating that subsystem.
 For tagging, classification, extraction labels or bank repairs, first read
 `docs/QUESTION-TAGGING-RULES.md`. It is the single current tagging policy and
 supersedes conflicting older classification handoffs. Use its model prompt and
 fresh active registry IDs; unresolved semantic choices go to the owner.
+
+**Non-Negotiable Content Guardrails (Enforced across all models & Hub):**
+1. **MIZO Rule (30 Nov / 1 Dec 2026):** All Mizo language/literature AND static Mizoram history/culture/geography/state provisions stay in `subject_id = "mizo"` (`topic_id = null` unless `mizo/grammar` or `mizo/literature`). Never use `general-studies/mizoram`. Only dated Mizoram current affairs use `general-studies/current-affairs`.
+2. **Syllabus-Scope Guardrail:** General exams (`combined-prelims`, `udc`, `ldc`, `assistant`, `group-b` common, `mes` common) stay in general syllabus subjects — never over-specialize into `dental`, `medicine`, `psychology`, `education`, `agriculture`, `animal-husbandry`, etc.
+3. **Zero AI References & Preserve Official Keys:** Never put AI/model/batch/URL self-references in learner explanations, and never overwrite official keys (use `preserve_official_key = true` on conflicts).
+For UDC work, also read `docs/UDC-TAGGING-HANDOFF.md` for the completed cleanup,
+classification pitfalls and fresh-scope publication requirements.
 For screens, consult `docs/DESIGN-FIDELITY.md` and the prototypes in `docs/design/`;
 prototype markup takes precedence over its summary README. Record implementation
 results and limitations in `DEVLOG.md` before stopping. Do not rewrite historical

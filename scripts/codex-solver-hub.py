@@ -1399,6 +1399,8 @@ async def main():
                         raise RuntimeError('Reviewed source changed before taxonomy staging')
                     subject_id = item['subject_id']
                     topic_id = item.get('topic_id') or None
+                    if topic_id == 'general-studies/mizoram':
+                        raise RuntimeError('Blocked by Owner Mizo Rule (30 Nov / 1 Dec 2026): use subject_id=mizo, never general-studies/mizoram')
                     subtopic_id = None
                     await cur.execute("SELECT id,level,parent_id,label,version FROM review_taxonomy WHERE active AND id=ANY(%s)", ([x for x in [subject_id, topic_id] if x],))
                     nodes = await cur.fetchall()
