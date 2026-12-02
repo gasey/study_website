@@ -7,6 +7,8 @@ import QuestionDiscovery from '../components/QuestionDiscovery'
 import ExamPaperList from '../components/ExamPaperList'
 import {paperOrder,paperLayout,sortArchivePapers} from '../lib/paperArchive'
 import {groupBOverviewDestination} from '../lib/groupBStudy'
+import {GROUP_B_MODULE_TITLES,effectiveContentScope,findExamGroup,isGroupB,studyAreaForScope} from '../lib/groupBPreparation'
+import GroupBPreparation from '../components/GroupBPreparation'
 import ExamPaperCard from '../components/ExamPaperCard'
 import {groupSourceBooklets,representativeBooklet} from '../lib/sourceBooklets'
 import McsBookletGroup from '../components/McsBookletGroup'
@@ -26,12 +28,33 @@ import { getCollection, getCollectionHeader, getProgress, getExamBookmarks, isLa
 import { addLocalTrackedExam, removeLocalTrackedExam } from '../lib/trackedExams'
 const ExamJourney=lazy(()=>import('../components/ExamJourney'))
 const UdcStudySessions=lazy(()=>import('../components/UdcStudySessions'))
-import ExamStudyTopics from '../components/ExamStudyTopics'
+import ExamStudySections from '../components/ExamStudySections'
 import { ModuleProgressPanel, ModuleQuestionBrowser } from './ModuleStudy'
 
 /** One exam's landing page — the prototype's `module` screen, line 1700.
  *  See docs/DESIGN-FIDELITY.md: "module" is the old name, and the
  *  prototype's `exam` screen is the timed paper, not this. */
+const SUBJECT_BOOK_MAP: Record<string, string> = {
+  'subject-english': 'english',
+  'subject-gk-gs': 'gk-gs',
+  'subject-mathematics': 'mathematics',
+  'subject-reasoning': 'reasoning-and-aptitude',
+  'subject-mizo': 'mizo',
+}
+
+const SUBJECT_EXAM_FILTERS = [
+  { id: '', label: 'All exams' },
+  { id: 'udc', label: 'UDC' },
+  { id: 'combined-prelims', label: 'MCS Prelims' },
+  { id: 'assistant', label: 'Assistant Grade' },
+  { id: 'ldc', label: 'LDC' },
+  { id: 'group-b-non-gazetted', label: 'Group B · Non-Gazetted' },
+  { id: 'group-b-gazetted', label: 'Group B · Gazetted' },
+  { id: 'mes', label: 'MES' },
+  { id: 'junior-engineer', label: 'Junior Engineer' },
+  { id: 'mcs-main', label: 'MCS Mains' },
+] as const
+
 export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: boolean } = {}) {
   const { id: rawId = '' } = useParams()
   const id = resolveModuleCollectionId(rawId, isSubjectRoute)
@@ -41,7 +64,8 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const [retry,setRetry]=useState(0)
   const ready=metadata?.id===id?metadata:null
   const head=header?.id===id?header:null
-  const c:CollectionDetail|null=ready||(head?{...head,sections:0,questions:0,scorable:0,practice_count:0,answerable_count:0,needs_review:0,unsolved:0,section_list:[],paper_list:[]}:null)
+  const rawCollection:CollectionDetail|null=ready||(head?{...head,sections:0,questions:0,scorable:0,practice_count:0,answerable_count:0,needs_review:0,unsolved:0,section_list:[],paper_list:[]}:null)
+  const c=rawCollection?{...rawCollection,title:GROUP_B_MODULE_TITLES[id]||rawCollection.title}:null
   const location=useLocation()
   const [error, setError] = useState<string | null>(null)
   const [answeredCount, setAnsweredCount] = useState<number | null>(null)
@@ -51,10 +75,10 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const [searchParams, setSearchParams] = useSearchParams()
   const rawView = searchParams.get('view')
   const defaultView = 'browse'
-  const view: 'overview' | 'topics' | 'papers' | 'browse' | 'practice' | 'progress' =
+  const view: 'overview' | 'topics' | 'papers' | 'browse' | 'practice' | 'progress' | 'exams' =
     rawView === 'overview' || rawView === 'home'
       ? 'overview'
-      : rawView === 'topics' || rawView === 'papers' || rawView === 'browse' || rawView === 'practice' || rawView === 'progress'
+      : rawView === 'topics' || rawView === 'papers' || rawView === 'browse' || rawView === 'practice' || rawView === 'progress' || (rawView==='exams'&&isGroupB(id))
         ? rawView
         : defaultView
 
@@ -70,10 +94,11 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
     const params=new URLSearchParams(window.location.search)
     const initialView=params.get('view') || 'browse'
     const initialStatus=params.get('status')||(initialView==='practice'?'unseen':'all')
-    if(initialView==='browse'&&initialStatus==='all'&&(readQuestionOrder(params.get('order'))==='repeated'||params.has('seed'))&&(params.get('q')||'').length!==1){
+    if(initialView==='browse'&&initialStatus==='all'&&(!isGroupB(id)||!params.has('exam_group'))&&(readQuestionOrder(params.get('order'))==='repeated'||params.has('seed'))&&(params.get('q')||'').length!==1){
       const pool=params.get('pool')
       const answerStatus=params.get('answer_status')
       const request:ListParams={order:readQuestionOrder(params.get('order')),seed:params.get('seed')||undefined,collection_id:id,section_path:params.get('section')||undefined,paper_id:params.get('paper')||undefined,subject_id:params.get('subject_id')||undefined,topic_id:params.get('topic_id')||undefined,subtopic_id:params.get('subtopic_id')||undefined,q:params.get('q')||undefined,pool:pool==='all'||pool==='scorable'||pool==='practice'?pool:'all',limit:25,offset:Math.floor(Math.max(0,Math.min(100000,Number(params.get('offset'))||0)))}
+      if(isGroupB(id))request.study_area=studyAreaForScope(effectiveContentScope(id,params),params.get('paper')||undefined)
       if(answerStatus==='official'||answerStatus==='verified'||answerStatus==='needs-review'||answerStatus==='unsolved'||answerStatus==='written')request.answer_status=answerStatus
       prefetchQuestionPage(request)
     }
@@ -131,7 +156,8 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const archiveList=paperLayout(searchParams.get('paper_layout'))==='list'
   const tokens=paperQuery.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const mcsSection=c.id==='combined-prelims'?searchParams.get('section'):null
-  const filteredPapers=sortArchivePapers(c.paper_list.filter(p=>(!mcsSection||!['gs','aptitude'].includes(mcsSection)||p.section_path===mcsSection)&&(!paperYear||String(p.year)===paperYear)&&tokens.every(token=>`${p.paper_label||''} ${p.title} ${p.exam||''} ${p.subject||''} ${p.paper_number||''} ${p.year||''} ${p.id.split('/').pop()}`.toLowerCase().includes(token))),archiveOrder)
+  const groupBSelected=isGroupB(c.id)&&searchParams.get('exam_group')?findExamGroup(c.paper_list,searchParams.get('exam_group')!):undefined
+  const filteredPapers=sortArchivePapers(c.paper_list.filter(p=>(!groupBSelected||groupBSelected.papers.some(selected=>selected.id===p.id))&&(!mcsSection||!['gs','aptitude'].includes(mcsSection)||p.section_path===mcsSection)&&(!paperYear||String(p.year)===paperYear)&&tokens.every(token=>`${p.paper_label||''} ${p.title} ${p.exam||''} ${p.subject||''} ${p.paper_number||''} ${p.year||''} ${p.id.split('/').pop()}`.toLowerCase().includes(token))),archiveOrder)
   const focusedUdc = c.id === 'udc'
   const legacySavedSession = focusedUdc && searchParams.has('session')
   const groupedPapers = !archiveList
@@ -147,13 +173,17 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   function paperFilter(key:string,value:string){setSearchParams(previous=>{const next=new URLSearchParams(previous);if(value)next.set(key,value);else next.delete(key);if(key!=='paper_page')next.delete('paper_page');return next},{replace:key!=='paper_page'});if(key==='paper_page')requestAnimationFrame(()=>scrollToResults('past-paper-results'))}
   const isSubject = isSubjectRoute || isSubjectModule(c)
   const combined = c.id === 'combined-prelims'
+  const groupB=isGroupB(c.id)
+  const groupBSourcePapers=groupBSelected?.papers.map(p=>p.id)
+  const groupBScope=effectiveContentScope(c.id,searchParams)
+  const groupBArea=groupB?studyAreaForScope(groupBScope,searchParams.get('paper')||undefined):undefined
   const navTabs = isSubject
     ? ([['browse','Browse'],['topics','Topics'],['practice','Practice'],['progress','Progress']] as const)
-    : ([['browse','Browse'],['topics','Subjects'],['papers','Papers'],['practice','Practice'],['progress','Progress'],['overview','Overview']] as const)
+    : (groupB?[['browse','Questions'],['exams','Exams'],['topics','Subjects'],['papers','Papers'],['progress','Progress'],['overview','Overview']]:[['browse','Browse'],['topics','Subjects'],['papers','Papers'],['practice','Practice'],['progress','Progress'],['overview','Overview']]) as readonly (readonly [typeof view,string])[]
   const viewNavigation = <>
       <nav aria-label={`${c.title} module views`} className="module-view-nav">
         {navTabs.map(([key,label]) =>
-          <Link key={key} to={{search:(()=>{const next=new URLSearchParams(searchParams);next.set('view',key);if(key!==view){next.delete('offset');if(key==='overview'){for(const k of ['paper','section','subject_id','topic_id','subtopic_id','q','pool','order','seed','status','answer_status','year','fresh'])next.delete(k)}}next.delete('session');next.delete('practice_mode');return '?'+next.toString()})(),hash:''}} aria-current={view===key?'page':undefined}
+          <Link key={key} to={{search:(()=>{const next=new URLSearchParams(searchParams);next.set('view',key);if(key!==view){next.delete('offset');if(groupB&&key==='topics')next.delete('exam_group');if(key==='overview'){for(const k of ['paper','section','subject_id','topic_id','subtopic_id','q','pool','order','seed','status','answer_status','year','fresh'])next.delete(k)}}next.delete('session');next.delete('practice_mode');return '?'+next.toString()})(),hash:''}} aria-current={view===key?'page':undefined}
             className={`${combined ? (view===key ? 'is-active' : '') : `udc-tab ${view===key ? 'is-active' : ''}`} inline-flex min-h-11 items-center whitespace-nowrap px-4 py-3 text-sm font-semibold`}>{label}</Link>)
         }
 
@@ -165,7 +195,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const existingViews = (
     <div className="exam-module-content">
       {ldeReadOnly&&<div className="mt-4 rounded-[12px] border border-hairline bg-card p-4 text-sm text-secondary">LDE papers are listed here for browsing and reading. Written questions are displayed without auto-scoring, and LDE stays outside timed mocks.</div>}
-      {combined&&view!=='browse'&&view!=='practice'&&<section className="mt-4 rounded-xl border border-hairline bg-card p-4" aria-label="MCS preliminary papers">
+      {combined&&view!=='browse'&&view!=='practice'&&view!=='topics'&&<section className="mt-4 rounded-xl border border-hairline bg-card p-4" aria-label="MCS preliminary papers">
         <h2 className="font-display text-lg">Choose your preliminary paper</h2>
         <p className="mt-1 text-sm text-secondary">Study General Studies and Aptitude separately. Historical papers keep their own source, booklet and answer status.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">{[['gs','Paper I · General Studies','History, polity, geography, economy, environment, science and Mizoram'],['aptitude','Paper II · Aptitude Tests','Comprehension, reasoning, numeracy and data interpretation']].map(([role,title,description])=><Link key={role} to={{search:'?'+new URLSearchParams({view:view==='overview'?'papers':view,section:role})}} aria-current={mcsSection===role?'page':undefined} className={'rounded-lg border p-4 '+(mcsSection===role?'border-exams bg-exams-soft':'border-hairline')}><strong className="text-base">{title}</strong><p className="mt-1 text-xs text-secondary">{description}</p></Link>)}</div>
@@ -179,7 +209,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
         <div className="mt-3 flex flex-wrap gap-2"><Link to={`/exams/${c.id}?view=topics${mcsSection?`&section=${encodeURIComponent(mcsSection)}`:''}#exam-study-heading`} className="inline-flex min-h-11 items-center rounded-pill border border-ink px-4 text-sm font-semibold">All subjects &amp; topics →</Link><Link to={`/exams/${c.id}?view=browse&subject_id=gk-gs#exam-question-browser`} className="inline-flex min-h-11 items-center rounded-pill border border-hairline px-4 text-sm font-semibold">General Knowledge →</Link><Link to={`/exams/${c.id}?view=browse&subject_id=english#exam-question-browser`} className="inline-flex min-h-11 items-center rounded-pill border border-hairline px-4 text-sm font-semibold">English →</Link></div>
       </section>}
 
-      {c.section_list.find((s) => s.note)?.note && <div className="mt-4 rounded-[10px] border border-[#E9D8B4] bg-[#FBF4E6] p-4 text-sm leading-relaxed text-[#5B3D08]">{c.section_list.find((s) => s.note)?.note}</div>}
+      {c.id!=='group-b-gazetted'&&c.section_list.find((s) => s.note)?.note && <div className="mt-4 rounded-[10px] border border-[#E9D8B4] bg-[#FBF4E6] p-4 text-sm leading-relaxed text-[#5B3D08]">{c.section_list.find((s) => s.note)?.note}</div>}
 
       {focusedUdc&&view==='overview'&&<><Suspense fallback={<p className="mt-4 text-sm text-muted">Loading saved journey…</p>}><ExamJourney key={c.id} id={c.id} focused/></Suspense><UdcSubjects/></>}
 
@@ -208,7 +238,9 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
       {view==='overview'&&!focusedUdc&&<Suspense fallback={<p className="mt-4 text-sm text-muted">Loading saved journey…</p>}><ExamJourney key={c.id} id={c.id}/></Suspense>}
 
       {error&&<p role="alert" className="mt-3 rounded-[10px] border border-hairline bg-card p-3 text-sm">Paper details could not load. Available questions can still be studied. <button type="button" onClick={()=>setRetry(n=>n+1)} className="min-h-11 underline">Retry details</button></p>}
-      {view==='topics'&&<Suspense fallback={<p className="mt-5 text-sm text-muted">Loading subjects and topics…</p>}><ExamStudyTopics examId={c.id} basePath={isSubject ? `/subjects/${encodeURIComponent(rawId)}` : undefined} isSubjectView={isSubject}/></Suspense>}
+      {c.id==='group-b-gazetted'&&ready&&<p className="mt-4 text-sm text-secondary">Published coverage: {c.paper_list.length} original papers, including combined recruitment and departmental examinations. Open Exams for source and answer status. Coverage of every Gazetted recruitment has not been established.</p>}
+      {groupB&&ready&&<GroupBPreparation collectionId={c.id} papers={c.paper_list} view={view}/>}
+      {view==='topics'&&<Suspense fallback={<p className="mt-5 text-sm text-muted">Loading subjects and topics…</p>}><ExamStudySections examId={c.id} sections={c.section_list} area={groupBArea} basePath={isSubject ? `/subjects/${encodeURIComponent(rawId)}` : undefined} isSubjectView={isSubject}/></Suspense>}
       {view==='practice'&&!isSubject&&(c.scorable>=20||c.practice_count>=20)&&<div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-hairline bg-card px-4 py-3">
         <div>
           <strong className="text-sm text-ink">Guided Practice · 50 by 50, Step 1-by-1, or Unattempted</strong>
@@ -219,7 +251,62 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
         </Link>
       </div>}
       {legacySavedSession&&view==='practice'&&<Suspense fallback={<p className="mt-5 text-sm text-muted">Loading saved session…</p>}><UdcStudySessions key={searchParams.get('session')||'setup'} papers={c.paper_list}/></Suspense>}
-      {(view === 'browse' || (view === 'practice' && !legacySavedSession)) && <ModuleQuestionBrowser key={`${c.id}:${view}`} metadataLoading={!ready} collectionTitle={c.title} collectionId={c.id} papers={c.paper_list} sections={c.section_list} initialSectionPath={searchParams.get('section') || ''} initialPool={view==='practice'?'practice':'all'} />}
+      {isSubject && SUBJECT_BOOK_MAP[c.id] && (view === 'browse' || view === 'practice') && (
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 rounded-[12px] border border-hairline bg-card px-3 py-2.5">
+          <span className="mr-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-muted">
+            Exam:
+          </span>
+          {SUBJECT_EXAM_FILTERS.map((ex) => {
+            const active = (searchParams.get('exam_filter') || '') === ex.id
+            return (
+              <button
+                key={ex.id || 'all'}
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams)
+                  next.delete('offset')
+                  next.delete('paper')
+                  if (ex.id) {
+                    next.set('exam_filter', ex.id)
+                    next.set('subject_id', SUBJECT_BOOK_MAP[c.id])
+                  } else {
+                    next.delete('exam_filter')
+                    if (next.get('subject_id') === SUBJECT_BOOK_MAP[c.id]) {
+                      next.delete('subject_id')
+                    }
+                  }
+                  setSearchParams(next)
+                }}
+                className={`min-h-8 rounded-pill border px-3 text-xs font-medium transition ${
+                  active
+                    ? 'border-ink bg-ink text-paper'
+                    : 'border-hairline bg-paper text-ink hover:border-ink'
+                }`}
+              >
+                {ex.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {(view === 'browse' || (view === 'practice' && !legacySavedSession)) && (!groupB||ready) && (!groupB||!searchParams.has('exam_group')||groupBSelected) && (() => {
+        const subjectExamFilter = isSubject && SUBJECT_BOOK_MAP[c.id] ? (searchParams.get('exam_filter') || '') : ''
+        const browseCollectionId = subjectExamFilter || c.id
+        return (
+          <ModuleQuestionBrowser
+            key={`${browseCollectionId}:${view}:${groupB?groupBScope:''}:${searchParams.get('exam_group')||''}:${subjectExamFilter}`}
+            metadataLoading={!ready}
+            collectionTitle={c.title}
+            collectionId={browseCollectionId}
+            papers={subjectExamFilter ? [] : (groupBSourcePapers?c.paper_list.filter(p=>groupBSourcePapers.includes(p.id)):c.paper_list)}
+            sections={subjectExamFilter ? [] : c.section_list}
+            studyArea={groupBArea}
+            sourcePaperIds={groupBSourcePapers}
+            initialSectionPath={subjectExamFilter ? '' : (searchParams.get('section') || '')}
+            initialPool={view==='practice'?'practice':'all'}
+          />
+        )
+      })()}
       {ready&&view === 'progress' && <><ModuleProgressPanel collectionId={c.id} collectionTitle={c.title} totalScorable={c.scorable} totalQuestions={c.questions} /><MasteryMap/></>}
 
       {ready&&view === 'overview'&&!focusedUdc && <><div className="mt-6 flex flex-wrap items-start gap-7">
