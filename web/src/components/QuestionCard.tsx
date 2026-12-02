@@ -1,3 +1,4 @@
+import QuestionReport from './QuestionReport'
 import AtlasQuestionLinks from './AtlasQuestionLinks'
 import {answerStatus} from '../lib/answerStatus'
 import PracticeAnswerPanel from './PracticeAnswerPanel'
@@ -83,7 +84,7 @@ export default function QuestionCard({ q, onAnswered, onNext }: { q: Question; o
         <span className={isWritten
           ? 'rounded-pill border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-amber-800 dark:text-amber-300'
           : 'rounded-pill border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-blue-700 dark:text-blue-300'}>
-          {isWritten ? '✎ Written' : '◉ MCQ'}
+          {isWritten ? '✎ Written · Reading Only' : '◉ MCQ'}
         </span>
         {(q.taxonomy_topic || q.taxonomy_subject) && (
           <span className="rounded-pill bg-practice-soft px-3 py-1 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-practice-dark">
@@ -116,6 +117,8 @@ export default function QuestionCard({ q, onAnswered, onNext }: { q: Question; o
           </Link>
         </span>
       </div>
+
+      <div className="mt-3 flex justify-end"><QuestionReport key={q.id+String(source?.paper_id)} qid={q.id} paperId={source?.paper_id}/></div>
 
       <div className="q-stem max-w-[70ch] my-4 font-reading text-[20px] leading-[1.48] text-ink sm:text-[21px] [text-wrap:pretty]">
         <SourceQuestionContext direction={q.direction} passage={q.passage} />
@@ -170,13 +173,16 @@ export default function QuestionCard({ q, onAnswered, onNext }: { q: Question; o
       )}
 
       {answerError && <p role="alert" className="mt-3 text-sm text-mypick">{answerError}</p>}
-      {!answerable && q.options.length > 0 && (
+      {!isWritten && !answerable && q.options.length > 0 && (
         <p className="mt-3 text-sm text-muted">This question is held for review or has no usable answer yet. Browse its source, compare the evidence or suggest a correction.</p>
       )}
 
       {q.type==='mcq'&&<PracticeAnswerPanel secondaryActions={actions} options={q.options} showNext={false} qid={q.id} question={q.question} context={{reviewed:q.reviewed_derived,disputed:q.key_disputed,defect:q.source_defect,statusOverride:q.answer_status}} result={result} topic={[q.taxonomy_subject,q.taxonomy_topic].filter(Boolean).join(" / ")} paperId={source?.paper_id} year={source?.year ?? q.first_year ?? q.last_year} available={answerable} disabled={busy} onBusy={setBusy} onViewed={setViewed} onRetry={()=>{setPicked(null);setResult(null)}} onNext={onNext}/>}
-      {q.type!=='mcq'&&<div className="mt-3 space-y-2">
-        <Link to={scopeLink(`/bank/${q.id}`)} className="inline-flex min-h-11 items-center rounded-lg border border-ink px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas">Write a practice answer →</Link>
+      {isWritten&&<div className="mt-3 space-y-2">
+        <div className="rounded-xl border border-dashed border-amber-500/50 bg-amber-500/10 px-3.5 py-2.5 text-sm">
+          <div className="font-semibold text-amber-900 dark:text-amber-200">✎ Written / Descriptive Question — Reading Only</div>
+          <p className="mt-0.5 text-xs text-muted">For reading and exam-pattern reference only. No MCQ options or answer key apply.</p>
+        </div>
         {actions}
       </div>}
 
