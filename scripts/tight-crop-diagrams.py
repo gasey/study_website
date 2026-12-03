@@ -238,7 +238,7 @@ def ask_codex_bbox(acct_name: str, preview_jpg: Path, question_text: str, direct
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
-GROW_CAP_PX = 60    # max outward growth per edge (~7 mm at 220 DPI)
+GROW_CAP_PX = 140   # max outward growth per edge (~16 mm at 220 DPI)
 GROW_TOL_PX = 24    # a blank gap this wide ends the figure
 INK_LEVEL = 170
 
