@@ -3,23 +3,27 @@
 Phase 2/3 Tight-Crop Pipeline for Finna Diagrams & Comprehension Passages.
 
 Follows docs/QUESTION-CROPPING-GUIDELINES.md:
-- Stage 1 (local pymupdf): 1-col / 2-col layout detection + Q.N -> Q.N+1 (or Directions -> Q.X) windowing.
-- Stage 2 (Codex acct2/acct3 on gpt-6.1-sol — NEVER agy1): tight bbox refinement + PIL whitespace auto-trim + 12px padding.
+- Stage 1 (local pymupdf): 1-col / 2-col layout detection + Q.N -> Q.N+1 windowing.
+- Stage 2 (Codex acct2/acct3 default vision model — NEVER agy1): tight bbox refinement + PIL whitespace auto-trim + 12px padding.
 - Guardrails: reject any single-question crop with height > 70% or area > 65% of full page, or < 80x50px.
-- Atomic publish: uploads approved crops to images/crops/<sha256>.png on Oracle and publishes via queue_source_batch.
+- Atomic publish (--publish): uploads approved crops to images/crops/<sha256>.png on Oracle and publishes in chunks via queue_source_batch + publish-owner-review-batch.py.
 """
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
+from uuid import uuid4
 
 import pymupdf
 from PIL import Image, ImageChops
@@ -33,6 +37,7 @@ CODEX_HOMES = {
 }
 PDF_CACHE_DIR = Path("/tmp/finna-tight-crop-pdfs")
 OUT_PREVIEW_DIR = Path("/tmp/finna-tight-crop-previews")
+PDF_LOCK = threading.Lock()
 
 BBOX_SCHEMA = {
     "type": "object",
@@ -99,7 +104,7 @@ print(json.dumps(out[:{limit}]))
 """
     res = subprocess.run(
         ["ssh", "-o", "BatchMode=yes", ORACLE_HOST, "sudo", "python3", "-"],
-        input=remote_py, text=True, capture_output=True, timeout=60,
+        input=remote_py, text=True, capture_output=True, timeout=90,
     )
     if res.returncode != 0:
         raise RuntimeError(f"Failed to fetch suspects: {res.stderr[-500:]}")
@@ -111,31 +116,28 @@ def get_local_pdf(paper_id: str) -> Path | None:
     PDF_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_key = hashlib.sha256(paper_id.encode()).hexdigest()[:16]
     local_pdf = PDF_CACHE_DIR / f"{cache_key}.pdf"
-    if local_pdf.exists() and local_pdf.stat().st_size > 1000:
-        return local_pdf
-
-    # Find source_file from review_documents on Oracle
-    sql_cmd = (
-        f"sudo -u postgres psql -d mpsc -t -A -c "
-        f"\"SELECT source_file FROM review_documents WHERE paper_id = '{paper_id.replace(chr(39), chr(39)*2)}' "
-        f"AND kind = 'paper' LIMIT 1;\""
-    )
-    res = subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, sql_cmd], capture_output=True, text=True, timeout=30)
-    source_file = res.stdout.strip()
-    if not source_file:
-        # Fallback: paper_id itself is often relative path under bank root
-        source_file = paper_id
-    remote_path = f"{REMOTE_BANK_ROOT}/{source_file.lstrip('/')}"
-    # Copy via sudo cat over ssh (avoids root-only permission issues with scp)
-    with open(local_pdf, "wb") as f:
-        p = subprocess.run(
-            ["ssh", "-C", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo cat \"{remote_path}\""],
-            stdout=f, stderr=subprocess.PIPE, timeout=90,
+    with PDF_LOCK:
+        if local_pdf.exists() and local_pdf.stat().st_size > 1000:
+            return local_pdf
+        sql_cmd = (
+            f"sudo -u postgres psql -d mpsc -t -A -c "
+            f"\"SELECT source_file FROM review_documents WHERE paper_id = '{paper_id.replace(chr(39), chr(39)*2)}' "
+            f"AND kind = 'paper' LIMIT 1;\""
         )
-    if p.returncode != 0 or local_pdf.stat().st_size < 1000:
-        local_pdf.unlink(missing_ok=True)
-        return None
-    return local_pdf
+        res = subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, sql_cmd], capture_output=True, text=True, timeout=30)
+        source_file = res.stdout.strip() or paper_id
+        remote_path = f"{REMOTE_BANK_ROOT}/{source_file.lstrip('/')}"
+        tmp_pdf = local_pdf.with_suffix(".tmp")
+        with open(tmp_pdf, "wb") as f:
+            p = subprocess.run(
+                ["ssh", "-C", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo cat \"{remote_path}\""],
+                stdout=f, stderr=subprocess.PIPE, timeout=90,
+            )
+        if p.returncode != 0 or tmp_pdf.stat().st_size < 1000:
+            tmp_pdf.unlink(missing_ok=True)
+            return None
+        tmp_pdf.replace(local_pdf)
+        return local_pdf
 
 
 def stage1_window(doc: pymupdf.Document, page_num: int, qnum: int | None) -> tuple[pymupdf.Rect, pymupdf.Rect]:
@@ -146,7 +148,6 @@ def stage1_window(doc: pymupdf.Document, page_num: int, qnum: int | None) -> tup
         return prect, prect
 
     blocks = page.get_text("blocks")
-    # Detect 2-column layout: significant text on both left and right halves
     mid_x = prect.width * 0.5
     left_blocks = [b for b in blocks if b[2] < mid_x + 25 and b[4].strip()]
     right_blocks = [b for b in blocks if b[0] > mid_x - 25 and b[4].strip()]
@@ -163,7 +164,6 @@ def stage1_window(doc: pymupdf.Document, page_num: int, qnum: int | None) -> tup
     if q_rect is None:
         return prect, prect
 
-    # Determine column bounds
     if two_col:
         in_left = (q_rect.x0 + q_rect.x1) / 2 < mid_x
         x0 = 0.0 if in_left else mid_x - 15
@@ -185,7 +185,7 @@ def stage1_window(doc: pymupdf.Document, page_num: int, qnum: int | None) -> tup
 
 
 def ask_codex_bbox(acct_name: str, preview_jpg: Path, question_text: str, direction: str) -> dict | None:
-    """Call Codex (acct2/acct3 on gpt-6.1-sol — NEVER agy1) for tight bbox inside preview_jpg."""
+    """Call Codex (acct2/acct3 default vision model — NEVER agy1) for tight bbox inside preview_jpg."""
     work_dir = Path(tempfile.mkdtemp(prefix="finna-tight-bbox-"))
     schema_file = work_dir / "schema.json"
     out_file = work_dir / "result.json"
@@ -230,7 +230,6 @@ def trim_whitespace(im: Image.Image, pad: int = 12) -> Image.Image:
     """Auto-trim outer near-white border and add clean uniform padding."""
     bg = Image.new(im.mode, im.size, (255, 255, 255))
     diff = ImageChops.difference(im.convert("RGB"), bg.convert("RGB"))
-    # Ignore very faint scan noise (< 18)
     diff = diff.point(lambda p: 255 if p > 18 else 0)
     bbox = diff.getbbox()
     if not bbox:
@@ -242,84 +241,281 @@ def trim_whitespace(im: Image.Image, pad: int = 12) -> Image.Image:
     return im.crop((x0, y0, x1, y1))
 
 
+def upload_crop_to_oracle(local_png: Path) -> str:
+    """Upload PNG content-addressed to Oracle images/crops/<sha256>.png and return relative path."""
+    raw = local_png.read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    rel = f"images/crops/{sha}.png"
+    remote_path = f"{REMOTE_BANK_ROOT}/{rel}"
+    cmd = (
+        f"sudo mkdir -p {REMOTE_BANK_ROOT}/images/crops && "
+        f"sudo tee \"{remote_path}\" >/dev/null && "
+        f"sudo chmod 644 \"{remote_path}\""
+    )
+    res = subprocess.run(["ssh", "-C", "-o", "BatchMode=yes", ORACLE_HOST, cmd], input=raw, capture_output=True, timeout=60)
+    if res.returncode != 0:
+        raise RuntimeError(f"Upload failed for {rel}: {res.stderr.decode(errors='ignore')[-300:]}")
+    return rel
+
+
+def publish_chunk_on_oracle(entries: list[dict]) -> int:
+    """Atomically stage & publish a chunk of tight figureImage updates on Oracle."""
+    if not entries:
+        return 0
+    payload_json = json.dumps(entries)
+    remote_script = r"""
+import asyncio, json, os, subprocess, sys
+from uuid import uuid4
+sys.path.insert(0, '/srv/api')
+from app.db import open_pool, close_pool, cursor
+from app.services import bank_review as review
+from app.services.operator_maintenance import queue_source_batch
+
+REASON = (
+    "Tight-crop replacement: replaced whole-page PDF render with a tight, whitespace-trimmed "
+    "crop of only the relevant diagram/table/figure for this question. Answer, provenance, "
+    "and classification unchanged."
+)
+AUTH = "Owner-authorized Phase 2 tight-crop cleanup: replace whole-page renders with exact question crops."
+
+def publish_batch(pub_ids, dry_run=False):
+    pub_file = f"/tmp/tight_crop_pubs_{uuid4().hex[:10]}.json"
+    with open(pub_file, "w") as f:
+        json.dump(pub_ids, f)
+    cmd = (
+        f"cd /srv/study/workshop/india-study-map-app && ISM_DB_TRANSPORT=local "
+        f"/srv/api/.venv/bin/python scripts/publish-owner-review-batch.py --publications {pub_file}"
+        + (" --dry-run" if dry_run else "")
+    )
+    try:
+        return subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=180)
+    finally:
+        if os.path.exists(pub_file):
+            os.remove(pub_file)
+
+async def main():
+    entries = json.load(sys.stdin)
+    await open_pool()
+    try:
+        async with cursor() as cur:
+            await cur.execute(
+                "SELECT user_id FROM review_grants WHERE role='owner' AND subject_id IS NULL "
+                "AND revoked_at IS NULL ORDER BY created_at LIMIT 1"
+            )
+            owner_id = (await cur.fetchone())["user_id"]
+            await cur.execute("SELECT id FROM bank_publications WHERE state='exported' LIMIT 1")
+            if await cur.fetchone():
+                raise RuntimeError("Outstanding exported publication exists")
+
+            batch_items = []
+            for e in entries:
+                aid = e["appearance_id"]
+                await cur.execute(
+                    "SELECT a.canonical_id, a.paper_id, qc.subject_id "
+                    "FROM appearances a LEFT JOIN question_classifications qc ON qc.question_id = a.canonical_id "
+                    "WHERE a.id = %s LIMIT 1",
+                    (aid,),
+                )
+                row = await cur.fetchone()
+                if not row or not row["subject_id"]:
+                    continue
+                await cur.execute(
+                    "SELECT id, sha256 FROM review_documents WHERE paper_id=%s AND kind='paper' LIMIT 1",
+                    (row["paper_id"],),
+                )
+                doc = await cur.fetchone()
+                if not doc:
+                    continue
+                current = await review.snapshot(cur, row["canonical_id"], aid)
+                proposal = {
+                    "kind": "transcription",
+                    "canonical_id": row["canonical_id"],
+                    "appearance_id": aid,
+                    "subject_id": row["subject_id"],
+                    "title": "Tight diagram crop: " + str(current["record"].get("question", ""))[:80],
+                    "patch": {"figureImage": e["figure_image"]},
+                    "rationale": REASON,
+                    "evidence": [{
+                        "kind": "paper",
+                        "document_id": doc["id"],
+                        "sha256": doc["sha256"],
+                        "page": e["page"],
+                        "note": "Existing registered source page; tight diagram crop replacing full-page render.",
+                    }],
+                }
+                batch_items.append({
+                    "paper_id": row["paper_id"],
+                    "source_sha": doc["sha256"],
+                    "reason": REASON,
+                    "proposal": proposal,
+                    "expected_source": current["record"],
+                })
+            if not batch_items:
+                print("PUBLISHED:0", flush=True)
+                return
+            staged = await queue_source_batch(cur, owner_id, batch_items, AUTH)
+            pub_ids = [p["id"] for p in (staged.get("publications") or [])]
+
+        dry = publish_batch(pub_ids, dry_run=True)
+        if dry.returncode != 0:
+            raise RuntimeError("DRY-RUN FAILED: " + (dry.stderr or dry.stdout)[-800:])
+        live = publish_batch(pub_ids, dry_run=False)
+        if live.returncode != 0:
+            raise RuntimeError("LIVE PUBLISH FAILED: " + (live.stderr or live.stdout)[-800:])
+        print(f"PUBLISHED:{len(pub_ids)}", flush=True)
+    finally:
+        await close_pool()
+
+asyncio.run(main())
+"""
+    tag = uuid4().hex[:8]
+    remote_py = f"/tmp/tight_crop_stage_{tag}.py"
+    # Upload script, stop timer, run atomic publish, always restart timer
+    subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"cat > {remote_py}"],
+        input=remote_script, text=True, check=True, timeout=30,
+    )
+    cmd = (
+        f"sudo systemctl stop ism-oracle-bank-review.timer && "
+        f"sudo bash -c 'set -a; source /etc/mpsc/db.env; export DATABASE_URL=postgresql://mpsc@localhost:5432/mpsc; set +a; "
+        f"/srv/api/.venv/bin/python {remote_py}'; EC=$?; "
+        f"sudo rm -f {remote_py}; sudo systemctl start ism-oracle-bank-review.timer; exit $EC"
+    )
+    res = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", ORACLE_HOST, cmd],
+        input=payload_json, text=True, capture_output=True, timeout=240,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"Oracle publish failed ({res.returncode}): {(res.stderr or res.stdout)[-800:]}")
+    m = re.search(r"PUBLISHED:(\d+)", res.stdout)
+    return int(m.group(1)) if m else 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=5)
     ap.add_argument("--dry-run", action="store_true", help="Save tight crops locally without publishing to Oracle")
-    ap.add_argument("--account", choices=["acct2", "acct3"], default="acct3")
+    ap.add_argument("--publish", action="store_true", help="Upload & atomically publish tight crops to Oracle")
+    ap.add_argument("--accounts", default="acct2,acct3", help="Comma-separated Codex accounts (acct2,acct3 only; never agy1)")
+    ap.add_argument("--chunk-size", type=int, default=50)
     args = ap.parse_args()
 
+    accts = [a.strip() for a in args.accounts.split(",") if a.strip() in CODEX_HOMES]
+    if not accts:
+        raise SystemExit("No valid Codex accounts specified (use acct2,acct3)")
+
     OUT_PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"Fetching up to {args.limit} whole-page suspects from Oracle...", flush=True)
+    print(f"Fetching up to {args.limit} whole-page suspects from Oracle (accounts={accts}, publish={args.publish})...", flush=True)
     suspects = fetch_suspects(args.limit)
     print(f"Found {len(suspects)} suspects.", flush=True)
 
-    ok_count = 0
-    rejected = 0
-    for i, item in enumerate(suspects, 1):
-        qid = item["id"]
-        pdf_path = get_local_pdf(item["paperId"])
-        if not pdf_path:
-            print(f"[{i}/{len(suspects)}] {qid}: PDF missing ({item['paperId']})", flush=True)
-            rejected += 1
-            continue
+    work_q: queue.Queue = queue.Queue()
+    for idx, item in enumerate(suspects, 1):
+        work_q.put((idx, item))
 
-        doc = pymupdf.open(pdf_path)
-        if item["page"] > len(doc):
-            print(f"[{i}/{len(suspects)}] {qid}: page {item['page']} > {len(doc)}", flush=True)
-            rejected += 1
-            continue
+    ready_lock = threading.Lock()
+    ready_buf: list[dict] = []
+    stats = {"ok": 0, "rejected": 0, "published": 0, "chunks": 0}
 
-        prect, cand_rect = stage1_window(doc, item["page"], item.get("qnum"))
-        page = doc[item["page"] - 1]
-        # Render crisp 220 DPI candidate image
-        pix = page.get_pixmap(clip=cand_rect, dpi=220)
-        cand_im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+    def flush_chunk(force: bool = False):
+        if not args.publish:
+            return
+        with ready_lock:
+            if not ready_buf or (not force and len(ready_buf) < args.chunk_size):
+                return
+            chunk = ready_buf[:args.chunk_size] if not force else list(ready_buf)
+            del ready_buf[:len(chunk)]
+        try:
+            pub = publish_chunk_on_oracle(chunk)
+            with ready_lock:
+                stats["published"] += pub
+                stats["chunks"] += 1
+            print(f"==> CHUNK {stats['chunks']} PUBLISHED: {pub} items (total published={stats['published']})", flush=True)
+        except Exception as exc:
+            print(f"==> CHUNK PUBLISH ERROR: {exc}", flush=True)
 
-        # Save compact JPEG preview for Codex vision
-        prev_jpg = OUT_PREVIEW_DIR / f"{qid}_cand.jpg"
-        prev_im = cand_im.copy()
-        prev_im.thumbnail((1000, 1000))
-        prev_im.save(prev_jpg, "JPEG", quality=80)
+    def worker(acct_name: str):
+        while True:
+            try:
+                i, item = work_q.get_nowait()
+            except queue.Empty:
+                return
+            qid = item["id"]
+            try:
+                pdf_path = get_local_pdf(item["paperId"])
+                if not pdf_path:
+                    with ready_lock:
+                        stats["rejected"] += 1
+                    continue
+                doc = pymupdf.open(pdf_path)
+                if item["page"] > len(doc):
+                    with ready_lock:
+                        stats["rejected"] += 1
+                    continue
+                prect, cand_rect = stage1_window(doc, item["page"], item.get("qnum"))
+                page = doc[item["page"] - 1]
+                pix = page.get_pixmap(clip=cand_rect, dpi=220)
+                cand_im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
 
-        bbox = ask_codex_bbox(args.account, prev_jpg, item["question"], item["direction"])
-        if not bbox:
-            print(f"[{i}/{len(suspects)}] {qid}: vision returned not found / low confidence", flush=True)
-            rejected += 1
-            continue
+                prev_jpg = OUT_PREVIEW_DIR / f"{qid}_cand.jpg"
+                prev_im = cand_im.copy()
+                prev_im.thumbnail((1000, 1000))
+                prev_im.save(prev_jpg, "JPEG", quality=80)
 
-        # Map normalized bbox to cand_im pixels
-        cx0 = max(0, int(bbox["x"] * cand_im.width))
-        cy0 = max(0, int(bbox["y"] * cand_im.height))
-        cx1 = min(cand_im.width, int((bbox["x"] + bbox["width"]) * cand_im.width))
-        cy1 = min(cand_im.height, int((bbox["y"] + bbox["height"]) * cand_im.height))
-        if cx1 - cx0 < 80 or cy1 - cy0 < 50:
-            print(f"[{i}/{len(suspects)}] {qid}: rejected tiny crop ({cx1-cx0}x{cy1-cy0})", flush=True)
-            rejected += 1
-            continue
+                bbox = ask_codex_bbox(acct_name, prev_jpg, item["question"], item["direction"])
+                prev_jpg.unlink(missing_ok=True)
+                if not bbox:
+                    with ready_lock:
+                        stats["rejected"] += 1
+                    continue
 
-        tight = trim_whitespace(cand_im.crop((cx0, cy0, cx1, cy1)), pad=12)
+                cx0 = max(0, int(bbox["x"] * cand_im.width))
+                cy0 = max(0, int(bbox["y"] * cand_im.height))
+                cx1 = min(cand_im.width, int((bbox["x"] + bbox["width"]) * cand_im.width))
+                cy1 = min(cand_im.height, int((bbox["y"] + bbox["height"]) * cand_im.height))
+                if cx1 - cx0 < 80 or cy1 - cy0 < 50:
+                    with ready_lock:
+                        stats["rejected"] += 1
+                    continue
 
-        # Full-page ratio guardrail (at 220 DPI)
-        full_w = prect.width * (220 / 72.0)
-        full_h = prect.height * (220 / 72.0)
-        h_ratio = tight.height / max(full_h, 1)
-        area_ratio = (tight.width * tight.height) / max(full_w * full_h, 1)
-        if h_ratio > 0.70 or area_ratio > 0.65:
-            print(f"[{i}/{len(suspects)}] {qid}: REJECTED whole-page guardrail (h={h_ratio:.2f}, area={area_ratio:.2f})", flush=True)
-            rejected += 1
-            continue
+                tight = trim_whitespace(cand_im.crop((cx0, cy0, cx1, cy1)), pad=12)
+                full_w = prect.width * (220 / 72.0)
+                full_h = prect.height * (220 / 72.0)
+                h_ratio = tight.height / max(full_h, 1)
+                area_ratio = (tight.width * tight.height) / max(full_w * full_h, 1)
+                if h_ratio > 0.70 or area_ratio > 0.65:
+                    with ready_lock:
+                        stats["rejected"] += 1
+                    continue
 
-        out_png = OUT_PREVIEW_DIR / f"{qid}_tight.png"
-        tight.save(out_png, "PNG")
-        ok_count += 1
-        print(
-            f"[{i}/{len(suspects)}] {qid}: OK! old={item['old_size'][0]}x{item['old_size'][1]} -> "
-            f"new={tight.width}x{tight.height} (h={h_ratio:.2f}, area={area_ratio:.2f}, kind={bbox['kind']}) saved={out_png}",
-            flush=True,
-        )
+                out_png = OUT_PREVIEW_DIR / f"{qid}_tight.png"
+                tight.save(out_png, "PNG")
+                entry = {"appearance_id": qid, "page": item["page"], "kind": bbox["kind"]}
+                if args.publish:
+                    entry["figure_image"] = upload_crop_to_oracle(out_png)
+                    out_png.unlink(missing_ok=True)
 
-    print(f"SUMMARY: ok={ok_count}, rejected={rejected}, previews={OUT_PREVIEW_DIR}", flush=True)
+                with ready_lock:
+                    stats["ok"] += 1
+                    ready_buf.append(entry)
+                print(
+                    f"[{i}/{len(suspects)}][{acct_name}] {qid}: OK {item['old_size'][0]}x{item['old_size'][1]} -> "
+                    f"{tight.width}x{tight.height} (area={area_ratio:.2f}, {bbox['kind']})",
+                    flush=True,
+                )
+                flush_chunk(force=False)
+            except Exception as exc:
+                with ready_lock:
+                    stats["rejected"] += 1
+                print(f"[{i}/{len(suspects)}][{acct_name}] {qid}: ERR {exc}", flush=True)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(accts)) as pool:
+        futs = [pool.submit(worker, a) for a in accts]
+        for f in futs:
+            f.result()
+
+    flush_chunk(force=True)
+    print(f"DONE: ok={stats['ok']}, rejected={stats['rejected']}, published={stats['published']}, chunks={stats['chunks']}", flush=True)
 
 
 if __name__ == "__main__":
