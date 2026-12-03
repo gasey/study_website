@@ -90,6 +90,10 @@ for q in qs:
     page = q.get("page")
     if not paper or not isinstance(page, int) or page < 1:
         continue
+    # The owner publisher only lets MCQs change figureImage; written/descriptive
+    # questions and non-live draft records must never enter a batch.
+    if q.get("type") != "mcq" or str(q.get("id", "")).startswith("paper_"):
+        continue
     out.append({{
         "id": q["id"],
         "paperId": paper,
@@ -144,14 +148,22 @@ def stage1_window(doc: pymupdf.Document, page_num: int, qnum: int | None) -> tup
     """Return (page_rect, candidate_rect) using deterministic PDF text-anchor windowing."""
     page = doc[page_num - 1]
     prect = page.rect
+    try:
+        qnum = int(str(qnum).strip()) if qnum is not None else None
+    except ValueError:
+        qnum = None
     if not qnum:
         return prect, prect
 
     blocks = page.get_text("blocks")
     mid_x = prect.width * 0.5
-    left_blocks = [b for b in blocks if b[2] < mid_x + 25 and b[4].strip()]
-    right_blocks = [b for b in blocks if b[0] > mid_x - 25 and b[4].strip()]
-    two_col = len(left_blocks) >= 3 and len(right_blocks) >= 3
+    # Judge layout from LONG text blocks only (question stems / passages). Short blocks such
+    # as "(a) January" / "(b) May" sit in two columns even on single-column pages.
+    long_blocks = [b for b in blocks if len(b[4].strip()) >= 60]
+    spans_wide = any((b[2] - b[0]) > prect.width * 0.62 for b in long_blocks)
+    left_blocks = [b for b in long_blocks if b[2] < mid_x + 25]
+    right_blocks = [b for b in long_blocks if b[0] > mid_x - 25]
+    two_col = (not spans_wide) and len(left_blocks) >= 3 and len(right_blocks) >= 3
 
     q_pat = re.compile(rf"(?:^|\n)\s*(?:Q\.?\s*)?{qnum}\s*[.)]\s*", re.IGNORECASE)
     next_pat = re.compile(rf"(?:^|\n)\s*(?:Q\.?\s*)?{qnum + 1}\s*[.)]\s*", re.IGNORECASE)
@@ -224,6 +236,78 @@ def ask_codex_bbox(acct_name: str, preview_jpg: Path, question_text: str, direct
         return None
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+GROW_CAP_PX = 60    # max outward growth per edge (~7 mm at 220 DPI)
+GROW_TOL_PX = 24    # a blank gap this wide ends the figure
+INK_LEVEL = 170
+
+
+def grow_to_whitespace(im: Image.Image, box: tuple[int, int, int, int]) -> tuple[tuple[int, int, int, int], bool]:
+    """Vision boxes are often a little short (axis labels, panel borders clipped). Grow each edge
+    outward while ink continues across the edge, stopping at a blank gap. Returns (new_box, clipped)
+    where clipped=True means an edge was still inked after hitting the growth cap (figure is cut)."""
+    ink = im.convert("L").point(lambda p: 255 if p < INK_LEVEL else 0)
+    W, H = im.size
+    x0, y0, x1, y1 = box
+    clipped = False
+    for _ in range(3):
+        moved = False
+        for edge in ("top", "bottom", "left", "right"):
+            last, pos, blank = 0, 0, 0
+            while pos < GROW_CAP_PX:
+                pos += 2
+                if edge == "top":
+                    ya, yb = y0 - pos, y0 - pos + 2
+                    if ya < 0:
+                        break
+                    strip = ink.crop((x0, ya, x1, yb))
+                elif edge == "bottom":
+                    ya, yb = y1 + pos - 2, y1 + pos
+                    if yb > H:
+                        break
+                    strip = ink.crop((x0, ya, x1, yb))
+                elif edge == "left":
+                    xa, xb = x0 - pos, x0 - pos + 2
+                    if xa < 0:
+                        break
+                    strip = ink.crop((xa, y0, xb, y1))
+                else:
+                    xa, xb = x1 + pos - 2, x1 + pos
+                    if xb > W:
+                        break
+                    strip = ink.crop((xa, y0, xb, y1))
+                if strip.getbbox():
+                    last, blank = pos, 0
+                else:
+                    blank += 2
+                    if blank >= GROW_TOL_PX:
+                        break
+            if last:
+                moved = True
+                if edge == "top":
+                    y0 -= last
+                elif edge == "bottom":
+                    y1 += last
+                elif edge == "left":
+                    x0 -= last
+                else:
+                    x1 += last
+            if pos >= GROW_CAP_PX and blank < GROW_TOL_PX:
+                clipped = True
+        if not moved:
+            break
+    return (max(0, x0), max(0, y0), min(W, x1), min(H, y1)), clipped
+
+
+OPTION_MARK = re.compile(r"\(\s*[a-dA-D]\s*\)")
+
+
+def crop_has_option_text(page: "pymupdf.Page", clip: "pymupdf.Rect") -> bool:
+    """True if the PDF text inside the crop contains answer-option markers, i.e. the crop swallowed
+    the question's own options (only legitimate when the options themselves are the diagrams)."""
+    words = page.get_text("text", clip=clip)
+    return len(OPTION_MARK.findall(words)) >= 2
 
 
 def trim_whitespace(im: Image.Image, pad: int = 12) -> Image.Image:
@@ -405,6 +489,14 @@ def main():
         raise SystemExit("No valid Codex accounts specified (use acct2,acct3)")
 
     OUT_PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    if args.publish:
+        chk = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", ORACLE_HOST,
+             "sudo -u postgres psql -d mpsc -t -A -c \"SELECT count(*) FROM bank_publications WHERE state='exported'\""],
+            capture_output=True, text=True, timeout=30,
+        )
+        if chk.stdout.strip() != "0":
+            raise SystemExit(f"Refusing to start: {chk.stdout.strip() or chk.stderr[-200:]} outstanding exported publication(s) on Oracle")
     print(f"Fetching up to {args.limit} whole-page suspects from Oracle (accounts={accts}, publish={args.publish})...", flush=True)
     suspects = fetch_suspects(args.limit)
     print(f"Found {len(suspects)} suspects.", flush=True)
@@ -454,16 +546,25 @@ def main():
                     continue
                 prect, cand_rect = stage1_window(doc, item["page"], item.get("qnum"))
                 page = doc[item["page"] - 1]
-                pix = page.get_pixmap(clip=cand_rect, dpi=220)
-                cand_im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
 
-                prev_jpg = OUT_PREVIEW_DIR / f"{qid}_cand.jpg"
-                prev_im = cand_im.copy()
-                prev_im.thumbnail((1000, 1000))
-                prev_im.save(prev_jpg, "JPEG", quality=80)
+                def run_vision(rect):
+                    pix = page.get_pixmap(clip=rect, dpi=220)
+                    im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                    prev = OUT_PREVIEW_DIR / f"{qid}_cand.jpg"
+                    small = im.copy()
+                    small.thumbnail((1000, 1400))
+                    small.save(prev, "JPEG", quality=80)
+                    res = ask_codex_bbox(acct_name, prev, item["question"], item["direction"])
+                    prev.unlink(missing_ok=True)
+                    return im, res, rect
 
-                bbox = ask_codex_bbox(acct_name, prev_jpg, item["question"], item["direction"])
-                prev_jpg.unlink(missing_ok=True)
+                cand_im, bbox, used_rect = run_vision(cand_rect)
+                if not bbox:
+                    # The figure may sit ABOVE the question (shared chart / DI set). Retry once with
+                    # a wider window: full page width, from the top of the page to the end of the question.
+                    wide = pymupdf.Rect(0, 0, prect.width, min(prect.height, cand_rect.y1 + 10))
+                    if wide.height > cand_rect.height + 40:
+                        cand_im, bbox, used_rect = run_vision(wide)
                 if not bbox:
                     with ready_lock:
                         stats["rejected"] += 1
@@ -478,6 +579,21 @@ def main():
                         stats["rejected"] += 1
                     continue
 
+                (cx0, cy0, cx1, cy1), clipped = grow_to_whitespace(cand_im, (cx0, cy0, cx1, cy1))
+                if clipped:
+                    with ready_lock:
+                        stats["rejected"] += 1
+                    print(f"[{i}/{len(suspects)}][{acct_name}] {qid}: SKIP figure still cut at an edge", flush=True)
+                    continue
+                if bbox["kind"] != "visual_options":
+                    s = 72.0 / 220
+                    clip = pymupdf.Rect(used_rect.x0 + cx0 * s, used_rect.y0 + cy0 * s,
+                                        used_rect.x0 + cx1 * s, used_rect.y0 + cy1 * s)
+                    if crop_has_option_text(page, clip):
+                        with ready_lock:
+                            stats["rejected"] += 1
+                        print(f"[{i}/{len(suspects)}][{acct_name}] {qid}: SKIP crop contains the question's option text", flush=True)
+                        continue
                 tight = trim_whitespace(cand_im.crop((cx0, cy0, cx1, cy1)), pad=12)
                 full_w = prect.width * (220 / 72.0)
                 full_h = prect.height * (220 / 72.0)
