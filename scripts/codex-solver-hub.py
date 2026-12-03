@@ -2223,19 +2223,28 @@ def _render_remote_page(source_file: str, page: int, local_dest: Path) -> bool:
     remote_png = f"{remote_dir}/page"
     cmd = (
         f"sudo bash -c 'mkdir -p {remote_dir} && "
-        f"pdftoppm -f {page} -l {page} -singlefile -scale-to 1600 -png "
+        f"pdftoppm -f {page} -l {page} -singlefile -scale-to 1000 -jpeg -jpegopt quality=75 "
         f"\"/srv/study/workshop/mpsc-question-bankv2/{source_file}\" {remote_png} && "
-        f"chmod 644 {remote_png}.png' 2>&1"
+        f"chmod 644 {remote_png}.jpg' 2>&1"
     )
-    res = subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, cmd], capture_output=True, text=True, timeout=60)
+    try:
+        res = subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, cmd], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        olog(f"Diagram render timed out for {source_file} p{page}")
+        return False
     if res.returncode != 0:
         olog(f"Diagram render failed for {source_file} p{page}: {(res.stderr or res.stdout)[-400:]}")
         subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo rm -rf {remote_dir}"], capture_output=True, timeout=15)
         return False
-    scp_res = subprocess.run(
-        ["scp", "-o", "BatchMode=yes", f"{ORACLE_HOST}:{remote_png}.png", str(local_dest)],
-        capture_output=True, text=True, timeout=30,
-    )
+    try:
+        scp_res = subprocess.run(
+            ["scp", "-C", "-o", "BatchMode=yes", f"{ORACLE_HOST}:{remote_png}.jpg", str(local_dest)],
+            capture_output=True, text=True, timeout=90,
+        )
+    except subprocess.TimeoutExpired:
+        olog(f"Diagram scp timed out for {source_file} p{page}")
+        subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo rm -rf {remote_dir}"], capture_output=True, timeout=15)
+        return False
     subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo rm -rf {remote_dir}"], capture_output=True, timeout=15)
     return scp_res.returncode == 0 and local_dest.exists()
 
@@ -2260,7 +2269,7 @@ def _ask_codex_for_bbox(acct: dict, image_path: Path, question_text: str) -> dic
         CODEX_BIN, "--no-daemon", "-c", 'web_search="disabled"',
         "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--color", "never",
         "-i", str(image_path),
-        "-m", "gpt-6.1-terra",
+        "-m", "gpt-6.1-sol",
         "-c", 'model_reasoning_effort="medium"',
         "--output-schema", str(schema_file),
         "-o", str(out_file),
@@ -2282,6 +2291,10 @@ def _ask_codex_for_bbox(acct: dict, image_path: Path, question_text: str) -> dic
             return None
         x, y, w, h = float(x), float(y), float(w), float(h)
         if not (0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 - x + 1e-6 and 0 < h <= 1 - y + 1e-6):
+            return None
+        # Tight-crop guardrail: reject whole-page or near-whole-page crops
+        if h > 0.70 or (w * h) > 0.65:
+            olog(f"Rejected loose/whole-page crop bbox (w={w:.2f}, h={h:.2f}, area={w*h:.2f})")
             return None
         return {"x": max(0.0, x), "y": max(0.0, y), "width": min(w, 1 - x), "height": min(h, 1 - y)}
     except Exception as exc:
@@ -2455,7 +2468,7 @@ def crop_diagrams_background():
         seen_uids: set[str] = set()
         usable_accts: list[dict] = []
         for a in acct_statuses:
-            if not a.get("logged_in"):
+            if not a.get("logged_in") or a.get("provider") == "agy" or a.get("id") == "acct1":
                 continue
             uid = a.get("user_id") or a["id"]
             if uid in seen_uids:
