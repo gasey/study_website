@@ -15,10 +15,10 @@ from .current_affairs_pages import PAGES,fetch_articles
 FEEDS={
  'rbi-press':{'title':'RBI press releases','url':'https://rbi.org.in/pressreleases_rss.xml','hosts':{'rbi.org.in','www.rbi.org.in'},'canonical_host':'rbi.org.in'},
  'rbi-notifications':{'title':'RBI notifications','url':'https://rbi.org.in/notifications_rss.xml','hosts':{'rbi.org.in','www.rbi.org.in'},'canonical_host':'rbi.org.in'},
- 'air-national':{'title':'AIR News · National (Akashvani)','url':'https://www.newsonair.gov.in/category/national/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'www.newsonair.gov.in'},
- 'air-international':{'title':'AIR News · International (Akashvani)','url':'https://www.newsonair.gov.in/category/international/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'www.newsonair.gov.in'},
- 'air-sports':{'title':'AIR News · Sports (Akashvani)','url':'https://www.newsonair.gov.in/category/sports/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'www.newsonair.gov.in'},
- 'air-business':{'title':'AIR News · Business (Akashvani)','url':'https://www.newsonair.gov.in/category/business/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'www.newsonair.gov.in'},
+ 'air-national':{'title':'AIR News · National (Akashvani)','url':'https://newsonair.gov.in/category/national/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'newsonair.gov.in'},
+ 'air-international':{'title':'AIR News · International (Akashvani)','url':'https://newsonair.gov.in/category/international/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'newsonair.gov.in'},
+ 'air-sports':{'title':'AIR News · Sports (Akashvani)','url':'https://newsonair.gov.in/category/sports/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'newsonair.gov.in'},
+ 'air-business':{'title':'AIR News · Business (Akashvani)','url':'https://newsonair.gov.in/category/business/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'newsonair.gov.in'},
 }
 FEEDS.update(PAGES)
 PROMPT_VERSION='official-ca-1'
