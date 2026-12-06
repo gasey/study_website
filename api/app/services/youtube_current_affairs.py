@@ -178,10 +178,10 @@ def generate(title:str,published_at:str,cues:list[dict],before_call=None,source_
  value=None;last_error=''
  for attempt in range(2):
   if before_call:before_call(model)
-  body={'system_instruction':{'parts':[{'text':SYSTEM_PROMPT}]},'contents':[{'role':'user','parts':[{'text':prompt+(('\nPrevious validation errors: '+last_error) if last_error else '')}]}],'generationConfig':{'temperature':0.2,'maxOutputTokens':8192,'responseMimeType':'application/json'}}
+  body={'system_instruction':{'parts':[{'text':SYSTEM_PROMPT}]},'contents':[{'role':'user','parts':[{'text':prompt+(('\nPrevious validation errors: '+last_error) if last_error else '')}]}],'generationConfig':{'temperature':0.2,'maxOutputTokens':8192,'responseMimeType':'application/json','thinkingConfig':{'thinkingLevel':'LOW'}}}
   # API keys are headers, never URLs, logs, database payloads or public responses.
   try:
-   response=requests.post('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',headers={'x-goog-api-key':key},json=body,timeout=(5,90),allow_redirects=False)
+   response=requests.post('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',headers={'x-goog-api-key':key},json=body,timeout=(5,180),allow_redirects=False)
    if response.status_code in {429,503}:raise ProviderDeferred('Free-provider quota or capacity is unavailable; queued for a later retry')
    if response.status_code!=200:raise PipelineError('Generation provider returned HTTP '+str(response.status_code))
    if len(response.content)>250000:raise PipelineError('Generation response exceeds the limit')
