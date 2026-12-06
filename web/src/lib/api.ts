@@ -25,6 +25,16 @@ export interface Appearance {
   figure_image_url?: string | null
 }
 
+export interface CurrentAffairsMeta {
+  is_current_affairs: boolean
+  time_behavior: 'unknown' | 'static' | 'dated-event' | 'changes-over-time'
+  reference_year: number | null
+  is_historical: boolean
+  has_published_update: boolean
+  latest_update_label: string | null
+  published_entity_count: number
+}
+
 export interface Question {
   atlas_links?: import('./atlas').AtlasLink[]
   curated?:{card_id:string;presentation_id:string;deck_id:string;deck_title:string;mode:string;source_changed?:boolean;revealed_result?:import('./vocabulary').CuratedResult|null;practice_enabled?:boolean}
@@ -47,6 +57,7 @@ export interface Question {
   taxonomy_subtopic_id: string | null
   taxonomy_subtopic: string | null
   classification_status: 'pending' | 'approved' | null
+  current_affairs_meta?: CurrentAffairsMeta | null
   answer_status?: "official"|"verified"|"needs-review"|"unsolved"|"written"
   reviewed_derived?: boolean
   held?: boolean
@@ -191,7 +202,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return ttl>0?structuredClone(data):data
 }
 
-export type GroupBStudyArea = 'common'|'english'|'gk-gs'|'technical'
+export type GroupBStudyArea = 'common'|'reviewed-common'|'english'|'gk-gs'|'technical'
 export interface ListParams {
   atlas_chapter?: string
   atlas_layer?: string
@@ -213,6 +224,8 @@ export interface ListParams {
   topic_id?: string
   collection_id?: string
   paper_id?: string
+  /** Exact paper IDs within the active collection, used for an exam's source set. */
+  source_papers?: string[]
   essay_kind?: 'essay' | 'letter' | 'precis' | 'comprehension'
   section_path?: string
   order?: 'repeated'|'mixed'|'paper'
@@ -274,13 +287,15 @@ export function getQuestionFacets(p: {
   collection_id?: string
   section_path?: string
   paper_id?: string
+  source_papers?: string[]
   subject_id?: string
   study_area?: GroupBStudyArea
   pool?: 'all' | 'scorable' | 'practice'
 } = {}): Promise<QuestionFacets> {
   const qs = new URLSearchParams()
   for (const [k, v] of Object.entries(p)) {
-    if (v !== undefined && v !== '') qs.set(k, String(v))
+    if (Array.isArray(v)) v.forEach(item => qs.append(k, item))
+    else if (v !== undefined && v !== '') qs.set(k, String(v))
   }
   const suffix = qs.toString() ? `?${qs}` : ''
   return req<QuestionFacets>(`/questions/facets${suffix}`)
@@ -636,6 +651,7 @@ export interface ExamStudySubject { id:string; title:string; questions:number; t
 export interface ExamStudyTopics { collection_id:string; title:string; questions:number; unclassified:number; subjects:ExamStudySubject[] }
 export const getExamStudyTopics = (id:string, area?:GroupBStudyArea, section?:string) => { const params=new URLSearchParams();if(area)params.set('study_area',area);if(section)params.set('section_path',section);return req<ExamStudyTopics>(`/collections/${encodeURIComponent(id)}/study-topics?${params}`) }
 export const getGroupBStudyConfig = () => req<{version:string;rules:{collection_id:string;paper_id:string;role:'english'|'gk-gs'|'technical';recruitment_stream:string;evidence:string}[]}>('/collections/group-b/study-config')
+export const getGroupBRelatedModules = () => req<{hub_id:string;paper_id:string;collection_id:string;title:string;route:string|null}[]>('/collections/group-b/related-modules')
 export interface ExamProgressSummary {
   collection_id: string
   answered: number
@@ -834,10 +850,10 @@ export interface StudySetState extends StudySetPreview {
   summary:StudySetSummary;
 }
 export interface StudySet extends StudySetState { question_ids:string[];items:Question[] }
-export const listStudySets=()=>req<{items:StudySetPreview[]}>('/study-sessions')
+export const listStudySets=(collection_id:string)=>req<{items:StudySetPreview[]}>('/study-sessions?'+new URLSearchParams({collection_id}))
 const WORD_REVIEW_HEADERS={'x-finna-review-items':'curated-v1'}
 export const getStudySet=(id:string)=>req<StudySet>('/study-sessions/'+encodeURIComponent(id),{headers:WORD_REVIEW_HEADERS})
-export const startStudySet=(request_key:string,size:10|20,filters:StudySetFilters,review_session_id?:string)=>req<StudySet>('/study-sessions',{method:'POST',body:JSON.stringify({request_key,size,filters,review_session_id})})
+export const startStudySet=(collection_id:string,request_key:string,size:10|20,filters:StudySetFilters,review_session_id?:string)=>req<StudySet>('/study-sessions',{method:'POST',body:JSON.stringify({collection_id,request_key,size,filters,review_session_id})})
 export const moveStudySet=(id:string,version:number,position:number)=>req<StudySetState>('/study-sessions/'+encodeURIComponent(id)+'/position',{method:'POST',headers:WORD_REVIEW_HEADERS,body:JSON.stringify({version,position})})
 export const checkStudySet=(id:string,version:number,question_id:string,chosen_index:number,presentation_hash?:string|null)=>req<StudySetState>('/study-sessions/'+encodeURIComponent(id)+'/answer',{method:'POST',headers:WORD_REVIEW_HEADERS,body:JSON.stringify({version,question_id,chosen_index,presentation_hash})})
 export const viewStudySet=(id:string,question_id:string)=>req<StudySetState>('/study-sessions/'+encodeURIComponent(id)+'/viewed',{method:'POST',headers:WORD_REVIEW_HEADERS,body:JSON.stringify({question_id})})

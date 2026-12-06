@@ -2,6 +2,7 @@ import QuestionReport from './QuestionReport'
 import AtlasQuestionLinks from './AtlasQuestionLinks'
 import {answerStatus} from '../lib/answerStatus'
 import PracticeAnswerPanel from './PracticeAnswerPanel'
+import { CurrentAffairsBadge } from './CurrentAffairsBadge'
 import {questionTopicLabel} from '../lib/questionLabels'
 import {formatQuestionSource, resolveQuestionGuide} from '../lib/questionGuideLink'
 import {savePracticePosition} from '../lib/learning'
@@ -97,6 +98,7 @@ export default function QuestionCard({ q, onAnswered, onNext }: { q: Question; o
         </span>
 
         {!isWritten && <AnswerProvenance source={q.answer_source} reviewed={q.reviewed_derived} disputed={q.key_disputed} defect={q.source_defect} questionType={q.type} statusOverride={q.answer_status} questionId={q.id} outlined />}
+        <CurrentAffairsBadge meta={q.current_affairs_meta} taxonomyTopicId={q.taxonomy_topic_id} year={source?.year ?? q.last_year ?? q.first_year} />
 
         {q.times_asked > 1 && (
           <span
@@ -177,7 +179,7 @@ export default function QuestionCard({ q, onAnswered, onNext }: { q: Question; o
         <p className="mt-3 text-sm text-muted">This question is held for review or has no usable answer yet. Browse its source, compare the evidence or suggest a correction.</p>
       )}
 
-      {q.type==='mcq'&&<PracticeAnswerPanel secondaryActions={actions} options={q.options} showNext={false} qid={q.id} question={q.question} context={{reviewed:q.reviewed_derived,disputed:q.key_disputed,defect:q.source_defect,statusOverride:q.answer_status}} result={result} topic={[q.taxonomy_subject,q.taxonomy_topic].filter(Boolean).join(" / ")} paperId={source?.paper_id} year={source?.year ?? q.first_year ?? q.last_year} available={answerable} disabled={busy} onBusy={setBusy} onViewed={setViewed} onRetry={()=>{setPicked(null);setResult(null)}} onNext={onNext}/>}
+      {q.type==='mcq'&&<PracticeAnswerPanel secondaryActions={actions} options={q.options} showNext={false} qid={q.id} question={q.question} taxonomyTopicId={q.taxonomy_topic_id} currentAffairsMeta={q.current_affairs_meta} context={{reviewed:q.reviewed_derived,disputed:q.key_disputed,defect:q.source_defect,statusOverride:q.answer_status}} result={result} topic={[q.taxonomy_subject,q.taxonomy_topic].filter(Boolean).join(" / ")} paperId={source?.paper_id} year={source?.year ?? q.first_year ?? q.last_year} available={answerable} disabled={busy} onBusy={setBusy} onViewed={setViewed} onRetry={()=>{setPicked(null);setResult(null)}} onNext={onNext}/>}
       {isWritten&&<div className="mt-3 space-y-2">
         <div className="rounded-xl border border-dashed border-amber-500/50 bg-amber-500/10 px-3.5 py-2.5 text-sm">
           <div className="font-semibold text-amber-900 dark:text-amber-200">✎ Written / Descriptive Question — Reading Only</div>

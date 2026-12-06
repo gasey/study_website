@@ -28,6 +28,16 @@ class Appearance(BaseModel):
     options_markup: list[str | None] | None = None
 
 
+class CurrentAffairsMeta(BaseModel):
+    is_current_affairs: bool = False
+    time_behavior: Literal["unknown", "static", "dated-event", "changes-over-time"] = "unknown"
+    reference_year: int | None = None
+    is_historical: bool = False
+    has_published_update: bool = False
+    latest_update_label: str | None = None
+    published_entity_count: int = 0
+
+
 class QuestionBase(BaseModel):
     id: str
     type: str
@@ -71,6 +81,7 @@ class QuestionBase(BaseModel):
     last_year: int | None = None
     figure_image_url: str | None = None
     has_diagram: bool = False
+    current_affairs_meta: CurrentAffairsMeta | None = None
 
 
 class QuestionListItem(QuestionBase):

@@ -1,4 +1,5 @@
 import hashlib,json
+from datetime import date
 from time import perf_counter
 from contextlib import asynccontextmanager
 from ..services.question_readiness import answer_status_sql, reviewed_answer_sql
@@ -10,7 +11,7 @@ from ..services.selector import (
     section_question_predicate,
 )
 from ..services.source_identity import identities_for, display_identity
-from ..services.group_b_study import StudyArea, general_science_source, study_membership
+from ..services.group_b_study import StudyArea, english_role_source, general_science_source, study_membership
 from ..services.public_catalog_cache import public_catalog
 from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope
 from psycopg.types.json import Jsonb
@@ -25,6 +26,7 @@ from ..schemas import (
     AnswerResult,
     AnswerSubmission,
     Appearance,
+    CurrentAffairsMeta,
     QuestionDetail,
     QuestionListItem,
     QuestionPaperPage,
@@ -87,6 +89,7 @@ async def list_questions(
     collection_id: str | None = Query(None, min_length=2, max_length=80),
     section_path: str | None = Query(None, min_length=2, max_length=160),
     paper_id: str | None = Query(None, min_length=1, max_length=500),
+    source_papers: Annotated[list[str] | None, Query()] = None,
     essay_kind: Literal["essay", "letter", "precis", "comprehension"] | None = None,
     study_status: Literal["all", "unseen", "answered", "wrong", "ever_wrong"] = "all",
     order: Literal["repeated", "mixed", "paper"] = "repeated",
@@ -103,6 +106,8 @@ async def list_questions(
         raise HTTPException(422, "Mixed order needs a seed")
     if order=="paper" and not paper_id:
         raise HTTPException(422, "Paper order needs a specific paper")
+    if source_papers and (not collection_id or len(source_papers)>200 or any(not p or len(p)>500 for p in source_papers)):
+        raise HTTPException(422, "Choose up to 200 source papers inside a collection")
     from ..services.browse_allowance import allowance, power_filter, query_key, FILTERS
     arguments = locals().copy()
     filters = {key: arguments.get(key) for key in FILTERS}
@@ -169,7 +174,7 @@ async def list_questions(
         primary_path = " AND x.review_status='approved' AND x.is_primary" if study_area else ""
         # Only approved taxonomy claims feed learner filters. Pending proposals
         # remain stored with provenance but are never presented as established.
-        clerical_science = behavior["science_projection"] and not study_area
+        clerical_science = behavior["science_projection"] and not study_area and not (topic_id and topic_id.startswith("prelims-group:"))
         if clerical_science and (subject_id or topic_id or subtopic_id):
             # Match one projected path so the map and results share exact semantics.
             path_filters = ["x.question_id=v.id", "x.review_status='approved'"]
@@ -188,7 +193,17 @@ async def list_questions(
         elif subject_id:
             where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND x.subject_id=%(subject_id)s{primary_path})")
             params["subject_id"] = subject_id
-        if topic_id and not clerical_science:
+        prelims_group = topic_id.removeprefix('prelims-group:') if topic_id and topic_id.startswith('prelims-group:') else None
+        if prelims_group:
+            if collection_id != 'combined-prelims' or section_path not in ('gs', 'aptitude'):
+                raise HTTPException(422, 'Prelims study groups require a Prelims paper section')
+            from ..services.prelims_study_groups import group_expression
+            group_sql = group_expression('x', aptitude=section_path == 'aptitude')
+            # Mirrors the communication/decision-making discovery entry in the map.
+            extra = " OR x.subject_id='reasoning-and-aptitude'" if section_path == 'aptitude' and prelims_group == 'Communication & decision-making' else ''
+            where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND ({group_sql}=%(prelims_group)s{extra}){primary_path})")
+            params['prelims_group'] = prelims_group
+        if topic_id and not clerical_science and not prelims_group:
             topic_column = topic_expression("x", include_science=bool(study_area)) if topic_id.startswith("gk-gs:") else "x.topic_id"
             where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND {topic_column}=%(topic_id)s{primary_path})")
             params["topic_id"] = topic_id
@@ -199,7 +214,7 @@ async def list_questions(
             where.append("v.id IN (SELECT x.question_id FROM library_shelves sh JOIN v_question_paths x ON (x.subject_id=ANY(sh.match_ids) OR x.topic_id=ANY(sh.match_ids) OR x.subtopic_id=ANY(sh.match_ids)) WHERE sh.active AND sh.id=%(shelf_id)s)")
             params['shelf_id']=shelf_id
         if study_area:
-            membership, area_params = study_membership(study_area, collection_id, exam_scope)
+            membership, area_params = study_membership(study_area, collection_id, exam_scope, source_papers)
             where.append(f"v.id IN ({membership})")
             params.update(area_params)
         elif collection_id == 'group-b':
@@ -238,6 +253,15 @@ async def list_questions(
             else:
                 where.append("EXISTS (SELECT 1 FROM appearances pa WHERE pa.canonical_id=v.id AND pa.paper_id=%(paper_id)s)")
             params["paper_id"] = paper_id
+        if source_papers:
+            where.append(f"""EXISTS (SELECT 1 FROM appearances spa
+                JOIN collection_papers scp ON scp.paper_id=spa.paper_id
+                JOIN collections sc ON sc.id=scp.collection_id AND sc.live_version=scp.version
+                WHERE spa.canonical_id=v.id AND spa.paper_id=ANY(%(source_papers)s)
+                  AND scp.collection_id=%(collection_id)s AND scp.allow_browse
+                  AND sc.visibility='public' AND {scope_condition('sc', exam_scope)})""")
+            params['source_papers'] = source_papers
+            params['collection_id'] = collection_id
         if essay_kind:
             where.append("EXISTS (SELECT 1 FROM appearances ea WHERE ea.canonical_id=v.id AND ea.essay_kind=%(essay_kind)s)")
             params["essay_kind"] = essay_kind
@@ -289,6 +313,8 @@ async def list_questions(
                 WHERE gp.collection_id=ANY(%(gb_collections)s) AND gp.allow_browse AND gr.visibility='public')"""
             if study_area == 'technical':
                 source_area += " AND a.paper_id=ANY(%(gb_technical_papers)s)"
+            elif study_area == 'reviewed-common':
+                source_area += f" AND ({english_role_source('a')} OR {general_science_source('a')})"
             elif study_area in ('common', 'gk-gs'):
                 source_area += f" AND (qc.subject_id<>'science' OR {general_science_source('a')})"
             if paper_id:
@@ -298,6 +324,8 @@ async def list_questions(
             source_area = collection_source_area_sql("collection_id")
             if paper_id:
                 source_area += " AND a.paper_id=%(paper_id)s"
+        if source_papers:
+            source_area += " AND a.paper_id=ANY(%(source_papers)s)"
         clause = f"WHERE {' AND '.join(where)}" if where else ""
         grouped = behavior["series_grouping"] and not paper_id and not study_area
         if grouped:
@@ -390,6 +418,72 @@ async def list_questions(
                         browse_allowance=browse_allowance)
 
 
+async def current_affairs_meta_for(cur, rows: list[dict]) -> dict[str, CurrentAffairsMeta]:
+    """Build spoiler-free dated/current-affairs metadata for a batch of questions.
+
+    Never exposes answer-bearing fact text before the learner answers; only flags
+    whether a question is time-sensitive/historical and whether a published dated-fact
+    update exists for it.
+    """
+    qids = [r["id"] for r in rows if r.get("id")]
+    if not qids:
+        return {}
+    contexts: dict[str, str] = {}
+    await cur.execute(
+        "SELECT question_id, payload->>'time_behavior' AS time_behavior "
+        "FROM bank_question_contexts WHERE question_id = ANY(%s)",
+        (qids,),
+    )
+    for c in await cur.fetchall():
+        tb = c.get("time_behavior")
+        if tb in ("unknown", "static", "dated-event", "changes-over-time"):
+            contexts[c["question_id"]] = tb
+
+    updates: dict[str, dict] = {}
+    await cur.execute(
+        """SELECT l.canonical_id, e.id AS entity_id, r.payload
+             FROM current_affairs_links l
+             JOIN current_affairs_entities e ON e.live_revision = l.revision_id
+             JOIN current_affairs_revisions r ON r.id = e.live_revision AND r.state = 'published'
+            WHERE l.canonical_id = ANY(%s)""",
+        (qids,),
+    )
+    for u in await cur.fetchall():
+        cid = u["canonical_id"]
+        slot = updates.setdefault(cid, {"entities": set(), "latest_label": None, "latest_sort": ""})
+        slot["entities"].add(u["entity_id"])
+        facts = (u.get("payload") or {}).get("facts") or []
+        for f in facts:
+            sort_key = str(f.get("period_end") or f.get("period_start") or f.get("effective_on") or f.get("source_date") or "")
+            label = f.get("period_label") or (sort_key[:4] if len(sort_key) >= 4 else None)
+            if sort_key >= slot["latest_sort"] and label:
+                slot["latest_sort"] = sort_key
+                slot["latest_label"] = str(label)[:32]
+
+    today_year = date.today().year
+    out: dict[str, CurrentAffairsMeta] = {}
+    for row in rows:
+        qid = row["id"]
+        is_ca = row.get("taxonomy_topic_id") == "general-studies/current-affairs"
+        tb = contexts.get(qid, "unknown")
+        upd = updates.get(qid)
+        has_update = bool(upd and upd["entities"])
+        if not (is_ca or tb in ("dated-event", "changes-over-time") or has_update):
+            continue
+        ref_year = row.get("source_year") or row.get("last_year") or row.get("first_year")
+        is_historical = bool(ref_year and ref_year < today_year)
+        out[qid] = CurrentAffairsMeta(
+            is_current_affairs=is_ca,
+            time_behavior=tb,
+            reference_year=ref_year,
+            is_historical=is_historical,
+            has_published_update=has_update,
+            latest_update_label=upd["latest_label"] if upd else None,
+            published_entity_count=len(upd["entities"]) if upd else 0,
+        )
+    return out
+
+
 async def question_items(cur, selected_rows, atlas_user=None):
     """Shared answer-free serializer for catalog pages and saved study sets."""
     if not selected_rows:
@@ -401,6 +495,7 @@ async def question_items(cur, selected_rows, atlas_user=None):
     from ..services.atlas_bindings import reverse
     atlas_links = await reverse(cur,[r['id'] for r in selected_rows],atlas_user)
     source_identities = await identities_for(cur, [r["source_paper_id"] for r in selected_rows if r.get("source_paper_id")])
+    ca_meta = await current_affairs_meta_for(cur, selected_rows)
     for row in selected_rows:
         row['taxonomy_paths']=paths.get(row['id'],[])
         row['atlas_links']=atlas_links.get(row['id'],[])
@@ -416,7 +511,8 @@ async def question_items(cur, selected_rows, atlas_user=None):
             source = source.model_copy(update=display_identity(source.paper_id, source.qnum, source_identities))
         items.append(QuestionListItem(
             **{**row, "figure_image_url": figure_image_url(row.get("figure_image")),
-               "source_appearance": source}
+               "source_appearance": source,
+               "current_affairs_meta": ca_meta.get(row["id"])}
         ))
     return items
 
@@ -426,6 +522,7 @@ async def question_facets(
     collection_id: str | None = Query(None, min_length=2, max_length=80),
     section_path: str | None = Query(None, min_length=2, max_length=160),
     paper_id: str | None = Query(None, min_length=1, max_length=500),
+    source_papers: Annotated[list[str] | None, Query()] = None,
     subject_id: str | None = Query(None, min_length=2, max_length=100),
     study_area: StudyArea | None = None,
     pool: Literal["all", "scorable", "practice"] = "all",
@@ -437,9 +534,11 @@ async def question_facets(
     non-zero subject/topic/subtopic counts, an `unclassified` count, and a
     year histogram in one cached request (replacing multi-request year loops).
     """
+    if source_papers and (not collection_id or len(source_papers)>200 or any(not p or len(p)>500 for p in source_papers)):
+        raise HTTPException(422, "Choose up to 200 source papers inside a collection")
     return await public_catalog(
-        ("question-facets", collection_id, section_path, paper_id, subject_id, study_area, pool, exam_scope),
-        lambda: _question_facets(collection_id, section_path, paper_id, subject_id, study_area, pool, exam_scope),
+        ("question-facets", collection_id, section_path, paper_id, tuple(source_papers or ()), subject_id, study_area, pool, exam_scope),
+        lambda: _question_facets(collection_id, section_path, paper_id, source_papers, subject_id, study_area, pool, exam_scope),
     )
 
 
@@ -447,6 +546,7 @@ async def _question_facets(
     collection_id: str | None,
     section_path: str | None,
     paper_id: str | None,
+    source_papers: list[str] | None,
     subject_id: str | None,
     study_area: StudyArea | None,
     pool: Literal["all", "scorable", "practice"],
@@ -477,7 +577,7 @@ async def _question_facets(
         if behavior["has_wide_taxonomy"]:
             await cur.execute("SET LOCAL join_collapse_limit=1")
         if study_area:
-            membership, area_params = study_membership(study_area, collection_id, exam_scope)
+            membership, area_params = study_membership(study_area, collection_id, exam_scope, source_papers)
             where.append(f"v.id IN ({membership})")
             params.update(area_params)
         elif collection_id == "group-b":
@@ -497,12 +597,21 @@ async def _question_facets(
             where.append(f"EXISTS (SELECT 1 FROM papers sp WHERE sp.id=%(paper_id)s AND {scope_condition('sp', exam_scope)})")
             where.append("EXISTS (SELECT 1 FROM appearances pa WHERE pa.canonical_id=v.id AND pa.paper_id=%(paper_id)s)")
             params["paper_id"] = paper_id
+        if source_papers:
+            where.append(f"""EXISTS (SELECT 1 FROM appearances spa
+                JOIN collection_papers scp ON scp.paper_id=spa.paper_id
+                JOIN collections sc ON sc.id=scp.collection_id AND sc.live_version=scp.version
+                WHERE spa.canonical_id=v.id AND spa.paper_id=ANY(%(source_papers)s)
+                  AND scp.collection_id=%(collection_id)s AND scp.allow_browse
+                  AND sc.visibility='public' AND {scope_condition('sc', exam_scope)})""")
+            params['source_papers'] = source_papers
+            params['collection_id'] = collection_id
 
         base_clause = f"WHERE {' AND '.join(where)}" if where else ""
         use_science = behavior["science_projection"] and not study_area
         gk_gs_label = behavior["gk_gs_label"] if not study_area else None
         projected = path_projection(
-            include_science=study_area in ("common", "gk-gs"),
+            include_science=study_area in ("common", "reviewed-common", "gk-gs"),
             clerical_science=use_science,
         )
         params["primary_only"] = bool(study_area)
@@ -553,7 +662,7 @@ async def _question_facets(
                 )
                 year_params["facet_subject"] = subject_id
         year_clause = f"WHERE {' AND '.join(year_where)}" if year_where else ""
-        if collection_id and not behavior["has_wide_taxonomy"] and not study_area:
+        if collection_id and (source_papers or (not behavior["has_wide_taxonomy"] and not study_area)):
             await cur.execute(
                 f"""WITH eligible AS MATERIALIZED (
                         SELECT v.id FROM {view} v {year_clause}
@@ -566,6 +675,7 @@ async def _question_facets(
                       JOIN papers p ON p.id=cp.paper_id
                      WHERE cp.collection_id=%(collection_id)s AND cp.allow_browse
                        AND c.visibility='public' AND p.year IS NOT NULL
+                       {"AND p.id=ANY(%(source_papers)s)" if source_papers else ""}
                        AND {scope_condition('p', exam_scope)}
                      GROUP BY p.year
                      ORDER BY p.year DESC""",
@@ -964,7 +1074,9 @@ async def get_question(question_id: str, exam_scope: ExamScope = DEFAULT_SCOPE) 
                "figure_image_url": figure_image_url(r.get("figure_image"))}
         ).model_copy(update=display_identity(r["paper_id"], r.get("qnum"), source_identities)) for r in appearance_rows]
 
-    return QuestionDetail(**row, appearances=appearances)
+        ca_meta = await current_affairs_meta_for(cur, [{**row, "source_year": appearances[0].year if appearances else None}])
+
+    return QuestionDetail(**row, appearances=appearances, current_affairs_meta=ca_meta.get(row["id"]))
 
 
 @asynccontextmanager

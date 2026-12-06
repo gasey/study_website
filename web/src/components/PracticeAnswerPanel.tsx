@@ -1,6 +1,6 @@
 import {useRef,useState,useEffect,type ReactNode} from 'react'
 import {Link,useNavigate,useSearchParams} from 'react-router-dom'
-import {revealAnswer,getNextQuestion,type AnswerResult,type ViewedAnswer} from '../lib/api'
+import {revealAnswer,getNextQuestion,type AnswerResult,type CurrentAffairsMeta,type ViewedAnswer} from '../lib/api'
 import {getPracticeState} from '../lib/practiceState'
 import {getDesk,getDeskSync,saveDesk,flushDesk,subscribeDesk} from '../lib/desk'
 import {scopeLink} from '../lib/examScope'
@@ -9,13 +9,14 @@ import AnswerComparison from './AnswerComparison'
 import QuestionExplanation from './QuestionExplanation'
 import QuestionCurrentness from './QuestionCurrentness'
 import CurrentAffairsConnections from './CurrentAffairsConnections'
+import {CurrentAffairsUpdateCallout} from './CurrentAffairsBadge'
 import RewardOutcome from './RewardOutcome'
 import QuestionStats from './QuestionStats'
 import {SourceQuestionText} from './SourceQuestionText'
 
 /** Views are restored privately; only checked results reach attempt/progress handlers. */
-export default function PracticeAnswerPanel({qid,paperId,options,question,year,topic,context,result,chosenText,available=true,disabled=false,onViewed,onBusy,onRetry,onNext,nextLabel='Next question →',showNext=true,secondaryActions}: {
- qid:string;paperId?:string|null;options?:readonly (string|null)[];question:string;year?:number|null;topic?:string;
+export default function PracticeAnswerPanel({qid,paperId,options,question,year,topic,taxonomyTopicId,currentAffairsMeta,context,result,chosenText,available=true,disabled=false,onViewed,onBusy,onRetry,onNext,nextLabel='Next question →',showNext=true,secondaryActions}: {
+ qid:string;paperId?:string|null;options?:readonly (string|null)[];question:string;year?:number|null;topic?:string;taxonomyTopicId?:string|null;currentAffairsMeta?:CurrentAffairsMeta|null;
  context:AnswerContext;result?:AnswerResult|null;chosenText?:string|null;available?:boolean;disabled?:boolean;
  onViewed:(viewed:boolean)=>void;onBusy?:(busy:boolean)=>void;onRetry?:()=>void;onNext?:()=>void|Promise<void>;nextLabel?:string;showNext?:boolean;secondaryActions?:ReactNode
 }) {
@@ -94,6 +95,7 @@ export default function PracticeAnswerPanel({qid,paperId,options,question,year,t
    <QuestionStats stats={answer.stats} answerText={answer.answer_text} chosenText={chosenText}/>
    {!result&&<div className="flex flex-wrap items-center gap-x-2 text-xs text-muted"><p>No attempt recorded{remaining>0?` · retry in ${remaining} ${remaining===1?'minute':'minutes'}`:''}.</p>{remaining===0&&onRetry&&<button type="button" onClick={retry} className="min-h-11 px-1 font-semibold text-link">Retry now</button>}</div>}
    <QuestionCurrentness variant="summary" revealed question={question} year={year} topic={topic}/>
+   <CurrentAffairsUpdateCallout qid={qid} paperId={paperId} meta={currentAffairsMeta} taxonomyTopicId={taxonomyTopicId} year={year} onExposure={()=>{setDeadline(Date.now()+30*60*1000);setNow(Date.now())}}/>
    <AnswerComparison options={options} qid={qid} paperId={paperId} revealed answer={answer} answerReviewed={answerStatus(answer.answer_source,context).status==='verified'} explanation={answer.explanation} actions={
    <nav aria-label="Continue studying" className="flex flex-wrap gap-2 has-[details[open]]:basis-full">
     <button type="button" disabled={actionBusy||getDeskSync().loading} aria-pressed={saved} aria-label={saved?'Remove from saved revision':'Save for revision'} onClick={()=>void action(()=>save())} className="min-h-11 py-2 text-sm font-semibold text-secondary disabled:opacity-40">{saved?'Saved':'Save'}</button>
