@@ -392,6 +392,8 @@ export default function App() {
                 <Route path="/plans" element={<BillingRoute />} />
                 <Route path="/billing" element={<BillingRoute />} />
                 <Route path="/policies/:page" element={<PolicyPages />} />
+                <Route path="/privacy" element={<ConsolidatedRedirect target="/policies/privacy" />} />
+                <Route path="/terms" element={<ConsolidatedRedirect target="/policies/terms" />} />
                 <Route path="/admin" element={<AdminRoute />} />
                 <Route path="/admin/:section" element={<AdminRoute />} />
                 {/* Consolidated legacy bookmarks — preserve parameters instead of 404ing */}
