@@ -187,6 +187,10 @@ function buildTrail(pathname: string, search: string, dynamicTitles?: Record<str
     return { crumbs: [home, { label: 'Tools & Guides', to: '/guides' }, { label: 'History Chronicle' }], fallbackTo: '/guides' }
   }
 
+  if (root === 'daily-brief') {
+    return { crumbs: [home, { label: 'Daily Current Affairs Brief' }], fallbackTo: '/home' }
+  }
+
   if (root === 'stats') {
     if (parts.length > 1) {
       return { crumbs: [home, { label: 'India & Global Stats', to: '/stats' }, { label: prettySlug(parts[parts.length - 1]) }], fallbackTo: '/stats' }

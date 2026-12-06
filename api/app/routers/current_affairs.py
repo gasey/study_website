@@ -370,3 +370,94 @@ async def frontpage_summary():
             'highlights':highlights,
             'official_headlines':official_headlines,
         }
+
+
+@router.get('/daily-brief')
+async def public_daily_brief(
+    cadence: Literal['daily', 'weekly'] = 'daily',
+    brief_id: str | None = Query(default=None, max_length=120),
+):
+    """Public Daily / Weekly Current Affairs digest produced by the automated official-source pipeline."""
+    async with cursor() as cur:
+        if brief_id:
+            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
+                d.payload, d.created_at, i.payload AS inputs
+              FROM ca_brief_drafts d
+              JOIN ca_briefs b ON b.id=d.brief_id
+              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
+             WHERE d.brief_id=%s AND d.status <> 'rejected'
+             ORDER BY d.created_at DESC LIMIT 1''', (brief_id,))
+        else:
+            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
+                d.payload, d.created_at, i.payload AS inputs
+              FROM ca_brief_drafts d
+              JOIN ca_briefs b ON b.id=d.brief_id
+              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
+             WHERE b.cadence=%s AND d.status <> 'rejected'
+             ORDER BY b.period_end DESC, d.created_at DESC LIMIT 1''', (cadence,))
+        row=await cur.fetchone()
+        if not row and not brief_id:
+            # Fallback to any available cadence if requested cadence has not been generated yet
+            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
+                d.payload, d.created_at, i.payload AS inputs
+              FROM ca_brief_drafts d
+              JOIN ca_briefs b ON b.id=d.brief_id
+              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
+             WHERE d.status <> 'rejected'
+             ORDER BY b.period_end DESC, d.created_at DESC LIMIT 1''')
+            row=await cur.fetchone()
+
+        await cur.execute('''SELECT DISTINCT ON (b.id)
+              b.id AS brief_id, b.cadence, b.period_start, b.period_end,
+              jsonb_array_length(COALESCE(d.payload->'facts','[]'::jsonb)) AS facts_count,
+              jsonb_array_length(COALESCE(d.payload->'mcqs','[]'::jsonb)) AS mcqs_count
+            FROM ca_brief_drafts d
+            JOIN ca_briefs b ON b.id=d.brief_id
+           WHERE d.status <> 'rejected'
+           ORDER BY b.id, d.created_at DESC''')
+        archive=sorted(
+            [
+                {
+                    'brief_id':a['brief_id'],
+                    'cadence':a['cadence'],
+                    'period_start':a['period_start'].isoformat() if a['period_start'] else None,
+                    'period_end':a['period_end'].isoformat() if a['period_end'] else None,
+                    'facts_count':int(a['facts_count'] or 0),
+                    'mcqs_count':int(a['mcqs_count'] or 0),
+                }
+                for a in await cur.fetchall()
+            ],
+            key=lambda x:(x['period_end'] or '', x['cadence']),
+            reverse=True,
+        )[:14]
+
+        if not row:
+            return {'brief':None,'archive':archive}
+
+        payload=row['payload'] or {}
+        inputs=row['inputs'] or {}
+        sources=[
+            {
+                'title':s.get('title',''),
+                'url':s.get('source_url',''),
+                'kind':s.get('kind','official'),
+                'published_at':s.get('published_at'),
+            }
+            for s in (inputs.get('sources') or [])
+            if s.get('title') and s.get('source_url')
+        ]
+        return {
+            'brief':{
+                'brief_id':row['brief_id'],
+                'cadence':row['cadence'],
+                'period_start':row['period_start'].isoformat() if row['period_start'] else None,
+                'period_end':row['period_end'].isoformat() if row['period_end'] else None,
+                'generated_at':row['created_at'].isoformat() if row['created_at'] else None,
+                'summary':payload.get('summary',''),
+                'facts':payload.get('facts') or [],
+                'mcqs':payload.get('mcqs') or [],
+                'flashcards':payload.get('flashcards') or [],
+                'sources':sources,
+            },
+            'archive':archive,
+        }

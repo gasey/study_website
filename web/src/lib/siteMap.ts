@@ -194,6 +194,16 @@ export const SITE_MAP: readonly Destination[] = [
     keywords: 'mizo language literature proverbs culture',
   },
   {
+    id: 'daily-brief',
+    path: '/daily-brief',
+    label: 'Daily Current Affairs Brief',
+    section: 'study',
+    blurb: 'Fresh daily digest of Mizoram DIPR, PIB and RBI official releases with key facts, MCQs and flashcards.',
+    surfaces: ['index', 'quickfind', 'quick'],
+    menu: 'subjects',
+    keywords: 'daily brief current affairs news today dipr pib rbi digest mcq flashcards',
+  },
+  {
     id: 'subject-current-affairs',
     path: '/subjects/current-affairs',
     label: 'Current Affairs · Dated & Updated',

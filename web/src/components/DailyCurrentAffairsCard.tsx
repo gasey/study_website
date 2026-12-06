@@ -1,36 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import type { DailyBriefData } from '../screens/DailyBrief'
 
-interface FrontpageHighlight {
-  entity_id: string
-  name: string
-  jurisdiction: string
-  kind: string
-  period_label: string
-  value: string
-  source_title: string
-  source_url: string
-  linked_questions: number
-  decided_at: string | null
+interface DailyBriefResponse {
+  brief: DailyBriefData | null
 }
 
-interface FrontpageHeadline {
-  id: string
-  feed_id: string
-  feed_label: string
-  title: string
-  source_url: string
-  published_at: string | null
-}
-
-interface FrontpagePayload {
-  as_of_date: string
-  total_ca_questions: number
-  updated_questions: number
-  published_entities: number
-  highlights: FrontpageHighlight[]
-  official_headlines: FrontpageHeadline[]
-}
+const LETTERS = ['A', 'B', 'C', 'D']
 
 function formatShortDate(iso: string | null): string {
   if (!iso) return ''
@@ -46,15 +22,16 @@ function formatShortDate(iso: string | null): string {
 }
 
 export default function DailyCurrentAffairsCard() {
-  const [data, setData] = useState<FrontpagePayload | null>(null)
-  const [tab, setTab] = useState<'updates' | 'releases'>('updates')
+  const [brief, setBrief] = useState<DailyBriefData | null>(null)
+  const [tab, setTab] = useState<'digest' | 'quiz'>('digest')
+  const [chosen, setChosen] = useState<number | null>(null)
 
   useEffect(() => {
     let live = true
-    fetch('/api/current-affairs/frontpage')
+    fetch('/api/current-affairs/daily-brief')
       .then((r) => (r.ok ? r.json() : null))
-      .then((json: FrontpagePayload | null) => {
-        if (live && json) setData(json)
+      .then((json: DailyBriefResponse | null) => {
+        if (live && json?.brief) setBrief(json.brief)
       })
       .catch(() => {})
     return () => {
@@ -62,149 +39,153 @@ export default function DailyCurrentAffairsCard() {
     }
   }, [])
 
-  if (!data) return null
+  if (!brief) return null
+
+  const quickMcq = brief.mcqs[0] ?? null
 
   return (
-    <section className="finna-card" aria-labelledby="daily-ca-frontpage-title">
+    <section
+      className="rounded-[18px] border-2 border-amber-500/45 bg-gradient-to-br from-amber-500/12 via-card to-card p-4 sm:p-5 shadow-sm"
+      aria-labelledby="daily-ca-edition-title"
+    >
+      {/* Distinct Newspaper Edition Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="finna-eyebrow">
-              📅 Daily Current Affairs · {formatShortDate(data.as_of_date)}
+            <span className="rounded-full bg-amber-600 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-white">
+              📰 New · Daily Brief
             </span>
-            <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-              🔄 {data.updated_questions} Verified Updates
-            </span>
+            {brief.period_end && (
+              <span className="font-mono text-xs font-semibold text-amber-900 dark:text-amber-300">
+                {formatShortDate(brief.period_end)} · Mizoram DIPR · PIB · RBI
+              </span>
+            )}
           </div>
-          <h2 id="daily-ca-frontpage-title" className="mt-1 font-display text-lg font-bold text-ink">
-            Dated Facts &amp; Official Releases
+          <h2
+            id="daily-ca-edition-title"
+            className="mt-1.5 font-display text-lg font-bold leading-snug text-ink sm:text-xl"
+          >
+            Today’s Current Affairs Digest
           </h2>
-          <p className="mt-0.5 text-xs text-secondary">
-            Historical exam keys stay intact while verified Then-vs-Now updates &amp; DIPR/PIB/RBI
-            releases keep your prep current.
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-secondary sm:text-sm">
+            {brief.summary}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/subjects/current-affairs?ca_updated=1"
-            className="finna-btn !min-h-9 !px-3 !text-xs"
-          >
-            🔄 Study Verified Updates ({data.updated_questions}) →
-          </Link>
-          <Link
-            to="/subjects/current-affairs"
-            className="finna-btn finna-btn-quiet !min-h-9 !px-3 !text-xs"
-          >
-            All CA ({data.total_ca_questions.toLocaleString('en-IN')})
-          </Link>
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-b border-hairline pb-2.5">
-        <button
-          type="button"
-          onClick={() => setTab('updates')}
-          className={
-            'rounded-full px-3 py-1 text-xs font-semibold transition ' +
-            (tab === 'updates'
-              ? 'bg-ink text-paper'
-              : 'border border-hairline bg-card text-secondary hover:text-ink')
-          }
-        >
-          🔄 Then vs Now ({data.published_entities} topics)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('releases')}
-          className={
-            'rounded-full px-3 py-1 text-xs font-semibold transition ' +
-            (tab === 'releases'
-              ? 'bg-ink text-paper'
-              : 'border border-hairline bg-card text-secondary hover:text-ink')
-          }
-        >
-          📰 Official Releases · DIPR / PIB / RBI ({data.official_headlines.length})
-        </button>
         <Link
-          to="/stats"
-          className="ml-auto font-mono text-xs text-link hover:underline"
+          to="/daily-brief"
+          className="shrink-0 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-amber-700"
         >
-          India &amp; Mizoram Stats →
+          Read Full Brief ({brief.facts.length} facts · {brief.mcqs.length} MCQs) →
         </Link>
       </div>
 
-      {tab === 'updates' ? (
+      {/* Mode Switcher: Today's Headlines vs Quick 1-Question Daily Check */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-b border-amber-500/25 pb-2.5">
+        <button
+          type="button"
+          onClick={() => setTab('digest')}
+          className={
+            'rounded-full px-3 py-1 text-xs font-semibold transition ' +
+            (tab === 'digest'
+              ? 'bg-ink text-paper'
+              : 'border border-hairline bg-card text-secondary hover:text-ink')
+          }
+        >
+          📌 Key Facts ({brief.facts.length})
+        </button>
+        {quickMcq && (
+          <button
+            type="button"
+            onClick={() => setTab('quiz')}
+            className={
+              'rounded-full px-3 py-1 text-xs font-semibold transition ' +
+              (tab === 'quiz'
+                ? 'bg-ink text-paper'
+                : 'border border-hairline bg-card text-secondary hover:text-ink')
+            }
+          >
+            ✅ Quick Check ({brief.mcqs.length} MCQs)
+          </button>
+        )}
+        <span className="ml-auto font-mono text-[11px] text-muted">
+          🃏 {brief.flashcards.length} flashcards · 🔗 {brief.sources.length} official sources
+        </span>
+      </div>
+
+      {tab === 'digest' ? (
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-          {data.highlights.slice(0, 4).map((item) => (
+          {brief.facts.slice(0, 4).map((fact, idx) => (
             <li
-              key={item.entity_id}
-              className="flex flex-col justify-between gap-1.5 rounded-[10px] border border-hairline bg-paper/60 p-3"
+              key={fact.id || idx}
+              className="rounded-[12px] border border-hairline bg-card/90 p-3"
             >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-xs font-bold text-ink">{item.name}</span>
-                  <span className="rounded-full border border-hairline bg-card px-2 py-0.5 font-mono text-[10px] text-secondary">
-                    {item.jurisdiction} · {item.linked_questions} Q{item.linked_questions === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-secondary">
-                  {item.value}
-                </p>
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-1 font-mono text-[10.5px] text-muted">
-                <span className="truncate">{item.period_label}</span>
-                {item.source_url && (
-                  <a
-                    href={item.source_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="shrink-0 text-link hover:underline"
-                  >
-                    Source ↗
-                  </a>
-                )}
-              </div>
+              {fact.topic && (
+                <span className="inline-block rounded-full bg-amber-500/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-900 dark:text-amber-300">
+                  {fact.topic}
+                </span>
+              )}
+              <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-ink">
+                {fact.text}
+              </p>
             </li>
           ))}
         </ul>
-      ) : (
-        <ul className="mt-3 divide-y divide-hairline">
-          {data.official_headlines.map((item) => (
-            <li key={item.id} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-learn-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
-                    {item.feed_label}
-                  </span>
-                  {item.published_at && (
-                    <span className="font-mono text-[10.5px] text-muted">
-                      {formatShortDate(item.published_at)}
-                    </span>
-                  )}
-                </div>
-                <a
-                  href={item.source_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-0.5 block text-xs font-medium leading-snug text-ink hover:text-link hover:underline"
+      ) : quickMcq ? (
+        <div className="mt-3 rounded-[12px] border border-hairline bg-card/95 p-3.5">
+          <p className="text-sm font-semibold leading-snug text-ink">{quickMcq.question}</p>
+          <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+            {quickMcq.options.map((opt, oi) => {
+              const answered = chosen !== null
+              const isRight = oi === quickMcq.correct_index
+              const isPicked = chosen === oi
+              let cls = 'flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition '
+              if (!answered) {
+                cls += 'border-hairline bg-paper/70 hover:border-amber-600 cursor-pointer'
+              } else if (isRight) {
+                cls += 'border-correct bg-correct-soft font-semibold text-ink'
+              } else if (isPicked) {
+                cls += 'border-wrong bg-wrong-soft text-ink'
+              } else {
+                cls += 'border-hairline bg-paper/40 opacity-65'
+              }
+              return (
+                <button
+                  key={oi}
+                  type="button"
+                  disabled={answered}
+                  onClick={() => setChosen(oi)}
+                  className={cls}
                 >
-                  {item.title}
-                </a>
-              </div>
-              <a
-                href={item.source_url}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 font-mono text-xs text-link hover:underline"
-                aria-label={`Open ${item.feed_label} release`}
-              >
-                ↗
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <span className="font-mono font-bold text-muted">{LETTERS[oi]}.</span>
+                  <span className="flex-1">{opt}</span>
+                  {answered && isRight && <span>✓</span>}
+                  {answered && isPicked && !isRight && <span>✕</span>}
+                </button>
+              )
+            })}
+          </div>
+          {chosen !== null && quickMcq.explanation && (
+            <p className="mt-2.5 text-xs leading-relaxed text-secondary">
+              <strong className="text-ink">Note: </strong>
+              {quickMcq.explanation}
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {/* Separate footer link to Past-Paper Current Affairs Book */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20 pt-2.5 text-xs">
+        <span className="text-secondary">
+          Fresh daily edition from official Mizoram &amp; national bulletins — separate from the past-paper bank.
+        </span>
+        <Link
+          to="/subjects/current-affairs?ca_updated=1"
+          className="font-mono text-xs font-semibold text-link hover:underline"
+        >
+          Past-paper Then vs Now updates →
+        </Link>
+      </div>
     </section>
   )
 }

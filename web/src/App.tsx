@@ -58,6 +58,7 @@ const QuestGame = lazy(() => import('./screens/QuestGame'))
 const BlockBlastGame = lazy(() => import('./screens/BlockBlastGame'))
 const TopicTrail = lazy(() => import('./screens/TopicTrail'))
 const Stats = lazy(() => import('./screens/Stats'))
+const DailyBrief = lazy(() => import('./screens/DailyBrief'))
 const GlobalSearch = lazy(() => import('./screens/GlobalSearch'))
 const ExamCalendar = lazy(() => import('./screens/ExamCalendar'))
 const AvatarEditor = lazy(() => import('./screens/AvatarEditor'))
@@ -366,6 +367,7 @@ export default function App() {
                     leaving a live API and a shipping mobile section unreachable
                     from the web. Restored until the demotion is actually built. */}
                 <Route path="/stats/*" element={<Stats />} />
+                <Route path="/daily-brief" element={<DailyBrief />} />
                 <Route path="/calendar" element={<CalendarRoute />} />
                 <Route path="/desk/:deskId?" element={<StudyDesk />} />
                 <Route path="/vault" element={<PersonalVault />} />
