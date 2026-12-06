@@ -1,3 +1,4 @@
+import { examStudySections, groupStudySubjects } from '../lib/examStudyGroups'
 import {useBrowsePosition} from '../hooks/useBrowsePosition'
 import {collectionBooklets} from '../lib/examOverview'
 import {sortArchivePapers} from '../lib/paperArchive'
@@ -19,8 +20,10 @@ import { getAccountSession,getMistakes, getProgress, getQuestionFacets, listQues
 
 type PracticeBatch = 50 | 25 | 1
 
-export function ModuleQuestionBrowser({ collectionId, papers, sections, initialSectionPath = '', initialPool = 'all', studyArea, sourceCollections, metadataLoading=false, collectionTitle }: { metadataLoading?:boolean;collectionTitle?:string;studyArea?: GroupBStudyArea; sourceCollections?:Record<string,string>; collectionId: string; papers: CollectionPaper[]; sections: CollectionSection[]; initialSectionPath?: string; initialPool?: 'all'|'scorable'|'practice' }) {
+export function ModuleQuestionBrowser({ collectionId, papers, sections, initialSectionPath = '', initialPool = 'all', studyArea, sourcePaperIds, sourceCollections, metadataLoading=false, collectionTitle }: { metadataLoading?:boolean;collectionTitle?:string;studyArea?: GroupBStudyArea; sourcePaperIds?:string[]; sourceCollections?:Record<string,string>; collectionId: string; papers: CollectionPaper[]; sections: CollectionSection[]; initialSectionPath?: string; initialPool?: 'all'|'scorable'|'practice' }) {
   const [urlParams,setURLParams]=useSearchParams()
+  const sourcePaperKey=sourcePaperIds?.join('\u0000')||''
+  const sourcePapers=useMemo(()=>sourcePaperKey?sourcePaperKey.split('\u0000'):undefined,[sourcePaperKey])
   const combined = collectionId === 'combined-prelims'
   const practice=urlParams.get('view')==='practice'
   const [storedBatch, setStoredBatch] = useState<PracticeBatch>(() => {
@@ -57,18 +60,19 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
   }
   function shuffle(){setURLParams(previous=>{const next=new URLSearchParams(previous);next.set('order','mixed');next.set('seed',newQuestionSeed());next.delete('offset');return next},{replace:true});setResults({});setPicks({})}
   const answerStatus=(['official','verified','needs-review','unsolved','written'].includes(urlParams.get('answer_status')||'')?urlParams.get('answer_status'):undefined) as 'official'|'verified'|'needs-review'|'unsolved'|'written'|undefined
+  const caUpdated = urlParams.get('ca_updated') === '1'
   const offset=Math.floor(Math.max(0,Math.min(100000,Number(urlParams.get('offset'))||0)))
   function filter(key:string,value:string){setURLParams(previous=>{const next=new URLSearchParams(previous);if(value)next.set(key,value);else next.delete(key);if(key!=='offset')next.delete('offset');return next},{replace:key!=='offset'})}
   const setSearch=(v:string)=>filter('q',v),setOffset=(v:number)=>filter('offset',String(v))
   const [facets,setFacets]=useState<QuestionFacets|null>(null)
-  useEffect(()=>{let live=true;getQuestionFacets({collection_id:collectionId,section_path:sectionPath||undefined,paper_id:paperId||undefined,subject_id:subjectId||undefined,study_area:studyArea,pool}).then(value=>{if(live)setFacets(value)}).catch(()=>{});return()=>{live=false}},[collectionId,sectionPath,paperId,subjectId,studyArea,pool])
+  useEffect(()=>{let live=true;getQuestionFacets({collection_id:collectionId,section_path:sectionPath||undefined,paper_id:paperId||undefined,source_papers:sourcePapers,subject_id:subjectId||undefined,study_area:studyArea,pool}).then(value=>{if(live)setFacets(value)}).catch(()=>{});return()=>{live=false}},[collectionId,sectionPath,paperId,sourcePapers,subjectId,studyArea,pool])
   const selectedSubject=facets?.subjects.find(subject=>subject.id===subjectId)
   const selectedTopic=selectedSubject?.topics.find(topic=>topic.id===topicId)
   function taxonomyFilter(key:'subject_id'|'topic_id'|'subtopic_id',value:string){
     setURLParams(previous=>{const next=new URLSearchParams(previous);if(value)next.set(key,value);else next.delete(key);if(key==='subject_id'){next.delete('topic_id');next.delete('subtopic_id')}if(key==='topic_id')next.delete('subtopic_id');next.delete('offset');return next},{replace:true})
     setResults({});setPicks({})
   }
-  const requestKey=questionQueryString({study_area:studyArea,collection_id:collectionId,section_path:sectionPath||undefined,paper_id:paperId||undefined,subject_id:subjectId||undefined,topic_id:topicId||undefined,subtopic_id:subtopicId||undefined,year_from:selectedYear,year_to:selectedYear,q:search.trim()||undefined,answer_status:answerStatus,pool,order,seed,study_status:studyStatus,limit:PAGE_SIZE,offset})
+  const requestKey=questionQueryString({study_area:studyArea,collection_id:collectionId,section_path:sectionPath||undefined,paper_id:paperId||undefined,source_papers:sourcePapers,subject_id:subjectId||undefined,topic_id:topicId||undefined,subtopic_id:subtopicId||undefined,year_from:selectedYear,year_to:selectedYear,q:search.trim()||undefined,answer_status:answerStatus,ca_updated:caUpdated||undefined,pool,order,seed,study_status:studyStatus,limit:PAGE_SIZE,offset})
   const [resolvedKey,setResolvedKey]=useState('')
   const pending=loading||resolvedKey!==requestKey||(order==='mixed'&&!seed)
   function resetFilters(){
@@ -134,18 +138,18 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
     const timer = window.setTimeout(() => {
       if(search.trim().length===1){setPage({items:[],total:0});setStream({key:requestKey,start:0,items:[],total:0});setResolvedKey(requestKey);setError('Enter at least two characters to search.');setLoading(false);return}
       setError(null)
-      listQuestions({study_area:studyArea,collection_id: collectionId,section_path: sectionPath || undefined,paper_id: paperId || undefined,subject_id:subjectId||undefined,topic_id:topicId||undefined,subtopic_id:subtopicId||undefined,year_from:selectedYear,year_to:selectedYear,q: search.trim() || undefined,answer_status:answerStatus,pool,order,seed,study_status: studyStatus,limit: PAGE_SIZE,offset})
+      listQuestions({study_area:studyArea,collection_id: collectionId,section_path: sectionPath || undefined,paper_id: paperId || undefined,source_papers:sourcePapers,subject_id:subjectId||undefined,topic_id:topicId||undefined,subtopic_id:subtopicId||undefined,year_from:selectedYear,year_to:selectedYear,q: search.trim() || undefined,answer_status:answerStatus,ca_updated:caUpdated||undefined,pool,order,seed,study_status: studyStatus,limit: PAGE_SIZE,offset})
         .then((value) => { if (!cancelled) {
           const last=Math.max(0,value.total-1)
           if(offset>last){setURLParams(previous=>{const next=new URLSearchParams(previous);if(last)next.set('offset',String(Math.floor(last/PAGE_SIZE)*PAGE_SIZE));else next.delete('offset');return next},{replace:true});return}
           setPage(value);setStream({key:requestKey,start:offset,items:value.items,total:value.total});setResolvedKey(requestKey);setError(null)
-          if(offset+PAGE_SIZE<value.total)prefetchTimer=window.setTimeout(()=>prefetchQuestionPage({study_area:studyArea,collection_id:collectionId,section_path:sectionPath||undefined,paper_id:paperId||undefined,subject_id:subjectId||undefined,topic_id:topicId||undefined,subtopic_id:subtopicId||undefined,year_from:selectedYear,year_to:selectedYear,q:search.trim()||undefined,answer_status:answerStatus,pool,order,seed,study_status:studyStatus,limit:PAGE_SIZE,offset:offset+PAGE_SIZE}),250)
+          if(offset+PAGE_SIZE<value.total)prefetchTimer=window.setTimeout(()=>prefetchQuestionPage({study_area:studyArea,collection_id:collectionId,section_path:sectionPath||undefined,paper_id:paperId||undefined,source_papers:sourcePapers,subject_id:subjectId||undefined,topic_id:topicId||undefined,subtopic_id:subtopicId||undefined,year_from:selectedYear,year_to:selectedYear,q:search.trim()||undefined,answer_status:answerStatus,ca_updated:caUpdated||undefined,pool,order,seed,study_status:studyStatus,limit:PAGE_SIZE,offset:offset+PAGE_SIZE}),250)
         } })
         .catch((e) => { if (!cancelled) setError(e.message) })
         .finally(()=>{if(!cancelled)setLoading(false)})
     }, search.trim() ? 250 : 0)
     return () => { cancelled = true; window.clearTimeout(timer);if(prefetchTimer!==undefined)window.clearTimeout(prefetchTimer) }
-  }, [studyArea,collectionId,sectionPath,paperId,subjectId,topicId,subtopicId,selectedYear,search,pool,order,seed,studyStatus,answerStatus,offset,PAGE_SIZE,reload,reading.initializing])
+  }, [studyArea,sourcePapers,collectionId,sectionPath,paperId,subjectId,topicId,subtopicId,selectedYear,search,pool,order,seed,studyStatus,answerStatus,caUpdated,offset,PAGE_SIZE,reload,reading.initializing])
 
   const hasMoreStream = isScrollMode && stream.key === requestKey && stream.start + stream.items.length < stream.total
   const hasPrevStream = isScrollMode && stream.key === requestKey && stream.start > 0
@@ -162,6 +166,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
         collection_id: collectionId,
         section_path: sectionPath || undefined,
         paper_id: paperId || undefined,
+        source_papers: sourcePapers,
         subject_id: subjectId || undefined,
         topic_id: topicId || undefined,
         subtopic_id: subtopicId || undefined,
@@ -169,6 +174,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
         year_to: selectedYear,
         q: search.trim() || undefined,
         answer_status: answerStatus,
+        ca_updated: caUpdated || undefined,
         pool,
         order,
         seed,
@@ -214,6 +220,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
         collection_id: collectionId,
         section_path: sectionPath || undefined,
         paper_id: paperId || undefined,
+        source_papers: sourcePapers,
         subject_id: subjectId || undefined,
         topic_id: topicId || undefined,
         subtopic_id: subtopicId || undefined,
@@ -221,6 +228,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
         year_to: selectedYear,
         q: search.trim() || undefined,
         answer_status: answerStatus,
+        ca_updated: caUpdated || undefined,
         pool,
         order,
         seed,
@@ -355,7 +363,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
   const selectedPaper=papers.find(p=>p.id===paperId)
   const paperGroups=useMemo(()=>collectionBooklets(collectionId,sortArchivePapers(papers,'newest')),[collectionId,papers])
   const paperPosition=paperGroups.findIndex(group=>group.papers.some(p=>p.id===paperId))
-  function chooseSection(value:string){setURLParams(previous=>{const next=new URLSearchParams(previous);if(value)next.set('section',value);else next.delete('section');next.delete('paper');next.delete('offset');next.delete('fresh');return next},{replace:true})}
+  function chooseSection(value:string){setURLParams(previous=>{const next=new URLSearchParams(previous);if(value)next.set('section',value);else next.delete('section');next.delete('paper');next.delete('offset');next.delete('fresh');next.delete('subject_id');next.delete('topic_id');next.delete('subtopic_id');return next},{replace:true})}
   function chooseStatus(value:string){setURLParams(previous=>{const next=new URLSearchParams(previous);next.delete('status');next.delete('answer_status');next.delete('offset');if(value.startsWith('study:'))next.set('status',value.slice(6));else if(practice&&value==='')next.set('status','all');if(value.startsWith('answer:')){next.set('answer_status',value.slice(7));next.set('pool','all')}return next},{replace:true});setResults({});setPicks({})}
   function choosePaper(value:string){setURLParams(previous=>{const next=new URLSearchParams(previous);if(value)next.set('paper',value);else next.delete('paper');if(combined&&value){const source=papers.find(p=>p.id===value);if(source?.section_path)next.set('section',source.section_path);else next.delete('section')}next.delete('offset');next.delete('seed');next.delete('fresh');return next},{replace:false});setResults({});setPicks({})}
   const questionFormat: 'all' | 'mcq' | 'written' =
@@ -409,7 +417,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
   if (topicId) {
     activeChips.push({
       key: 'topic',
-      label: selectedTopic?.title || topicId,
+      label: collectionId === 'combined-prelims' && topicId.startsWith('prelims-group:') ? topicId.slice('prelims-group:'.length) : selectedTopic?.title || topicId,
       clear: () => taxonomyFilter('topic_id', ''),
     })
   }
@@ -755,18 +763,17 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
               </div>
             </div>
 
-            {hasMultipleSubjects && facets && (
-              <div className="mb-pr-pills" role="group" aria-label="Quick subject filter">
-                <span className="mb-pr-label">Subject</span>
-                <button
-                  type="button"
-                  aria-pressed={!subjectId}
-                  className={`mb-pr-pill${!subjectId ? ' is-on' : ''}`}
-                  onClick={() => taxonomyFilter('subject_id', '')}
-                >
-                  All
-                </button>
-                {facets.subjects.map(s => (
+            {examStudySections(collectionId, sections).length > 0 && <nav className="mb-pr-pills" aria-label="Exam sections">
+              <span className="mb-pr-label">Exam section</span>
+              <button type="button" className={'mb-pr-pill' + (!sectionPath ? ' is-on' : '')} aria-pressed={!sectionPath} onClick={() => chooseSection('')}>All sections</button>
+              {examStudySections(collectionId, sections).map(section => <button type="button" key={section.path} aria-pressed={sectionPath === section.path} className={'mb-pr-pill' + (sectionPath === section.path ? ' is-on' : '')} onClick={() => chooseSection(section.path)}>{section.title}</button>)}
+            </nav>}
+            {hasMultipleSubjects && facets && <div className="mt-3 space-y-2" aria-label="Study topic groups">
+              <button type="button" className="mb-pr-pill" onClick={() => taxonomyFilter('subject_id', '')} aria-pressed={!subjectId}>All study topics</button>
+              {groupStudySubjects(facets.subjects).map(group => <details key={group.title} open={group.subjects.some(subject => subject.id === subjectId) ? true : undefined} className="rounded-lg border border-hairline bg-card px-3">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">{group.title}</summary>
+                <div className="mb-pr-pills pb-3" role="group" aria-label={group.title}>
+                {group.subjects.map(s => (
                   <button
                     key={s.id}
                     type="button"
@@ -778,8 +785,9 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
                     <span className="mb-pr-pill-n">{s.questions.toLocaleString('en-IN')}</span>
                   </button>
                 ))}
-              </div>
-            )}
+                </div>
+              </details>)}
+            </div>}
 
             {activeTopicSource && activeTopicSource.topics.length > 0 && (
               <div className="mb-pr-pills mb-pr-pills--topics" role="group" aria-label="Quick topic filter">
@@ -1034,7 +1042,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
                 <select value={subjectId} onChange={e => taxonomyFilter('subject_id', e.target.value)}>
                   <option value="">All subjects</option>
                   {subjectId && !selectedSubject && <option value={subjectId}>Selected subject</option>}
-                  {facets?.subjects.map(subject => <option key={subject.id} value={subject.id}>{learningSubjectTitle(subject.id, subject.title, collectionId)} ({subject.questions})</option>)}
+                  {groupStudySubjects(facets?.subjects || []).map(group => <optgroup key={group.title} label={group.title}>{group.subjects.map(subject => <option key={subject.id} value={subject.id}>{learningSubjectTitle(subject.id, subject.title, collectionId)} ({subject.questions})</option>)}</optgroup>)}
                 </select>
               </label>
             ) : activeTopicSource && activeTopicSource.topics.length > 0 ? (

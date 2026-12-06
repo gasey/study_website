@@ -127,6 +127,7 @@ export function examPresentation(id: string, title = '') {
     'subject-reasoning': { tone: 'violet', short: 'RSN', category: 'All-exam subject book' },
     'subject-gk-gs': { tone: 'indigo', short: 'GK', category: 'All-exam subject book' },
     'subject-mizo': { tone: 'amber', short: 'MIZ', category: 'All-exam subject book' },
+    'subject-current-affairs': { tone: 'rose', short: 'CA', category: 'Dated & updated facts' },
   }
   if (identities[id]) return identities[id]
 

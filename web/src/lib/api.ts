@@ -220,6 +220,7 @@ export interface ListParams {
   /** Repeated, not comma-joined: FastAPI reads `?source=a&source=b`. */
   source?: AnswerSource[]
   repeats_only?: boolean
+  ca_updated?: boolean
   subject_id?: string
   topic_id?: string
   collection_id?: string
@@ -311,6 +312,7 @@ const SUBJECT_ROUTE_TO_COLLECTION: Record<string, string> = {
   gk: 'subject-gk-gs',
   gs: 'subject-gk-gs',
   mizo: 'subject-mizo',
+  'current-affairs': 'subject-current-affairs',
 }
 
 export function resolveModuleCollectionId(rawId: string, isSubjectRoute = false): string {

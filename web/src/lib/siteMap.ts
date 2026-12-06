@@ -194,6 +194,16 @@ export const SITE_MAP: readonly Destination[] = [
     keywords: 'mizo language literature proverbs culture',
   },
   {
+    id: 'subject-current-affairs',
+    path: '/subjects/current-affairs',
+    label: 'Current Affairs · Dated & Updated',
+    section: 'study',
+    blurb: 'Past-paper current affairs with historical dates, verified Then vs Now updates and official stats.',
+    surfaces: ['index', 'quickfind'],
+    menu: 'subjects',
+    keywords: 'current affairs news dated updated stats facts then now',
+  },
+  {
     id: 'vocabulary',
     path: '/vocabulary',
     label: 'Vocabulary Builder',

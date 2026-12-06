@@ -34,12 +34,13 @@ import { ModuleProgressPanel, ModuleQuestionBrowser } from './ModuleStudy'
 /** One exam's landing page — the prototype's `module` screen, line 1700.
  *  See docs/DESIGN-FIDELITY.md: "module" is the old name, and the
  *  prototype's `exam` screen is the timed paper, not this. */
-const SUBJECT_BOOK_MAP: Record<string, string> = {
-  'subject-english': 'english',
-  'subject-gk-gs': 'gk-gs',
-  'subject-mathematics': 'mathematics',
-  'subject-reasoning': 'reasoning-and-aptitude',
-  'subject-mizo': 'mizo',
+const SUBJECT_BOOK_MAP: Record<string, { subjectId?: string; topicId?: string }> = {
+  'subject-english': { subjectId: 'english' },
+  'subject-gk-gs': { subjectId: 'gk-gs' },
+  'subject-mathematics': { subjectId: 'mathematics' },
+  'subject-reasoning': { subjectId: 'reasoning-and-aptitude' },
+  'subject-mizo': { subjectId: 'mizo' },
+  'subject-current-affairs': { topicId: 'general-studies/current-affairs' },
 }
 
 const SUBJECT_EXAM_FILTERS = [
@@ -159,7 +160,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const groupBSelected=isGroupB(c.id)&&searchParams.get('exam_group')?findExamGroup(c.paper_list,searchParams.get('exam_group')!):undefined
   const filteredPapers=sortArchivePapers(c.paper_list.filter(p=>(!groupBSelected||groupBSelected.papers.some(selected=>selected.id===p.id))&&(!mcsSection||!['gs','aptitude'].includes(mcsSection)||p.section_path===mcsSection)&&(!paperYear||String(p.year)===paperYear)&&tokens.every(token=>`${p.paper_label||''} ${p.title} ${p.exam||''} ${p.subject||''} ${p.paper_number||''} ${p.year||''} ${p.id.split('/').pop()}`.toLowerCase().includes(token))),archiveOrder)
   const focusedUdc = c.id === 'udc'
-  const legacySavedSession = focusedUdc && searchParams.has('session')
+  const legacySavedSession = searchParams.has('session')
   const groupedPapers = !archiveList
   const udcPreview = focusedUdc && view === 'overview' && !paperQuery && !paperYear && !searchParams.has('paper_page') && !searchParams.has('paper_sort') && !searchParams.has('paper_layout')
   const pageSize=udcPreview?3:archiveList?25:9
@@ -178,8 +179,8 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const groupBScope=effectiveContentScope(c.id,searchParams)
   const groupBArea=groupB?studyAreaForScope(groupBScope,searchParams.get('paper')||undefined):undefined
   const navTabs = isSubject
-    ? ([['browse','Browse'],['topics','Topics'],['practice','Practice'],['progress','Progress']] as const)
-    : (groupB?[['browse','Questions'],['exams','Exams'],['topics','Subjects'],['papers','Papers'],['progress','Progress'],['overview','Overview']]:[['browse','Browse'],['topics','Subjects'],['papers','Papers'],['practice','Practice'],['progress','Progress'],['overview','Overview']]) as readonly (readonly [typeof view,string])[]
+    ? ([['browse','Browse'],['topics','Syllabus'],['practice','Practice'],['progress','Progress']] as const)
+    : (groupB?[['browse','Questions'],['topics','Syllabus'],['exams','Exams'],['papers','Papers'],['progress','Progress'],['overview','Overview']]:[['browse','Browse'],['topics','Syllabus'],['papers','Papers'],['practice','Practice'],['progress','Progress'],['overview','Overview']]) as readonly (readonly [typeof view,string])[]
   const viewNavigation = <>
       <nav aria-label={`${c.title} module views`} className="module-view-nav">
         {navTabs.map(([key,label]) =>
@@ -250,7 +251,75 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
           Switch to Full-Paper Mock →
         </Link>
       </div>}
-      {legacySavedSession&&view==='practice'&&<Suspense fallback={<p className="mt-5 text-sm text-muted">Loading saved session…</p>}><UdcStudySessions key={searchParams.get('session')||'setup'} papers={c.paper_list}/></Suspense>}
+      {legacySavedSession&&view==='practice'&&<Suspense fallback={<p className="mt-5 text-sm text-muted">Loading saved session…</p>}><UdcStudySessions key={searchParams.get('session')||'setup'} papers={c.paper_list} collectionId={id} collectionTitle={c.title}/></Suspense>}
+      {!isSubject && view === 'browse' && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-hairline bg-card px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-secondary">
+            <strong className="text-ink">📋 Study by Syllabus:</strong>
+            <span>Work topic-by-topic across every subject in {c.title} with live mastery tracking.</span>
+          </div>
+          <Link
+            to={{ search: '?' + new URLSearchParams({ view: 'topics' }).toString() }}
+            className="inline-flex min-h-8 items-center rounded-pill border border-ink bg-ink px-3.5 text-xs font-semibold text-paper hover:opacity-90"
+          >
+            Open Syllabus Map →
+          </Link>
+        </div>
+      )}
+      {c.id === 'subject-current-affairs' && (view === 'browse' || view === 'practice') && (
+        <div className="mt-4 space-y-2.5 rounded-[14px] border border-emerald-500/35 bg-emerald-500/5 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <strong className="text-sm text-ink">🔄 Current Affairs · Dated Facts &amp; Official Updates</strong>
+              <p className="mt-0.5 text-secondary">
+                Historical exam answers stay attached to their exam year; updated official facts &amp; stats load automatically inside explanations.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to="/stats" className="inline-flex min-h-8 items-center rounded-pill border border-hairline bg-card px-3 font-semibold text-ink hover:border-ink">
+                📊 India &amp; Mizoram Stats →
+              </Link>
+              <Link to="/calendar" className="inline-flex min-h-8 items-center rounded-pill border border-hairline bg-card px-3 font-semibold text-ink hover:border-ink">
+                📅 Notices &amp; Calendar →
+              </Link>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams)
+                next.delete('ca_updated')
+                next.delete('offset')
+                setSearchParams(next)
+              }}
+              className={`min-h-8 rounded-pill border px-3 text-xs font-semibold ${
+                searchParams.get('ca_updated') !== '1'
+                  ? 'border-ink bg-ink text-paper'
+                  : 'border-hairline bg-card text-ink hover:border-ink'
+              }`}
+            >
+              📅 All Current Affairs
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams)
+                next.set('ca_updated', '1')
+                next.delete('offset')
+                setSearchParams(next)
+              }}
+              className={`min-h-8 rounded-pill border px-3 text-xs font-semibold ${
+                searchParams.get('ca_updated') === '1'
+                  ? 'border-emerald-700 bg-emerald-700 text-white'
+                  : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:border-emerald-700'
+              }`}
+            >
+              🔄 Verified Updates Only (Then vs Now)
+            </button>
+          </div>
+        </div>
+      )}
       {isSubject && SUBJECT_BOOK_MAP[c.id] && (view === 'browse' || view === 'practice') && (
         <div className="mt-4 flex flex-wrap items-center gap-1.5 rounded-[12px] border border-hairline bg-card px-3 py-2.5">
           <span className="mr-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-muted">
@@ -258,6 +327,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
           </span>
           {SUBJECT_EXAM_FILTERS.map((ex) => {
             const active = (searchParams.get('exam_filter') || '') === ex.id
+            const mapping = SUBJECT_BOOK_MAP[c.id]
             return (
               <button
                 key={ex.id || 'all'}
@@ -268,11 +338,15 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
                   next.delete('paper')
                   if (ex.id) {
                     next.set('exam_filter', ex.id)
-                    next.set('subject_id', SUBJECT_BOOK_MAP[c.id])
+                    if (mapping.subjectId) next.set('subject_id', mapping.subjectId)
+                    if (mapping.topicId) next.set('topic_id', mapping.topicId)
                   } else {
                     next.delete('exam_filter')
-                    if (next.get('subject_id') === SUBJECT_BOOK_MAP[c.id]) {
+                    if (mapping.subjectId && next.get('subject_id') === mapping.subjectId) {
                       next.delete('subject_id')
+                    }
+                    if (mapping.topicId && next.get('topic_id') === mapping.topicId) {
+                      next.delete('topic_id')
                     }
                   }
                   setSearchParams(next)

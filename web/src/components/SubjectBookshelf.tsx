@@ -53,6 +53,14 @@ const SUBJECT_BOOK_META: Record<string, SubjectBookMeta> = {
     vol: 'Vol. V',
     matchTokens: ['mizo'],
   },
+  'subject-current-affairs': {
+    title: 'Current Affairs · Dated & Updated',
+    subtitle: 'Dated exam facts with verified Then vs Now updates & official India/Mizoram stats.',
+    peek: 'Every MPSC current affairs question with historical year badges and live fact updates.',
+    tone: 'plum',
+    vol: 'Vol. VI',
+    matchTokens: ['current', 'affairs', 'news', 'gk'],
+  },
 }
 
 const ORDER = [
@@ -61,6 +69,7 @@ const ORDER = [
   'subject-mathematics',
   'subject-reasoning',
   'subject-mizo',
+  'subject-current-affairs',
 ]
 
 function isBookFocused(collectionId: string, focusedIds: string[]): boolean {

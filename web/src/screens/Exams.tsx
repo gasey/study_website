@@ -129,6 +129,7 @@ const examShort = (id: string, fallback: string) =>
     "subject-reasoning": "Reasoning & Aptitude",
     "subject-gk-gs": "General Knowledge & Studies",
     "subject-mizo": "Mizo",
+    "subject-current-affairs": "Current Affairs · Dated & Updated",
   })[id] || fallback;
 
 const norm = (s: string) =>

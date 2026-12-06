@@ -40,16 +40,18 @@ const EXAM_LABELS: Record<string, string> = {
   'subject-mathematics': 'Mathematics & Arithmetic',
   'subject-reasoning': 'Reasoning & Aptitude',
   'subject-mizo': 'Mizo',
+  'subject-current-affairs': 'Current Affairs · Dated & Updated',
   'gk-gs': 'General Knowledge & Studies',
   english: 'English',
   mathematics: 'Mathematics & Arithmetic',
   reasoning: 'Reasoning & Aptitude',
   mizo: 'Mizo',
+  'current-affairs': 'Current Affairs · Dated & Updated',
 }
 
 const VIEW_LABELS: Record<string, string> = {
   browse: 'Browse',
-  topics: 'Subjects & Topics',
+  topics: 'Syllabus',
   papers: 'Past Papers',
   practice: 'Practice',
   progress: 'Progress',

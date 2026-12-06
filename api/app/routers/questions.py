@@ -95,6 +95,7 @@ async def list_questions(
     order: Literal["repeated", "mixed", "paper"] = "repeated",
     seed: str = "",
     repeats_only: bool = False,
+    ca_updated: bool = False,
     origin: Literal["paper", "community", "all"] = "paper",
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
@@ -265,6 +266,13 @@ async def list_questions(
         if essay_kind:
             where.append("EXISTS (SELECT 1 FROM appearances ea WHERE ea.canonical_id=v.id AND ea.essay_kind=%(essay_kind)s)")
             params["essay_kind"] = essay_kind
+        if ca_updated:
+            where.append("""EXISTS (
+                SELECT 1 FROM current_affairs_links cal
+                JOIN current_affairs_entities cae ON cae.live_revision = cal.revision_id
+                JOIN current_affairs_revisions car ON car.id = cae.live_revision AND car.state = 'published'
+                WHERE cal.canonical_id = v.id
+            )""")
 
         status_where = []
         if study_status != "all":

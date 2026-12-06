@@ -1,5 +1,4 @@
 import { mobileScreen } from './lib/navigation'
-import { adminTabHref } from './lib/adminNavigation'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import SessionNotice from './components/SessionNotice'
@@ -188,13 +187,31 @@ function BillingRoute() {
   return pathname === '/billing' ? <Billing /> : <Plans />
 }
 
+const CONTROL_CENTRE_ALIAS: Record<string, string> = {
+  today: 'overview',
+  questions: 'questions',
+  modules: 'organization',
+  content: 'guides-studio',
+  community: 'moderation',
+  events: 'leaderboard-picker',
+  people: 'users',
+  insights: 'quality',
+  system: 'database',
+  ops: 'ops',
+  users: 'users',
+}
+
 function AdminRoute() {
   const { section } = useParams()
-  // One addressing scheme for the console (§VIII.6). `/admin/ops` and `/admin/users`
-  // stay as redirects so existing bookmarks keep working, rather than remaining a
-  // second way to address a section that every caller had to special-case.
-  if (section === 'ops' || section === 'users') return <Navigate to={adminTabHref(section)} replace />
+  const { search } = useLocation()
+  if (!section) return <Navigate to="/admin/bank?tab=overview" replace />
   if (section === 'bank') return <BankAdmin />
+  const mapped = CONTROL_CENTRE_ALIAS[section]
+  if (mapped) {
+    const incoming = new URLSearchParams(search)
+    incoming.set('tab', mapped)
+    return <Navigate to={'/admin/bank?' + incoming.toString()} replace />
+  }
   return <NotFound />
 }
 
@@ -212,7 +229,7 @@ function LibraryScopeRoute() {
   return <NotFound />
 }
 
-const SUBJECT_MODULE_SLUGS = new Set(['english', 'mathematics', 'reasoning', 'gk-gs', 'mizo'])
+const SUBJECT_MODULE_SLUGS = new Set(['english', 'mathematics', 'reasoning', 'gk-gs', 'mizo', 'current-affairs'])
 
 function ExamSubRoute({ subject = false }: { subject?: boolean }) {
   const { id = '', sub } = useParams()
@@ -273,22 +290,22 @@ export default function App() {
     window.addEventListener('ism-auth-change', refresh)
     return () => window.removeEventListener('ism-auth-change', refresh)
   }, [])
-  useEffect(() => {
-    void hydrateDesk()
-    const changed = () => void hydrateDesk(true)
-    window.addEventListener('ism-avatar-change', changed)
-    return () => window.removeEventListener('ism-avatar-change', changed)
-  }, [])
   const { pathname, search, hash } = useLocation()
   const examScope = useExamScope()
   useEffect(() => syncExamScope(search), [search])
   const scopedWorkspace =
     (pathname === '/' || /^\/(home|bank|past-papers|library|exams|practice|guides|search|vocabulary)(\/|$)/.test(pathname)) &&
     !pathname.includes('/mock')
-  const adminWorkspace =
-    pathname === '/admin/ops' || pathname === '/admin/users' || pathname.startsWith('/admin/bank')
+  const adminWorkspace = pathname === '/admin' || pathname.startsWith('/admin/')
   const authWorkspace = pathname === '/login' || pathname === '/join'
   const hideChrome = adminWorkspace || authWorkspace
+  useEffect(() => {
+    if (adminWorkspace) return
+    void hydrateDesk()
+    const changed = () => void hydrateDesk(true)
+    window.addEventListener('ism-avatar-change', changed)
+    return () => window.removeEventListener('ism-avatar-change', changed)
+  }, [adminWorkspace])
 
   return (
     <div
@@ -373,6 +390,7 @@ export default function App() {
                 <Route path="/plans" element={<BillingRoute />} />
                 <Route path="/billing" element={<BillingRoute />} />
                 <Route path="/policies/:page" element={<PolicyPages />} />
+                <Route path="/admin" element={<AdminRoute />} />
                 <Route path="/admin/:section" element={<AdminRoute />} />
                 {/* Consolidated legacy bookmarks — preserve parameters instead of 404ing */}
                 <Route path="/mistakes" element={<ConsolidatedRedirect target="/revise?tab=queue" />} />
