@@ -40,7 +40,7 @@ const SUBJECT_BOOK_MAP: Record<string, { subjectId?: string; topicId?: string }>
   'subject-mathematics': { subjectId: 'mathematics' },
   'subject-reasoning': { subjectId: 'reasoning-and-aptitude' },
   'subject-mizo': { subjectId: 'mizo' },
-  'subject-current-affairs': { topicId: 'general-studies/current-affairs' },
+  'subject-current-affairs': { topicId: 'gk-gs:current-affairs' },
 }
 
 const SUBJECT_EXAM_FILTERS = [
