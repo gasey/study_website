@@ -18,6 +18,7 @@ interface PrelimsPillar {
   title: string
   weightLabel: string
   description: string
+  image: string
   accent: string
   gradA: string
   gradB: string
@@ -27,20 +28,20 @@ interface PrelimsPillar {
 }
 
 const PAPER_I_PILLARS: PrelimsPillar[] = [
-  { id: 'history', indexLabel: 'GS·1', shortLabel: 'History & Culture', title: 'Indian History & Art Culture', weightLabel: 'Paper I · Merit', description: 'Ancient, Medieval, National Movement, and Art & Culture PYQs.', accent: '#B45309', gradA: '#b45309', gradB: '#d97706', subjectId: 'gk-gs', topicId: 'gk-gs:indian-history', fallbackCount: 219 },
-  { id: 'polity', indexLabel: 'GS·2', shortLabel: 'Polity', title: 'Indian Polity & Constitution', weightLabel: 'Paper I · Merit', description: 'Articles, Amendments, Parliament, Sixth Schedule & constitutional bodies.', accent: '#4338CA', gradA: '#4338ca', gradB: '#6366f1', subjectId: 'gk-gs', topicId: 'gk-gs:indian-polity', fallbackCount: 217 },
-  { id: 'geography', indexLabel: 'GS·3', shortLabel: 'Geography', title: 'Geography & Environment', weightLabel: 'Paper I · Merit', description: 'Physical geography, drainage, monsoon, biodiversity & climate.', accent: '#059669', gradA: '#059669', gradB: '#10b981', subjectId: 'gk-gs', topicId: 'gk-gs:geography', fallbackCount: 217 },
-  { id: 'science', indexLabel: 'GS·4', shortLabel: 'Science', title: 'Science & Technology', weightLabel: 'Paper I · Merit', description: 'Physics, Biology, Chemistry, space & everyday technology.', accent: '#0A7D8C', gradA: '#0891b2', gradB: '#0f766e', subjectId: 'science', fallbackCount: 221 },
-  { id: 'current-affairs', indexLabel: 'GS·5', shortLabel: 'Current Affairs', title: 'Current Affairs & Schemes', weightLabel: 'Paper I · Merit', description: 'National & state developments paired with dated updates.', accent: '#DC2626', gradA: '#dc2626', gradB: '#f97316', subjectId: 'gk-gs', topicId: 'gk-gs:current-affairs', fallbackCount: 220 },
-  { id: 'mizoram', indexLabel: 'GS·6', shortLabel: 'Mizoram Special', title: 'Mizoram GK & Heritage', weightLabel: 'State Edge', description: 'Mizo history, literature, geography & state institutions.', accent: '#7C3AED', gradA: '#7c3aed', gradB: '#a855f7', subjectId: 'mizo', fallbackCount: 211 },
+  { id: 'history', indexLabel: 'GS·1', shortLabel: 'History & Culture', title: 'Indian History & Art Culture', weightLabel: 'Paper I · Merit', description: 'Ancient, Medieval, National Movement, and Art & Culture PYQs.', image: '/images/discover/chronicle.jpg', accent: '#B45309', gradA: '#b45309', gradB: '#d97706', subjectId: 'gk-gs', topicId: 'gk-gs:indian-history', fallbackCount: 219 },
+  { id: 'polity', indexLabel: 'GS·2', shortLabel: 'Polity', title: 'Indian Polity & Constitution', weightLabel: 'Paper I · Merit', description: 'Articles, Amendments, Parliament, Sixth Schedule & constitutional bodies.', image: '/images/discover/guides.jpg', accent: '#4338CA', gradA: '#4338ca', gradB: '#6366f1', subjectId: 'gk-gs', topicId: 'gk-gs:indian-polity', fallbackCount: 217 },
+  { id: 'geography', indexLabel: 'GS·3', shortLabel: 'Geography', title: 'Geography & Environment', weightLabel: 'Paper I · Merit', description: 'Physical geography, drainage, monsoon, biodiversity & climate.', image: '/images/discover/atlas.jpg', accent: '#059669', gradA: '#059669', gradB: '#10b981', subjectId: 'gk-gs', topicId: 'gk-gs:geography', fallbackCount: 217 },
+  { id: 'science', indexLabel: 'GS·4', shortLabel: 'Science', title: 'Science & Technology', weightLabel: 'Paper I · Merit', description: 'Physics, Biology, Chemistry, space & everyday technology.', image: '/images/discover/games.jpg', accent: '#0A7D8C', gradA: '#0891b2', gradB: '#0f766e', subjectId: 'science', fallbackCount: 221 },
+  { id: 'current-affairs', indexLabel: 'GS·5', shortLabel: 'Current Affairs', title: 'Current Affairs & Schemes', weightLabel: 'Paper I · Merit', description: 'National & state developments paired with dated updates.', image: '/images/discover/stats.jpg', accent: '#DC2626', gradA: '#dc2626', gradB: '#f97316', subjectId: 'gk-gs', topicId: 'gk-gs:current-affairs', fallbackCount: 220 },
+  { id: 'mizoram', indexLabel: 'GS·6', shortLabel: 'Mizoram Special', title: 'Mizoram GK & Heritage', weightLabel: 'State Edge', description: 'Mizo history, literature, geography & state institutions.', image: '/images/discover/calendar.jpg', accent: '#7C3AED', gradA: '#7c3aed', gradB: '#a855f7', subjectId: 'mizo', fallbackCount: 211 },
 ]
 
 const PAPER_II_PILLARS: PrelimsPillar[] = [
-  { id: 'verbal-reasoning', indexLabel: 'CSAT·1', shortLabel: 'Logical Reasoning', title: 'Logical & Analytical Reasoning', weightLabel: 'Paper II · 33% Gate', description: 'Syllogisms, blood relations, seating & analytical puzzles.', accent: '#4338CA', gradA: '#4338ca', gradB: '#6366f1', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude:verbal-reasoning', fallbackCount: 368 },
-  { id: 'comprehension', indexLabel: 'CSAT·2', shortLabel: 'Comprehension', title: 'Reading Comprehension', weightLabel: 'Paper II · 33% Gate', description: 'Passage inference, assumptions & main-idea accuracy.', accent: '#0A7D8C', gradA: '#0891b2', gradB: '#0f766e', subjectId: 'english', topicId: 'english:comprehension', fallbackCount: 231 },
-  { id: 'numeracy', indexLabel: 'CSAT·3', shortLabel: 'Basic Numeracy', title: 'Arithmetic & Numeracy', weightLabel: 'Paper II · 33% Gate', description: 'Class X percentages, ratios, number system & quick maths.', accent: '#D97706', gradA: '#d97706', gradB: '#ea580c', subjectId: 'mathematics', fallbackCount: 203 },
-  { id: 'data-interp', indexLabel: 'CSAT·4', shortLabel: 'Data & Series', title: 'Data Interpretation & Series', weightLabel: 'Paper II · 33% Gate', description: 'Charts, tables, graph analysis & number/letter series.', accent: '#059669', gradA: '#059669', gradB: '#10b981', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude:data-interpretation', fallbackCount: 63 },
-  { id: 'decision-making', indexLabel: 'CSAT·5', shortLabel: 'English Usage', title: 'Vocabulary & Communication', weightLabel: 'Paper II · 33% Gate', description: 'Precision vocabulary and administrative communication.', accent: '#7C3AED', gradA: '#7c3aed', gradB: '#a855f7', subjectId: 'english', topicId: 'english:vocabulary', fallbackCount: 74 },
+  { id: 'verbal-reasoning', indexLabel: 'CSAT·1', shortLabel: 'Logical Reasoning', title: 'Logical & Analytical Reasoning', weightLabel: 'Paper II · 33% Gate', description: 'Syllogisms, blood relations, seating & analytical puzzles.', image: '/images/discover/atlas.jpg', accent: '#4338CA', gradA: '#4338ca', gradB: '#6366f1', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude:verbal-reasoning', fallbackCount: 368 },
+  { id: 'comprehension', indexLabel: 'CSAT·2', shortLabel: 'Comprehension', title: 'Reading Comprehension', weightLabel: 'Paper II · 33% Gate', description: 'Passage inference, assumptions & main-idea accuracy.', image: '/images/discover/guides.jpg', accent: '#0A7D8C', gradA: '#0891b2', gradB: '#0f766e', subjectId: 'english', topicId: 'english:comprehension', fallbackCount: 231 },
+  { id: 'numeracy', indexLabel: 'CSAT·3', shortLabel: 'Basic Numeracy', title: 'Arithmetic & Numeracy', weightLabel: 'Paper II · 33% Gate', description: 'Class X percentages, ratios, number system & quick maths.', image: '/images/discover/games.jpg', accent: '#D97706', gradA: '#d97706', gradB: '#ea580c', subjectId: 'mathematics', fallbackCount: 203 },
+  { id: 'data-interp', indexLabel: 'CSAT·4', shortLabel: 'Data & Series', title: 'Data Interpretation & Series', weightLabel: 'Paper II · 33% Gate', description: 'Charts, tables, graph analysis & number/letter series.', image: '/images/discover/stats.jpg', accent: '#059669', gradA: '#059669', gradB: '#10b981', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude:data-interpretation', fallbackCount: 63 },
+  { id: 'decision-making', indexLabel: 'CSAT·5', shortLabel: 'English Usage', title: 'Vocabulary & Communication', weightLabel: 'Paper II · 33% Gate', description: 'Precision vocabulary and administrative communication.', image: '/images/discover/calendar.jpg', accent: '#7C3AED', gradA: '#7c3aed', gradB: '#a855f7', subjectId: 'english', topicId: 'english:vocabulary', fallbackCount: 74 },
 ]
 
 export default function PrelimsCommandHub({
@@ -114,6 +115,7 @@ export default function PrelimsCommandHub({
           weightLabel: p.weightLabel,
           countLabel: `${count.toLocaleString('en-IN')} Qs`,
           description: p.description,
+          image: p.image,
           accent: p.accent,
           subtopics: [activePaper === 'gs' ? 'Paper I · GS' : 'Paper II · CSAT'],
           practiceHref: `/exams/combined-prelims?view=practice&${qs.toString()}#exam-question-browser`,

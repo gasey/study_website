@@ -125,16 +125,21 @@ export default function FlagshipExamPanels({
               key={c.id}
               role="listitem"
               className={`exp-panel${isExpanded ? ' is-open' : ''}`}
-              style={{
-                ['--exp-accent' as string]: vis.accent,
-                backgroundImage: `radial-gradient(circle at 85% 18%, color-mix(in srgb, ${vis.accent} 44%, transparent) 0%, transparent 60%), linear-gradient(155deg, #161f33 0%, #0b1120 100%)`,
-              }}
+              style={{ ['--exp-accent' as string]: vis.accent }}
               onMouseEnter={() => setActiveId(c.id)}
               onFocus={() => setActiveId(c.id)}
               onClick={() => {
                 if (!isExpanded) setActiveId(c.id)
               }}
             >
+              <img
+                src={vis.image}
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                className="exp-panel-bg"
+              />
               <div className="exp-panel-scrim" aria-hidden="true" />
 
               <div className="exp-panel-content">

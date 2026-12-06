@@ -85,6 +85,7 @@ export interface AccordionSlide {
   weightLabel: string
   countLabel: string
   description: string
+  image: string
   accent: string
   subtopics: string[]
   practiceHref: string
@@ -138,6 +139,7 @@ export function ExamAccordionGallery({
       <div className="fm-ag-stage" role="list">
         {slides.map((slide, idx) => {
           const isActive = idx === safeActive
+          const offset = Math.max(-1.5, Math.min(1.5, safeActive - idx))
           const tiltClass = isActive ? 'is-active' : idx < safeActive ? 'is-before' : 'is-after'
           return (
             <div
@@ -148,12 +150,21 @@ export function ExamAccordionGallery({
               className={`fm-ag-panel ${tiltClass}`}
               style={{
                 ['--fm-panel-accent' as string]: slide.accent,
+                ['--fm-parallax' as string]: `${Math.round(offset * 18)}px`,
               }}
               onMouseEnter={() => setActiveIndex(idx)}
               onFocus={() => setActiveIndex(idx)}
               onClick={() => setActiveIndex(idx)}
               onKeyDown={(e) => onKeyDown(e, idx)}
             >
+              <img
+                src={slide.image}
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                className="fm-ag-bg"
+              />
               <div className="fm-ag-scrim" aria-hidden="true" />
 
               <div className="fm-ag-rail" aria-hidden={isActive}>
