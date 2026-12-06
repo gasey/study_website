@@ -1,4 +1,5 @@
 import CuratedVocabulary from '../components/CuratedVocabulary'
+import { ZoomableFigure } from '../components/ZoomableFigure'
 import {learnerExplanation} from '../lib/answerStatus'
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -335,10 +336,10 @@ function BankVocabulary({embedded = false}: {embedded?: boolean}) {
             />
           </h2>
           {card.question.figure_image_url && (
-            <img
+            <ZoomableFigure
               src={card.question.figure_image_url}
               alt="Figure from the source question"
-              className="my-4 max-h-[360px] max-w-full object-contain"
+              className="my-4 block max-w-2xl overflow-hidden rounded-[9px] border border-hairline bg-paper"
             />
           )}
           <AnswerLayoutControl />

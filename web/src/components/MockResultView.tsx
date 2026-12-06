@@ -1,6 +1,8 @@
 import { learnerExplanation } from '../lib/answerStatus'
 import { subjectChipClass } from '../lib/subjectChips'
 import TestShare from './TestShare'
+import QuestionReport from './QuestionReport'
+import { ZoomableFigure } from './ZoomableFigure'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -86,6 +88,8 @@ function MistakesReviewModal({
             <SourceQuestionText text={learnerExplanation(current.explanation)} />
           </div>
         )}
+
+        <QuestionReport key={current.question_id} qid={current.question_id}/>
 
         <div className="finna-mistake-foot">
           <button
@@ -372,21 +376,11 @@ export default function MockResultView({
               <SourceQuestionText text={r.question_markup ?? r.question} />
             </p>
             {r.figure_image_url && (
-              <a
-                href={r.figure_image_url}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 block max-w-2xl rounded-[8px] border border-hairline bg-paper p-2"
-                aria-label="Open original question figure"
-              >
-                <img
-                  src={r.figure_image_url}
-                  loading="lazy"
-                  decoding="async"
-                  alt="Original figure shown in this test"
-                  className="max-h-[360px] w-full object-contain"
-                />
-              </a>
+              <ZoomableFigure
+                src={r.figure_image_url}
+                alt="Original figure shown in this test"
+                className="mt-3 block max-w-2xl overflow-hidden rounded-[8px] border border-hairline bg-paper"
+              />
             )}
             <div className="mt-2 grid gap-1 text-sm">
               {r.chosen_text && (
@@ -405,6 +399,7 @@ export default function MockResultView({
                 <SourceQuestionText text={learnerExplanation(r.explanation)} />
               </p>
             )}
+            <QuestionReport qid={r.question_id}/>
           </div>
         ))}
       </div>

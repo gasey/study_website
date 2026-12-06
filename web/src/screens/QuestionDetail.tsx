@@ -5,6 +5,7 @@ import WrittenDraftBox from '../components/WrittenDraftBox'
 import QuestionUpdate from '../components/QuestionUpdate'
 import OwnerQuickFix from '../components/OwnerQuickFix'
 import { CurrentAffairsBadge } from '../components/CurrentAffairsBadge'
+import { ZoomableFigure } from '../components/ZoomableFigure'
 import { resolveQuestionGuide } from '../lib/questionGuideLink'
 import { useSelectionTray } from '../lib/selectionTray'
 import { savePracticePosition } from '../lib/learning'
@@ -243,23 +244,12 @@ export default function QuestionDetail() {
               {q.appearances
                 .filter((a) => a.figure_image_url)
                 .map((a) => (
-                  <figure
+                  <ZoomableFigure
                     key={`${a.paper_id}-${a.page}`}
-                    className="max-w-2xl overflow-hidden rounded-[9px] border border-hairline bg-paper"
-                  >
-                    <a href={a.figure_image_url!} target="_blank" rel="noreferrer">
-                      <img
-                        src={a.figure_image_url!}
-                        loading="lazy"
-                        decoding="async"
-                        alt="Original scanned figure or chart from the source paper"
-                        className="max-h-[360px] w-full object-contain"
-                      />
-                    </a>
-                    <figcaption className="border-t border-hairline px-3 py-2 font-mono text-xs uppercase tracking-wide text-muted">
-                      Original source figure · {a.exam ?? 'MPSC paper'} · p. {a.page ?? '—'}
-                    </figcaption>
-                  </figure>
+                    src={a.figure_image_url!}
+                    alt="Original scanned figure or chart from the source paper"
+                    caption={`Original source figure · ${a.exam ?? 'MPSC paper'} · p. ${a.page ?? '—'}`}
+                  />
                 ))}
             </div>
           )}

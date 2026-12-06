@@ -5,6 +5,7 @@ import { useIsStaff } from '../hooks/useIsStaff'
 import AtlasQuestionLinks from './AtlasQuestionLinks'
 import PracticeAnswerPanel from './PracticeAnswerPanel'
 import { CurrentAffairsBadge } from './CurrentAffairsBadge'
+import { ZoomableFigure } from './ZoomableFigure'
 import { questionTopicLabel } from '../lib/questionLabels'
 import { formatQuestionSource, resolveQuestionGuide } from '../lib/questionGuideLink'
 import AnswerProvenance from './AnswerProvenance'
@@ -48,7 +49,7 @@ export default function StudyQuestionCard({q,collectionId,paperId='',positionNum
           <AtlasQuestionLinks qid={q.id} context={q.type==='mcq'&&['official','verified'].includes(q.answer_status||'')}/>
           <SourceQuestionContext direction={q.direction} passage={q.passage}/><h3 className="sq-stem"><SourceQuestionText formatEnumerations instruction={[q.direction,q.question].filter(Boolean).join(' ')} text={q.question_markup||q.question}/></h3>
           {!isWritten && blocked&&<p className="mt-3 rounded-[10px] bg-mypick-soft p-3 text-sm text-mypick">Under review. See answer details below.</p>}
-          {q.figure_image_url&&<img src={q.figure_image_url} loading="lazy" alt="Printed question figure" className="mt-3 max-h-[360px] max-w-full rounded-[10px] border border-hairline object-contain"/>}
+          {q.figure_image_url && <ZoomableFigure src={q.figure_image_url} alt="Printed question figure" className="mt-3 block max-w-2xl overflow-hidden rounded-[10px] border border-hairline bg-paper" />}
           {!!q.options.length && <AnswerOptions className="mt-3.5">{q.options.map((option,i)=>{
             const correct=result?.answer_index===i
             const wrong=!!result && pick===i && !result.correct

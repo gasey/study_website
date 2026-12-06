@@ -1,3 +1,5 @@
+import QuestionReport from '../components/QuestionReport'
+import { ZoomableFigure } from '../components/ZoomableFigure'
 import type {PaperReadiness} from '../lib/bankOrganization'
 import {GROUP_B_COLLECTIONS,groupBLink} from '../lib/groupBStudy'
 import {paperIdentity} from '../lib/paperIdentity'
@@ -137,10 +139,11 @@ export default function PaperViewer() {
         return <article key={q.appearance_id} className="exam-sheet min-w-0 rounded-[14px] border border-hairline bg-card p-4 sm:p-5">
           <div className="sheet-metadata flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted">{sectionLabels.has(q.appearance_id)&&<span className="font-semibold">{sectionLabels.get(q.appearance_id)}</span>}<span>{q.type==='mcq'?'MCQ':'Written question'}</span><span>{printedQuestionLabel(q,index)} · {q.page?'PDF page '+q.page:'PDF page not mapped'}{q.marks!==null?' · '+q.marks+' marks':''}</span><AnswerProvenance source={q.answer_source} reviewed={q.reviewed_derived} disputed={q.key_disputed} defect={q.source_defect} questionType={q.type} statusOverride={q.answer_status} questionId={q.id}/>{paper.source_pdf_url && <a href={sourcePageUrl(paper.source_pdf_url,q.page)} target="_blank" rel="noreferrer" className="font-semibold text-exams-dark underline underline-offset-2">Source PDF ↗</a>}</div>
           <div className="sheet-actions mt-2 flex flex-wrap gap-3"><button type="button" aria-pressed={flags.has(q.appearance_id)} onClick={()=>toggleFlag(q.appearance_id)} className="min-h-11 text-xs font-semibold text-link">{flags.has(q.appearance_id)?'⚑ Flagged · remove':'⚑ Flag to revisit'}</button>{paper.source_pdf_url&&view!=='source'&&<button type="button" onClick={()=>focusQuestion(q.appearance_id,'source')} className="min-h-11 text-xs font-semibold text-link underline">View beside PDF</button>}</div>
+          <div className="mt-2 flex justify-end"><QuestionReport key={q.id+paperId} qid={q.id} paperId={paperId}/></div>
           {blocked && <p role="note" className="mt-3 rounded-[8px] border border-mypick bg-mypick-soft p-3 text-sm text-mypick">Source issue — excluded from scoring. {q.dispute_note || 'The printed question needs clarification before a reliable answer can be scored.'}</p>}
           <div className="mt-3"><SourceQuestionContext direction={q.direction} passage={q.passage} /></div>
           <h2 className="sheet-question mt-2 font-display text-lg leading-snug"><SourceQuestionText instruction={[q.direction,q.question].filter(Boolean).join(' ')} text={q.question_markup ?? q.question} /></h2>
-          {q.figure_image_url && <a href={q.figure_image_url} target="_blank" rel="noreferrer" className="mt-3 block max-w-2xl overflow-hidden rounded-[9px] border border-hairline bg-paper" aria-label="Open original question figure"><img src={q.figure_image_url} loading="lazy" decoding="async" alt={`Original source figure for question ${q.qnum ?? ''}`} className="max-h-[360px] w-full object-contain" /><span className="block border-t border-hairline px-3 py-2 font-mono text-xs uppercase tracking-wide text-muted">Original source figure · open full image ↗</span></a>}
+          {q.figure_image_url && <ZoomableFigure src={q.figure_image_url} alt={`Original source figure for question ${q.qnum ?? ''}`} className="mt-3 block max-w-2xl overflow-hidden rounded-[9px] border border-hairline bg-paper" />}
           {!!q.options.length && <AnswerOptions as="ol" className="mt-4">
             {q.options.map((option, i) => {
               const correct = result && i === correctShown

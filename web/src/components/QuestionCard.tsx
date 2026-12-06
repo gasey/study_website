@@ -3,6 +3,7 @@ import AtlasQuestionLinks from './AtlasQuestionLinks'
 import {answerStatus} from '../lib/answerStatus'
 import PracticeAnswerPanel from './PracticeAnswerPanel'
 import { CurrentAffairsBadge } from './CurrentAffairsBadge'
+import { ZoomableFigure } from './ZoomableFigure'
 import {questionTopicLabel} from '../lib/questionLabels'
 import {formatQuestionSource, resolveQuestionGuide} from '../lib/questionGuideLink'
 import {savePracticePosition} from '../lib/learning'
@@ -127,7 +128,7 @@ export default function QuestionCard({ q, onAnswered, onNext }: { q: Question; o
         <SourceQuestionText formatEnumerations instruction={[q.direction,q.question].filter(Boolean).join(' ')} text={q.question_markup ?? q.question} />
       </div>
 
-      {q.figure_image_url && <a href={q.figure_image_url} target="_blank" rel="noreferrer" className="mb-3 block max-w-2xl overflow-hidden rounded-[9px] border border-hairline bg-paper" aria-label="Open original question figure"><img src={q.figure_image_url} loading="lazy" decoding="async" alt="Original scanned figure or chart for this question" className="max-h-[360px] w-full object-contain" /><span className="block border-t border-hairline px-3 py-2 font-mono text-xs uppercase tracking-wide text-muted">Original source figure · open full image ↗</span></a>}
+      {q.figure_image_url && <ZoomableFigure src={q.figure_image_url} alt="Original scanned figure or chart for this question" />}
 
       {q.key_disputed && <p className="mb-3 rounded-[8px] border border-wrong bg-wrong-soft px-3 py-2 text-xs leading-relaxed text-wrong-dark">Answer disputed.{q.dispute_note ? ` ${q.dispute_note}` : ''}</p>}
 

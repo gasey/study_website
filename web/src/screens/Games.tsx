@@ -1,6 +1,7 @@
 import WeeklyStandings from '../components/WeeklyStandings'
 import {learnerExplanation} from '../lib/answerStatus'
 import GameSetup from "../components/GameSetup";
+import { ZoomableFigure } from "../components/ZoomableFigure";
 import {useEffect,useRef,useState} from "react";
 import {
   Link,
@@ -939,10 +940,11 @@ export function GamePlayer() {
                     </h2>
                   </div>
                   {room.question.figure_image_url && (
-                    <img
-                      className="my-4 max-h-[320px] w-full object-contain"
+                    <ZoomableFigure
                       src={room.question.figure_image_url}
                       alt="Source question figure"
+                      className="my-4 block max-w-2xl overflow-hidden rounded-[9px] border border-hairline bg-paper"
+                      imgClassName="max-h-[320px] w-full object-contain"
                     />
                   )}
                   <AnswerOptions className="mt-5">
