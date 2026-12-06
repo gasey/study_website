@@ -172,7 +172,7 @@ export default function Header() {
     let live = true
     let version = 0
     let lastFocusRefresh = 0
-    const load = (reset = false) => {
+    const load = (reset = false, forceSession = false) => {
       const run = ++version
       if (reset) {
         setUnread(null)
@@ -185,7 +185,7 @@ export default function Header() {
           if (live && run === version) setStreak(p.current_streak)
         })
         .catch(() => {})
-      getAccountSession()
+      getAccountSession(forceSession)
         .then(async (a) => {
           if (!live || run !== version) return
           setAccount(a)
@@ -212,23 +212,24 @@ export default function Header() {
         })
         .catch(() => {})
     }
-    const onAuthChange = () => load(true)
-    const onSoftRefresh = () => load(false)
+    const onAuthChange = () => load(true, false)
+    const onAvatarChange = () => load(false, true)
+    const onSoftRefresh = () => load(false, false)
     const onFocus = () => {
       const now = Date.now()
       if (now - lastFocusRefresh < 45_000) return
       lastFocusRefresh = now
-      load(false)
+      load(false, false)
     }
-    load(false)
+    load(false, false)
     window.addEventListener('ism-auth-change', onAuthChange)
-    window.addEventListener('ism-avatar-change', onSoftRefresh)
+    window.addEventListener('ism-avatar-change', onAvatarChange)
     window.addEventListener('ism-notifications-change', onSoftRefresh)
     window.addEventListener('focus', onFocus)
     return () => {
       live = false
       window.removeEventListener('ism-auth-change', onAuthChange)
-      window.removeEventListener('ism-avatar-change', onSoftRefresh)
+      window.removeEventListener('ism-avatar-change', onAvatarChange)
       window.removeEventListener('ism-notifications-change', onSoftRefresh)
       window.removeEventListener('focus', onFocus)
     }

@@ -9,7 +9,7 @@ import {formatQuestionSource, resolveQuestionGuide} from '../lib/questionGuideLi
 import {savePracticePosition} from '../lib/learning'
 import AnswerProvenance from './AnswerProvenance'
 import {scopeLink} from '../lib/examScope'
-import {QuestionActions} from './QuestionDiscussion'
+import {QuestionActions} from './QuestionActions'
 import {AnswerOptions} from './AnswerLayout'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'

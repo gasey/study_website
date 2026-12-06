@@ -148,7 +148,13 @@ async def unread_count(actor: Account,response: Response):
     private(response)
     from ..config import settings
     async with cursor() as cur:
-        await cur.execute('SELECT count(*)::int AS n FROM review_notifications WHERE user_id=%s AND read_at IS NULL AND NOT silent',(actor.id,))
+        # Cap at 100 so accounts with huge historical queues stay sub-millisecond
+        # while exact counts 0-99 and the header's 99+ indicator stay accurate.
+        await cur.execute('''SELECT count(*)::int AS n FROM (
+          SELECT 1 FROM review_notifications
+          WHERE user_id=%s AND read_at IS NULL AND NOT silent
+          LIMIT 100
+        ) t''',(actor.id,))
         notifications=(await cur.fetchone())['n']
         conversations=0
         if settings.study_desks_private_enabled:

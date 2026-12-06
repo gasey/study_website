@@ -24,7 +24,7 @@ const DEFAULT_SPOTLIGHTS: SpotlightItem[] = [
     cta: "Open Stats",
     to: "/stats",
     accent: "cobalt",
-    image: "/images/discover/stats.jpg",
+    image: "/images/discover/stats.webp",
     imageAlt: "Parliament House in New Delhi",
   },
   {
@@ -36,7 +36,7 @@ const DEFAULT_SPOTLIGHTS: SpotlightItem[] = [
     cta: "Open Guides",
     to: "/guides",
     accent: "teal",
-    image: "/images/discover/guides.jpg",
+    image: "/images/discover/guides.webp",
     imageAlt: "Classical university library reading room with wooden study tables and bookshelves",
   },
   {
@@ -48,7 +48,7 @@ const DEFAULT_SPOTLIGHTS: SpotlightItem[] = [
     cta: "Open Chronicle",
     to: "/chronicle",
     accent: "terracotta",
-    image: "/images/discover/chronicle.jpg",
+    image: "/images/discover/chronicle.webp",
     imageAlt: "Qutub Minar sandstone monument in Delhi",
   },
   {
@@ -60,7 +60,7 @@ const DEFAULT_SPOTLIGHTS: SpotlightItem[] = [
     cta: "Open Atlas",
     to: "/atlas",
     accent: "emerald",
-    image: "/images/discover/atlas.jpg",
+    image: "/images/discover/atlas.webp",
     imageAlt: "Brass compass resting on a vintage geographic map",
   },
   {
@@ -72,7 +72,7 @@ const DEFAULT_SPOTLIGHTS: SpotlightItem[] = [
     cta: "Play Quest",
     to: "/games/quest",
     accent: "violet",
-    image: "/images/discover/games.jpg",
+    image: "/images/discover/games.webp",
     imageAlt: "Wooden chessboard viewed from above in warm light",
   },
   {
@@ -84,7 +84,7 @@ const DEFAULT_SPOTLIGHTS: SpotlightItem[] = [
     cta: "Open Calendar",
     to: "/calendar",
     accent: "amber",
-    image: "/images/discover/calendar.jpg",
+    image: "/images/discover/calendar.webp",
     imageAlt: "Fountain pen writing notes on ruled cream paper",
   },
 ];

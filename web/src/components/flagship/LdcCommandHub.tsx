@@ -19,7 +19,7 @@ const LDC_PILLARS = [
     title: 'Computer Science & MS Office',
     weightLabel: '#1 LDC Pillar',
     description: 'Word, Excel, PowerPoint, shortcuts, networking & OS — largest block in LDC papers.',
-    image: '/images/discover/calendar.jpg',
+    image: '/images/discover/calendar.webp',
     accent: '#1F4BE0',
     gradA: '#2563eb',
     gradB: '#1d4ed8',
@@ -31,7 +31,7 @@ const LDC_PILLARS = [
     title: 'General Knowledge & Mizoram',
     weightLabel: 'Core Clerical GK',
     description: 'Polity, economy, geography, current affairs & Mizoram administration.',
-    image: '/images/discover/stats.jpg',
+    image: '/images/discover/stats.webp',
     accent: '#0A7D8C',
     gradA: '#0891b2',
     gradB: '#0f766e',
@@ -43,7 +43,7 @@ const LDC_PILLARS = [
     title: 'General Intelligence & Reasoning',
     weightLabel: 'Speed & Logic',
     description: 'Verbal reasoning, number series, coding & data interpretation drills.',
-    image: '/images/discover/atlas.jpg',
+    image: '/images/discover/atlas.webp',
     accent: '#7C3AED',
     gradA: '#7c3aed',
     gradB: '#6d28d9',
@@ -55,7 +55,7 @@ const LDC_PILLARS = [
     title: 'General English & Usage',
     weightLabel: 'Grammar & Vocab',
     description: 'Tenses, idioms, prepositions, and sentence correction.',
-    image: '/images/discover/guides.jpg',
+    image: '/images/discover/guides.webp',
     accent: '#059669',
     gradA: '#059669',
     gradB: '#047857',
@@ -67,7 +67,7 @@ const LDC_PILLARS = [
     title: 'Simple Arithmetic',
     weightLabel: 'Numeric Speed',
     description: 'Percentages, averages, ratios, profit & loss, and time-distance.',
-    image: '/images/discover/games.jpg',
+    image: '/images/discover/games.webp',
     accent: '#D97706',
     gradA: '#d97706',
     gradB: '#b45309',
@@ -285,7 +285,7 @@ export default function LdcCommandHub({
           title="Lower Division Clerk"
           subtitle="Computer & MS Office mastery, clerical English, speed arithmetic, and 2025–2026 MPSC + Law & Judicial papers."
           accent="#1F4BE0"
-          backgroundImage="/images/discover/calendar.jpg"
+          backgroundImage="/images/discover/calendar.webp"
           metrics={[
             { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '515+', label: 'Past-paper Qs' },
             { value: collection.paper_list.length ? String(collection.paper_list.length) : '6', label: '2025–26 Papers' },

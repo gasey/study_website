@@ -422,7 +422,8 @@ export const updateProfile = (name: string) => req<PrivateProfile>('/me/profile'
 })
 
 export interface AccountSession { avatar?:AvatarLook|null; avatar_version?:number; authenticated: boolean; email?: string; plan_code?: string; plan_status?: string; trial_ends_at?: string | null; plan_ends_at?: string | null }
-export const getAccountSession = () => req<AccountSession>('/auth/session')
+export const getAccountSession = (force = false): Promise<AccountSession> =>
+  force ? req<AccountSession>('/auth/session') : (accountContext() as Promise<AccountSession>)
 export const registerAccount = (email: string, password: string, referralCode?:string) => req<AccountSession>('/auth/register', { method:'POST', body:JSON.stringify({email,password,...(referralCode?{referral_code:referralCode}:{})}) })
 export const loginAccount = (email: string, password: string,code?:string) => req<AccountSession>('/auth/login', { method:'POST', body:JSON.stringify({email,password,code:code||undefined}) })
 export const logoutAccount = () => req<AccountSession>('/auth/logout', { method:'POST', body:'{}' })

@@ -31,7 +31,7 @@ const FEATURED_STUDY_TOOLS = [
     tag: "Reading room",
     label: "Edited Polity, Computer, Science, Economy, Maths, Reasoning & English guides linked to bank questions.",
     cta: "Open Guides →",
-    image: "/images/discover/guides.jpg",
+    image: "/images/discover/guides.webp",
   },
   {
     title: "Interactive Atlas",
@@ -39,7 +39,7 @@ const FEATURED_STUDY_TOOLS = [
     tag: "Geography maps",
     label: "Explore Mizoram districts, Indian rivers, sanctuaries, passes and historical map layers.",
     cta: "Open Atlas →",
-    image: "/images/discover/atlas.jpg",
+    image: "/images/discover/atlas.webp",
   },
   {
     title: "History Chronicle",
@@ -47,7 +47,7 @@ const FEATURED_STUDY_TOOLS = [
     tag: "Timeline & dates",
     label: "Step through constitutional milestones, freedom-struggle eras and linked past-paper years.",
     cta: "Open Chronicle →",
-    image: "/images/discover/chronicle.jpg",
+    image: "/images/discover/chronicle.webp",
   },
   {
     title: "Vocabulary Builder",
@@ -55,7 +55,7 @@ const FEATURED_STUDY_TOOLS = [
     tag: "Spaced review",
     label: "Practise exam vocabulary, idioms, synonyms, antonyms and reviewed word decks with automatic scheduling.",
     cta: "Open Vocabulary →",
-    image: "/images/discover/guides.jpg",
+    image: "/images/discover/guides.webp",
   },
   {
     title: "India & Global Stats",
@@ -63,7 +63,7 @@ const FEATURED_STUDY_TOOLS = [
     tag: "Verified data",
     label: "Official Economic Survey indicators, Mizoram tables and global rankings for quick GK recall.",
     cta: "Open Stats →",
-    image: "/images/discover/stats.jpg",
+    image: "/images/discover/stats.webp",
   },
 ] as const;
 

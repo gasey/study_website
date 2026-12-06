@@ -70,6 +70,36 @@ async def _own_report_marker(cur,qid,actor_id):
         if event:result['undo_key']=event['undo_key']
     return result
 
+@router.get('/api/review/questions/reports')
+async def own_question_reports_batch(actor:Account,ids:list[str]=Query(default=[])):
+    """Batch-restore only this account's markers and notes across visible question cards."""
+    unique=list(dict.fromkeys(qid for qid in ids[:100] if qid))
+    if not unique:return {'items':{}}
+    async with cursor() as cur:
+        await cur.execute("""SELECT DISTINCT ON (canonical_id) canonical_id,id,kind,note,status
+          FROM content_reports
+          WHERE canonical_id=ANY(%s) AND reporter_id=%s AND kind=ANY(%s)
+          ORDER BY canonical_id,(status IN ('open','confirmed')) DESC,(status='withdrawn') DESC,
+            (SELECT max(e.id) FROM contribution_events e WHERE e.action='question_report_unmarked'
+              AND e.detail->>'report_id'=content_reports.id::text) DESC NULLS LAST,id DESC""",
+          (unique,actor.id,list(QUESTION_MARKER_KINDS)))
+        rows=await cur.fetchall()
+        by_qid={r['canonical_id']:{'report':{'id':r['id'],'kind':r['kind'],'note':r['note'],'status':r['status']}} for r in rows}
+        withdrawn=[r for r in rows if r['status']=='withdrawn']
+        if withdrawn:
+            report_ids=[str(r['id']) for r in withdrawn]
+            await cur.execute("""SELECT DISTINCT ON (detail->>'report_id')
+                detail->>'report_id' AS report_id,detail->>'undo_key' AS undo_key
+              FROM contribution_events
+              WHERE action='question_report_unmarked' AND actor_id=%s
+                AND detail->>'report_id'=ANY(%s)
+              ORDER BY detail->>'report_id',id DESC""",(actor.id,report_ids))
+            undo_map={e['report_id']:e['undo_key'] for e in await cur.fetchall()}
+            for r in withdrawn:
+                key=undo_map.get(str(r['id']))
+                if key:by_qid[r['canonical_id']]['undo_key']=key
+        return {'items':{qid:by_qid.get(qid,{'report':None}) for qid in unique}}
+
 @router.get('/api/review/questions/{qid}/report')
 async def own_question_report(qid:str,actor:Account):
     """Restore only this account's marker and note, never another reporter's data."""

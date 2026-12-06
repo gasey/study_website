@@ -22,6 +22,25 @@ from .services.review_limits import ReviewBodyLimit
 from .schemas import ScoringFacts
 
 
+async def _warm_public_catalog():
+    """Pre-warm flagship public catalog caches after startup without blocking traffic."""
+    if settings.public_catalog_cache_seconds <= 0:
+        return
+    try:
+        await asyncio.sleep(0.5)
+        await collections.list_collections(DEFAULT_SCOPE)
+        await home.homepage(DEFAULT_SCOPE)
+        for cid in ("udc", "ldc", "combined-prelims"):
+            with suppress(Exception):
+                await collections.get_collection(cid, DEFAULT_SCOPE)
+            with suppress(Exception):
+                await collections.collection_study_topics(cid, DEFAULT_SCOPE)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        pass
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await open_pool()
@@ -34,9 +53,12 @@ async def lifespan(_: FastAPI):
     learning_task=asyncio.create_task(learning_worker())
     from .services.account_mail import worker as mail_worker
     mail_task=asyncio.create_task(mail_worker())
+    warmup_task=asyncio.create_task(_warm_public_catalog())
     try:
         yield
     finally:
+        warmup_task.cancel()
+        with suppress(asyncio.CancelledError):await warmup_task
         account_retention_task.cancel()
         with suppress(asyncio.CancelledError):await account_retention_task
         learning_task.cancel()
@@ -118,6 +140,8 @@ from .routers import guides
 app.include_router(guides.router)
 from .routers import authoring_console
 app.include_router(authoring_console.router)
+from .routers import control_centre
+app.include_router(control_centre.router)
 from .routers import vault
 app.include_router(vault.router)
 from .routers import leaderboard_picker
@@ -225,3 +249,6 @@ app.include_router(atlas.router)
 
 from .routers import blocks
 app.include_router(blocks.router)
+
+from .routers import ai_solver
+app.include_router(ai_solver.router)

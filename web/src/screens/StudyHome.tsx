@@ -732,7 +732,7 @@ export default function StudyHome() {
       {studyBg === 'library' && (
         <div className="finna-home-photo-band" aria-hidden="true">
           <img
-            src="/images/discover/guides.jpg"
+            src="/images/discover/guides.webp"
             alt=""
             className="finna-home-photo-img"
             loading="eager"

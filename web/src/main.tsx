@@ -12,8 +12,9 @@ import './styles/finna-mobile.css'
 import './styles/vault.css'
 
 applyStudyTheme(getStudyTheme())
-const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='Loading your study workspace…';loading.style.padding='24px';document.getElementById('root')!.append(loading)
-void accountContext().catch(()=>null).finally(()=>{
+// Prime session status in parallel with route chunk loading and public catalog
+// fetches instead of blocking initial React mount on /api/auth/session.
+void accountContext().catch(()=>null)
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
@@ -21,5 +22,3 @@ createRoot(document.getElementById('root')!).render(
     </BrowserRouter>
   </StrictMode>,
 )
-
-})

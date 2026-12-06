@@ -28,7 +28,7 @@ export function AccountForm({ mode }: { mode: 'login' | 'join' }) {
   return <main className="cat-auth-scene finna-account-page">
     {/* 1b/1c Split Library Reading-Room Editorial Panel (desktop >= 960px) */}
     <aside className="cat-auth-hero" aria-label="About Finna">
-      <img src="/images/discover/guides.jpg" alt="" className="cat-auth-hero-img" loading="eager" />
+      <img src="/images/discover/guides.webp" alt="" className="cat-auth-hero-img" loading="eager" />
       <div className="cat-auth-hero-scrim" aria-hidden="true" />
       <div className="cat-auth-hero-inner">
         <Link to="/home" className="cat-auth-brand is-light">

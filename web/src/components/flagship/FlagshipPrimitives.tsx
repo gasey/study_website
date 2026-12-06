@@ -25,8 +25,8 @@ export function SunburstHeroCard({
   backgroundImage?: string
   topSlot?: ReactNode
   metrics: SunburstMetric[]
-  primaryCta: { label: string; to: string }
-  secondaryCta: { label: string; to: string }
+  primaryCta: { label: string; to?: string; onClick?: () => void }
+  secondaryCta: { label: string; to?: string; onClick?: () => void }
 }) {
   return (
     <article
@@ -63,12 +63,24 @@ export function SunburstHeroCard({
           </div>
 
           <div className="fm-sunburst-actions">
-            <Link to={primaryCta.to} className="fm-btn-light">
-              {primaryCta.label}
-            </Link>
-            <Link to={secondaryCta.to} className="fm-btn-glass">
-              {secondaryCta.label}
-            </Link>
+            {primaryCta.onClick ? (
+              <button type="button" onClick={primaryCta.onClick} className="fm-btn-light">
+                {primaryCta.label}
+              </button>
+            ) : (
+              <Link to={primaryCta.to || '#'} className="fm-btn-light">
+                {primaryCta.label}
+              </Link>
+            )}
+            {secondaryCta.onClick ? (
+              <button type="button" onClick={secondaryCta.onClick} className="fm-btn-glass">
+                {secondaryCta.label}
+              </button>
+            ) : (
+              <Link to={secondaryCta.to || '#'} className="fm-btn-glass">
+                {secondaryCta.label}
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -90,6 +102,10 @@ export interface AccordionSlide {
   subtopics: string[]
   practiceHref: string
   browseHref: string
+  primaryLabel?: string
+  secondaryLabel?: string
+  onPrimaryClick?: () => void
+  onSecondaryClick?: () => void
 }
 
 export function ExamAccordionGallery({
@@ -163,6 +179,7 @@ export function ExamAccordionGallery({
                 aria-hidden="true"
                 loading="lazy"
                 decoding="async"
+                fetchPriority={isActive ? 'auto' : 'low'}
                 className="fm-ag-bg"
               />
               <div className="fm-ag-scrim" aria-hidden="true" />
@@ -199,20 +216,46 @@ export function ExamAccordionGallery({
                   )}
 
                   <div className="fm-ag-actions">
-                    <Link
-                      to={slide.practiceHref}
-                      className="fm-btn-light"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      Practice →
-                    </Link>
-                    <Link
-                      to={slide.browseHref}
-                      className="fm-btn-glass"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      Browse
-                    </Link>
+                    {slide.onPrimaryClick ? (
+                      <button
+                        type="button"
+                        className="fm-btn-light"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          slide.onPrimaryClick?.()
+                        }}
+                      >
+                        {slide.primaryLabel || 'Practice →'}
+                      </button>
+                    ) : (
+                      <Link
+                        to={slide.practiceHref}
+                        className="fm-btn-light"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {slide.primaryLabel || 'Practice →'}
+                      </Link>
+                    )}
+                    {slide.onSecondaryClick ? (
+                      <button
+                        type="button"
+                        className="fm-btn-glass"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          slide.onSecondaryClick?.()
+                        }}
+                      >
+                        {slide.secondaryLabel || 'Browse'}
+                      </button>
+                    ) : (
+                      <Link
+                        to={slide.browseHref}
+                        className="fm-btn-glass"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {slide.secondaryLabel || 'Browse'}
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>

@@ -1,27 +1,19 @@
 import '../styles/exam-experience.css'
 import '../styles/flagship-modules.css'
 import ExamOverview from '../components/ExamOverview'
-import MasteryMap from '../components/MasteryMap'
 import {readQuestionOrder} from '../lib/questionBrowse'
 import ReviewModuleLink from '../components/ReviewModuleLink'
-import QuestionDiscovery from '../components/QuestionDiscovery'
-import ExamPaperList from '../components/ExamPaperList'
 import {paperOrder,paperLayout,sortArchivePapers} from '../lib/paperArchive'
 import {groupBOverviewDestination} from '../lib/groupBStudy'
 import {GROUP_B_MODULE_TITLES,effectiveContentScope,findExamGroup,isGroupB,studyAreaForScope} from '../lib/groupBPreparation'
-import GroupBPreparation from '../components/GroupBPreparation'
-import ExamPaperCard from '../components/ExamPaperCard'
 import {groupSourceBooklets,representativeBooklet} from '../lib/sourceBooklets'
-import McsBookletGroup from '../components/McsBookletGroup'
 import { groupMcsBooklets } from '../lib/mcsBooklets'
 import { groupUdcBooklets } from '../lib/udcBooklets'
-import UdcSubjects from '../components/UdcSubjects'
 import Pagination from '../components/Pagination'
 import {pageNumber,scrollToResults} from '../lib/pagination'
 import '../styles/legacy-udc-ldc.css'
 import '../styles/legacy-combined-prelims.css'
 import '../styles/legacy-learning-dashboard.css'
-import MaterialDiscovery from '../components/MaterialDiscovery'
 import { lazy,Suspense,useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
 import { getCollection, getCollectionHeader, getExamStudyTopics, getProgress, getExamBookmarks, isLaterExamCollection, isSubjectModule, prefetchQuestionPage, removeExamBookmark, resolveModuleCollectionId, saveExamBookmark, type CollectionDetail, type CollectionHeader, type ExamStudyTopics, type ListParams } from '../lib/api'
@@ -31,8 +23,17 @@ import LdcCommandHub from '../components/flagship/LdcCommandHub'
 import PrelimsCommandHub from '../components/flagship/PrelimsCommandHub'
 const ExamJourney=lazy(()=>import('../components/ExamJourney'))
 const UdcStudySessions=lazy(()=>import('../components/UdcStudySessions'))
-import ExamStudySections from '../components/ExamStudySections'
-import { ModuleProgressPanel, ModuleQuestionBrowser } from './ModuleStudy'
+const ExamStudySections=lazy(()=>import('../components/ExamStudySections'))
+const MasteryMap=lazy(()=>import('../components/MasteryMap'))
+const QuestionDiscovery=lazy(()=>import('../components/QuestionDiscovery'))
+const ExamPaperList=lazy(()=>import('../components/ExamPaperList'))
+const GroupBPreparation=lazy(()=>import('../components/GroupBPreparation'))
+const ExamPaperCard=lazy(()=>import('../components/ExamPaperCard'))
+const McsBookletGroup=lazy(()=>import('../components/McsBookletGroup'))
+const UdcSubjects=lazy(()=>import('../components/UdcSubjects'))
+const MaterialDiscovery=lazy(()=>import('../components/MaterialDiscovery'))
+const ModuleQuestionBrowser=lazy(()=>import('./ModuleStudy').then(m=>({default:m.ModuleQuestionBrowser})))
+const ModuleProgressPanel=lazy(()=>import('./ModuleStudy').then(m=>({default:m.ModuleProgressPanel})))
 
 /** One exam's landing page — the prototype's `module` screen, line 1700.
  *  See docs/DESIGN-FIDELITY.md: "module" is the old name, and the
@@ -111,7 +112,8 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
     // Begin the first question request alongside the collection metadata.
     // The browser reuses this in-flight result when the question panel mounts.
     const params=new URLSearchParams(window.location.search)
-    const initialView=params.get('view') || 'browse'
+    const initialHasBrowseQuery=Boolean(params.get('subject_id')||params.get('topic_id')||params.get('subtopic_id')||params.get('paper')||params.get('q')||params.get('pool')||params.get('status')||params.get('answer_status')||params.get('section')||params.get('year')||params.get('session'))
+    const initialView=params.get('view') || ((id==='udc'||id==='ldc'||id==='combined-prelims')&&!initialHasBrowseQuery ? 'overview' : 'browse')
     const initialStatus=params.get('status')||(initialView==='practice'?'unseen':'all')
     if(initialView==='browse'&&initialStatus==='all'&&(!isGroupB(id)||!params.has('exam_group'))&&(readQuestionOrder(params.get('order'))==='repeated'||params.has('seed'))&&(params.get('q')||'').length!==1){
       const pool=params.get('pool')
@@ -488,7 +490,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
     </>
   ) : undefined
 
-  return <ExamOverview title={c.title} collections={ready?[ready]:[]} loading={!ready&&!error} error={error} onRetry={()=>setRetry(n=>n+1)} viewKey={view} headerAction={<div><button type="button" title={bookmarked?'Unsave exam':'Save exam'} aria-label={bookmarked?'Unsave exam':'Save exam'} onClick={()=>void toggleBookmark()} disabled={bookmarkBusy} aria-pressed={bookmarked} className="min-h-11 min-w-11 rounded-lg border border-hairline text-lg disabled:opacity-60">{bookmarked?'★':'☆'}</button>{bookmarkError&&<p role="alert" className="max-w-xs text-xs text-mypick">{bookmarkError}</p>}</div>} navigation={<>{viewNavigation}<ReviewModuleLink collection={id}/></>}>{view!=='overview'?existingViews:flagshipHubView}</ExamOverview>
+  return <ExamOverview title={c.title} collections={ready?[ready]:[]} loading={!ready&&!error} error={error} onRetry={()=>setRetry(n=>n+1)} viewKey={view} headerAction={<div><button type="button" title={bookmarked?'Unsave exam':'Save exam'} aria-label={bookmarked?'Unsave exam':'Save exam'} onClick={()=>void toggleBookmark()} disabled={bookmarkBusy} aria-pressed={bookmarked} className="min-h-11 min-w-11 rounded-lg border border-hairline text-lg disabled:opacity-60">{bookmarked?'★':'☆'}</button>{bookmarkError&&<p role="alert" className="max-w-xs text-xs text-mypick">{bookmarkError}</p>}</div>} navigation={<>{viewNavigation}<ReviewModuleLink collection={id}/></>}>{view!=='overview'?<Suspense fallback={<div aria-busy="true" className="mt-4 space-y-3"><div className="h-24 animate-pulse rounded-xl bg-exams-soft"/><div className="h-44 animate-pulse rounded-xl bg-exams-soft"/></div>}>{existingViews}</Suspense>:flagshipHubView}</ExamOverview>
 }
 
 function Group({

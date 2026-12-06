@@ -16,37 +16,37 @@ const PANEL_VISUALS: Record<string, PanelVisual> = {
   udc: {
     shortTitle: 'UDC',
     tagline: 'Upper Division Clerk · past papers, GK, English & arithmetic drills',
-    image: '/images/discover/guides.jpg',
+    image: '/images/discover/guides.webp',
     accent: '#0A7D8C',
   },
   ldc: {
     shortTitle: 'LDC',
     tagline: 'Lower Division Clerk · objective sets, clerical English & speed practice',
-    image: '/images/discover/calendar.jpg',
+    image: '/images/discover/calendar.webp',
     accent: '#1F4BE0',
   },
   'combined-prelims': {
     shortTitle: 'MCS Prelims',
     tagline: 'Mizoram Civil Services · Paper I General Studies & Paper II Aptitude',
-    image: '/images/discover/stats.jpg',
+    image: '/images/discover/stats.webp',
     accent: '#4338CA',
   },
   'group-b-gazetted': {
     shortTitle: 'Group B Gazetted',
     tagline: 'Common General Studies, English & departmental technical papers',
-    image: '/images/discover/chronicle.jpg',
+    image: '/images/discover/chronicle.webp',
     accent: '#7C3AED',
   },
   'group-b-non-gazetted': {
     shortTitle: 'Group B Non-Gaz.',
     tagline: 'Non-Gazetted recruitment papers, GK, aptitude & office subjects',
-    image: '/images/discover/atlas.jpg',
+    image: '/images/discover/atlas.webp',
     accent: '#059669',
   },
   mes: {
     shortTitle: 'MES',
     tagline: 'Mizoram Engineering Service · branch papers, syllabus & regulations',
-    image: '/images/discover/games.jpg',
+    image: '/images/discover/games.webp',
     accent: '#B45309',
   },
 }
@@ -108,7 +108,7 @@ export default function FlagshipExamPanels({
           const vis = PANEL_VISUALS[c.id] || {
             shortTitle: c.title,
             tagline: examPresentation(c.id, c.title).category,
-            image: '/images/discover/guides.jpg',
+            image: '/images/discover/guides.webp',
             accent: '#1F4BE0',
           }
           const pres = examPresentation(c.id, c.title)

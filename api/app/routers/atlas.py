@@ -55,6 +55,18 @@ async def public_bindings(cid:str,response:Response):
         return {'items':[{'id':str(r['id']),**{k:r['live'].get(k) for k in ('chapter_id','layer_id','event_id','subject_id','topic_id')}} for r in await cur.fetchall()]}
 
 
+@router.get('/atlas/questions/links')
+async def question_links_batch(user:User,response:Response,ids:list[str]=Query(default=[]),exam_scope:ExamScope=DEFAULT_SCOPE):
+    response.headers['Cache-Control']='private, no-store'
+    unique=list(dict.fromkeys(qid for qid in ids[:100] if qid))
+    if not unique:return {'items':{}}
+    async with cursor() as cur:
+        await cur.execute('SELECT id FROM '+pool_view('all',exam_scope)+' WHERE id=ANY(%s)',(unique,))
+        valid=[r['id'] for r in await cur.fetchall()]
+        found=await atlas.reverse(cur,valid,user) if valid else {}
+        return {'items':{qid:found.get(qid,[]) for qid in unique}}
+
+
 @router.get('/atlas/questions/{qid}/links')
 async def question_links(qid:str,user:User,response:Response,exam_scope:ExamScope=DEFAULT_SCOPE):
     response.headers['Cache-Control']='private, no-store'

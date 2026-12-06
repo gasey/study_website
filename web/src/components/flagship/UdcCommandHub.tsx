@@ -19,7 +19,7 @@ const UDC_PILLARS = [
     title: 'Paper I · General Knowledge',
     weightLabel: '50 Qs · 100m',
     description: 'Mizoram GK, current affairs, geography, polity & science — largest objective scoring block.',
-    image: '/images/discover/stats.jpg',
+    image: '/images/discover/stats.webp',
     accent: '#0A7D8C',
     gradA: '#0891b2',
     gradB: '#0f766e',
@@ -31,7 +31,7 @@ const UDC_PILLARS = [
     title: 'Paper I · English & Written',
     weightLabel: '25 MCQs + 50m Written',
     description: 'Grammar, vocab + descriptive Précis (10m), Essay (20m), and Comprehension (20m).',
-    image: '/images/discover/guides.jpg',
+    image: '/images/discover/guides.webp',
     accent: '#2563EB',
     gradA: '#2563eb',
     gradB: '#4f46e5',
@@ -43,7 +43,7 @@ const UDC_PILLARS = [
     title: 'Paper II · Basic Computer',
     weightLabel: '35 Qs · 70m',
     description: 'MS Office suites, shortcuts, hardware, networking, and OS fundamentals.',
-    image: '/images/discover/calendar.jpg',
+    image: '/images/discover/calendar.webp',
     accent: '#7C3AED',
     gradA: '#7c3aed',
     gradB: '#a855f7',
@@ -55,7 +55,7 @@ const UDC_PILLARS = [
     title: 'Paper II · Simple Arithmetic',
     weightLabel: '30 Qs · 60m',
     description: 'Percentages, ratios, profit & loss, time & work, and mensuration drills.',
-    image: '/images/discover/games.jpg',
+    image: '/images/discover/games.webp',
     accent: '#D97706',
     gradA: '#d97706',
     gradB: '#ea580c',
@@ -67,7 +67,7 @@ const UDC_PILLARS = [
     title: 'Paper II · Reasoning & Logic',
     weightLabel: '35 Qs · 70m',
     description: 'Verbal reasoning, number series, coding-decoding, and analytical sets.',
-    image: '/images/discover/atlas.jpg',
+    image: '/images/discover/atlas.webp',
     accent: '#059669',
     gradA: '#059669',
     gradB: '#10b981',
@@ -228,7 +228,7 @@ export default function UdcCommandHub({
           title="Upper Division Clerk"
           subtitle="2 Papers · 400 Marks (+2 / −⅔). Master Paper I GK & Written English alongside Paper II Computer, Arithmetic & Reasoning."
           accent="#0A7D8C"
-          backgroundImage="/images/discover/guides.jpg"
+          backgroundImage="/images/discover/guides.webp"
           metrics={[
             { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '4,450+', label: 'Past-paper Qs' },
             { value: collection.paper_list.length ? String(collection.paper_list.length) : '54', label: 'Booklets' },

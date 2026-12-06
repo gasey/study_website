@@ -1,4 +1,5 @@
 from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope
+from ..services.public_catalog_cache import public_catalog
 from datetime import date
 
 from fastapi import APIRouter
@@ -17,6 +18,10 @@ async def homepage(exam_scope: ExamScope = DEFAULT_SCOPE) -> HomeResponse:
     scorable pool. It never picks an inferred answer and remains interactive
     through the existing answer endpoint.
     """
+    return await public_catalog(('home', exam_scope, date.today().toordinal()), lambda: _homepage(exam_scope))
+
+
+async def _homepage(exam_scope: ExamScope) -> HomeResponse:
     async with cursor() as cur:
         await cur.execute(
             f"""SELECT (SELECT COUNT(*) FROM canonical_questions WHERE {question_scope('canonical_questions', exam_scope)})::int AS total,
