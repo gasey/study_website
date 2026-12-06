@@ -590,7 +590,45 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
               Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
             </button>
           </div>
+          {batchAnsweredCount > 0 && (
+            <div className="mb-bar-progress" aria-hidden="true">
+              <div className="mb-bar-progress-fill" style={{ width: `${batchProgressPct}%` }} />
+            </div>
+          )}
         </div>
+
+        {/* 1-Click Quick Subject Ribbon (Masonry-style tactile pills right above Question #1) */}
+        {hasMultipleSubjects && facets && facets.subjects.length > 1 && (
+          <div className="mb-quick-subjects" role="group" aria-label="Quick filter by subject">
+            <button
+              type="button"
+              aria-pressed={!subjectId}
+              data-checked={!subjectId ? 'true' : 'false'}
+              className="mb-subj-pill"
+              onClick={() => taxonomyFilter('subject_id', '')}
+            >
+              <span>All subjects</span>
+              {!subjectId && <span className="mb-subj-check" aria-hidden="true">✓</span>}
+            </button>
+            {facets.subjects.slice(0, 8).map((s) => {
+              const active = subjectId === s.id
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={active}
+                  data-checked={active ? 'true' : 'false'}
+                  className="mb-subj-pill"
+                  onClick={() => taxonomyFilter('subject_id', active ? '' : s.id)}
+                >
+                  <span>{learningSubjectTitle(s.id, s.title, collectionId)}</span>
+                  <span className="mb-subj-cnt">{s.questions.toLocaleString('en-IN')}</span>
+                  {active && <span className="mb-subj-check" aria-hidden="true">✓</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {/* Reading Checkpoints & Quick-Jump Bar: Auto-resume, Start, Last Spot, Pinned Checkpoint, Jump #, Hide Checked */}
         {!practice && page && page.total > 0 && (
