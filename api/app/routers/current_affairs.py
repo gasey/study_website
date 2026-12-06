@@ -380,37 +380,11 @@ async def frontpage_summary():
 async def public_daily_brief(
     cadence: Literal['daily', 'weekly'] = 'daily',
     brief_id: str | None = Query(default=None, max_length=120),
+    day: date | None = Query(default=None),
 ):
-    """Public Daily / Weekly Current Affairs digest produced by the automated official-source pipeline."""
+    """Public Daily / Weekly Current Affairs digest + full IST date archive of official releases."""
     async with cursor() as cur:
-        if brief_id:
-            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
-                d.payload, d.created_at, i.payload AS inputs
-              FROM ca_brief_drafts d
-              JOIN ca_briefs b ON b.id=d.brief_id
-              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
-             WHERE d.brief_id=%s AND d.status <> 'rejected'
-             ORDER BY d.created_at DESC LIMIT 1''', (brief_id,))
-        else:
-            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
-                d.payload, d.created_at, i.payload AS inputs
-              FROM ca_brief_drafts d
-              JOIN ca_briefs b ON b.id=d.brief_id
-              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
-             WHERE b.cadence=%s AND d.status <> 'rejected'
-             ORDER BY b.period_end DESC, d.created_at DESC LIMIT 1''', (cadence,))
-        row=await cur.fetchone()
-        if not row and not brief_id:
-            # Fallback to any available cadence if requested cadence has not been generated yet
-            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
-                d.payload, d.created_at, i.payload AS inputs
-              FROM ca_brief_drafts d
-              JOIN ca_briefs b ON b.id=d.brief_id
-              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
-             WHERE d.status <> 'rejected'
-             ORDER BY b.period_end DESC, d.created_at DESC LIMIT 1''')
-            row=await cur.fetchone()
-
+        # 1. Build the archive of all generated briefs
         await cur.execute('''SELECT DISTINCT ON (b.id)
               b.id AS brief_id, b.cadence, b.period_start, b.period_end,
               jsonb_array_length(COALESCE(d.payload->'facts','[]'::jsonb)) AS facts_count,
@@ -433,25 +407,117 @@ async def public_daily_brief(
             ],
             key=lambda x:(x['period_end'] or '', x['cadence']),
             reverse=True,
-        )[:14]
+        )[:60]
+        brief_by_date={
+            a['period_end']:a
+            for a in archive
+            if a['cadence']=='daily' and a['period_end']
+        }
 
-        if not row:
-            return {'brief':None,'archive':archive}
-
-        payload=row['payload'] or {}
-        inputs=row['inputs'] or {}
-        sources=[
+        # 2. Build available_dates from all official releases + daily briefs (up to 90 most recent days)
+        await cur.execute('''SELECT (published_at AT TIME ZONE 'Asia/Kolkata')::date AS ist_date,
+              count(*)::int AS official_count
+            FROM ca_source_items
+           GROUP BY 1
+           ORDER BY 1 DESC
+           LIMIT 90''')
+        date_counts={r['ist_date'].isoformat():int(r['official_count']) for r in await cur.fetchall() if r['ist_date']}
+        all_date_strs=sorted(set(date_counts.keys()) | set(brief_by_date.keys()), reverse=True)[:90]
+        available_dates=[
             {
-                'title':s.get('title',''),
-                'url':s.get('source_url',''),
-                'kind':s.get('kind','official'),
-                'published_at':s.get('published_at'),
+                'date':ds,
+                'has_brief':ds in brief_by_date,
+                'facts_count':brief_by_date[ds]['facts_count'] if ds in brief_by_date else 0,
+                'mcqs_count':brief_by_date[ds]['mcqs_count'] if ds in brief_by_date else 0,
+                'official_count':date_counts.get(ds,0),
             }
-            for s in (inputs.get('sources') or [])
-            if s.get('title') and s.get('source_url')
+            for ds in all_date_strs
         ]
-        return {
-            'brief':{
+
+        # 3. Resolve which brief + selected_date to load
+        row=None
+        if brief_id:
+            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
+                d.payload, d.created_at, i.payload AS inputs
+              FROM ca_brief_drafts d
+              JOIN ca_briefs b ON b.id=d.brief_id
+              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
+             WHERE d.brief_id=%s AND d.status <> 'rejected'
+             ORDER BY d.created_at DESC LIMIT 1''', (brief_id,))
+            row=await cur.fetchone()
+        elif day is not None:
+            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
+                d.payload, d.created_at, i.payload AS inputs
+              FROM ca_brief_drafts d
+              JOIN ca_briefs b ON b.id=d.brief_id
+              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
+             WHERE b.cadence=%s AND b.period_end=%s AND d.status <> 'rejected'
+             ORDER BY d.created_at DESC LIMIT 1''', (cadence, day))
+            row=await cur.fetchone()
+        else:
+            await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
+                d.payload, d.created_at, i.payload AS inputs
+              FROM ca_brief_drafts d
+              JOIN ca_briefs b ON b.id=d.brief_id
+              JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
+             WHERE b.cadence=%s AND d.status <> 'rejected'
+             ORDER BY b.period_end DESC, d.created_at DESC LIMIT 1''', (cadence,))
+            row=await cur.fetchone()
+            if not row:
+                await cur.execute('''SELECT d.id AS draft_id, d.brief_id, b.cadence, b.period_start, b.period_end,
+                    d.payload, d.created_at, i.payload AS inputs
+                  FROM ca_brief_drafts d
+                  JOIN ca_briefs b ON b.id=d.brief_id
+                  JOIN ca_brief_inputs i ON i.brief_id=d.brief_id AND i.content_hash=d.content_hash
+                 WHERE d.status <> 'rejected'
+                 ORDER BY b.period_end DESC, d.created_at DESC LIMIT 1''')
+                row=await cur.fetchone()
+
+        selected_date_str=(
+            day.isoformat() if day is not None
+            else (row['period_end'].isoformat() if row and row['period_end'] else (all_date_strs[0] if all_date_strs else date.today().isoformat()))
+        )
+        today_date_str=all_date_strs[0] if all_date_strs else date.today().isoformat()
+
+        # Previous (older) and Next (newer) available archive dates around selected_date_str
+        older=[d for d in all_date_strs if d<selected_date_str]
+        newer=[d for d in all_date_strs if d>selected_date_str]
+        prev_date=older[0] if older else None
+        next_date=newer[-1] if newer else None
+
+        # 4. Load all official DIPR/PIB/RBI/AIR releases for selected_date_str
+        await cur.execute('''SELECT id, feed_id, title, source_url, published_at
+            FROM ca_source_items
+           WHERE (published_at AT TIME ZONE 'Asia/Kolkata')::date = %s::date
+           ORDER BY published_at DESC, id DESC
+           LIMIT 100''', (selected_date_str,))
+        day_releases=[
+            {
+                'id':r['id'],
+                'feed_id':r['feed_id'],
+                'feed_label':_FEED_LABELS.get(r['feed_id'], r['feed_id']),
+                'title':r['title'],
+                'url':r['source_url'],
+                'published_at':r['published_at'].isoformat() if r['published_at'] else None,
+            }
+            for r in await cur.fetchall()
+        ]
+
+        brief_obj=None
+        if row:
+            payload=row['payload'] or {}
+            inputs=row['inputs'] or {}
+            sources=[
+                {
+                    'title':s.get('title',''),
+                    'url':s.get('source_url',''),
+                    'kind':s.get('kind','official'),
+                    'published_at':s.get('published_at'),
+                }
+                for s in (inputs.get('sources') or [])
+                if s.get('title') and s.get('source_url')
+            ]
+            brief_obj={
                 'brief_id':row['brief_id'],
                 'cadence':row['cadence'],
                 'period_start':row['period_start'].isoformat() if row['period_start'] else None,
@@ -462,6 +528,16 @@ async def public_daily_brief(
                 'mcqs':payload.get('mcqs') or [],
                 'flashcards':payload.get('flashcards') or [],
                 'sources':sources,
-            },
+            }
+
+        return {
+            'selected_date':selected_date_str,
+            'today_date':today_date_str,
+            'cadence':row['cadence'] if row else cadence,
+            'prev_date':prev_date,
+            'next_date':next_date,
+            'brief':brief_obj,
+            'day_releases':day_releases,
+            'available_dates':available_dates,
             'archive':archive,
         }

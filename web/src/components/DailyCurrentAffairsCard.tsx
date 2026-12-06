@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { DailyBriefData } from '../screens/DailyBrief'
-
-interface DailyBriefResponse {
-  brief: DailyBriefData | null
-}
+import type { AvailableDateItem, DailyBriefData, DailyBriefResponse } from '../screens/DailyBrief'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 
@@ -21,8 +17,21 @@ function formatShortDate(iso: string | null): string {
   }
 }
 
+function formatDayChip(iso: string): string {
+  try {
+    return new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+    })
+  } catch {
+    return iso
+  }
+}
+
 export default function DailyCurrentAffairsCard() {
   const [brief, setBrief] = useState<DailyBriefData | null>(null)
+  const [recentDates, setRecentDates] = useState<AvailableDateItem[]>([])
+  const [todayDate, setTodayDate] = useState('')
   const [tab, setTab] = useState<'digest' | 'quiz'>('digest')
   const [chosen, setChosen] = useState<number | null>(null)
 
@@ -31,7 +40,10 @@ export default function DailyCurrentAffairsCard() {
     fetch('/api/current-affairs/daily-brief')
       .then((r) => (r.ok ? r.json() : null))
       .then((json: DailyBriefResponse | null) => {
-        if (live && json?.brief) setBrief(json.brief)
+        if (!live || !json) return
+        if (json.brief) setBrief(json.brief)
+        setRecentDates(json.available_dates ?? [])
+        setTodayDate(json.today_date ?? '')
       })
       .catch(() => {})
     return () => {
@@ -42,6 +54,7 @@ export default function DailyCurrentAffairsCard() {
   if (!brief) return null
 
   const quickMcq = brief.mcqs[0] ?? null
+  const pastShortcuts = recentDates.filter((d) => d.date !== todayDate).slice(0, 4)
 
   return (
     <section
@@ -53,11 +66,11 @@ export default function DailyCurrentAffairsCard() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-amber-600 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-white">
-              📰 New · Daily Brief
+              📰 Today · Daily Brief
             </span>
             {brief.period_end && (
               <span className="font-mono text-xs font-semibold text-amber-900 dark:text-amber-300">
-                {formatShortDate(brief.period_end)} · Mizoram DIPR · PIB · RBI
+                {formatShortDate(brief.period_end)} · DIPR · PIB · RBI · AIR News
               </span>
             )}
           </div>
@@ -174,11 +187,27 @@ export default function DailyCurrentAffairsCard() {
         </div>
       ) : null}
 
-      {/* Separate footer link to Past-Paper Current Affairs Book */}
+      {/* Today vs Past Dates Archive Strip + Separate Past-Paper CA Link */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20 pt-2.5 text-xs">
-        <span className="text-secondary">
-          Fresh daily edition from official Mizoram &amp; national bulletins — separate from the past-paper bank.
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-[11px] font-semibold text-secondary">🗓 Past dates:</span>
+          {pastShortcuts.map((d) => (
+            <Link
+              key={d.date}
+              to={`/daily-brief?date=${encodeURIComponent(d.date)}`}
+              className="rounded-full border border-hairline bg-card px-2.5 py-0.5 font-mono text-[11px] text-ink hover:border-amber-600 hover:text-amber-700"
+            >
+              {formatDayChip(d.date)}
+            </Link>
+          ))}
+          <Link
+            to="/daily-brief"
+            className="font-mono text-[11px] font-semibold text-amber-800 hover:underline dark:text-amber-300"
+          >
+            All {recentDates.length} dates →
+          </Link>
+        </div>
+
         <Link
           to="/subjects/current-affairs?ca_updated=1"
           className="font-mono text-xs font-semibold text-link hover:underline"
