@@ -40,6 +40,11 @@ interface AutomationHealthPayload {
       remaining_24h: number
       free_only: boolean
     }
+    groq?: {
+      configured: boolean
+      model: string | null
+      free_only: boolean
+    }
     supadata: {
       configured: boolean
       used_month: number
@@ -171,6 +176,12 @@ export default function CurrentAffairsHealthPanel({ refreshToken = 0 }: { refres
             {health.limits.gemini.configured
               ? `${health.limits.gemini.model || 'gemini-3.5-flash'} · ${health.limits.gemini.remaining_24h} left today · free only`
               : 'Awaiting Gemini Free API key'}
+          </p>
+          <p className="mt-1 font-mono text-[10.5px] text-muted">
+            Groq backup:{' '}
+            {health.limits.groq?.configured
+              ? `● Ready (${health.limits.groq.model})`
+              : 'Awaiting CA_GROQ_API_KEY'}
           </p>
         </div>
 

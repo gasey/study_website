@@ -5,6 +5,7 @@ from pydantic import Field,model_validator
 from . import youtube_current_affairs as yt
 
 FREE_GEMINI_MODELS=frozenset({'gemini-3.8-flash','gemini-3.5-flash','gemini-3.5-flash-lite'})
+FREE_GROQ_MODELS=frozenset({'llama-3.3-70b-versatile','llama-3.1-8b-instant','qwen/qwen3-32b'})
 
 def gemini_settings():
  model=os.environ.get('CA_GEMINI_MODEL','gemini-3.8-flash')
@@ -12,6 +13,14 @@ def gemini_settings():
  if os.environ.get('CA_GENERATION_ENABLED')!='1' or not key:raise yt.ConfigurationError('Gemini Free is awaiting its private API key and enable setting')
  if os.environ.get('CA_GEMINI_FREE_PROJECT')!='1':raise yt.ConfigurationError('Gemini requires a billing-disabled Free-tier project confirmation')
  if model not in FREE_GEMINI_MODELS:raise yt.ConfigurationError('This Gemini model is not in the checked free-model allowlist')
+ return key,model
+
+def groq_settings():
+ model=os.environ.get('CA_GROQ_MODEL','llama-3.3-70b-versatile')
+ key=os.environ.get('CA_GROQ_API_KEY','')
+ if os.environ.get('CA_GENERATION_ENABLED')!='1' or not key:raise yt.ConfigurationError('Groq Free is awaiting its private API key and enable setting')
+ if os.environ.get('CA_GROQ_FREE_PROJECT')!='1':raise yt.ConfigurationError('Groq requires a Free-tier confirmation (CA_GROQ_FREE_PROJECT=1)')
+ if model not in FREE_GROQ_MODELS:raise yt.ConfigurationError('This Groq model is not in the checked free-model allowlist')
  return key,model
 
 def supadata_settings():
@@ -106,7 +115,9 @@ def gemini_video(vid,title,published_at,before_call):
 def public_config():
  try:gemini_settings();gemini=True
  except yt.ConfigurationError:gemini=False
+ try:_,groq_model=groq_settings();groq=True
+ except yt.ConfigurationError:groq_model=os.environ.get('CA_GROQ_MODEL','llama-3.3-70b-versatile');groq=False
  try:_,cap=supadata_settings();supadata=True
  except yt.ConfigurationError:cap=90;supadata=False
  generation=yt.generation_config()
- return {'generation_ready':generation['configured'],'generation_model':generation['model'],'free_only':True,'gemini_ready':gemini,'gemini_model':os.environ.get('CA_GEMINI_MODEL','gemini-3.8-flash'),'caption_provider':os.environ.get('CA_CAPTION_PROVIDER','yt-dlp'),'supadata_ready':supadata,'supadata_monthly_limit':cap,'video_input':os.environ.get('CA_VIDEO_INPUT','captions'),'source_generation_enabled':os.environ.get('CA_SOURCE_GENERATION_ENABLED')=='1'}
+ return {'generation_ready':generation['configured'],'generation_model':generation['model'],'free_only':True,'gemini_ready':gemini,'gemini_model':os.environ.get('CA_GEMINI_MODEL','gemini-3.8-flash'),'groq_ready':groq,'groq_model':groq_model,'caption_provider':os.environ.get('CA_CAPTION_PROVIDER','yt-dlp'),'supadata_ready':supadata,'supadata_monthly_limit':cap,'video_input':os.environ.get('CA_VIDEO_INPUT','captions'),'source_generation_enabled':os.environ.get('CA_SOURCE_GENERATION_ENABLED')=='1'}

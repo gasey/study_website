@@ -83,6 +83,7 @@ async def automation_health(actor:Owner):
   'latest_run':{'id':latest_run['id'],'started_at':latest_run['started_at'],'finished_at':latest_run['finished_at'],'status':latest_run['status']} if latest_run else None,
   'limits':{
    'gemini':{'configured':bool(providers.get('gemini_ready')),'model':generation.get('model'),'calls_24h':calls_24h,'daily_limit':daily_limit,'remaining_24h':max(0,daily_limit-calls_24h),'free_only':bool(providers.get('free_only',True))},
+   'groq':{'configured':bool(providers.get('groq_ready')),'model':providers.get('groq_model') or 'llama-3.3-70b-versatile','free_only':True},
    'supadata':{'configured':bool(providers.get('supadata_ready')),'used_month':supadata_month,'monthly_limit':monthly_limit,'remaining_month':max(0,monthly_limit-supadata_month)},
   },
   'feeds':feeds,

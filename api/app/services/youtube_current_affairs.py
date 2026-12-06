@@ -166,31 +166,61 @@ Do not invent missing facts, dates, names or numerical values. Preserve reportin
 Return only JSON with summary, facts, mcqs, flashcards and warnings. Facts have id f1 etc, text, topic and cue_ids from the transcript. MCQs have id q1 etc, question, four distinct options, correct_index 0–3, explanation, fact_ids. Flashcards have front, back, fact_ids. Each MCQ/card must be supported by a listed fact. Maximum 30 facts, 25 MCQs, 30 cards. At most ten short warnings. No difficulty scores. Never claim source verification or official MPSC provenance. Output is pending source review.'''
 SYSTEM_PROMPT+=''' For multi_source_daily_brief or multi_source_weekly_brief: select exam-relevant developments, combine repeated coverage of the same claim into one fact with all supporting cue_ids, and prefer original official evidence to a video recap. Keep different reporting periods separate. Flag contradictions instead of resolving them by vote. Do not infer an effective/event date from publication dates. Source_refs identify the original captured evidence. Unknown-language or model-produced video evidence needs an explicit review warning. Never translate an uncertain name or number into an asserted fact.'''
 
+def generate_groq(title:str,published_at:str,cues:list[dict],before_call=None,source_kind='captions')->tuple[Generated,str,int]:
+ from .current_affairs_providers import groq_settings
+ key,model=groq_settings()
+ prompt=json.dumps({'title':title,'source_published_at':published_at,'source_kind':source_kind,'source_units':cues},ensure_ascii=False)
+ if sum(len(x['text']) for x in cues)>MAX_TRANSCRIPT_CHARS:raise PipelineError('Transcript is too long')
+ last_error=''
+ for attempt in range(2):
+  if before_call:before_call('groq/'+model)
+  body={'model':model,'temperature':0.2,'max_tokens':8192,'response_format':{'type':'json_object'},'messages':[{'role':'system','content':SYSTEM_PROMPT},{'role':'user','content':prompt+(('\nPrevious validation errors: '+last_error) if last_error else '')}]}
+  try:
+   response=requests.post('https://api.groq.com/openai/v1/chat/completions',headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'},json=body,timeout=(5,60),allow_redirects=False)
+   if response.status_code in {429,503}:raise ProviderDeferred('Groq free quota or capacity is unavailable; queued for a later retry')
+   if response.status_code!=200:raise PipelineError('Groq generation returned HTTP '+str(response.status_code))
+   if len(response.content)>250000:raise PipelineError('Groq generation response exceeds the limit')
+   data=response.json();text=(data.get('choices',[{}])[0].get('message',{}).get('content') or '').strip()
+   if text.startswith('```'):text=re.sub(r'^```(?:json)?\s*|\s*```$','',text)
+   value=json.loads(text);return validate_generated(value,cues),'groq/'+model,attempt+1
+  except (ValueError,KeyError,IndexError) as error:last_error=str(error)[:1200]
+  except requests.RequestException:raise PipelineError('Groq generation provider is unavailable') from None
+ raise PipelineError('Groq JSON failed validation after one repair attempt')
+
 def generate(title:str,published_at:str,cues:list[dict],before_call=None,source_kind='captions')->tuple[Generated,str,int]:
- if os.environ.get('CA_LLM_PROVIDER','gemini')=='opencode':
+ provider=os.environ.get('CA_LLM_PROVIDER','gemini')
+ if provider=='opencode':
   if os.environ.get('CA_GENERATION_ENABLED')!='1':raise ConfigurationError('OpenCode generation is disabled until configured')
   return generate_opencode(title,published_at,cues,before_call,source_kind)
- if os.environ.get('CA_LLM_PROVIDER','gemini')!='gemini':raise ConfigurationError('Unsupported configured generation provider')
- from .current_affairs_providers import gemini_settings
+ if provider=='groq':
+  return generate_groq(title,published_at,cues,before_call,source_kind)
+ if provider!='gemini':raise ConfigurationError('Unsupported configured generation provider')
+ from .current_affairs_providers import gemini_settings,groq_settings
  key,model=gemini_settings()
  prompt=json.dumps({'title':title,'source_published_at':published_at,'source_kind':source_kind,'source_units':cues},ensure_ascii=False)
  if sum(len(x['text']) for x in cues)>MAX_TRANSCRIPT_CHARS:raise PipelineError('Transcript is too long')
  value=None;last_error=''
- for attempt in range(2):
-  if before_call:before_call(model)
-  body={'system_instruction':{'parts':[{'text':SYSTEM_PROMPT}]},'contents':[{'role':'user','parts':[{'text':prompt+(('\nPrevious validation errors: '+last_error) if last_error else '')}]}],'generationConfig':{'temperature':0.2,'maxOutputTokens':8192,'responseMimeType':'application/json','thinkingConfig':{'thinkingLevel':'LOW'}}}
-  # API keys are headers, never URLs, logs, database payloads or public responses.
-  try:
-   response=requests.post('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',headers={'x-goog-api-key':key},json=body,timeout=(5,180),allow_redirects=False)
-   if response.status_code in {429,503}:raise ProviderDeferred('Free-provider quota or capacity is unavailable; queued for a later retry')
-   if response.status_code!=200:raise PipelineError('Generation provider returned HTTP '+str(response.status_code))
-   if len(response.content)>250000:raise PipelineError('Generation response exceeds the limit')
-   data=response.json();text=''.join(p.get('text','') for p in data.get('candidates',[{}])[0].get('content',{}).get('parts',[]) if not p.get('thought'))
-   if text.startswith('```'):text=re.sub(r'^```(?:json)?\s*|\s*```$','',text.strip())
-   value=json.loads(text);return validate_generated(value,cues),model,attempt+1
-  except (ValueError,KeyError,IndexError) as error:last_error=str(error)[:1200]
-  except requests.RequestException:raise PipelineError('Generation provider is unavailable') from None
- raise PipelineError('Generated JSON failed validation after one repair attempt')
+ try:
+  for attempt in range(2):
+   if before_call:before_call(model)
+   body={'system_instruction':{'parts':[{'text':SYSTEM_PROMPT}]},'contents':[{'role':'user','parts':[{'text':prompt+(('\nPrevious validation errors: '+last_error) if last_error else '')}]}],'generationConfig':{'temperature':0.2,'maxOutputTokens':8192,'responseMimeType':'application/json','thinkingConfig':{'thinkingLevel':'LOW'}}}
+   # API keys are headers, never URLs, logs, database payloads or public responses.
+   try:
+    response=requests.post('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',headers={'x-goog-api-key':key},json=body,timeout=(5,180),allow_redirects=False)
+    if response.status_code in {429,503}:raise ProviderDeferred('Free-provider quota or capacity is unavailable; queued for a later retry')
+    if response.status_code!=200:raise PipelineError('Generation provider returned HTTP '+str(response.status_code))
+    if len(response.content)>250000:raise PipelineError('Generation response exceeds the limit')
+    data=response.json();text=''.join(p.get('text','') for p in data.get('candidates',[{}])[0].get('content',{}).get('parts',[]) if not p.get('thought'))
+    if text.startswith('```'):text=re.sub(r'^```(?:json)?\s*|\s*```$','',text.strip())
+    value=json.loads(text);return validate_generated(value,cues),model,attempt+1
+   except (ValueError,KeyError,IndexError) as error:last_error=str(error)[:1200]
+   except requests.RequestException:raise PipelineError('Generation provider is unavailable') from None
+  raise PipelineError('Generated JSON failed validation after one repair attempt')
+ except (ProviderDeferred,PipelineError) as primary_err:
+  # Optional free-tier failover to Groq if configured on the server
+  try:groq_settings()
+  except ConfigurationError:raise primary_err from None
+  return generate_groq(title,published_at,cues,before_call,source_kind)
 
 FREE_OPENCODE_MODELS=frozenset({'opencode/deepseek-v4.1-flash-free','opencode/glm-5.3-flash-free'})
 
@@ -253,5 +283,9 @@ def generation_config():
  if provider=='gemini':
   from .current_affairs_providers import gemini_settings
   try:_,model=gemini_settings();configured=True
+  except ConfigurationError:configured=False
+ elif provider=='groq':
+  from .current_affairs_providers import groq_settings
+  try:_,model=groq_settings();configured=True
   except ConfigurationError:configured=False
  return {'configured':configured,'provider':provider,'model':model,'call_limit':cap}
