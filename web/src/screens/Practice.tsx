@@ -788,7 +788,7 @@ export default function Practice() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-exams-dark">
-                    Full-length generated paper · {generatedFullPaper.useOfficial ? 'Official keys' : 'Reviewed keys'}
+                    Full-length generated paper
                   </span>
                   <h2 className="mt-1 font-display text-xl text-ink">
                     {examDetail.title} · Full Mock Paper
@@ -839,7 +839,7 @@ export default function Practice() {
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {eligiblePapers.slice(0, 12).map((p) => {
                   const id = paperIdentity(p)
-                  const { count, useOfficial } = paperMockCount(p)
+                  const { count } = paperMockCount(p)
                   const mins = estimateFullPaperMinutes(count, p.duration_minutes)
                   return (
                     <article
@@ -850,15 +850,6 @@ export default function Practice() {
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className="rounded-md border border-hairline bg-card px-2 py-0.5 font-mono font-bold text-ink">
                             {p.year || 'Past paper'}
-                          </span>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
-                              useOfficial
-                                ? 'bg-correct-soft text-correct-dark'
-                                : 'bg-practice-soft text-practice-dark'
-                            }`}
-                          >
-                            {useOfficial ? 'Official key' : 'Reviewed key'}
                           </span>
                         </div>
                         <h3 className="mt-2 font-display text-base font-semibold leading-snug text-ink">

@@ -716,11 +716,9 @@ export default function Bank() {
                   Read the instructions and save a private draft on any prompt.
                 </>
               ) : pool === 'all' ? (
-                <>All published questions, including those without an answer key yet.</>
-              ) : pool === 'scorable' ? (
-                <>Questions with an official answer key.</>
+                <>All published questions, including those without an answer recorded yet.</>
               ) : (
-                <>Questions with an official key or a worked solution.</>
+                <>Questions with checkable answers.</>
               )}
             </p>
 

@@ -315,10 +315,7 @@ function BankVocabulary({embedded = false}: {embedded?: boolean}) {
         <section className="mt-5 rounded-[16px] border border-hairline bg-card p-5 shadow-sm sm:p-8">
           <div className="mb-5 flex flex-wrap justify-between gap-2 font-mono text-xs text-muted">
             <span>
-              {(card.started ?? (card.seen>0)) ? stageLabel(card.stage) : 'New question'} ·{" "}
-              {card.question.answer_source === "official"
-                ? "Official key"
-                : "Transcribed source key"}
+              {(card.started ?? (card.seen>0)) ? stageLabel(card.stage) : 'New question'}
             </span>
             <span>
               {restored

@@ -332,7 +332,7 @@ export default function QuestionDetail() {
           )}
           {!isWritten && q.answer_source === 'none' && (
             <p className="mt-4 text-sm text-secondary">
-              No checkable answer is available yet. You can submit a worked solution with evidence even when no official key is available.
+              No checkable answer is available yet. You can submit a worked solution with evidence.
             </p>
           )}
 

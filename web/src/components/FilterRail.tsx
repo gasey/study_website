@@ -1,5 +1,5 @@
 import type { AnswerSource } from '../lib/api'
-import { Card, Checkbox, GroupTitle, NotYet } from './ui'
+import { Card, GroupTitle, NotYet } from './ui'
 import type { TaxonomyFacet } from '../lib/api'
 
 /** Filter rail, ported from markup line 390: white card, 14px radius, 16px
@@ -13,17 +13,9 @@ export interface Filters {
   topicId: string
 }
 
-const SOURCES: { key: AnswerSource; label: string }[] = [
-  { key: 'official', label: 'Official key' },
-  { key: 'key', label: 'Transcribed key' },
-  { key: 'derived', label: 'Worked solution' },
-  { key: 'inferred', label: 'Suggested answer' },
-  { key: 'none', label: 'No recorded answer' },
-]
-
 export default function FilterRail({
   value,
-  pool,
+  pool: _pool,
   taxonomy,
   onChange,
 }: {
@@ -32,42 +24,13 @@ export default function FilterRail({
   taxonomy: TaxonomyFacet[]
   onChange: (f: Filters) => void
 }) {
-  const toggle = (s: AnswerSource) =>
-    onChange({
-      ...value,
-      sources: value.sources.includes(s)
-        ? value.sources.filter((x) => x !== s)
-        : [...value.sources, s],
-    })
-
+  void _pool
   return (
     <Card
       as="aside"
       aria-label="Filters"
       className="flex w-full max-w-full flex-col gap-[22px] p-4 sm:max-w-[260px] sm:flex-[1_1_220px]"
     >
-      <div>
-        <details><summary className="min-h-11 cursor-pointer py-3 font-semibold text-sm">Source details</summary><p className="mb-2 text-xs text-muted">Source and verification are separate. Worked solutions may be verified or still need review.</p>
-        {SOURCES.map((s) => (
-          <Checkbox
-            key={s.key}
-            on={value.sources.includes(s.key)}
-            label={s.label}
-            onClick={() => toggle(s.key)}
-            disabled={pool === 'scorable' && s.key !== 'official' && s.key !== 'key'}
-          />
-        ))}
-        {pool === 'scorable' && (
-          <NotYet>Choose All answered to include worked solutions and answers awaiting review.</NotYet>
-        )}
-        {pool === 'practice' && (
-          <NotYet>Questions without a usable answer are not in either pool yet.</NotYet>
-        )}
-        {pool === 'all' && (
-          <NotYet>Choose “No recorded answer” to find questions that are browse-only.</NotYet>
-        )}
-        </details>
-      </div>
 
       <div>
         <GroupTitle>Exam year</GroupTitle>

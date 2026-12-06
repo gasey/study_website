@@ -178,14 +178,8 @@ export default function MockResultView({
 
       <div className="mt-3 rounded-xl bg-practice-soft p-6">
         <div className="font-mono text-xs uppercase tracking-[0.1em] text-practice-dark">
-          Original result ·{' '}
-          {result.answer_mode === 'derived-practice' ? 'Practice estimate' : 'Official-key mock'}
+          Mock test result
         </div>
-        {result.answer_mode === 'derived-practice' && (
-          <p className="mt-2 text-sm leading-snug text-exams-dark">
-            This practice estimate may include worked solutions. Your original result stays available; an updated result uses the answers currently approved for scoring.
-          </p>
-        )}
         <h1 className="mt-2 font-display text-[clamp(32px,4.6vw,48px)] font-medium -tracking-[0.02em]">
           {result.score} {result.score === 1 ? 'mark' : 'marks'} · {pct}%
         </h1>
@@ -228,15 +222,6 @@ export default function MockResultView({
           id={result.learning_test_id}
           title={result.learning_test_title || 'Try this mock test'}
         />
-      )}
-      {result.score_breakdown && (
-        <p className="mt-3 text-sm text-secondary">
-          Original score for questions with official keys:{' '}
-          {result.score_breakdown.official_subset.scorable_total
-            ? `${result.score_breakdown.official_subset.score} / ${result.score_breakdown.official_subset.maximum} marks across ${result.score_breakdown.official_subset.scorable_total} questions`
-            : 'No questions with official keys'}
-          .
-        </p>
       )}
       {result.legacy_unversioned && (
         <p className="mt-3 text-sm text-secondary">
@@ -359,11 +344,6 @@ export default function MockResultView({
               >
                 {r.correct ? 'Correct' : r.chosen_text ? 'Wrong' : 'Skipped'}
               </span>
-              {r.answer_source === 'derived' && (
-                <span className="rounded-pill bg-exams-soft px-2 py-1 text-xs text-exams-dark">
-                  Worked solution · unofficial
-                </span>
-              )}
               <span className="grow" />
               <Link to={`/bank/${r.question_id}`} className="text-link">
                 Open ↗
@@ -390,7 +370,7 @@ export default function MockResultView({
               )}
               {!r.correct && (
                 <span className="text-keyed">
-                  {r.answer_text ? `Answer: ${r.answer_text}` : 'Original key unavailable'}
+                  {r.answer_text ? `Answer: ${r.answer_text}` : 'Answer unavailable'}
                 </span>
               )}
             </div>

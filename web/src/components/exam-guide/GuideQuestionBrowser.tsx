@@ -8,7 +8,7 @@ import StudyQuestionCard from '../StudyQuestionCard';
 import Pagination from '../Pagination';
 
 const FILTER_KEYS = ['paper', 'paper_type', 'paper_year', 'q', 'subject_id', 'topic_id', 'subtopic_id', 'status', 'answer_status', 'pool', 'order', 'seed', 'offset'];
-const ANSWER_STATUSES = [['official', 'Official keys'], ['verified', 'Verified answers'], ['needs-review', 'Needs review'], ['unsolved', 'No answer yet'], ['written', 'Written questions']] as const;
+const ANSWER_STATUSES = [['needs-review', 'Needs review'], ['unsolved', 'No answer yet'], ['written', 'Written questions']] as const;
 const paperType = (paper: ArchivedExamPaper) => paper.branchId ? 'branch' : `common:${paper.subject}`;
 function questionFilters(params: URLSearchParams, practice: boolean) {
   const pool: ListParams['pool'] = practice ? 'practice' : params.get('pool') === 'scorable' ? 'scorable' : params.get('pool') === 'practice' ? 'practice' : 'all';

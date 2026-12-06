@@ -46,8 +46,8 @@ export function explanationPresentation(explanation:string|null|undefined,source
  const available=!!explanation?.trim()
  if(!available)return {status:'missing',label:'Explanation not yet available',detail:'You can check the original paper or suggest an explanation.'}
  const answer=answerStatus(source,context)
- if(answer.status==='verified')return {status:'reviewed-solution',label:'Explanation',detail:'Reasoning for the reviewed answer.'}
- if(answer.status==='official')return {status:'available',label:'Explanation available',detail:'The answer comes from an official key. This explanation has not been separately verified.'}
+ if(answer.status==='verified')return {status:'reviewed-solution',label:'Explanation',detail:''}
+ if(answer.status==='official')return {status:'available',label:'Explanation',detail:''}
  return {status:'needs-review',label:'Explanation awaiting review',detail:'This explanation has not yet been verified. Check its reasoning against a reliable source.'}
 }
 

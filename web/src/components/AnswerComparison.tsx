@@ -9,8 +9,6 @@ function AnswerEvidence({label,answer,explanation,options}: {label:string;answer
     <h4 className="font-semibold text-ink">{label} · {optionLabel(answer,options)}</h4>
     <div className="mt-1 break-words"><SourceQuestionText text={answer.answer_text}/></div>
     {answer.explanation&&learnerExplanation(answer.explanation)!==learnerExplanation(explanation)&&<div className="mt-2 whitespace-pre-wrap break-words"><SourceQuestionText text={learnerExplanation(answer.explanation)}/></div>}
-    {answer.document&&<p className="mt-2 text-xs">{answer.document.title} · {answer.document.key_status||'Key'} · p. {answer.document.page}</p>}
-    {answer.imported&&<p className="mt-2 text-xs">Transcribed from the official key; the key document is not linked here yet.</p>}
   </section>
 }
 
@@ -49,34 +47,32 @@ function Comparison({qid,paperId,revealed=false,options,children,explanation,act
     const label=optionLabel(value,options)
     return label===value.answer_text?value.answer_text:label+' · '+value.answer_text
   }
+  const hasToolsOrConflictNotes=Boolean(tools||conflict||data?.review_note)
   return <div className="mt-1">
-    {!revealed&&<button type="button" aria-expanded={open} onClick={()=>setOpen(!open)} className="min-h-11 rounded-pill border border-hairline px-4 py-2 text-sm font-semibold text-link">{open?'Hide answer sources':'View answer sources'}</button>}
-    {open&&<section aria-label="Answer sources" className="text-sm">
-      {busy&&<p role="status" className="text-secondary">Loading answer comparison…</p>}
+    {!revealed&&<button type="button" aria-expanded={open} onClick={()=>setOpen(!open)} className="min-h-11 rounded-pill border border-hairline px-4 py-2 text-sm font-semibold text-link">{open?'Hide answer details':'Check answer status'}</button>}
+    {open&&<section aria-label="Answer details" className="text-sm">
+      {!revealed&&busy&&<p role="status" className="text-secondary">Checking answer status…</p>}
       {error&&<p role="alert" className="text-secondary">{error} <button type="button" onClick={()=>setRetry(n=>n+1)} className="min-h-11 text-link underline">Retry</button></p>}
       {conflict&&official&&alternative&&<aside aria-label="Answer conflict" className="mt-2 rounded-[8px] border border-wrong bg-wrong-soft p-3 text-sm text-wrong-dark">
-        <p className="font-semibold">{reviewed?'Answer disputed':'Answer under review'}</p>
+        <p className="font-semibold">{reviewed?'Answer conflict · official key disputed':'Answer conflict · under review'}</p>
         <dl className="mt-2 space-y-1">
           <div className="flex flex-wrap gap-x-1"><dt className="font-semibold">Official key:</dt><dd className="break-words"><SourceQuestionText text={choice(official)}/></dd></div>
           <div className="flex flex-wrap gap-x-1"><dt className="font-semibold">{alternativeLabel}:</dt><dd className="break-words"><SourceQuestionText text={choice(alternative)}/></dd></div>
         </dl>
-        <p className="mt-2 text-xs">{data?.held?'Under review while we check the sources.':!reviewed?'The suggested answer is awaiting verification.':'The official key and our reviewed working disagree. Check both sources while we verify it.'}</p>
+        <p className="mt-2 text-xs">{data?.held?'Under review while we verify the conflicting key.':!reviewed?'The suggested answer differs from the official key and is awaiting review.':'The official key appears wrong or disagrees with our reviewed working. Check both above.'}</p>
       </aside>}
-      {data?.held&&!conflict&&<p role="note" className="mt-1 text-xs text-secondary">Under review against the source paper.</p>}
-      {data?.official?.document?.key_status==='provisional'&&<p className="mt-1 text-xs font-medium text-exams-dark">Not verified · provisional official key, final key awaited.</p>}
+      {data?.held&&!conflict&&<p role="note" className="mt-1 text-xs text-secondary">This question is currently under review for a possible key error.</p>}
       {children}
       <div className="flex flex-wrap items-start gap-x-4">
       {actions}
-      {(data||tools)&&<details className="min-w-0 open:basis-full">
-        <summary className="min-h-11 cursor-pointer py-3 font-semibold text-link">Sources & study tools</summary>
+      {hasToolsOrConflictNotes&&<details className="min-w-0 open:basis-full">
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold text-link">{conflict?'Conflict details & study tools':'Study tools'}</summary>
         <div className="space-y-3 border-t border-hairline py-3 text-secondary">
-          {data&&<>
-            {data.relation==='agree'&&data.official&&data.solution&&<p>Official key and verified answer agree.</p>}
-
+          {conflict&&data&&<>
             <AnswerEvidence label="Verified answer" answer={data.solution} explanation={explanation} options={options}/>
             <AnswerEvidence label="Official answer key" answer={data.official} explanation={explanation} options={options}/>
-            {data.review_note&&<p className="whitespace-pre-wrap">{data.review_note}</p>}
           </>}
+          {data?.review_note&&<p className="whitespace-pre-wrap">{data.review_note}</p>}
           {tools}
         </div>
       </details>}

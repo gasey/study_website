@@ -29,12 +29,11 @@ export default function ExamPaperCard({ paper: p, examId, hideSeriesInTitle=fals
         {examId==='combined-prelims'&&p.year!==null&&p.year>=2023&&p.questions>0&&p.questions<100&&<p className="mt-2 text-xs text-[#80520a]">Fewer than 100 questions available · check source coverage</p>}
         {examId==='combined-prelims'&&p.instructions?.startsWith('Recovered Chase')&&<p className="mt-2 text-xs text-[#80520a]">Recovered copy · transcription and answer review pending</p>}
         <div className="exam-paper-coverage mt-4 flex flex-col items-start gap-1 text-xs leading-relaxed" aria-label="Answer coverage">
-          {p.scorable > 0 && <Link to={filtered('official')} className="exam-paper-status font-semibold text-[#17613e]"><span aria-hidden="true">▪</span> {count(p.scorable)} official keys</Link>}
-          {p.verified_solutions > 0 && <Link to={filtered('verified')} className="exam-paper-status font-semibold text-[#245f91]"><span aria-hidden="true">✓</span> {count(p.verified_solutions)} verified solutions · unofficial</Link>}
+          {(p.answerable_count || p.scorable) > 0 && <span className="exam-paper-status font-semibold text-[#17613e]"><span aria-hidden="true">✓</span> {count(p.answerable_count || p.scorable)} checkable answers</span>}
           <div className="flex flex-wrap gap-x-4 gap-y-1">
           {p.needs_review > 0 && <Link to={filtered('needs-review')} className="exam-paper-status text-[#80520a]">{count(p.needs_review)} {p.needs_review === 1 ? 'needs' : 'need'} review</Link>}
           {p.unsolved > 0 && <Link to={filtered('unsolved')} className="exam-paper-status text-secondary">{count(p.unsolved)} unanswered</Link>}
-          {p.blocked_count > 0 && <span className="text-mypick">{count(p.blocked_count)} source/key issues</span>}
+          {p.blocked_count > 0 && <span className="text-mypick">{count(p.blocked_count)} key/source issues</span>}
           </div>
         </div>
       </div>
@@ -55,7 +54,7 @@ export default function ExamPaperCard({ paper: p, examId, hideSeriesInTitle=fals
         {!!p.missing_explanations && <p>{count(p.missing_explanations)} {p.missing_explanations === 1 ? 'question has' : 'questions have'} no explanation yet.</p>}
         {!!p.blocked_count && <p>Questions with source/key issues are excluded from scoring.</p>}
         {(keyTest || reviewedTest) && <div className="rounded-[8px] border border-hairline bg-canvas p-3">
-          <p className="font-semibold text-ink">Full-Paper Mock ({keyTest ? 'Official key' : 'Reviewed key'})</p>
+          <p className="font-semibold text-ink">Full-Paper Mock</p>
           <p className="mt-1">{p.rule_source === 'platform-default' ? 'Runs the full paper in printed order with standard full-paper timing.' : `Configured paper rules${p.duration_minutes !== null ? ` · ${p.duration_minutes} minutes` : ''}${p.marks_correct !== null ? ` · +${p.marks_correct} correct` : ''}${p.marks_wrong !== null ? ` · ${p.marks_wrong > 0 ? '-' : ''}${p.marks_wrong} incorrect` : ''}.`} All eligible MCQs from this paper are included.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {keyTest && <Link to={`${base}/mock?paper=${paper}`} className={`${button} border-ink bg-ink text-paper`}>Start Full-Paper Mock ({count(p.scorable)} Qs) →</Link>}

@@ -416,7 +416,7 @@ export default function Exams() {
           <h1>Choose your exam or subject</h1>
           <p>
             Every MPSC &amp; Mizoram recruitment exam packaged as a searchable
-            booklet with live coverage, official keys, and cross-exam subject
+            booklet with live coverage, mock-ready papers, and cross-exam subject
             sets — without confusing raw bank filters.
           </p>
         </div>
@@ -771,7 +771,7 @@ export default function Exams() {
                     </div>
                     <div className="ex-rubric-cell">
                       <strong>{c.scorable.toLocaleString("en-IN")}</strong>
-                      <span>Official Key</span>
+                      <span>Mock-Ready</span>
                     </div>
                     <div className="ex-rubric-cell">
                       <strong>{c.sections}</strong>
@@ -860,7 +860,7 @@ export default function Exams() {
               {[
                 ["Sections", (c: Collection) => c.sections],
                 ["Questions", (c: Collection) => c.questions],
-                ["Official-key questions", (c: Collection) => c.scorable],
+                ["Mock-ready questions", (c: Collection) => c.scorable],
                 [
                   "Questions attempted",
                   (c: Collection) => progress[c.id]?.unique_questions ?? "—",

@@ -234,7 +234,6 @@ export default function MockRunner() {
       {saveError && <p role="status" className="mx-auto mt-3 max-w-shell rounded-[8px] border border-mypick bg-mypick-soft px-4 py-2 text-sm text-mypick">{saveError} Keep this page open and try again before submitting.</p>}
 
       {!!mock.excluded_presentations&&<p className="mx-auto mt-3 max-w-shell rounded-[8px] border border-hairline bg-paper px-4 py-2 text-sm">{mock.excluded_presentations} source appearances were excluded because their options or context could not be safely mapped. This test scores only the displayed questions.</p>}
-      {mock.answer_mode === 'derived-practice' && <p className="mx-auto mt-3 max-w-shell rounded-[8px] border border-[#D8B56D] bg-[#FFF4DF] px-4 py-2 text-sm text-[#684919]">Practice estimate · includes reviewed worked solutions. This is not an official-key test score.</p>}
 
       <main className="exam-session-layout mx-auto flex max-w-shell flex-wrap items-start gap-10 px-6 pb-24 pt-8">
         <section className="exam-sheet exam-active-sheet min-w-0 flex-[999_1_560px]" aria-label="Current question">

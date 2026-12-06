@@ -390,7 +390,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
         {combined && <div className="cp-stats mt-6">
           <div><strong>{c.paper_list.length}</strong><span>available papers</span></div>
           <div><strong>{c.questions.toLocaleString('en-IN')}</strong><span>questions extracted</span></div>
-          <div><strong>{c.scorable.toLocaleString('en-IN')}</strong><span>with official keys</span></div>
+          <div><strong>{c.scorable.toLocaleString('en-IN')}</strong><span>mock-ready</span></div>
           <div><strong>{answeredCount?.toLocaleString('en-IN') ?? '—'}</strong><span>your answers</span></div>
         </div>}
         {!combined && <section className="min-w-0 flex-[2_1_480px]">
