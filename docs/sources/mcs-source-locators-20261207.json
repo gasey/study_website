@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-07",
+  "kind": "MCS Combined physical PDF page locator corrections",
+  "method": "Owner-authorized, guarded source_reference publications based on visually inspected registered PDFs with matching SHA-256 hashes; serial refresh/re-export after stale bank-snapshot guards.",
+  "corrections": [
+    {
+      "paper": "2025 MCS Combined Preliminary Paper-I Series A",
+      "printed_qnum": "87",
+      "canonical_id": "cq_70b9f4e820c25aad",
+      "appearance_id": "83d4a9e1421f50f271b5",
+      "old_physical_page": 13,
+      "correct_physical_page": 14,
+      "publication_id": "pub_e52bce241b2d41d09d8d14f10809bbc7",
+      "registered_document_id": "doc_b8a147e2c2ec7387f2ea50c2",
+      "pdf_sha256": "681390fb2095b38803e9f9987c7975461829a0e821e589ec0f761c7539c9c528"
+    },
+    {
+      "paper": "2025 MCS Combined Preliminary Paper-I Series A",
+      "printed_qnum": "88",
+      "canonical_id": "cq_6983c2a6c59c7a7c",
+      "appearance_id": "5a8b42b3b139101517ee",
+      "old_physical_page": 13,
+      "correct_physical_page": 14,
+      "publication_id": "pub_86471b6ef49b4d948605fc769550a068",
+      "registered_document_id": "doc_b8a147e2c2ec7387f2ea50c2",
+      "pdf_sha256": "681390fb2095b38803e9f9987c7975461829a0e821e589ec0f761c7539c9c528"
+    },
+    {
+      "paper": "2025 MCS Combined Preliminary Paper-II Series A",
+      "printed_qnum": "28",
+      "canonical_id": "cq_782ea0dc725bbbf1",
+      "appearance_id": "52706be0c0856412b5b8",
+      "old_physical_page": 6,
+      "correct_physical_page": 7,
+      "publication_id": "pub_5c80a529c71e4c88a8c1adcd2245bb9d",
+      "registered_document_id": "doc_e092395e2688703b09ce8212",
+      "pdf_sha256": "63ee7c9d5510accf7a0d0da33f18c5fb79764fea6d5ddf8945b1ec7587392cf0"
+    }
+  ],
+  "stale_batch_handling": "Initial three-item export applied Q87; subsequent original manifests for Q88 and Q28 were rejected by the checksum guard after the bank advanced. They were not rewritten or replayed. Each remaining item was re-inspected and submitted as a fresh single-item manifest against the current baseline.",
+  "readback": {
+    "proofs": [
+      {
+        "canonical_id": "cq_70b9f4e820c25aad",
+        "appearance_id": "83d4a9e1421f50f271b5",
+        "printed_qnum": "87",
+        "old_physical_page": 13,
+        "new_physical_page": 14,
+        "non_page_source_fields_identical": true,
+        "answer_and_key_mapping_identical": true,
+        "metadata_holds_identical": true,
+        "live_fingerprint": "a06a1c1d52859a77a146d976757fa47e7cbdcf0a537beff6153cf9666052bd10"
+      },
+      {
+        "canonical_id": "cq_6983c2a6c59c7a7c",
+        "appearance_id": "5a8b42b3b139101517ee",
+        "printed_qnum": "88",
+        "old_physical_page": 13,
+        "new_physical_page": 14,
+        "non_page_source_fields_identical": true,
+        "answer_and_key_mapping_identical": true,
+        "metadata_holds_identical": true,
+        "live_fingerprint": "b04900e89855a47fe7b5316bd9ee564a4c51d90ed2634706c86185cb2434a89c"
+      },
+      {
+        "canonical_id": "cq_782ea0dc725bbbf1",
+        "appearance_id": "52706be0c0856412b5b8",
+        "printed_qnum": "28",
+        "old_physical_page": 6,
+        "new_physical_page": 7,
+        "non_page_source_fields_identical": true,
+        "answer_and_key_mapping_identical": true,
+        "metadata_holds_identical": true,
+        "live_fingerprint": "9d256d8a37bc611f3396500adfbc0b49133e0fa9578e42fe4ccc8e1a79f28571"
+      }
+    ],
+    "pending_exports_after": 0,
+    "bank_sha256": "fdf9bd9be407cf519627351db34d139459c37e7caa391753472e631875cbc690",
+    "staff_maintenance_capped": false,
+    "learner_daily_limit": 30,
+    "attempts_after_sync": 615,
+    "timer_restore": "active on Oracle after exact live readback and protected sync check"
+  },
+  "oracle": {
+    "protected_bank_sync": "IN SYNC; local and Oracle bank SHA-256 fdf9bd9be407cf519627351db34d139459c37e7caa391753472e631875cbc690; 82,758 questions and approved taxonomy rows",
+    "pending_exports": 0,
+    "review_timer": "active on Oracle after verification",
+    "wakeup": "not asserted"
+  },
+  "learner_history": {
+    "attempts_after_sync": 615,
+    "daily_learner_limit": 30,
+    "staff_maintenance_capped": false
+  },
+  "scope": "Only the physical page locator fields were changed. Question, options, answer index, answer source, answer-key reference, explanation and metadata/scoring holds read back unchanged. No answer decision, hold change, learner write, account/access change, app deployment or simulation enablement."
+}
