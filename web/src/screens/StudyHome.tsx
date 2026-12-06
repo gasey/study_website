@@ -43,6 +43,7 @@ import { calendarRead, indiaToday, type CalendarEvent } from '../lib/calendar'
 import { subjectChipClass, subjectInitials } from '../lib/subjectChips'
 import QuickStudy from '../components/QuickStudy'
 import TodayCard from '../components/TodayCard'
+import DailyCurrentAffairsCard from '../components/DailyCurrentAffairsCard'
 import HomeCalmRightRail from '../components/HomeCalmRightRail'
 import OfflineBanner from '../components/OfflineBanner'
 import WelcomeBackBar from '../components/WelcomeBackBar'
@@ -1085,6 +1086,9 @@ export default function StudyHome() {
                     </div>
                   </section>
                 )}
+
+                {/* Daily Current Affairs & Verified Updates Frontpage Card */}
+                <DailyCurrentAffairsCard />
 
                 {/* 3d Clean Subjects & Your Focus 2-Column Card */}
                 {!isHidden('subjects') && (

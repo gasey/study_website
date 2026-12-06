@@ -283,3 +283,90 @@ async def find_sources(actor:Account,q:str=Query(min_length=4,max_length=150)):
               WHERE e.user_id=%s AND e.state='active' AND e.email=lower(u.email) AND ep.paper_id=a.paper_id))
           ORDER BY p.year DESC NULLS LAST,a.id LIMIT 20''',(pattern,actor.id,actor.id))
         return {'items':await cur.fetchall()}
+
+
+_FEED_LABELS={
+    'mizoram-dipr':'Mizoram DIPR',
+    'pib-releases':'PIB India',
+    'rbi-press':'RBI Press',
+    'rbi-notifications':'RBI Notifications',
+}
+
+
+@router.get('/frontpage')
+async def frontpage_summary():
+    """Public daily Current Affairs highlights: published verified updates + official DIPR/PIB/RBI release links."""
+    async with cursor() as cur:
+        await cur.execute('''SELECT
+            (SELECT count(DISTINCT question_id) FROM v_question_paths WHERE topic_id='general-studies/current-affairs') AS total_ca_questions,
+            (SELECT count(DISTINCT cal.canonical_id)
+               FROM current_affairs_links cal
+               JOIN current_affairs_entities cae ON cae.live_revision=cal.revision_id
+               JOIN current_affairs_revisions car ON car.id=cae.live_revision AND car.state='published') AS updated_questions,
+            (SELECT count(*) FROM current_affairs_entities WHERE live_revision IS NOT NULL) AS published_entities''')
+        counts=await cur.fetchone() or {}
+
+        await cur.execute('''SELECT e.id, e.name, e.jurisdiction, r.payload, r.decided_at,
+            (SELECT count(DISTINCT l.canonical_id) FROM current_affairs_links l WHERE l.revision_id=e.live_revision) AS linked_questions
+          FROM current_affairs_entities e
+          JOIN current_affairs_revisions r ON r.id=e.live_revision AND r.state='published'
+          ORDER BY linked_questions DESC, r.decided_at DESC NULLS LAST, e.id
+          LIMIT 6''')
+        highlights=[]
+        for row in await cur.fetchall():
+            payload=row['payload'] or {}
+            facts=payload.get('facts') or []
+            if not facts:
+                continue
+            latest_fact=sorted(
+                facts,
+                key=lambda f:(f.get('period_end') or f.get('period_start') or f.get('effective_on') or '', f.get('source_date') or ''),
+                reverse=True,
+            )[0]
+            highlights.append({
+                'entity_id':row['id'],
+                'name':row['name'].replace(' — dated officeholders','').replace(' — dated milestones',''),
+                'jurisdiction':row['jurisdiction'],
+                'kind':(payload.get('comparison') or {}).get('kind','general'),
+                'period_label':latest_fact.get('period_label') or latest_fact.get('edition') or 'Verified update',
+                'value':latest_fact.get('value',''),
+                'source_title':latest_fact.get('source_title',''),
+                'source_url':latest_fact.get('source_url',''),
+                'linked_questions':int(row['linked_questions'] or 0),
+                'decided_at':row['decided_at'].isoformat() if row['decided_at'] else None,
+            })
+
+        await cur.execute('''WITH ranked AS (
+            SELECT id, feed_id, title, source_url, published_at,
+                   row_number() OVER (PARTITION BY feed_id ORDER BY published_at DESC, id DESC) AS rn
+              FROM ca_source_items
+             WHERE feed_id = ANY(%s)
+          )
+          SELECT id, feed_id, title, source_url, published_at
+            FROM ranked
+           WHERE (feed_id='mizoram-dipr' AND rn<=2)
+              OR (feed_id='pib-releases' AND rn<=2)
+              OR (feed_id IN ('rbi-press','rbi-notifications') AND rn<=1)
+           ORDER BY published_at DESC,
+                    CASE feed_id WHEN 'mizoram-dipr' THEN 0 WHEN 'pib-releases' THEN 1 WHEN 'rbi-press' THEN 2 ELSE 3 END
+           LIMIT 6''',(['mizoram-dipr','pib-releases','rbi-press','rbi-notifications'],))
+        official_headlines=[
+            {
+                'id':r['id'],
+                'feed_id':r['feed_id'],
+                'feed_label':_FEED_LABELS.get(r['feed_id'],r['feed_id']),
+                'title':r['title'],
+                'source_url':r['source_url'],
+                'published_at':r['published_at'].date().isoformat() if r['published_at'] else None,
+            }
+            for r in await cur.fetchall()
+        ]
+
+        return {
+            'as_of_date':date.today().isoformat(),
+            'total_ca_questions':int(counts.get('total_ca_questions') or 0),
+            'updated_questions':int(counts.get('updated_questions') or 0),
+            'published_entities':int(counts.get('published_entities') or 0),
+            'highlights':highlights,
+            'official_headlines':official_headlines,
+        }
