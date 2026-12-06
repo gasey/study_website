@@ -274,7 +274,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
         </Link>
       </div>}
       {legacySavedSession&&view==='practice'&&<Suspense fallback={<p className="mt-5 text-sm text-muted">Loading saved session…</p>}><UdcStudySessions key={searchParams.get('session')||'setup'} papers={c.paper_list} collectionId={id} collectionTitle={c.title}/></Suspense>}
-      {!isSubject && view === 'browse' && (
+      {!isSubject && !isFlagshipHub && view === 'browse' && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-hairline bg-card px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2 text-secondary">
             <strong className="text-ink">📋 Study by Syllabus:</strong>

@@ -12,6 +12,8 @@ export function SunburstHeroCard({
   title,
   subtitle,
   accent,
+  backgroundImage,
+  topSlot,
   metrics,
   primaryCta,
   secondaryCta,
@@ -20,6 +22,8 @@ export function SunburstHeroCard({
   title: string
   subtitle: string
   accent: string
+  backgroundImage?: string
+  topSlot?: ReactNode
   metrics: SunburstMetric[]
   primaryCta: { label: string; to: string }
   secondaryCta: { label: string; to: string }
@@ -27,11 +31,23 @@ export function SunburstHeroCard({
   return (
     <article
       className="fm-card fm-sunburst-hero"
-      style={{ ['--fm-accent' as string]: accent }}
+      style={{
+        ['--fm-accent' as string]: accent,
+        ...(backgroundImage
+          ? {
+              backgroundImage: `radial-gradient(circle at 20% 20%, rgba(11, 17, 32, 0.93) 0%, rgba(11, 17, 32, 0.78) 58%, rgba(11, 17, 32, 0.64) 100%), repeating-conic-gradient(from 0deg at 86% 18%, rgba(255, 255, 255, 0.06) 0deg 8deg, rgba(255, 255, 255, 0.01) 8deg 10deg), url(${backgroundImage})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }
+          : {}),
+      }}
     >
       <div className="fm-sunburst-inner">
         <div>
-          <span className="fm-sunburst-badge">{badge}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="fm-sunburst-badge">{badge}</span>
+            {topSlot}
+          </div>
           <h2 className="fm-sunburst-title">{title}</h2>
           <p className="fm-sunburst-sub">{subtitle}</p>
         </div>
@@ -69,7 +85,6 @@ export interface AccordionSlide {
   weightLabel: string
   countLabel: string
   description: string
-  image: string
   accent: string
   subtopics: string[]
   practiceHref: string
@@ -79,7 +94,7 @@ export interface AccordionSlide {
 export function ExamAccordionGallery({
   eyebrow,
   heading,
-  hint = 'Hover, tap, or use ←/→ keys to expand any subject pillar',
+  hint = 'Hover, tap, or use ←/→ keys',
   slides,
   rightSlot,
 }: {
@@ -123,7 +138,6 @@ export function ExamAccordionGallery({
       <div className="fm-ag-stage" role="list">
         {slides.map((slide, idx) => {
           const isActive = idx === safeActive
-          const offset = Math.max(-1.5, Math.min(1.5, safeActive - idx))
           const tiltClass = isActive ? 'is-active' : idx < safeActive ? 'is-before' : 'is-after'
           return (
             <div
@@ -134,21 +148,12 @@ export function ExamAccordionGallery({
               className={`fm-ag-panel ${tiltClass}`}
               style={{
                 ['--fm-panel-accent' as string]: slide.accent,
-                ['--fm-parallax' as string]: `${Math.round(offset * 18)}px`,
               }}
               onMouseEnter={() => setActiveIndex(idx)}
               onFocus={() => setActiveIndex(idx)}
               onClick={() => setActiveIndex(idx)}
               onKeyDown={(e) => onKeyDown(e, idx)}
             >
-              <img
-                src={slide.image}
-                alt=""
-                aria-hidden="true"
-                loading="lazy"
-                decoding="async"
-                className="fm-ag-bg"
-              />
               <div className="fm-ag-scrim" aria-hidden="true" />
 
               <div className="fm-ag-rail" aria-hidden={isActive}>
@@ -174,7 +179,7 @@ export function ExamAccordionGallery({
 
                   {slide.subtopics.length > 0 && (
                     <div className="fm-ag-chips">
-                      {slide.subtopics.slice(0, 4).map((t) => (
+                      {slide.subtopics.slice(0, 3).map((t) => (
                         <span key={t} className="fm-ag-subchip">
                           {t}
                         </span>
@@ -188,14 +193,14 @@ export function ExamAccordionGallery({
                       className="fm-btn-light"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      Practice pillar →
+                      Practice →
                     </Link>
                     <Link
                       to={slide.browseHref}
                       className="fm-btn-glass"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      Browse bank
+                      Browse
                     </Link>
                   </div>
                 </div>
@@ -229,6 +234,7 @@ export function MasonryFilterCloud({
   onClear,
   footerSummary,
   actions,
+  headerRight,
 }: {
   eyebrow: string
   heading: string
@@ -239,6 +245,7 @@ export function MasonryFilterCloud({
   onClear: () => void
   footerSummary: string
   actions: ReactNode
+  headerRight?: ReactNode
 }) {
   const itemRefs = useRef<Record<string, HTMLLabelElement | null>>({})
   const prevRects = useRef<Map<string, DOMRect>>(new Map())
@@ -288,11 +295,14 @@ export function MasonryFilterCloud({
           <h3 className="fm-card-title mt-0.5">{heading}</h3>
           <p className="fm-card-copy mt-1">{description}</p>
         </div>
-        {selectedIds.length > 0 && (
-          <button type="button" onClick={() => { capturePositions(); onClear() }} className="fm-queue-btn">
-            Reset ({selectedIds.length})
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {headerRight}
+          {selectedIds.length > 0 && (
+            <button type="button" onClick={() => { capturePositions(); onClear() }} className="fm-queue-btn">
+              Reset ({selectedIds.length})
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="fm-masonry-cloud" role="group" aria-label={heading}>
@@ -372,6 +382,7 @@ export function StudyQueueDeck({
   items,
   popoverTitle,
   popoverLines,
+  headerRight,
 }: {
   storageKey: string
   eyebrow: string
@@ -379,6 +390,7 @@ export function StudyQueueDeck({
   items: QueueItem[]
   popoverTitle: string
   popoverLines: string[]
+  headerRight?: ReactNode
 }) {
   const listRef = useRef<HTMLUListElement | null>(null)
   const [popoverOpen, setPopoverOpen] = useState(false)
@@ -465,6 +477,7 @@ export function StudyQueueDeck({
           <h3 className="fm-card-title mt-0.5">{heading}</h3>
         </div>
         <div className="fm-queue-controls">
+          {headerRight}
           <button type="button" onClick={shuffle} className="fm-shuffle-btn">
             ⇄ Shuffle
           </button>

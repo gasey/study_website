@@ -7,18 +7,62 @@
  */
 
 .fm-hub {
-  margin-top: 1.25rem;
+  margin-top: 1rem;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.15rem;
 }
 
-/* ── 1. Editorial Cards Grid + Sunburst Hero Card ────────────────────────── */
+/* ── 1. Consolidated 2-Column Top Strip + Sunburst Hero Card ─────────────── */
 .fm-editorial-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: clamp(0.9rem, 2.2vmin, 1.35rem);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem;
   align-items: stretch;
+}
+
+@media (max-width: 860px) {
+  .fm-editorial-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fm-seg-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--hairline, #e2ddd2);
+  background: var(--bg-canvas, #f4f5f8);
+}
+
+.fm-seg-tab {
+  min-height: 30px;
+  padding: 0 0.72rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary, #5a554c);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.fm-seg-tab.is-active {
+  background: var(--ink, #171614);
+  color: var(--paper, #ffffff);
+}
+
+[data-theme="night"] .fm-seg-tabs {
+  background: #1b2234;
+  border-color: #2e3b56;
+}
+
+[data-theme="night"] .fm-seg-tab.is-active {
+  background: var(--exam-accent, #60a5fa);
+  color: #0b1120;
 }
 
 .fm-card {
@@ -227,28 +271,37 @@
 
 .fm-ag-stage {
   display: flex;
-  gap: 10px;
-  height: 360px;
+  gap: 8px;
+  height: 230px;
   perspective: 1400px;
-  padding: 4px 0;
+  padding: 2px 0;
 }
 
 .fm-ag-panel {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
-  border-radius: 18px;
+  border-radius: 16px;
   overflow: hidden;
-  background: #0a0713;
+  background-color: #101624;
+  background-image:
+    radial-gradient(circle at 88% 16%, color-mix(in srgb, var(--fm-panel-accent, #38bdf8) 42%, transparent) 0%, transparent 58%),
+    linear-gradient(155deg, #161f33 0%, #0d1322 100%);
   cursor: pointer;
   transform-style: preserve-3d;
   outline: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   transition:
-    flex-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.35s ease,
-    box-shadow 0.45s ease;
+    flex-grow 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.4s ease;
+}
+
+.fm-ag-panel:not(.is-active) {
+  background-image:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--fm-panel-accent, #38bdf8) 18%, transparent) 0%, transparent 65%),
+    linear-gradient(180deg, #171f31 0%, #0f1524 100%);
 }
 
 .fm-ag-panel:focus-visible {
@@ -256,58 +309,27 @@
 }
 
 .fm-ag-panel.is-before {
-  transform: rotateY(7deg) scale(0.985);
+  transform: rotateY(6deg) scale(0.985);
 }
 
 .fm-ag-panel.is-after {
-  transform: rotateY(-7deg) scale(0.985);
+  transform: rotateY(-6deg) scale(0.985);
 }
 
 .fm-ag-panel.is-active {
-  flex-grow: 4.3;
+  flex-grow: 4.2;
   transform: rotateY(0deg) scale(1);
-  border-color: color-mix(in srgb, var(--fm-panel-accent, #38bdf8) 65%, white);
-  box-shadow: 0 18px 38px -12px rgba(10, 7, 19, 0.42);
-}
-
-.fm-ag-bg {
-  position: absolute;
-  inset: -8%;
-  width: 116%;
-  height: 116%;
-  object-fit: cover;
-  filter: grayscale(0.88) brightness(0.62);
-  transform: translateX(var(--fm-parallax, 0px)) scale(1.04);
-  transition:
-    filter 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-
-.fm-ag-panel.is-active .fm-ag-bg {
-  filter: grayscale(0) brightness(0.82);
-  transform: translateX(0px) scale(1);
+  border-color: color-mix(in srgb, var(--fm-panel-accent, #38bdf8) 70%, white);
+  box-shadow: 0 14px 32px -12px rgba(10, 7, 19, 0.38);
 }
 
 .fm-ag-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(10, 7, 19, 0.32) 0%,
-    rgba(10, 7, 19, 0.48) 46%,
-    rgba(10, 7, 19, 0.92) 100%
-  );
-  transition: opacity 0.45s ease;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 16px 16px;
+  opacity: 0.45;
   pointer-events: none;
-}
-
-.fm-ag-panel:not(.is-active) .fm-ag-scrim {
-  background: linear-gradient(
-    180deg,
-    rgba(10, 7, 19, 0.58) 0%,
-    rgba(10, 7, 19, 0.84) 100%
-  );
 }
 
 .fm-ag-rail {
