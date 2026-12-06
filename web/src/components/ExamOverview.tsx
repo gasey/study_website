@@ -34,7 +34,7 @@ export default function ExamOverview({ title, collections, loading = false, erro
     [papers.length, 'paper groups'],
     [collections.reduce((n, c) => n + c.questions, 0), 'source questions'],
     [collections.reduce((n, c) => n + c.answerable_count, 0), 'answers for study'],
-    [collections.reduce((n, c) => n + c.scorable, 0), 'official keys'],
+    [collections.reduce((n, c) => n + c.scorable, 0), 'mock-ready'],
   ] as const
   const compactHeader = Boolean(navigation)
   return <div className="exam-experience exam-overview" data-view={viewKey} data-compact-header={compactHeader ? 'true' : undefined} data-exam-tone={examPresentation(presentationId || collections[0]?.id || '').tone}>
@@ -101,7 +101,7 @@ function OverviewPaperCard({ source }: { source: OverviewPaper }) {
     <h3 className="mt-2 font-display text-md leading-snug">{canBrowse ? <Link to={browse} className="hover:underline">{title}</Link> : title}</h3>
     {exam && exam !== title && !compactGrouped && <p className="overview-paper-exam" title={exam}>{exam}</p>}
     <p className="mt-2 text-sm text-secondary"><strong className="text-ink">{count(p.questions)}</strong> questions{p.descriptive ? ` · ${count(p.descriptive)} written` : ''}</p>
-    <p className="mt-1 text-xs text-secondary">{count(p.answerable_count)} answers for study · {count(p.scorable)} official keys</p>
+    <p className="mt-1 text-xs text-secondary">{count(p.answerable_count)} checkable answers</p>
     {!!p.blocked_count && <p className="mt-2 text-xs text-mypick">{count(p.blocked_count)} source/key {p.blocked_count === 1 ? 'issue' : 'issues'} · unscored</p>}
     {!canBrowse && <p className="mt-2 text-xs text-secondary">{p.source_pdf_url ? 'Read the original PDF.' : 'Questions are not available for browsing yet.'}</p>}
     <div className="overview-paper-actions">

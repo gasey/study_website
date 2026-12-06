@@ -1,4 +1,5 @@
 import '../styles/exam-experience.css'
+import '../styles/flagship-modules.css'
 import ExamOverview from '../components/ExamOverview'
 import MasteryMap from '../components/MasteryMap'
 import {readQuestionOrder} from '../lib/questionBrowse'
@@ -20,7 +21,6 @@ import {pageNumber,scrollToResults} from '../lib/pagination'
 import '../styles/legacy-udc-ldc.css'
 import '../styles/legacy-combined-prelims.css'
 import '../styles/legacy-learning-dashboard.css'
-import {answerStatusAppearance} from '../lib/answerStatus'
 import MaterialDiscovery from '../components/MaterialDiscovery'
 import { lazy,Suspense,useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
@@ -28,6 +28,9 @@ import { getCollection, getCollectionHeader, getProgress, getExamBookmarks, isLa
 import { addLocalTrackedExam, removeLocalTrackedExam } from '../lib/trackedExams'
 const ExamJourney=lazy(()=>import('../components/ExamJourney'))
 const UdcStudySessions=lazy(()=>import('../components/UdcStudySessions'))
+const UdcCommandHub=lazy(()=>import('../components/flagship/UdcCommandHub'))
+const LdcCommandHub=lazy(()=>import('../components/flagship/LdcCommandHub'))
+const PrelimsCommandHub=lazy(()=>import('../components/flagship/PrelimsCommandHub'))
 import ExamStudySections from '../components/ExamStudySections'
 import { ModuleProgressPanel, ModuleQuestionBrowser } from './ModuleStudy'
 
@@ -74,8 +77,22 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const [bookmarkBusy, setBookmarkBusy] = useState(false)
   const [bookmarkError,setBookmarkError]=useState('')
   const [searchParams, setSearchParams] = useSearchParams()
+  const isFlagshipHub = id === 'udc' || id === 'ldc' || id === 'combined-prelims'
+  const hasBrowseQuery = Boolean(
+    searchParams.get('subject_id') ||
+    searchParams.get('topic_id') ||
+    searchParams.get('subtopic_id') ||
+    searchParams.get('paper') ||
+    searchParams.get('q') ||
+    searchParams.get('pool') ||
+    searchParams.get('status') ||
+    searchParams.get('answer_status') ||
+    searchParams.get('section') ||
+    searchParams.get('year') ||
+    searchParams.get('session')
+  )
   const rawView = searchParams.get('view')
-  const defaultView = 'browse'
+  const defaultView = isFlagshipHub && !hasBrowseQuery ? 'overview' : 'browse'
   const view: 'overview' | 'topics' | 'papers' | 'browse' | 'practice' | 'progress' | 'exams' =
     rawView === 'overview' || rawView === 'home'
       ? 'overview'
@@ -180,7 +197,9 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const groupBArea=groupB?studyAreaForScope(groupBScope,searchParams.get('paper')||undefined):undefined
   const navTabs = isSubject
     ? ([['browse','Browse'],['topics','Syllabus'],['practice','Practice'],['progress','Progress']] as const)
-    : (groupB?[['browse','Questions'],['topics','Syllabus'],['exams','Exams'],['papers','Papers'],['progress','Progress'],['overview','Overview']]:[['browse','Browse'],['topics','Syllabus'],['papers','Papers'],['practice','Practice'],['progress','Progress'],['overview','Overview']]) as readonly (readonly [typeof view,string])[]
+    : isFlagshipHub
+      ? ([['overview','Hub'],['browse','Browse'],['topics','Syllabus'],['papers','Papers'],['practice','Practice'],['progress','Progress']] as const)
+      : (groupB?[['browse','Questions'],['topics','Syllabus'],['exams','Exams'],['papers','Papers'],['progress','Progress'],['overview','Overview']]:[['browse','Browse'],['topics','Syllabus'],['papers','Papers'],['practice','Practice'],['progress','Progress'],['overview','Overview']]) as readonly (readonly [typeof view,string])[]
   const viewNavigation = <>
       <nav aria-label={`${c.title} module views`} className="module-view-nav">
         {navTabs.map(([key,label]) =>
@@ -214,12 +233,10 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
 
       {focusedUdc&&view==='overview'&&<><Suspense fallback={<p className="mt-4 text-sm text-muted">Loading saved journey…</p>}><ExamJourney key={c.id} id={c.id} focused/></Suspense><UdcSubjects/></>}
 
-      {ready&&(view==='overview'||view==='papers')&&<details id={focusedUdc?'udc-test-options':undefined} tabIndex={focusedUdc?-1:undefined} open={focusedUdc&&location.hash==='#udc-test-options'?true:undefined} aria-label="Answer readiness" className="mt-4 rounded-[12px] border border-hairline bg-card p-4">
-        <summary className="cursor-pointer text-sm font-semibold">Answer sources &amp; test options</summary>
-        {focusedUdc&&<p className="mt-3 text-sm text-secondary">UDC timed sets cover eligible MCQs only. Written work is not assessed here, so these are not full paper simulations. Check the selected paper’s timing, marks and available questions before starting.</p>}
-        <ul aria-label="Answer source legend" className="mt-3 flex flex-wrap gap-3">{['official','verified','needs-review'].map(status=>{const style=answerStatusAppearance(status);return <li key={status} className="flex flex-col items-start gap-1 text-xs"><span className={'inline-flex items-center gap-2 rounded-pill border px-3 py-1 font-semibold '+style.badge}><span aria-hidden="true">{style.symbol}</span>{style.shortLabel}</span><span className="text-secondary">{style.meaning}</span></li>})}</ul>
-        <p className="mt-2 text-sm leading-relaxed text-secondary">{c.needs_review.toLocaleString('en-IN')} MCQs need answer review · {c.unsolved.toLocaleString('en-IN')} have no answer. Browse keeps the available questions visible, including written questions. {c.answerable_count.toLocaleString('en-IN')} questions have answers available for study practice, shown with their review labels; only eligible reviewed answers enter a practice-estimate mock.</p>
-        {!c.practice_count&&<p className="mt-2 text-sm text-secondary">No reviewed mock set is ready for this exam yet. You can study the papers and help verify answers below each question.</p>}
+      {ready&&(view==='overview'||view==='papers')&&<details id={focusedUdc?'udc-test-options':undefined} tabIndex={focusedUdc?-1:undefined} open={focusedUdc&&location.hash==='#udc-test-options'?true:undefined} aria-label="Test readiness" className="mt-4 rounded-[12px] border border-hairline bg-card p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Coverage &amp; test options</summary>
+        {focusedUdc&&<p className="mt-3 text-sm text-secondary">UDC timed sets cover eligible MCQs only. Written work is read-only and not auto-scored here.</p>}
+        <p className="mt-2 text-sm leading-relaxed text-secondary">{c.answerable_count.toLocaleString('en-IN')} questions have checkable study answers · {c.needs_review.toLocaleString('en-IN')} need review · {c.unsolved.toLocaleString('en-IN')} unanswered yet.</p>
         <p className="mt-2 text-xs text-secondary">Past-paper current affairs belong to their exam date. Date hints help you compare time-sensitive facts with official updates without changing historical answers.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           {(c.scorable >= 20 || c.practice_count >= 20) && (
@@ -458,7 +475,19 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
       {focusedUdc&&view==='overview'&&<aside className="mt-8 border-t border-hairline pt-4 text-sm text-secondary"><p>Want broader practice?</p><Link to="/exams/group-b-non-gazetted" className="inline-flex min-h-11 items-center font-semibold text-link">Explore Group B Non-Gazetted →</Link></aside>}
     </div>
   )
-  return <ExamOverview title={c.title} collections={ready?[ready]:[]} loading={!ready&&!error} error={error} onRetry={()=>setRetry(n=>n+1)} viewKey={view} headerAction={<div><button type="button" title={bookmarked?'Unsave exam':'Save exam'} aria-label={bookmarked?'Unsave exam':'Save exam'} onClick={()=>void toggleBookmark()} disabled={bookmarkBusy} aria-pressed={bookmarked} className="min-h-11 min-w-11 rounded-lg border border-hairline text-lg disabled:opacity-60">{bookmarked?'★':'☆'}</button>{bookmarkError&&<p role="alert" className="max-w-xs text-xs text-mypick">{bookmarkError}</p>}</div>} navigation={<>{viewNavigation}<ReviewModuleLink collection={id}/></>}>{view!=='overview'?existingViews:undefined}</ExamOverview>
+  const flagshipHubView = isFlagshipHub && view === 'overview' ? (
+    ready ? (
+      <Suspense fallback={<div aria-busy="true" className="mt-6 h-64 animate-pulse rounded-2xl bg-exams-soft" />}>
+        {id === 'udc' && <UdcCommandHub collection={ready} answeredCount={answeredCount} />}
+        {id === 'ldc' && <LdcCommandHub collection={ready} answeredCount={answeredCount} />}
+        {id === 'combined-prelims' && <PrelimsCommandHub collection={ready} answeredCount={answeredCount} />}
+      </Suspense>
+    ) : (
+      <div aria-busy="true" className="mt-6 h-64 animate-pulse rounded-2xl bg-exams-soft" />
+    )
+  ) : undefined
+
+  return <ExamOverview title={c.title} collections={ready?[ready]:[]} loading={!ready&&!error} error={error} onRetry={()=>setRetry(n=>n+1)} viewKey={view} headerAction={<div><button type="button" title={bookmarked?'Unsave exam':'Save exam'} aria-label={bookmarked?'Unsave exam':'Save exam'} onClick={()=>void toggleBookmark()} disabled={bookmarkBusy} aria-pressed={bookmarked} className="min-h-11 min-w-11 rounded-lg border border-hairline text-lg disabled:opacity-60">{bookmarked?'★':'☆'}</button>{bookmarkError&&<p role="alert" className="max-w-xs text-xs text-mypick">{bookmarkError}</p>}</div>} navigation={<>{viewNavigation}<ReviewModuleLink collection={id}/></>}>{view!=='overview'?existingViews:flagshipHubView}</ExamOverview>
 }
 
 function Group({

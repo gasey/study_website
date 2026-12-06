@@ -180,7 +180,7 @@ export default function FlagshipExamPanels({
                       <strong>{c.questions.toLocaleString('en-IN')}</strong> questions
                     </span>
                     <span>
-                      <strong>{c.scorable.toLocaleString('en-IN')}</strong> official key
+                      <strong>{c.scorable.toLocaleString('en-IN')}</strong> mock-ready
                     </span>
                     <span>
                       <strong>{pct}%</strong> covered
