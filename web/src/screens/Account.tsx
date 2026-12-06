@@ -12,6 +12,7 @@ import { cancelBilling, createCheckout, getAccountSession, getBilling, getBillin
 
 export function AccountForm({ mode }: { mode: 'login' | 'join' }) {
   const [ageReady,setAgeReady]=useState(false)
+  const [googleEnabled,setGoogleEnabled]=useState(false)
   const [googleBusy,setGoogleBusy]=useState(false);const [code,setCode]=useState('');const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [error,setError]=useState(''); const [busy,setBusy]=useState(false)
   const [focusField,setFocusField]=useState<'none'|'email'|'password'|'code'>('none');const [showPassword,setShowPassword]=useState(false);const [showMfa,setShowMfa]=useState(false);const [petted,setPetted]=useState(false)
   const location=useLocation();const mobileNext=mobileReturn(new URLSearchParams(location.search).get('next'));const next=mobileNext||safeReturnPath(new URLSearchParams(location.search).get('next'));const [saveGuest,setSaveGuest]=useState(false);const [guestCount,setGuestCount]=useState(0)
@@ -116,15 +117,17 @@ export function AccountForm({ mode }: { mode: 'login' | 'join' }) {
           {referralCode && <SignupReferral key={referralCode} code={referralCode} onRemove={removeReferral} disabled={busy || googleBusy} />}
 
           <div className="cat-google-wrap">
-            <GoogleSignIn referralCode={referralCode} disabled={busy || !ageReady} onBusyChange={setGoogleBusy} />
+            <GoogleSignIn referralCode={referralCode} disabled={busy || !ageReady} onBusyChange={setGoogleBusy} onEnabledChange={setGoogleEnabled} />
             {new URLSearchParams(location.search).has('google_error') && (
               <p role="status" className="cat-status-pill">Google sign-in was cancelled. You can try again.</p>
             )}
           </div>
 
-          <div className="cat-divider" aria-hidden="true">
-            <span>or with email</span>
-          </div>
+          {googleEnabled && (
+            <div className="cat-divider" aria-hidden="true">
+              <span>or with email</span>
+            </div>
+          )}
 
           <form onSubmit={submit} className="cat-form">
             <div className={`cat-field${focusField === 'email' ? ' is-focused' : ''}${email ? ' is-filled' : ''}`}>

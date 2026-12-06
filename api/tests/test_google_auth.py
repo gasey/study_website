@@ -68,3 +68,19 @@ def test_mfa_not_bypassed(client,actor,configured,monkeypatch,database):
   assert client.get('/api/auth/session').json()['mfa_verified']
  finally:
   c.execute("DELETE FROM account_mfa WHERE user_id='outsider'");c.execute('DELETE FROM google_identities WHERE subject=%s',(sub,))
+
+def test_config_linked_and_unlink(client,actor,configured,monkeypatch,database):
+ actor('author')
+ cfg=client.get('/api/auth/google/config').json()
+ assert cfg['enabled'] is True and cfg['linked'] is False
+ state,sub=begin(client,monkeypatch,'unlink-test@example.test',action='link');callback(client,state)
+ assert finish(client).status_code==200
+ cfg2=client.get('/api/auth/google/config').json()
+ assert cfg2['linked'] is True
+ r=client.post('/api/auth/google/unlink',headers={'Origin':settings.public_origin,'X-Review-CSRF':client.get('/api/auth/session').json().get('csrf','')})
+ if cfg2['has_password']:
+  assert r.status_code==200,r.text
+  assert client.get('/api/auth/google/config').json()['linked'] is False
+ else:
+  assert r.status_code==409,r.text
+  database[1].execute('DELETE FROM google_identities WHERE subject=%s',(sub,))

@@ -44,8 +44,36 @@ class Finish(BaseModel):
     code:str=Field(default='',max_length=64)
 
 @router.get('/config')
-async def config(response:Response):
-    private(response);return {'enabled':enabled()}
+async def config(request:Request,response:Response):
+    private(response)
+    is_enabled=enabled()
+    linked=False
+    has_password=False
+    row=await account_session(request)
+    if row:
+        async with cursor() as cur:
+            await cur.execute('SELECT 1 FROM google_identities WHERE user_id=%s',(row['user_id'],))
+            linked=bool(await cur.fetchone())
+            await cur.execute('SELECT password_hash IS NOT NULL AS has_pw FROM users WHERE id=%s',(row['user_id'],))
+            u=await cur.fetchone()
+            has_password=bool(u and u['has_pw'])
+    return {'enabled':is_enabled,'linked':linked,'has_password':has_password}
+
+@router.post('/unlink')
+async def unlink(request:Request,response:Response):
+    private(response);_same_origin(request)
+    await _check_rate('google-unlink',request.client.host if request.client else 'unknown')
+    row=await account_session(request)
+    if not row:raise HTTPException(401,'Sign in before unlinking Google')
+    user=row['user_id'];session_hash=hashed(request.cookies.get('ism_session',''))
+    await link_session(request,user,session_hash)
+    async with cursor() as cur:
+        await cur.execute('SELECT password_hash FROM users WHERE id=%s FOR UPDATE',(user,))
+        u=await cur.fetchone()
+        if not u or not u['password_hash']:
+            raise HTTPException(409,'Set a password before unlinking Google so you keep access to your account.')
+        await cur.execute('DELETE FROM google_identities WHERE user_id=%s',(user,))
+    return {'linked':False}
 
 @router.post('/start')
 async def start(body:Start,request:Request,response:Response):
@@ -118,7 +146,7 @@ async def status(request:Request,response:Response):
     async with cursor() as cur:
         p=await pending(cur,request)
         await cur.execute('SELECT m.enabled_at FROM google_identities g LEFT JOIN account_mfa m ON m.user_id=g.user_id WHERE g.subject=%s',(p['subject'],));row=await cur.fetchone()
-        return {'linking':bool(p['link_user_id']),'mfa_required':bool(row and row['enabled_at'] and not p['link_user_id'])}
+        return {'linking':bool(p['link_user_id']),'mfa_required':bool(row and row['enabled_at'] and not p['link_user_id']),'email':p['email'] or ''}
 
 @router.post('/finish')
 async def finish(body:Finish,request:Request,response:Response):
