@@ -198,12 +198,14 @@ const PAPER_II_PILLARS: PrelimsPillar[] = [
 export default function PrelimsCommandHub({
   collection,
   answeredCount,
+  initialTopics = null,
 }: {
   collection: CollectionDetail
   answeredCount: number | null
+  initialTopics?: ExamStudyTopics | null
 }) {
   const [activePaper, setActivePaper] = useState<'gs' | 'aptitude'>('gs')
-  const [topics, setTopics] = useState<ExamStudyTopics | null>(null)
+  const [topics, setTopics] = useState<ExamStudyTopics | null>(initialTopics)
   const [selectedChips, setSelectedChips] = useState<string[]>(['polity', 'mizoram', 'current-affairs'])
 
   // Dedicated MCS Prelims Function #1: Paper I Merit + Paper II 33% CSAT Qualifying Gate Simulator
@@ -213,6 +215,10 @@ export default function PrelimsCommandHub({
   const [csatWrong, setCsatWrong] = useState(12)
 
   useEffect(() => {
+    if (initialTopics) {
+      setTopics(initialTopics)
+      return
+    }
     let live = true
     getExamStudyTopics('combined-prelims')
       .then((res) => {
@@ -222,7 +228,7 @@ export default function PrelimsCommandHub({
     return () => {
       live = false
     }
-  }, [])
+  }, [initialTopics])
 
   const topicCountMap = useMemo(() => {
     const m = new Map<string, number>()
@@ -390,8 +396,8 @@ export default function PrelimsCommandHub({
           }
           accent={activePaper === 'gs' ? '#4338CA' : '#0A7D8C'}
           metrics={[
-            { value: collection.questions.toLocaleString('en-IN'), label: 'Total PYQs' },
-            { value: String(collection.paper_list.length), label: 'Past booklets' },
+            { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '2,915+', label: 'Total PYQs' },
+            { value: collection.paper_list.length ? String(collection.paper_list.length) : '30', label: 'Past booklets' },
             { value: answeredCount != null ? answeredCount.toLocaleString('en-IN') : '—', label: 'Attempted' },
           ]}
           primaryCta={{

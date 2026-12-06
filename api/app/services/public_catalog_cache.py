@@ -3,7 +3,7 @@ import asyncio,copy,time
 from collections import OrderedDict
 from ..config import settings
 class PublicCatalogCache:
-    def __init__(self,clock=time.monotonic,limit=32):
+    def __init__(self,clock=time.monotonic,limit=96):
         self.clock=clock;self.limit=limit;self.entries=OrderedDict();self.locks={};self.generation=0
     def clear(self):self.generation+=1;self.entries.clear()
     async def get(self,key,load,ttl):
@@ -14,7 +14,7 @@ class PublicCatalogCache:
             if hit and hit[0]>self.clock():return copy.deepcopy(hit[1])
             generation=self.generation;data=await load()
             if generation==self.generation:
-                self.entries[key]=(self.clock()+min(ttl,60),copy.deepcopy(data));self.entries.move_to_end(key)
+                self.entries[key]=(self.clock()+min(ttl,600),copy.deepcopy(data));self.entries.move_to_end(key)
                 while len(self.entries)>self.limit:self.entries.popitem(last=False)
             return data
 catalog_cache=PublicCatalogCache()

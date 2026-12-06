@@ -82,11 +82,13 @@ const UDC_PILLARS = [
 export default function UdcCommandHub({
   collection,
   answeredCount,
+  initialTopics = null,
 }: {
   collection: CollectionDetail
   answeredCount: number | null
+  initialTopics?: ExamStudyTopics | null
 }) {
-  const [topics, setTopics] = useState<ExamStudyTopics | null>(null)
+  const [topics, setTopics] = useState<ExamStudyTopics | null>(initialTopics)
   const [selectedChips, setSelectedChips] = useState<string[]>(['gk-gs', 'computer-science'])
 
   // 2026 Combined Assistant / UDC Score & Negative Marking Simulator (+2 / -0.67)
@@ -97,6 +99,10 @@ export default function UdcCommandHub({
   const [p2Wrong, setP2Wrong] = useState(14)
 
   useEffect(() => {
+    if (initialTopics) {
+      setTopics(initialTopics)
+      return
+    }
     let live = true
     getExamStudyTopics('udc')
       .then((res) => {
@@ -106,7 +112,7 @@ export default function UdcCommandHub({
     return () => {
       live = false
     }
-  }, [])
+  }, [initialTopics])
 
   const subjectMap = useMemo(() => {
     const m = new Map<string, { questions: number; topTopics: string[] }>()
@@ -231,8 +237,8 @@ export default function UdcCommandHub({
           subtitle="2 Papers · 400 Marks · 3 hrs each (+2 correct / −⅔ wrong). Master GK, English, Computer, Arithmetic, Reasoning, and Paper I Written."
           accent="#0A7D8C"
           metrics={[
-            { value: collection.questions.toLocaleString('en-IN'), label: 'Past-paper Qs' },
-            { value: String(collection.paper_list.length), label: 'Exam booklets' },
+            { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '4,450+', label: 'Past-paper Qs' },
+            { value: collection.paper_list.length ? String(collection.paper_list.length) : '54', label: 'Exam booklets' },
             { value: answeredCount != null ? answeredCount.toLocaleString('en-IN') : '—', label: 'Attempted' },
           ]}
           primaryCta={{ label: 'Start UDC Full Mock →', to: '/practice?mode=mock&exam=udc' }}

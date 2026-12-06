@@ -24,13 +24,13 @@ import '../styles/legacy-learning-dashboard.css'
 import MaterialDiscovery from '../components/MaterialDiscovery'
 import { lazy,Suspense,useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
-import { getCollection, getCollectionHeader, getProgress, getExamBookmarks, isLaterExamCollection, isSubjectModule, prefetchQuestionPage, removeExamBookmark, resolveModuleCollectionId, saveExamBookmark, type CollectionDetail, type CollectionHeader, type ListParams } from '../lib/api'
+import { getCollection, getCollectionHeader, getExamStudyTopics, getProgress, getExamBookmarks, isLaterExamCollection, isSubjectModule, prefetchQuestionPage, removeExamBookmark, resolveModuleCollectionId, saveExamBookmark, type CollectionDetail, type CollectionHeader, type ExamStudyTopics, type ListParams } from '../lib/api'
 import { addLocalTrackedExam, removeLocalTrackedExam } from '../lib/trackedExams'
+import UdcCommandHub from '../components/flagship/UdcCommandHub'
+import LdcCommandHub from '../components/flagship/LdcCommandHub'
+import PrelimsCommandHub from '../components/flagship/PrelimsCommandHub'
 const ExamJourney=lazy(()=>import('../components/ExamJourney'))
 const UdcStudySessions=lazy(()=>import('../components/UdcStudySessions'))
-const UdcCommandHub=lazy(()=>import('../components/flagship/UdcCommandHub'))
-const LdcCommandHub=lazy(()=>import('../components/flagship/LdcCommandHub'))
-const PrelimsCommandHub=lazy(()=>import('../components/flagship/PrelimsCommandHub'))
 import ExamStudySections from '../components/ExamStudySections'
 import { ModuleProgressPanel, ModuleQuestionBrowser } from './ModuleStudy'
 
@@ -73,6 +73,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
   const location=useLocation()
   const [error, setError] = useState<string | null>(null)
   const [answeredCount, setAnsweredCount] = useState<number | null>(null)
+  const [flagshipTopics, setFlagshipTopics] = useState<ExamStudyTopics | null>(null)
   const [bookmarked, setBookmarked] = useState(false)
   const [bookmarkBusy, setBookmarkBusy] = useState(false)
   const [bookmarkError,setBookmarkError]=useState('')
@@ -124,6 +125,10 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
     getCollection(id).then(c=>{if(live)setC(c)}).catch((e) => {if(live)setError(e.message)})
     getProgress(id).then((p) => {if(live)setAnsweredCount(p.answered)}).catch(() => {if(live)setAnsweredCount(null)})
     getExamBookmarks().then((saved) => {if(live)setBookmarked(saved.collection_ids.includes(id))}).catch(() => {if(live)setBookmarked(false)})
+    if (id === 'udc' || id === 'ldc' || id === 'combined-prelims') {
+      setFlagshipTopics(null)
+      getExamStudyTopics(id).then((t) => { if (live) setFlagshipTopics(t) }).catch(() => {})
+    }
     return()=>{live=false}
   }, [id,retry])
 
@@ -476,15 +481,11 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
     </div>
   )
   const flagshipHubView = isFlagshipHub && view === 'overview' ? (
-    ready ? (
-      <Suspense fallback={<div aria-busy="true" className="mt-6 h-64 animate-pulse rounded-2xl bg-exams-soft" />}>
-        {id === 'udc' && <UdcCommandHub collection={ready} answeredCount={answeredCount} />}
-        {id === 'ldc' && <LdcCommandHub collection={ready} answeredCount={answeredCount} />}
-        {id === 'combined-prelims' && <PrelimsCommandHub collection={ready} answeredCount={answeredCount} />}
-      </Suspense>
-    ) : (
-      <div aria-busy="true" className="mt-6 h-64 animate-pulse rounded-2xl bg-exams-soft" />
-    )
+    <>
+      {id === 'udc' && <UdcCommandHub collection={c} answeredCount={answeredCount} initialTopics={flagshipTopics} />}
+      {id === 'ldc' && <LdcCommandHub collection={c} answeredCount={answeredCount} initialTopics={flagshipTopics} />}
+      {id === 'combined-prelims' && <PrelimsCommandHub collection={c} answeredCount={answeredCount} initialTopics={flagshipTopics} />}
+    </>
   ) : undefined
 
   return <ExamOverview title={c.title} collections={ready?[ready]:[]} loading={!ready&&!error} error={error} onRetry={()=>setRetry(n=>n+1)} viewKey={view} headerAction={<div><button type="button" title={bookmarked?'Unsave exam':'Save exam'} aria-label={bookmarked?'Unsave exam':'Save exam'} onClick={()=>void toggleBookmark()} disabled={bookmarkBusy} aria-pressed={bookmarked} className="min-h-11 min-w-11 rounded-lg border border-hairline text-lg disabled:opacity-60">{bookmarked?'★':'☆'}</button>{bookmarkError&&<p role="alert" className="max-w-xs text-xs text-mypick">{bookmarkError}</p>}</div>} navigation={<>{viewNavigation}<ReviewModuleLink collection={id}/></>}>{view!=='overview'?existingViews:flagshipHubView}</ExamOverview>

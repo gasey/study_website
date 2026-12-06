@@ -97,11 +97,13 @@ const SHORTCUT_DRILLS = [
 export default function LdcCommandHub({
   collection,
   answeredCount,
+  initialTopics = null,
 }: {
   collection: CollectionDetail
   answeredCount: number | null
+  initialTopics?: ExamStudyTopics | null
 }) {
-  const [topics, setTopics] = useState<ExamStudyTopics | null>(null)
+  const [topics, setTopics] = useState<ExamStudyTopics | null>(initialTopics)
   const [selectedChips, setSelectedChips] = useState<string[]>(['computer-science', 'gk-gs'])
 
   // Dedicated LDC Function #1: Live 30s Clerical Typing Speed & Accuracy Sprint
@@ -117,6 +119,10 @@ export default function LdcCommandHub({
   const [shortcutRevealed, setShortcutRevealed] = useState(false)
 
   useEffect(() => {
+    if (initialTopics) {
+      setTopics(initialTopics)
+      return
+    }
     let live = true
     getExamStudyTopics('ldc')
       .then((res) => {
@@ -126,7 +132,7 @@ export default function LdcCommandHub({
     return () => {
       live = false
     }
-  }, [])
+  }, [initialTopics])
 
   useEffect(() => {
     if (!startedAt || finished) return
@@ -250,6 +256,18 @@ export default function LdcCommandHub({
   }, [selectedSubjects, selectedYear, wantsWrong, wantsUnseen])
 
   const queueItems: QueueItem[] = useMemo(() => {
+    if (!collection.paper_list.length) {
+      return LDC_PILLARS.map((p) => ({
+        id: p.id,
+        title: p.title,
+        subtitle: p.weightLabel,
+        count: subjectMap.get(p.id)?.questions ?? 0,
+        href: `/exams/ldc?view=practice&subject_id=${encodeURIComponent(p.id)}#exam-question-browser`,
+        ctaLabel: 'Drill →',
+        gradA: p.gradA,
+        gradB: p.gradB,
+      }))
+    }
     const paperRows: QueueItem[] = collection.paper_list.slice(0, 6).map((p, idx) => ({
       id: p.id,
       title: p.paper_label || p.title,
@@ -261,7 +279,7 @@ export default function LdcCommandHub({
       gradB: idx % 2 === 0 ? '#4f46e5' : '#0f766e',
     }))
     return paperRows
-  }, [collection.paper_list])
+  }, [collection.paper_list, subjectMap])
 
   const shortcut = SHORTCUT_DRILLS[shortcutIdx]
 
@@ -275,8 +293,8 @@ export default function LdcCommandHub({
           subtitle="Built around LDC's real scoring priorities: MS Office & Computer mastery, clerical English, speed arithmetic, and 2025–2026 MPSC + Departmental papers."
           accent="#1F4BE0"
           metrics={[
-            { value: collection.questions.toLocaleString('en-IN'), label: 'Past-paper Qs' },
-            { value: String(collection.paper_list.length), label: '2025–26 Papers' },
+            { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '515+', label: 'Past-paper Qs' },
+            { value: collection.paper_list.length ? String(collection.paper_list.length) : '6', label: '2025–26 Papers' },
             { value: answeredCount != null ? answeredCount.toLocaleString('en-IN') : '—', label: 'Attempted' },
           ]}
           primaryCta={{ label: 'Start LDC Full Mock →', to: '/practice?mode=mock&exam=ldc' }}

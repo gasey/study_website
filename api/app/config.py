@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql://mpsc@localhost:5432/bench"
-    public_catalog_cache_seconds: int = 60
+    public_catalog_cache_seconds: int = 300
     registered_document_root: str = "/srv/study/registered-documents"
     canonical_workshop_root: str = "/srv/study/workshop/mpsc-question-bankv2"
     paper_workbench_root: str = "/srv/study/private/paper-workbench"
