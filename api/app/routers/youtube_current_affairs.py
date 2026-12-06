@@ -39,6 +39,57 @@ async def overview(actor:Owner,offset:int=Query(0,ge=0,le=100000)):
  providers=next((r['summary'].get('providers') for r in runs if r['summary'].get('providers')),{'free_only':True,'gemini_ready':False,'supadata_ready':False,'video_input':'captions'})
  return {'providers':providers,'channels':channels,'counts':counts,'videos':videos,'total':total,'offset':offset,'runs':runs,'generation':{**generation,'calls_last_24h':calls},'policy':'Automatic discovery, captions and private drafts. No automatic learner publication.'}
 
+@router.get('/health')
+async def automation_health(actor:Owner):
+ async with cursor() as cur:
+  await require_role(cur,actor.id,roles=('owner',))
+  await cur.execute('''SELECT f.id,f.title,f.enabled,f.checked_at,f.last_error,
+    (SELECT count(*)::int FROM ca_source_items i WHERE i.feed_id=f.id) AS items_total,
+    (SELECT count(*)::int FROM ca_source_items i WHERE i.feed_id=f.id AND i.first_seen_at>now()-interval '24 hours') AS items_24h
+    FROM ca_source_feeds f ORDER BY f.id''')
+  feeds=await cur.fetchall()
+  await cur.execute('''SELECT c.id,c.title,c.enabled,c.checked_at,c.last_error,
+    (SELECT count(*)::int FROM ca_youtube_videos v WHERE v.channel_id=c.id) AS videos_total,
+    (SELECT count(*)::int FROM ca_youtube_transcripts t JOIN ca_youtube_videos v ON v.id=t.video_id WHERE v.channel_id=c.id) AS transcripts_total
+    FROM ca_youtube_channels c ORDER BY c.title''')
+  channels=await cur.fetchall()
+  await cur.execute('SELECT id,started_at,finished_at,status,summary FROM ca_youtube_runs ORDER BY id DESC LIMIT 5')
+  runs=await cur.fetchall()
+  await cur.execute("SELECT count(*)::int AS n FROM ca_youtube_generation_calls WHERE started_at>now()-interval '24 hours'")
+  calls_24h=(await cur.fetchone())['n']
+  await cur.execute("SELECT count(*)::int AS n FROM ca_caption_calls WHERE provider='supadata' AND started_at>=date_trunc('month',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'")
+  supadata_month=(await cur.fetchone())['n']
+  await cur.execute('''SELECT
+    (SELECT count(*)::int FROM current_affairs_entities WHERE live_revision IS NOT NULL) AS published_entities,
+    (SELECT count(DISTINCT cal.canonical_id)::int FROM current_affairs_links cal JOIN current_affairs_entities cae ON cae.live_revision=cal.revision_id JOIN current_affairs_revisions car ON car.id=cae.live_revision AND car.state='published') AS updated_questions,
+    (SELECT count(*)::int FROM ca_brief_drafts WHERE status<>'rejected') AS briefs_ready,
+    (SELECT count(*)::int FROM ca_source_drafts WHERE status='pending') AS pending_source_drafts,
+    (SELECT count(*)::int FROM ca_youtube_drafts WHERE status='pending') AS pending_video_drafts,
+    (SELECT max(b.period_end)::text FROM ca_brief_drafts d JOIN ca_briefs b ON b.id=d.brief_id WHERE d.status<>'rejected') AS latest_brief_date''')
+  content=await cur.fetchone()
+ latest_run=runs[0] if runs else None
+ generation=next((r['summary'].get('generation') for r in runs if (r.get('summary') or {}).get('generation')),{'configured':False,'model':None,'call_limit':6})
+ providers=next((r['summary'].get('providers') for r in runs if (r.get('summary') or {}).get('providers')),{'free_only':True,'gemini_ready':False,'supadata_ready':False,'supadata_monthly_limit':90})
+ daily_limit=int(generation.get('call_limit') or 6)
+ monthly_limit=int(providers.get('supadata_monthly_limit') or 90)
+ failed_feeds=[f for f in feeds if f['enabled'] and f['last_error']]
+ failed_channels=[c for c in channels if c['enabled'] and c['last_error']]
+ overall='healthy'
+ if not providers.get('gemini_ready') and not providers.get('supadata_ready'):overall='warning'
+ elif failed_feeds or failed_channels or (latest_run and latest_run['status']=='failed'):overall='degraded'
+ elif latest_run and latest_run['status']=='partial':overall='warning'
+ return {
+  'overall_status':overall,
+  'latest_run':{'id':latest_run['id'],'started_at':latest_run['started_at'],'finished_at':latest_run['finished_at'],'status':latest_run['status']} if latest_run else None,
+  'limits':{
+   'gemini':{'configured':bool(providers.get('gemini_ready')),'model':generation.get('model'),'calls_24h':calls_24h,'daily_limit':daily_limit,'remaining_24h':max(0,daily_limit-calls_24h),'free_only':bool(providers.get('free_only',True))},
+   'supadata':{'configured':bool(providers.get('supadata_ready')),'used_month':supadata_month,'monthly_limit':monthly_limit,'remaining_month':max(0,monthly_limit-supadata_month)},
+  },
+  'feeds':feeds,
+  'channels':channels,
+  'content':content,
+ }
+
 @router.post('/channels')
 async def channel(body:Channel,actor:Owner):
  import re

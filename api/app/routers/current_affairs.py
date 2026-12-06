@@ -290,6 +290,10 @@ _FEED_LABELS={
     'pib-releases':'PIB India',
     'rbi-press':'RBI Press',
     'rbi-notifications':'RBI Notifications',
+    'air-national':'AIR News · National',
+    'air-international':'AIR News · International',
+    'air-sports':'AIR News · Sports',
+    'air-business':'AIR News · Business',
 }
 
 

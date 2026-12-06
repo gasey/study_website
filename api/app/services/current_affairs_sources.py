@@ -13,8 +13,12 @@ from . import youtube_current_affairs as yt
 from .current_affairs_pages import PAGES,fetch_articles
 
 FEEDS={
- 'rbi-press':{'title':'RBI press releases','url':'https://rbi.org.in/pressreleases_rss.xml'},
- 'rbi-notifications':{'title':'RBI notifications','url':'https://rbi.org.in/notifications_rss.xml'},
+ 'rbi-press':{'title':'RBI press releases','url':'https://rbi.org.in/pressreleases_rss.xml','hosts':{'rbi.org.in','www.rbi.org.in'},'canonical_host':'rbi.org.in'},
+ 'rbi-notifications':{'title':'RBI notifications','url':'https://rbi.org.in/notifications_rss.xml','hosts':{'rbi.org.in','www.rbi.org.in'},'canonical_host':'rbi.org.in'},
+ 'air-national':{'title':'AIR News · National (Akashvani)','url':'https://www.newsonair.gov.in/category/national/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'www.newsonair.gov.in'},
+ 'air-international':{'title':'AIR News · International (Akashvani)','url':'https://www.newsonair.gov.in/category/international/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'www.newsonair.gov.in'},
+ 'air-sports':{'title':'AIR News · Sports (Akashvani)','url':'https://www.newsonair.gov.in/category/sports/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'www.newsonair.gov.in'},
+ 'air-business':{'title':'AIR News · Business (Akashvani)','url':'https://www.newsonair.gov.in/category/business/feed/','hosts':{'newsonair.gov.in','www.newsonair.gov.in'},'canonical_host':'www.newsonair.gov.in'},
 }
 FEEDS.update(PAGES)
 PROMPT_VERSION='official-ca-1'
@@ -44,19 +48,22 @@ def units(value):
  if not rows or len(rows)>500 or sum(len(r['text']) for r in rows)>yt.MAX_TRANSCRIPT_CHARS:raise yt.PipelineError('Official source text is empty or exceeds the bounded input limit')
  return rows
 
-def official_url(value):
+def official_url(value,feed_id=None):
  u=urlsplit(value.strip())
- if u.scheme!='https' or u.hostname not in {'rbi.org.in','www.rbi.org.in'} or u.username or u.password or u.port not in {None,443} or len(value)>1800 or any(c in value for c in '\r\n'):raise yt.PipelineError('Unexpected official source URL in RBI feed')
- return urlunsplit(('https','rbi.org.in',u.path,u.query,''))
+ spec=FEEDS.get(feed_id) if feed_id else None
+ allowed_hosts=(spec or {}).get('hosts') or {'rbi.org.in','www.rbi.org.in'}
+ canonical_host=(spec or {}).get('canonical_host') or 'rbi.org.in'
+ if u.scheme!='https' or u.hostname not in allowed_hosts or u.username or u.password or u.port not in {None,443} or len(value)>1800 or any(c in value for c in '\r\n'):raise yt.PipelineError('Unexpected official source URL in feed')
+ return urlunsplit(('https',canonical_host,u.path,u.query,''))
 
-def parse_feed(raw):
+def parse_feed(raw,feed_id=None):
  if len(raw)>1_500_000 or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():raise yt.PipelineError('Official feed exceeds limits or contains unsupported XML declarations')
  try:root=ET.fromstring(raw)
  except ET.ParseError:raise yt.PipelineError('Official feed is not valid RSS XML') from None
  if root.tag!='rss':raise yt.PipelineError('Official feed format changed; expected RSS')
  rows=[]
  for item in root.findall('./channel/item')[:50]:
-  title=(item.findtext('title') or '').strip();url=official_url(item.findtext('link') or '')
+  title=(item.findtext('title') or '').strip();url=official_url(item.findtext('link') or '',feed_id)
   if not 4<=len(title)<=1000:raise yt.PipelineError('Official source title is missing or oversized')
   raw_date=(item.findtext('pubDate') or '').strip()
   try:published=parsedate_to_datetime(raw_date)
@@ -75,14 +82,14 @@ def fetch_feed(feed_id):
  if feed_id not in FEEDS:raise yt.ConfigurationError('This source feed is not approved')
  if feed_id in PAGES:return fetch_articles(feed_id)
  try:
-  with requests.get(FEEDS[feed_id]['url'],timeout=(5,25),allow_redirects=False,stream=True) as response:
+  with requests.get(FEEDS[feed_id]['url'],timeout=(5,25),allow_redirects=False,stream=True,headers={'User-Agent':'Finna-Current-Affairs/1.0 (public official releases)'}) as response:
    if response.status_code!=200:raise yt.PipelineError('Official source feed returned HTTP '+str(response.status_code))
    chunks=[];size=0
    for chunk in response.iter_content(16384):
     size+=len(chunk)
     if size>1_500_000:raise yt.PipelineError('Official source feed exceeds the byte limit')
     chunks.append(chunk)
-  return parse_feed(b''.join(chunks))
+  return parse_feed(b''.join(chunks),feed_id)
  except requests.RequestException:raise yt.PipelineError('Official source feed is unavailable') from None
 
 def source_hash(row):

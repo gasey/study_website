@@ -4,6 +4,7 @@ import {reviewRequest} from '../lib/review'
 import {statsDate} from '../lib/stats'
 import OfficialCurrentAffairsSources from './OfficialCurrentAffairsSources'
 import CurrentAffairsBriefs from './CurrentAffairsBriefs'
+import CurrentAffairsHealthPanel from '../components/CurrentAffairsHealthPanel'
 
 type Video={id:string;title:string;channel_id:string;channel?:string;published_at:string;status:string;last_error:string|null;transcript_hash:string|null;next_attempt_at:string;pending_drafts?:number}
 type Channel={id:string;title:string;enabled:boolean;languages:string[];checked_at:string|null;last_error:string|null}
@@ -22,6 +23,7 @@ export default function CurrentAffairsAutomation(){
  useEffect(()=>{const clear=()=>{setData(null);setDetail(null);setSelected('');setError('');setNotice('');setNote('');setRetry(n=>n+1)};window.addEventListener('ism-auth-change',clear);return()=>window.removeEventListener('ism-auth-change',clear)},[])
  async function action(path:string,body:unknown){if(actionLock.current)return;actionLock.current=true;setBusy(true);setError('');setNotice('');try{const result=await reviewRequest<{material_id?:string|null;message?:string}>(path,body);setNotice(result.material_id?'Private material draft created. Review it in the content studio before submission.':result.message||'Saved.');setRetry(n=>n+1)}catch(e){setError((e as Error).message)}finally{actionLock.current=false;setBusy(false)}}
  return <div className="finna-page"><header className="finna-page-heading"><div><Link to="/admin/bank?tab=current-affairs" className="text-sm font-bold text-link">← Current affairs connections</Link><h1>Current affairs automation</h1><p className="mt-2 text-secondary">Official releases and selected videos → sourced notes, MCQs and flashcard drafts.</p></div><button className={button} type="button" onClick={()=>setRetry(n=>n+1)}>Refresh status</button></header>
+ <CurrentAffairsHealthPanel refreshToken={retry}/>
  <div role="tablist" aria-label="Current affairs input" className="mb-5 flex flex-wrap gap-3"><button role="tab" aria-selected={mode==='sources'} className={mode==='sources'?'finna-btn':button} onClick={()=>setMode('sources')}>Official sources</button><button role="tab" aria-selected={mode==='videos'} className={mode==='videos'?'finna-btn':button} onClick={()=>setMode('videos')}>YouTube videos</button><button role="tab" aria-selected={mode==='briefs'} className={mode==='briefs'?'finna-btn':button} onClick={()=>setMode('briefs')}>Daily & weekly briefs</button></div>
  {mode==='sources'?<OfficialCurrentAffairsSources refreshToken={retry}/>:mode==='briefs'?<CurrentAffairsBriefs refreshToken={retry}/>:<>
  {error&&<div className="finna-card mb-5" role="alert"><p>{error}</p>{!data&&<><p className="mt-2 text-sm text-secondary">This workspace requires the website owner account.</p><Link to="/login?next=%2Fcurrent-affairs%2Fautomation" className="inline-flex min-h-11 items-center font-bold text-link">Sign in →</Link></>}</div>}{notice&&<p className="finna-card mb-5" role="status">{notice}</p>}
