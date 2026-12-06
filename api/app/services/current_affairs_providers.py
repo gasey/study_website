@@ -42,11 +42,13 @@ def supadata_captions(vid,languages,before_call):
  key,_=supadata_settings();headers={'x-api-key':key}
  # Account inspection is metadata-only. A paid plan is rejected before transcript use.
  account=_json_get('https://api.supadata.ai/v1/me',headers)
- if str(account.get('plan','')).strip().lower()!='free':raise yt.ConfigurationError('Only the Supadata Free plan is accepted; paid plans are blocked')
+ plan_name=str(account.get('plan','')).strip().lower()
+ if not (plan_name=='free' or plan_name.startswith('free ')):raise yt.ConfigurationError('Only the Supadata Free plan is accepted; paid plans are blocked')
  try:
   maximum=float(account.get('maxCredits',0));used=float(account.get('usedCredits',0))
   if not all(math.isfinite(x) and x>=0 for x in [maximum,used]):raise ValueError()
  except (ValueError,TypeError):raise yt.PipelineError('Supadata account credit metadata is invalid') from None
+ if maximum>100:raise yt.ConfigurationError('Only the Supadata Free plan is accepted; paid plans are blocked')
  remaining=maximum-used
  if remaining<1:raise yt.CaptionDeferred('Supadata free credits are exhausted; no upgrade attempted')
  before_call()
