@@ -17,6 +17,7 @@ export type ExamCategoryId =
   | 'civil-services'
   | 'clerical'
   | 'group-b'
+  | 'departmental-lde'
   | 'engineering-tech'
   | 'medical-health'
   | 'education'
@@ -29,6 +30,7 @@ export const EXAM_CATEGORIES: readonly { id: ExamCategoryId; label: string }[] =
   { id: 'civil-services', label: 'Civil Services & Forest' },
   { id: 'clerical', label: 'Clerical & Office' },
   { id: 'group-b', label: 'Group B' },
+  { id: 'departmental-lde', label: 'Departmental & LDE' },
   { id: 'engineering-tech', label: 'Engineering & Tech' },
   { id: 'medical-health', label: 'Medical & Health' },
   { id: 'education', label: 'Teaching & Education' },
@@ -39,6 +41,9 @@ export const EXAM_CATEGORIES: readonly { id: ExamCategoryId; label: string }[] =
 
 export function examCategory(id: string, title = ''): Exclude<ExamCategoryId, 'all'> {
   const text = `${id} ${title}`.toLowerCase()
+  if (/\b(departmental|lde|promotion)\b/.test(text)) {
+    return 'departmental-lde'
+  }
   if (/\b(mcs|combined-prelims|civil service|acf|forest|mfs|cdpo|tourist|administrative)\b/.test(text)) {
     return 'civil-services'
   }
@@ -48,7 +53,7 @@ export function examCategory(id: string, title = ''): Exclude<ExamCategoryId, 'a
   if (/\b(udc|ldc|clerk|assistant|stenographer|typist|secretariat|desk|office)\b/.test(text) && !/\b(engineer|conservator|surgeon|professor|librarian|jailor|director|controller|divisional|leso)\b/.test(text)) {
     return 'clerical'
   }
-  if (/\b(mes|engineer|je\b|junior engineer|iti|instructor|technical|surveyor|mines|mechanic|electric|civil|computer|draftsman|architecture|geology|horticulture|agriculture|veterinary|fisheries|statistics|statistic|meteorology|metrology|planning|leso)\b/.test(text)) {
+  if (/\b(mes|engineer|je\b|junior engineer|iti|instructor|technical|surveyor|mines|mechanic|electric|civil|computer|draftsman|architecture|geology|geologist|horticulture|agriculture|veterinary|fisheries|statistics|statistic|meteorology|metrology|planning|leso)\b/.test(text)) {
     return 'engineering-tech'
   }
   if (/\b(nurse|nursing|mcon|medical|doctor|health|pharmacist|dental|x-ray|lab|hospital|obstetric|gynaecolog|clinical|mhs|health & family)\b/.test(text)) {
@@ -130,6 +135,7 @@ export function examPresentation(id: string, title = '') {
     'civil-services': { tone: 'indigo', label: 'Civil Services & Forest' },
     clerical: { tone: 'blue', label: 'Clerical & Office' },
     'group-b': { tone: 'violet', label: 'Group B recruitment' },
+    'departmental-lde': { tone: 'cobalt', label: 'Departmental & LDE' },
     'engineering-tech': { tone: 'amber', label: 'Engineering & Tech' },
     'medical-health': { tone: 'teal', label: 'Medical & Health' },
     education: { tone: 'violet', label: 'Teaching & Education' },

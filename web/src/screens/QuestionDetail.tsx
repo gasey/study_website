@@ -163,16 +163,10 @@ export default function QuestionDetail() {
         {/* Top Study Sheet Bar */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs text-secondary">
-            <Link to="/bank" className="finna-qd-back !mb-0">
-              ← Question bank
-            </Link>
             {q.taxonomy_topic && (
-              <>
-                <span aria-hidden="true" className="text-muted">·</span>
-                <Link to={practiceSimilarHref} className="font-medium text-secondary hover:text-ink hover:underline">
-                  {q.taxonomy_topic}
-                </Link>
-              </>
+              <Link to={practiceSimilarHref} className="font-semibold text-secondary hover:text-ink hover:underline">
+                {q.taxonomy_subject ? `${q.taxonomy_subject} · ` : ''}{q.taxonomy_topic}
+              </Link>
             )}
           </div>
           <div className="flex items-center gap-2">

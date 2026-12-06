@@ -1,5 +1,25 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { listCollections } from '../lib/api'
 import { focusedSession } from '../lib/navigation'
+
+let cachedExamTitles: Record<string, string> | null = null
+let titlesPromise: Promise<Record<string, string>> | null = null
+
+function loadExamTitles(): Promise<Record<string, string>> {
+  if (cachedExamTitles) return Promise.resolve(cachedExamTitles)
+  if (!titlesPromise) {
+    titlesPromise = listCollections()
+      .then((cols) => {
+        const map: Record<string, string> = {}
+        for (const c of cols) map[c.id] = c.title
+        cachedExamTitles = map
+        return map
+      })
+      .catch(() => ({}))
+  }
+  return titlesPromise
+}
 
 interface Crumb {
   label: string
@@ -35,8 +55,10 @@ const VIEW_LABELS: Record<string, string> = {
   progress: 'Progress',
 }
 
-function prettySlug(slug: string): string {
-  const decoded = decodeURIComponent(slug).replace(/^subject-/, '')
+function prettySlug(slug: string, dynamicTitles?: Record<string, string> | null): string {
+  const raw = decodeURIComponent(slug)
+  if (dynamicTitles?.[raw]) return dynamicTitles[raw]
+  const decoded = raw.replace(/^subject-/, '')
   if (EXAM_LABELS[decoded]) return EXAM_LABELS[decoded]
   return decoded
     .split(/[-_]+/)
@@ -45,7 +67,7 @@ function prettySlug(slug: string): string {
     .join(' ')
 }
 
-function buildTrail(pathname: string, search: string): { crumbs: Crumb[]; fallbackTo: string } {
+function buildTrail(pathname: string, search: string, dynamicTitles?: Record<string, string> | null): { crumbs: Crumb[]; fallbackTo: string } {
   const params = new URLSearchParams(search)
   const parts = pathname.split('/').filter(Boolean)
   const root = parts[0] || ''
@@ -55,7 +77,7 @@ function buildTrail(pathname: string, search: string): { crumbs: Crumb[]; fallba
   if (root === 'exams') {
     if (parts.length === 1) return { crumbs: [home, { label: 'Exams' }], fallbackTo: '/home' }
     const examId = parts[1]
-    const examLabel = prettySlug(examId)
+    const examLabel = prettySlug(examId, dynamicTitles)
     const sub = parts[2]
     const view = params.get('view')
     if (sub === 'paper') {
@@ -248,11 +270,18 @@ export default function RouteBackBar() {
   const navigate = useNavigate()
   const firstSegment = pathname.split('/').filter(Boolean)[0] || ''
 
+  const [dynamicTitles, setDynamicTitles] = useState<Record<string, string> | null>(cachedExamTitles)
+  useEffect(() => {
+    if (firstSegment === 'exams' && !cachedExamTitles) {
+      void loadExamTitles().then((m) => setDynamicTitles(m))
+    }
+  }, [firstSegment])
+
   if (HIDDEN_ROOTS.has(firstSegment) || focusedSession(pathname, search)) {
     return null
   }
 
-  const { crumbs, fallbackTo } = buildTrail(pathname, search)
+  const { crumbs, fallbackTo } = buildTrail(pathname, search, dynamicTitles)
   const canStepBack =
     typeof window !== 'undefined' &&
     window.history.state &&

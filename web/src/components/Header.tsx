@@ -788,7 +788,7 @@ export default function Header() {
                     aria-expanded={isOpen}
                     aria-controls={isOpen ? 'finna-mega-menu' : undefined}
                     onPointerEnter={(e) => {
-                      if (e.pointerType === 'mouse') scheduleOpen(item.id)
+                      if (e.pointerType === 'mouse' && menu) scheduleOpen(item.id)
                     }}
                     onClick={() => {
                       cancelTimers()

@@ -139,7 +139,6 @@ export const SITE_MAP: readonly Destination[] = [
     section: 'study',
     blurb: 'Hardcover all-exam volumes for GK/GS, English, Mathematics, Reasoning and Mizo.',
     surfaces: ['index', 'quickfind'],
-    menu: 'exams',
     keywords: 'subject wise exam books cross exam volumes',
   },
 
@@ -310,12 +309,11 @@ export const SITE_MAP: readonly Destination[] = [
   {
     id: 'games-standings',
     path: '/profile/rewards',
-    label: 'Leaderboards & Quests',
+    label: 'Rewards & Quests',
     section: 'you',
-    blurb: 'Weekly XP divisions, Daily Five standings, daily quests and reward redemptions.',
+    blurb: 'Daily quests, XP badges and reward redemptions.',
     surfaces: ['index', 'quickfind'],
-    menu: 'games',
-    keywords: 'leaderboard standings weekly xp league quests rewards',
+    keywords: 'quests rewards badges xp',
   },
   {
     id: 'bank',

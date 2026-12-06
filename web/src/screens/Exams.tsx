@@ -56,6 +56,18 @@ const ALIASES: Record<string, string[]> = {
   arithmetic: ["math", "mathematics", "arithmetic"],
   gk: ["gk", "general knowledge", "general studies", "gs"],
   gs: ["gs", "general studies", "general knowledge", "gk"],
+  aao: ["aao", "aaao", "assistant accounts", "field facilitator"],
+  jao: ["jao", "junior accounts officer", "accounts"],
+  ada: ["ada", "assistant divisional accountant", "accounts"],
+  mhs: ["mhs", "mizoram health service", "gdmo", "dental", "doctor"],
+  mfas: ["mfas", "mizoram finance", "accounts service"],
+  mps: ["mps", "mizoram police service"],
+  mss: ["mss", "mizoram secretariat service"],
+  lde: ["lde", "limited departmental", "departmental", "promotion"],
+  departmental: ["departmental", "lde", "promotion"],
+  vety: ["veterinary", "vety", "mah"],
+  cdpo: ["cdpo", "child development"],
+  seo: ["seo", "sericulture extension officer"],
 };
 
 const PHRASES: Record<string, string[]> = {
@@ -70,6 +82,37 @@ const PHRASES: Record<string, string[]> = {
 
 const examShort = (id: string, fallback: string) =>
   ({
+    "lecturer-obstetric-obstetrical-n": "Lecturer · Obstetric & Gynaecological Nursing",
+    "jag-of-mizoram-legal-service-201": "Mizoram Legal Service · JAG / Senior Grade",
+    "assistant-leso-april-2026": "Assistant LESO",
+    "cdpo-under-social-welfare-deptt": "Child Development Project Officer (CDPO)",
+    "fisheries-extension-officer-dec": "Fisheries Extension Officer",
+    "sr-horticulture-demonstrator-und": "Senior Horticulture Demonstrator",
+    "sericulture-extension-officer-se": "Sericulture Extension Officer",
+    "programmer-under-phe-deptt-2018": "Programmer · PHE",
+    "radiotherapy-under-h-fw-april-20": "Radiotherapy Technologist",
+    "jr-grade-of-mah-and-vety-science": "Veterinary Officer",
+    "surveyor-under-land-revenue-sett": "Surveyor",
+    "aao-t-w-aaao-field-facilitator-2": "AAO, AAAO & Field Facilitator",
+    "assistant-tourist-officer-ato-un": "Assistant Tourist Officer (ATO)",
+    "medical-record-technician-un-mim": "Medical Record Technician",
+    "assistant-controller-of-mines-ma": "Assistant Controller of Mines",
+    "civil-judge-grade-iii-july-2017": "Civil Judge Grade III",
+    "ae-civil-2016-contract-under-tra": "Assistant Engineer · Civil (Contract)",
+    "assistant-professor-stage-i-geog": "Assistant Professor · Geography",
+    "assistant-sub-inspector-2018-und": "Assistant Sub-Inspector",
+    "inspector-of-statistics-under-pl": "Inspector of Statistics",
+    "junior-scientific-officer-chemis": "Junior Scientific Officer · Chemistry & Fingerprint",
+    "mpe-ss-2015": "MPE&SS",
+    "sub-inspector-of-statistic-janua": "Sub-Inspector of Statistics",
+    "assistant-divisional-accountant": "Assistant Divisional Accountant",
+    "sub-inspector-under-excise-narco": "Sub-Inspector · Excise",
+    "librarian-under-h-fw-dept": "Librarian",
+    "tourist-officer-2012": "Tourist Officer",
+    "assistant-librarian-2013-under-a": "Assistant Librarian",
+    "district-organiser-contract-2016": "District Organiser (Contract)",
+    "high-school-teacher-science-math": "High School Teacher · Science & Mathematics",
+    "assistant-jailor-2014-lde-under": "Assistant Jailor · Departmental",
     udc: "UDC",
     ldc: "LDC",
     assistant: "Assistant",
@@ -638,7 +681,7 @@ export default function Exams() {
                       to={href}
                     >
                       <h3>{examShort(c.id, c.title)}</h3>
-                      {examShort(c.id, c.title) !== c.title && <p>{c.title}</p>}
+                      {examShort(c.id, c.title) !== c.title && <details><summary className="text-xs">Original module name</summary><p>{c.title}</p></details>}
                     </Link>
 
                     <div className="ex-meter-block">
