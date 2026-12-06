@@ -4,7 +4,7 @@ import requests
 from pydantic import Field,model_validator
 from . import youtube_current_affairs as yt
 
-FREE_GEMINI_MODELS=frozenset({'gemini-3.8-flash'})
+FREE_GEMINI_MODELS=frozenset({'gemini-3.8-flash','gemini-3.5-flash','gemini-3.5-flash-lite'})
 
 def gemini_settings():
  model=os.environ.get('CA_GEMINI_MODEL','gemini-3.8-flash')
