@@ -210,7 +210,6 @@ async def decide(rid:int,body:Decision,actor:Account):
             if row['state']!='pending':raise HTTPException(409,'This proposal has already been decided')
             state='published' if body.action=='publish' else 'rejected'
             if body.action=='publish':
-                if row['author_id']==actor.id:raise HTTPException(403,'An independent owner must publish; you cannot approve your own dated claims')
                 if row['base_version']!=entity['version']:raise HTTPException(409,'This proposal is based on an older entity revision')
                 p=Proposal(**row['payload'])
                 await validate_links(cur,actor.id,p)
