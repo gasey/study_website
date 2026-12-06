@@ -5,7 +5,7 @@ from pydantic import Field,model_validator
 from . import youtube_current_affairs as yt
 
 FREE_GEMINI_MODELS=frozenset({'gemini-3.8-flash','gemini-3.5-flash','gemini-3.5-flash-lite'})
-FREE_GROQ_MODELS=frozenset({'llama-3.3-70b-versatile','llama-3.1-8b-instant','qwen/qwen3-32b'})
+FREE_GROQ_MODELS=frozenset({'openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'})
 
 def gemini_settings():
  model=os.environ.get('CA_GEMINI_MODEL','gemini-3.8-flash')
@@ -16,7 +16,7 @@ def gemini_settings():
  return key,model
 
 def groq_settings():
- model=os.environ.get('CA_GROQ_MODEL','llama-3.3-70b-versatile')
+ model=os.environ.get('CA_GROQ_MODEL','openai/gpt-oss-120b')
  key=os.environ.get('CA_GROQ_API_KEY','')
  if os.environ.get('CA_GENERATION_ENABLED')!='1' or not key:raise yt.ConfigurationError('Groq Free is awaiting its private API key and enable setting')
  if os.environ.get('CA_GROQ_FREE_PROJECT')!='1':raise yt.ConfigurationError('Groq requires a Free-tier confirmation (CA_GROQ_FREE_PROJECT=1)')
@@ -116,7 +116,7 @@ def public_config():
  try:gemini_settings();gemini=True
  except yt.ConfigurationError:gemini=False
  try:_,groq_model=groq_settings();groq=True
- except yt.ConfigurationError:groq_model=os.environ.get('CA_GROQ_MODEL','llama-3.3-70b-versatile');groq=False
+ except yt.ConfigurationError:groq_model=os.environ.get('CA_GROQ_MODEL','openai/gpt-oss-120b');groq=False
  try:_,cap=supadata_settings();supadata=True
  except yt.ConfigurationError:cap=90;supadata=False
  generation=yt.generation_config()
