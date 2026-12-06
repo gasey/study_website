@@ -220,7 +220,7 @@ async def list_questions(
             params.update(area_params)
         elif collection_id == 'group-b':
             raise HTTPException(422, 'Choose a Group B learning area')
-        if collection_id and collection_id != 'group-b' and not study_area:
+        if collection_id and collection_id != 'group-b' and not study_area and not (ca_updated and collection_id == 'subject-current-affairs'):
             # Resolve module membership once via the shared three-key selector.
             where.append(f"v.id IN ({collection_membership_subquery(exam_scope)})")
             params["collection_id"] = collection_id
