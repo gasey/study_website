@@ -134,6 +134,9 @@ never certifies answers.
   inference to an official key or silently change a historical answer.
 - Preserve assessment restrictions, answer reveal gates and account boundaries.
 - Keep question/source IDs; presentation grouping is not a canonical merge.
+- Before creating or changing an exam module (shared syllabi, several posts, AAO/JAO-style
+  families), follow `docs/EXAM-MODULE-GUIDELINES.md`: link papers instead of copying them,
+  never inherit marks/duration across exams, and check existing collections first.
 - Popular means observed learner activity; Hot topics require dated reviewed picks.
   Use honest empty states instead of invented activity or predictions.
 - Make schema changes with new numbered migrations in `api/migrations/`; never edit
