@@ -1151,6 +1151,41 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.mb-unseen-pill,
+.mb-reset-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--exam-line, rgb(var(--ism-hairline-rgb)));
+  background: rgb(var(--ism-canvas-rgb));
+  color: rgb(var(--ism-ink-rgb));
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.mb-unseen-pill:hover,
+.mb-reset-pill:hover {
+  border-color: var(--exam-accent, #1f4be0);
+}
+
+.mb-unseen-pill.is-on {
+  background: var(--exam-deep, #1e1b4b);
+  border-color: var(--exam-deep, #1e1b4b);
+  color: #ffffff;
+}
+
+[data-theme="night"] .mb-unseen-pill.is-on {
+  background: var(--exam-accent, #60a5fa);
+  border-color: var(--exam-accent, #60a5fa);
+  color: #0b1120;
+}
+
 /* 1-Click Quick Subject Ribbon in Browse */
 .mb-quick-subjects {
   display: flex;

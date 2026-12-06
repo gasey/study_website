@@ -551,6 +551,30 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
                 </button>
               </div>
             )}
+            {!practice && (
+              <button
+                type="button"
+                aria-pressed={studyStatus === 'unseen'}
+                className={`mb-unseen-pill${studyStatus === 'unseen' ? ' is-on' : ''}`}
+                onClick={() => chooseStatus(studyStatus === 'unseen' ? '' : 'study:unseen')}
+                title="Show only questions you haven't attempted yet"
+              >
+                {studyStatus === 'unseen' ? '✓ Unattempted' : 'Unattempted'}
+              </button>
+            )}
+            {(activeFilterCount > 0 || checkedCount > 0 || offset > 0) && (
+              <button
+                type="button"
+                className="mb-reset-pill"
+                onClick={() => {
+                  resetFilters()
+                  setViewed({})
+                }}
+                title="Reset all browse filters and clear checked answers on this page"
+              >
+                ↺ Reset
+              </button>
+            )}
             {!practice && page && page.total > PAGE_SIZE && (
               <div className="mb-mode-seg" role="group" aria-label="Reading mode">
                 <button
