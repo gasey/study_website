@@ -109,7 +109,7 @@ export default function DailyCurrentAffairsCard() {
           </button>
         )}
         <span className="ml-auto font-mono text-[11px] text-muted">
-          🃏 {brief.flashcards.length} flashcards · 🔗 {brief.sources.length} official sources
+          🔗 {brief.sources.length} official sources
         </span>
       </div>
 

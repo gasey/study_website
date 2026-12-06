@@ -198,10 +198,10 @@ export const SITE_MAP: readonly Destination[] = [
     path: '/daily-brief',
     label: 'Daily Current Affairs Brief',
     section: 'study',
-    blurb: 'Fresh daily digest of Mizoram DIPR, PIB and RBI official releases with key facts, MCQs and flashcards.',
+    blurb: 'Fresh daily digest of Mizoram DIPR, PIB, RBI and AIR News with key facts and exam-grade MCQs.',
     surfaces: ['index', 'quickfind', 'quick'],
     menu: 'subjects',
-    keywords: 'daily brief current affairs news today dipr pib rbi digest mcq flashcards',
+    keywords: 'daily brief current affairs news today dipr pib rbi air news digest mcq',
   },
   {
     id: 'subject-current-affairs',

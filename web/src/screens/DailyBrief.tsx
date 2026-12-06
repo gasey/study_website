@@ -76,9 +76,8 @@ export default function DailyBrief() {
   const briefIdParam = params.get('id') || ''
   const [data, setData] = useState<DailyBriefResponse | null>(null)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<'facts' | 'mcqs' | 'flashcards' | 'sources'>('facts')
+  const [tab, setTab] = useState<'facts' | 'mcqs' | 'sources'>('facts')
   const [answers, setAnswers] = useState<Record<string, number>>({})
-  const [flipped, setFlipped] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     let live = true
@@ -90,7 +89,6 @@ export default function DailyBrief() {
         if (live) {
           setData(json)
           setAnswers({})
-          setFlipped({})
         }
       })
       .catch(() => {
@@ -175,18 +173,6 @@ export default function DailyBrief() {
                 }
               >
                 ✅ Practice MCQs ({brief.mcqs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('flashcards')}
-                className={
-                  'rounded-full px-3.5 py-1.5 text-xs font-semibold transition ' +
-                  (tab === 'flashcards'
-                    ? 'bg-ink text-paper'
-                    : 'border border-hairline bg-card text-secondary hover:text-ink')
-                }
-              >
-                🃏 Flashcards ({brief.flashcards.length})
               </button>
               <button
                 type="button"
@@ -323,38 +309,6 @@ export default function DailyBrief() {
                       </div>
                     )}
                   </article>
-                )
-              })}
-            </div>
-          )}
-
-          {tab === 'flashcards' && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {brief.flashcards.map((fc, idx) => {
-                const key = fc.id || String(idx)
-                const isOpen = Boolean(flipped[key])
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setFlipped((prev) => ({ ...prev, [key]: !prev[key] }))}
-                    className="flex min-h-[140px] flex-col justify-between rounded-[14px] border border-hairline bg-card p-4 text-left transition hover:border-amber-500/60"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
-                        <span>{fc.topic || `Card ${idx + 1}`}</span>
-                        <span className="text-amber-700 dark:text-amber-300">
-                          {isOpen ? 'Answer' : 'Tap to reveal'}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-sm font-semibold leading-snug text-ink">
-                        {isOpen ? fc.back : fc.front}
-                      </p>
-                    </div>
-                    <span className="mt-3 font-mono text-[11px] text-muted">
-                      {isOpen ? '↺ Tap for prompt' : '↻ Tap to flip'}
-                    </span>
-                  </button>
                 )
               })}
             </div>
