@@ -177,6 +177,7 @@ def generate_groq(title:str,published_at:str,cues:list[dict],before_call=None,so
   body={'model':model,'temperature':0.2,'max_tokens':8192,'response_format':{'type':'json_object'},'messages':[{'role':'system','content':SYSTEM_PROMPT},{'role':'user','content':prompt+(('\nPrevious validation errors: '+last_error) if last_error else '')}]}
   try:
    response=requests.post('https://api.groq.com/openai/v1/chat/completions',headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'},json=body,timeout=(5,60),allow_redirects=False)
+   if response.status_code==413:raise PipelineError('Groq free request token limit exceeded (413)')
    if response.status_code in {429,503}:raise ProviderDeferred('Groq free quota or capacity is unavailable; queued for a later retry')
    if response.status_code!=200:raise PipelineError('Groq generation returned HTTP '+str(response.status_code))
    if len(response.content)>250000:raise PipelineError('Groq generation response exceeds the limit')
@@ -187,35 +188,46 @@ def generate_groq(title:str,published_at:str,cues:list[dict],before_call=None,so
   except requests.RequestException:raise PipelineError('Groq generation provider is unavailable') from None
  raise PipelineError('Groq JSON failed validation after one repair attempt')
 
+def _generate_gemini(title:str,published_at:str,cues:list[dict],before_call=None,source_kind='captions')->tuple[Generated,str,int]:
+ from .current_affairs_providers import gemini_settings
+ key,model=gemini_settings()
+ prompt=json.dumps({'title':title,'source_published_at':published_at,'source_kind':source_kind,'source_units':cues},ensure_ascii=False)
+ if sum(len(x['text']) for x in cues)>MAX_TRANSCRIPT_CHARS:raise PipelineError('Transcript is too long')
+ last_error=''
+ for attempt in range(2):
+  if before_call:before_call(model)
+  body={'system_instruction':{'parts':[{'text':SYSTEM_PROMPT}]},'contents':[{'role':'user','parts':[{'text':prompt+(('\nPrevious validation errors: '+last_error) if last_error else '')}]}],'generationConfig':{'temperature':0.2,'maxOutputTokens':8192,'responseMimeType':'application/json','thinkingConfig':{'thinkingLevel':'LOW'}}}
+  # API keys are headers, never URLs, logs, database payloads or public responses.
+  try:
+   response=requests.post('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',headers={'x-goog-api-key':key},json=body,timeout=(5,180),allow_redirects=False)
+   if response.status_code in {429,503}:raise ProviderDeferred('Free-provider quota or capacity is unavailable; queued for a later retry')
+   if response.status_code!=200:raise PipelineError('Generation provider returned HTTP '+str(response.status_code))
+   if len(response.content)>250000:raise PipelineError('Generation response exceeds the limit')
+   data=response.json();text=''.join(p.get('text','') for p in data.get('candidates',[{}])[0].get('content',{}).get('parts',[]) if not p.get('thought'))
+   if text.startswith('```'):text=re.sub(r'^```(?:json)?\s*|\s*```$','',text.strip())
+   value=json.loads(text);return validate_generated(value,cues),model,attempt+1
+  except (ValueError,KeyError,IndexError) as error:last_error=str(error)[:1200]
+  except requests.RequestException:raise PipelineError('Generation provider is unavailable') from None
+ raise PipelineError('Generated JSON failed validation after one repair attempt')
+
 def generate(title:str,published_at:str,cues:list[dict],before_call=None,source_kind='captions')->tuple[Generated,str,int]:
  provider=os.environ.get('CA_LLM_PROVIDER','gemini')
  if provider=='opencode':
   if os.environ.get('CA_GENERATION_ENABLED')!='1':raise ConfigurationError('OpenCode generation is disabled until configured')
   return generate_opencode(title,published_at,cues,before_call,source_kind)
  if provider=='groq':
-  return generate_groq(title,published_at,cues,before_call,source_kind)
+  from .current_affairs_providers import gemini_settings
+  try:
+   return generate_groq(title,published_at,cues,before_call,source_kind)
+  except (ProviderDeferred,PipelineError) as primary_err:
+   # Large transcripts/briefs (HTTP 413) or Groq quota pauses automatically route to Gemini Free (1M context) if configured
+   try:gemini_settings()
+   except ConfigurationError:raise primary_err from None
+   return _generate_gemini(title,published_at,cues,before_call,source_kind)
  if provider!='gemini':raise ConfigurationError('Unsupported configured generation provider')
- from .current_affairs_providers import gemini_settings,groq_settings
- key,model=gemini_settings()
- prompt=json.dumps({'title':title,'source_published_at':published_at,'source_kind':source_kind,'source_units':cues},ensure_ascii=False)
- if sum(len(x['text']) for x in cues)>MAX_TRANSCRIPT_CHARS:raise PipelineError('Transcript is too long')
- value=None;last_error=''
+ from .current_affairs_providers import groq_settings
  try:
-  for attempt in range(2):
-   if before_call:before_call(model)
-   body={'system_instruction':{'parts':[{'text':SYSTEM_PROMPT}]},'contents':[{'role':'user','parts':[{'text':prompt+(('\nPrevious validation errors: '+last_error) if last_error else '')}]}],'generationConfig':{'temperature':0.2,'maxOutputTokens':8192,'responseMimeType':'application/json','thinkingConfig':{'thinkingLevel':'LOW'}}}
-   # API keys are headers, never URLs, logs, database payloads or public responses.
-   try:
-    response=requests.post('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',headers={'x-goog-api-key':key},json=body,timeout=(5,180),allow_redirects=False)
-    if response.status_code in {429,503}:raise ProviderDeferred('Free-provider quota or capacity is unavailable; queued for a later retry')
-    if response.status_code!=200:raise PipelineError('Generation provider returned HTTP '+str(response.status_code))
-    if len(response.content)>250000:raise PipelineError('Generation response exceeds the limit')
-    data=response.json();text=''.join(p.get('text','') for p in data.get('candidates',[{}])[0].get('content',{}).get('parts',[]) if not p.get('thought'))
-    if text.startswith('```'):text=re.sub(r'^```(?:json)?\s*|\s*```$','',text.strip())
-    value=json.loads(text);return validate_generated(value,cues),model,attempt+1
-   except (ValueError,KeyError,IndexError) as error:last_error=str(error)[:1200]
-   except requests.RequestException:raise PipelineError('Generation provider is unavailable') from None
-  raise PipelineError('Generated JSON failed validation after one repair attempt')
+  return _generate_gemini(title,published_at,cues,before_call,source_kind)
  except (ProviderDeferred,PipelineError) as primary_err:
   # Optional free-tier failover to Groq if configured on the server
   try:groq_settings()
