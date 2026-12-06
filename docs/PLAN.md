@@ -1626,3 +1626,6 @@ The 2023 I A Q11 appointment still has the incorrect Financial Rules/Public Work
 ### MCS Combined checkpoint — 7 December 2026
 
 The registered 2025 Paper-I Series A scan page locators for printed Q87/Q88 and Paper-II Series A Q28 were corrected through owner-guarded source publication and exact live readback. These page-only repairs leave answer/key provenance, option order, explanations, metadata, holds and learner history unchanged. Oracle bank sync is clean, pending exports are zero, attempts remain 615, and the Oracle review timer is active. Continue explanation and historical source/key mapping work; 2012/2013 recovery remains deferred and paper simulation remains gated. See `docs/sources/mcs-source-locators-20261207.json`.
+### Shared explanation queue — 7 December 2026
+
+The fresh queue checkpoint is 661 published, 494 not-needed, 1,457 pending, 197 unresolved, 6 checked and 1 publishing. A separate ten-item reviewer packet remains active; do not claim or replace it. Re-check its state before continuing MCS explanation work.

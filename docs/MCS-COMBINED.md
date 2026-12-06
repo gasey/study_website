@@ -591,3 +591,6 @@ The 2023 I A Q11 appointment still has the incorrect Financial Rules/Public Work
 - [ ] Continue checked explanations and historical source/option/key mapping; keep 2012/2013 recovery deferred and original-paper simulation gated.
 
 Receipt: `docs/sources/mcs-source-locators-20261207.json`.
+### Shared queue handoff — 7 December
+
+Fresh shared queue snapshot: 661 published, 494 not-needed, 1,457 pending, 197 unresolved, 6 checked and 1 publishing. Another reviewer's ten-item packet remains active (1 published, 1 publishing, 6 checked, 2 unresolved); left untouched. Re-check packet ownership before resuming explanation work.

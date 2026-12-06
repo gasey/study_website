@@ -92,5 +92,68 @@
     "daily_learner_limit": 30,
     "staff_maintenance_capped": false
   },
-  "scope": "Only the physical page locator fields were changed. Question, options, answer index, answer source, answer-key reference, explanation and metadata/scoring holds read back unchanged. No answer decision, hold change, learner write, account/access change, app deployment or simulation enablement."
+  "scope": "Only the physical page locator fields were changed. Question, options, answer index, answer source, answer-key reference, explanation and metadata/scoring holds read back unchanged. No answer decision, hold change, learner write, account/access change, app deployment or simulation enablement.",
+  "shared_explanation_queue_snapshot": {
+    "at": "2026-12-06T20:53:22.552138+00:00",
+    "counts": {
+      "checked": 6,
+      "not-needed": 494,
+      "pending": 1457,
+      "published": 661,
+      "publishing": 1,
+      "unresolved": 197
+    },
+    "active": [
+      {
+        "id": "cq_cf922fa164f9e72a",
+        "status": "published",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_cf9321ae95b061ef",
+        "status": "publishing",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_d20c802a418939f0",
+        "status": "checked",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_d6e8003a08771cbd",
+        "status": "checked",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_d7fe9619676b33ec",
+        "status": "unresolved",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_da5098a7f136ba7c",
+        "status": "checked",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_de2b3ca979447177",
+        "status": "checked",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_df37a75459b548d8",
+        "status": "unresolved",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_df79ba24eb8552f5",
+        "status": "checked",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      },
+      {
+        "id": "cq_e298a5ce43d95efc",
+        "status": "checked",
+        "claim": "4e43f62c27de0e33368b80cb9677ab38"
+      }
+    ]
+  }
 }
