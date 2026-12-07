@@ -312,13 +312,13 @@ export default function CuratedVocabulary({ embedded = false }: { embedded?: boo
 
       {auth === 'ready' && (
         <>
-          <section className="rounded-2xl border border-hairline bg-card p-5 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+          <section className="rounded-2xl border border-hairline bg-card p-4 shadow-sm">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
                   Curated English Deck
                 </span>
-                <h1 className="mt-0.5 font-display text-2xl font-bold text-ink">
+                <h1 className="truncate font-display text-lg font-bold text-ink sm:text-xl">
                   {selected?.label || 'Reviewed Word Decks'}
                 </h1>
               </div>
@@ -329,12 +329,12 @@ export default function CuratedVocabulary({ embedded = false }: { embedded?: boo
                 disabled={busy || loading}
                 value={'curated:' + deck}
                 onChange={(e) => choose(e.target.value)}
-                className="min-h-10 rounded-xl border border-hairline bg-paper px-3 text-xs font-semibold"
+                className="h-9 w-full truncate rounded-xl border border-hairline bg-paper px-3 text-xs font-semibold text-ink sm:w-auto sm:max-w-[270px]"
               >
                 <option value="">← All Vocabulary Studio</option>
                 {data?.curated_items?.map((x) => (
                   <option key={x.id} value={'curated:' + x.id}>
-                    ★ {x.label} ({x.eligible_words} words)
+                    ★ {x.label} ({x.eligible_words})
                   </option>
                 ))}
                 {data?.items.map((x) => (
@@ -347,40 +347,40 @@ export default function CuratedVocabulary({ embedded = false }: { embedded?: boo
 
             {selected && (
               <>
-                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-xl border border-hairline bg-paper px-3 py-2">
-                    <div className="font-display text-lg font-bold text-ink">
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="flex items-baseline justify-between rounded-xl border border-hairline bg-paper px-3 py-1.5 sm:block">
+                    <div className="font-display text-base font-bold text-ink">
                       {selected.attempted}/{selected.eligible_words}
                     </div>
-                    <div className="text-[11px] text-secondary">words checked</div>
+                    <div className="text-[11px] text-secondary">checked</div>
                   </div>
-                  <div className="rounded-xl border border-hairline bg-paper px-3 py-2">
-                    <div className="font-display text-lg font-bold text-emerald-700 dark:text-emerald-300">
+                  <div className="flex items-baseline justify-between rounded-xl border border-hairline bg-paper px-3 py-1.5 sm:block">
+                    <div className="font-display text-base font-bold text-emerald-700 dark:text-emerald-300">
                       {selected.known}
                     </div>
-                    <div className="text-[11px] text-secondary">words retained</div>
+                    <div className="text-[11px] text-secondary">retained</div>
                   </div>
-                  <div className="rounded-xl border border-hairline bg-paper px-3 py-2">
-                    <div className="font-display text-lg font-bold text-ink">{selected.due}</div>
+                  <div className="flex items-baseline justify-between rounded-xl border border-hairline bg-paper px-3 py-1.5 sm:block">
+                    <div className="font-display text-base font-bold text-ink">{selected.due}</div>
                     <div className="text-[11px] text-secondary">due today</div>
                   </div>
-                  <div className="rounded-xl border border-hairline bg-paper px-3 py-2">
-                    <div className="font-display text-lg font-bold text-violet-700 dark:text-violet-300">
+                  <div className="flex items-baseline justify-between rounded-xl border border-hairline bg-paper px-3 py-1.5 sm:block">
+                    <div className="font-display text-base font-bold text-indigo-700 dark:text-indigo-300">
                       {selected.daily_new_target || 15}/day
                     </div>
-                    <div className="text-[11px] text-secondary">daily new intake</div>
+                    <div className="text-[11px] text-secondary">new cap</div>
                   </div>
                 </div>
 
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-hairline">
+                <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-hairline">
                   <div
-                    className="h-full rounded-full bg-violet-600 transition-all duration-300"
+                    className="h-full rounded-full bg-indigo-600 transition-all duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Practice mode">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1 rounded-full border border-hairline bg-paper p-0.5" role="group" aria-label="Practice mode">
                     {englishModes.map((m) => (
                       <button
                         key={m}
@@ -399,10 +399,10 @@ export default function CuratedVocabulary({ embedded = false }: { embedded?: boo
                           )
                         }
                         className={
-                          'rounded-full px-3.5 py-1.5 text-xs font-semibold transition ' +
+                          'rounded-full px-3 py-1 text-xs font-semibold transition ' +
                           (mode === m
-                            ? 'bg-ink text-paper'
-                            : 'border border-hairline bg-paper text-secondary hover:text-ink')
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : 'text-secondary hover:text-ink')
                         }
                       >
                         {wordModeLabel[m]}
@@ -418,11 +418,6 @@ export default function CuratedVocabulary({ embedded = false }: { embedded?: boo
                 </div>
               </>
             )}
-
-            <p className="mt-3 text-xs leading-relaxed text-muted">
-              Words shared across UDC, LDC &amp; Prelims decks share one spaced-repetition ladder
-              automatically.
-            </p>
           </section>
 
           {loading && (

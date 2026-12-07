@@ -53,31 +53,31 @@ export default function CuratedWordQuestion({
   return (
     <article
       aria-label="Reviewed word practice"
-      className="mt-4 min-w-0 rounded-2xl border border-hairline border-l-4 border-l-violet-600 bg-card p-5 shadow-sm sm:p-6"
+      className="mt-3.5 min-w-0 rounded-2xl border border-hairline bg-card p-4 shadow-sm sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="rounded-full bg-violet-500/12 px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-violet-800 dark:text-violet-300">
+        <span className="rounded-full bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
           {wordModeLabel[meta.mode || 'recognition'] || 'Word Practice'}
         </span>
-        <span className="font-mono text-xs text-muted">{meta.deck_title}</span>
+        <span className="truncate font-mono text-[11px] text-muted">{meta.deck_title}</span>
       </div>
 
       {meta.practice_enabled === false && (
-        <p role="status" className="mt-3 text-sm text-secondary">
+        <p role="status" className="mt-2.5 text-xs text-secondary">
           Word-card practice is temporarily paused. Saved grades and bank reviews remain available.
         </p>
       )}
       {meta.source_changed && (
-        <p role="alert" className="mt-3 text-sm text-secondary">
+        <p role="alert" className="mt-2.5 text-xs text-secondary">
           The reviewed card has changed. Skip this saved prompt to load the current version.
         </p>
       )}
 
-      <h3 className="mt-4 whitespace-pre-wrap break-words font-display text-2xl font-bold leading-snug text-ink">
+      <h3 className="mt-3 whitespace-pre-wrap break-words font-display text-lg font-bold leading-snug text-ink sm:text-xl">
         {prompt}
       </h3>
 
-      <div role="group" aria-label="Word choices" className="mt-5 grid gap-2.5 sm:grid-cols-2">
+      <div role="group" aria-label="Word choices" className="mt-3.5 grid gap-2 sm:grid-cols-2">
         {options.map((value, i) => {
           const isRight = feedback?.answer_index === i
           const isWrong = Boolean(feedback && pick === i && !feedback.correct)
@@ -89,22 +89,22 @@ export default function CuratedWordQuestion({
               aria-pressed={pick === i}
               onClick={() => onPick(i)}
               className={
-                'flex min-h-12 min-w-0 items-start gap-2.5 whitespace-pre-wrap break-words rounded-xl border p-3.5 text-left text-sm leading-relaxed transition disabled:cursor-default ' +
+                'flex min-h-11 min-w-0 items-center gap-2.5 whitespace-pre-wrap break-words rounded-xl border px-3 py-2.5 text-left text-sm leading-snug transition disabled:cursor-default ' +
                 (isRight
                   ? 'border-emerald-600 bg-correct-soft font-semibold text-ink'
                   : isWrong
                     ? 'border-rose-600 bg-wrong-soft text-ink'
-                    : 'border-hairline bg-paper hover:border-violet-600')
+                    : 'border-hairline bg-paper hover:border-indigo-500/70')
               }
             >
               <span
                 className={
-                  'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold ' +
+                  'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ' +
                   (isRight
                     ? 'bg-emerald-600 text-white'
                     : isWrong
                       ? 'bg-rose-600 text-white'
-                      : 'bg-violet-500/12 text-violet-800 dark:text-violet-200')
+                      : 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300')
                 }
               >
                 {String.fromCharCode(65 + i)}
@@ -120,7 +120,7 @@ export default function CuratedWordQuestion({
           type="button"
           disabled={disabled || meta.source_changed || meta.practice_enabled === false}
           onClick={onReveal}
-          className="mt-4 min-h-10 rounded-full border border-hairline bg-paper px-4 text-xs font-semibold text-secondary hover:border-ink hover:text-ink"
+          className="mt-3 inline-flex h-9 items-center rounded-full border border-hairline bg-paper px-3.5 text-xs font-semibold text-secondary transition hover:border-ink hover:text-ink"
         >
           I don’t know · show word card
         </button>
@@ -130,9 +130,9 @@ export default function CuratedWordQuestion({
         <div
           role="status"
           className={
-            'mt-5 rounded-xl border p-4 text-sm ' +
+            'mt-3.5 rounded-xl border p-3.5 text-sm ' +
             (feedback.correct === true
-              ? 'border-emerald-500/40 bg-correct-soft'
+              ? 'border-emerald-500/35 bg-correct-soft'
               : 'border-hairline bg-paper')
           }
         >

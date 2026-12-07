@@ -44,6 +44,45 @@ const dateLabel = (s: string) =>
     timeStyle: 'short',
   }) + ' IST'
 
+const DECK_BADGES: Record<string, string> = {
+  udc: 'UDC',
+  ldc: 'LDC',
+  'group-b-non-gazetted': 'Group B · NG',
+  'group-b-gazetted': 'Group B · Gaz',
+  'combined-prelims': 'MCS Prelims',
+  assistant: 'Assistant',
+  'assistant-udc-combined': 'Asst & UDC',
+  cgsle: 'CGSLE',
+  'junior-engineer': 'JE',
+  'excise-departmental-inspector': 'Excise',
+  stenographer: 'Steno',
+  'combined-non-gazetted': 'Combined NG',
+}
+
+type DeckCategory = 'all' | 'idioms' | 'ows' | 'contextual' | 'formal'
+
+const DECK_CATEGORIES: { id: DeckCategory; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'idioms', label: 'Idioms' },
+  { id: 'ows', label: 'One-Word' },
+  { id: 'contextual', label: 'Contextual' },
+  { id: 'formal', label: 'Synonyms & Contrasts' },
+]
+
+function deckBadge(collectionId?: string | null): string {
+  if (!collectionId) return 'English'
+  return DECK_BADGES[collectionId] || collectionId.replace(/-/g, ' ').slice(0, 14).toUpperCase()
+}
+
+function deckCategory(label: string): Exclude<DeckCategory, 'all'> {
+  const s = label.toLowerCase()
+  if (s.includes('idiom')) return 'idioms'
+  if (s.includes('one-word')) return 'ows'
+  if (s.includes('contextual') || s.includes('confusable') || s.includes('cloze') || s.includes('word choice'))
+    return 'contextual'
+  return 'formal'
+}
+
 export default function Vocabulary({ embedded = false }: { embedded?: boolean }) {
   const [params] = useSearchParams()
   return params.get('curated_deck') ? (
@@ -58,6 +97,8 @@ function GuestTrialPanel() {
   const [idx, setIdx] = useState(0)
   const [mode, setMode] = useState<'recognition' | 'cloze'>('recognition')
   const [picks, setPicks] = useState<Record<string, number>>({})
+  const [cat, setCat] = useState<DeckCategory>('all')
+  const [showAllDecks, setShowAllDecks] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -73,21 +114,21 @@ function GuestTrialPanel() {
 
   if (!trial || !trial.items.length) {
     return (
-      <section className="mt-6 rounded-2xl border border-hairline bg-card p-6">
-        <h2 className="font-display text-xl font-bold">A review plan that follows you</h2>
-        <p className="mt-2 text-sm text-secondary">
+      <section className="mt-5 rounded-2xl border border-hairline bg-card p-5">
+        <h2 className="font-display text-lg font-bold">A review plan that follows you</h2>
+        <p className="mt-1.5 text-sm text-secondary">
           Sign in free to save your word ladder and spaced-review schedule across devices.
         </p>
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-wrap gap-2.5">
           <Link
             to="/login?next=/vocabulary"
-            className="min-h-11 inline-flex items-center rounded-full bg-ink px-5 text-sm font-semibold text-paper"
+            className="inline-flex h-10 items-center rounded-full bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700"
           >
             Log in
           </Link>
           <Link
             to="/join?next=/vocabulary"
-            className="min-h-11 inline-flex items-center rounded-full border border-hairline px-5 text-sm font-semibold"
+            className="inline-flex h-10 items-center rounded-full border border-hairline px-5 text-sm font-semibold"
           >
             Create free account
           </Link>
@@ -107,6 +148,10 @@ function GuestTrialPanel() {
     (c) => picks[`${c.id}:recognition`] !== undefined || picks[`${c.id}:cloze`] !== undefined,
   ).length
 
+  const filteredDecks =
+    cat === 'all' ? trial.decks : trial.decks.filter((d) => deckCategory(d.label) === cat)
+  const visibleDecks = showAllDecks || cat !== 'all' ? filteredDecks : filteredDecks.slice(0, 8)
+
   function playAudio(url?: string | null) {
     if (!url) return
     try {
@@ -117,16 +162,16 @@ function GuestTrialPanel() {
   }
 
   return (
-    <section className="mt-5 space-y-4" aria-label="Guest 5-word trial">
-      <div className="rounded-2xl border border-violet-500/35 bg-card p-5 shadow-sm sm:p-6">
+    <section className="mt-4 space-y-4" aria-label="Guest 5-word trial">
+      <div className="rounded-2xl border border-indigo-500/25 bg-card p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-violet-600 px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white">
-              Free 5-Word Sample ({idx + 1} / {trial.items.length})
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+              Sample {idx + 1}/{trial.items.length}
             </span>
-            <span className="font-mono text-xs text-muted">{card.deck_title}</span>
+            <span className="truncate font-mono text-xs text-muted">{card.deck_title}</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-1 rounded-full border border-hairline bg-paper p-0.5">
             {(['recognition', 'cloze'] as const).map((m) => (
               <button
                 key={m}
@@ -135,8 +180,8 @@ function GuestTrialPanel() {
                 className={
                   'rounded-full px-3 py-1 text-xs font-semibold transition ' +
                   (mode === m
-                    ? 'bg-ink text-paper'
-                    : 'border border-hairline bg-paper text-secondary hover:text-ink')
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-secondary hover:text-ink')
                 }
               >
                 {m === 'recognition' ? 'Meaning' : 'Usage Cloze'}
@@ -145,9 +190,11 @@ function GuestTrialPanel() {
           </div>
         </div>
 
-        <h2 className="mt-4 font-display text-2xl font-bold leading-snug text-ink">{prompt}</h2>
+        <h2 className="mt-3 font-display text-lg font-bold leading-snug text-ink sm:text-xl">
+          {prompt}
+        </h2>
 
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
           {options.map((opt, oi) => {
             const isRight = answered && oi === rightIdx
             const isWrong = answered && chosen === oi && oi !== rightIdx
@@ -158,15 +205,24 @@ function GuestTrialPanel() {
                 disabled={answered}
                 onClick={() => setPicks((prev) => ({ ...prev, [key]: oi }))}
                 className={
-                  'flex min-h-12 items-start gap-2.5 rounded-xl border p-3.5 text-left text-sm transition ' +
+                  'flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm leading-snug transition ' +
                   (isRight
                     ? 'border-emerald-600 bg-correct-soft font-semibold text-ink'
                     : isWrong
                       ? 'border-rose-600 bg-wrong-soft text-ink'
-                      : 'border-hairline bg-paper hover:border-violet-600')
+                      : 'border-hairline bg-paper hover:border-indigo-500/70')
                 }
               >
-                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-violet-500/12 font-mono text-xs font-bold text-violet-800 dark:text-violet-200">
+                <span
+                  className={
+                    'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ' +
+                    (isRight
+                      ? 'bg-emerald-600 text-white'
+                      : isWrong
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300')
+                  }
+                >
                   {String.fromCharCode(65 + oi)}
                 </span>
                 <span className="flex-1">{opt}</span>
@@ -176,91 +232,142 @@ function GuestTrialPanel() {
         </div>
 
         {answered && (
-          <div className="mt-4 rounded-xl border border-hairline bg-paper p-4 text-sm">
+          <div className="mt-3 rounded-xl border border-hairline bg-paper p-3.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <strong className="font-display text-lg text-ink">{card.word}</strong>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <strong className="font-display text-base text-ink">{card.word}</strong>
                 {card.dictionary?.phonetic && (
-                  <span className="ml-2 font-mono text-xs text-muted">
-                    {card.dictionary.phonetic}
-                  </span>
+                  <span className="font-mono text-muted">{card.dictionary.phonetic}</span>
                 )}
               </div>
               {card.dictionary?.audio_url && (
                 <button
                   type="button"
                   onClick={() => playAudio(card.dictionary?.audio_url)}
-                  className="rounded-full border border-hairline bg-card px-3 py-1 font-mono text-xs font-semibold text-ink hover:border-ink"
+                  className="inline-flex h-7 items-center rounded-full border border-hairline bg-card px-2.5 font-mono text-[11px] font-semibold text-ink hover:border-indigo-500"
                 >
-                  🔊 Pronounce
+                  🔊 Listen
                 </button>
               )}
             </div>
-            <p className="mt-1.5 text-ink/90">{card.meaning}</p>
-            <p className="mt-1.5 text-xs text-secondary">
-              <strong>Usage:</strong> {card.usage}
+            <p className="mt-1 text-sm text-ink/90">{card.meaning}</p>
+            <p className="mt-1 text-secondary">
+              <strong className="text-ink">Usage:</strong> {card.usage}
             </p>
             {card.dictionary && card.dictionary.synonyms.length > 0 && (
-              <p className="mt-1.5 text-xs text-secondary">
-                <strong>Synonyms:</strong> {card.dictionary.synonyms.slice(0, 5).join(', ')}
+              <p className="mt-1 text-secondary">
+                <strong className="text-ink">Synonyms:</strong>{' '}
+                {card.dictionary.synonyms.slice(0, 5).join(', ')}
               </p>
             )}
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-          <div className="flex items-center gap-2">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-hairline pt-3">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               disabled={idx === 0}
               onClick={() => setIdx((i) => Math.max(0, i - 1))}
-              className="rounded-full border border-hairline bg-paper px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40"
+              className="h-8 rounded-full border border-hairline bg-paper px-3 text-xs font-semibold disabled:opacity-40"
             >
               ← Prev
             </button>
             <button
               type="button"
               onClick={() => setIdx((i) => (i + 1) % trial.items.length)}
-              className="rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-paper"
+              className="h-8 rounded-full bg-ink px-3.5 text-xs font-semibold text-paper"
             >
-              {idx + 1 < trial.items.length ? 'Next sample word →' : 'Loop sample'}
+              {idx + 1 < trial.items.length ? 'Next word →' : 'Loop sample'}
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-secondary">
-              {answeredTotal}/{trial.items.length} sampled (browser-only)
+            <span className="text-[11px] text-muted">
+              {answeredTotal}/{trial.items.length} tried
             </span>
             <Link
               to="/login?next=/vocabulary"
-              className="rounded-full border border-violet-600 bg-violet-600 px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+              className="inline-flex h-8 items-center rounded-full bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700"
             >
-              Sign in to save SRS schedule →
+              Sign in to save SRS →
             </Link>
           </div>
         </div>
       </div>
 
       {trial.decks.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {trial.decks.map((d) => (
-            <div
-              key={d.deck_id}
-              className="rounded-2xl border border-hairline bg-card p-4 shadow-sm"
-            >
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300">
-                {(d.collection_id || 'Exam').toUpperCase()} Deck
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <h3 className="font-display text-base font-bold text-ink">
+                Reviewed English Decks ({trial.decks.length})
+              </h3>
+              <span className="font-mono text-[11px] text-muted">
+                {trial.decks.reduce((s, x) => s + x.words, 0)} words
               </span>
-              <h3 className="mt-1 font-display text-base font-bold text-ink">{d.label}</h3>
-              <p className="mt-1 text-xs text-secondary">
-                {d.words} reviewed English words · Meaning &amp; Cloze
-              </p>
             </div>
-          ))}
+            <div className="flex flex-wrap items-center gap-1">
+              {DECK_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCat(c.id)}
+                  className={
+                    'rounded-full px-2.5 py-1 text-[11px] font-semibold transition ' +
+                    (cat === c.id
+                      ? 'bg-indigo-600 text-white'
+                      : 'border border-hairline bg-card text-secondary hover:text-ink')
+                  }
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {visibleDecks.map((d) => (
+              <Link
+                key={d.deck_id}
+                to={'/login?next=' + encodeURIComponent('/vocabulary?curated_deck=' + d.deck_id)}
+                className="group flex flex-col justify-between rounded-xl border border-hairline bg-card p-3.5 transition hover:border-indigo-500/60"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                      {deckBadge(d.collection_id)}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted">{d.words}w</span>
+                  </div>
+                  <h4 className="mt-1.5 line-clamp-2 font-display text-sm font-bold leading-snug text-ink group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
+                    {d.label}
+                  </h4>
+                </div>
+                <span className="mt-2 font-mono text-[11px] font-semibold text-link">
+                  Meaning &amp; Cloze →
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          {cat === 'all' && filteredDecks.length > 8 && (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setShowAllDecks((v) => !v)}
+                className="h-8 rounded-full border border-hairline bg-card px-4 text-xs font-semibold text-secondary hover:border-ink hover:text-ink"
+              >
+                {showAllDecks ? 'Show fewer decks' : `Show all ${filteredDecks.length} decks`}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>
   )
 }
+
+const QUICK_LOOKUP_WORDS = ['ubiquitous', 'obdurate', 'ephemeral', 'a blessing in disguise']
 
 function DictionaryLookupCard() {
   const [query, setQuery] = useState('')
@@ -268,10 +375,10 @@ function DictionaryLookupCard() {
   const [searching, setSearching] = useState(false)
   const [notFound, setNotFound] = useState(false)
 
-  async function onSearch(e: React.FormEvent) {
-    e.preventDefault()
-    const w = query.trim()
+  async function runLookup(word: string) {
+    const w = word.trim()
     if (!w) return
+    setQuery(w)
     setSearching(true)
     setNotFound(false)
     try {
@@ -281,6 +388,11 @@ function DictionaryLookupCard() {
     } finally {
       setSearching(false)
     }
+  }
+
+  async function onSearch(e: React.FormEvent) {
+    e.preventDefault()
+    await runLookup(query)
   }
 
   function playAudio() {
@@ -293,65 +405,77 @@ function DictionaryLookupCard() {
   }
 
   return (
-    <section className="fm-card flex flex-col justify-between gap-3" aria-label="English dictionary lookup">
+    <section className="fm-card flex flex-col justify-between gap-2.5" aria-label="English dictionary lookup">
       <div>
-        <span className="fm-card-kicker">Live Lexical Desk · Cached in DB</span>
-        <h2 className="fm-card-title">Instant Word &amp; Idiom Lookup</h2>
-        <p className="fm-card-copy mt-1">
-          Look up any English word or idiom — definitions, IPA phonetics, audio &amp; synonyms are
-          saved directly in our study database.
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <span className="fm-card-kicker">Lexical Desk · 5,650+ Terms</span>
+          <span className="font-mono text-[10px] text-muted">Instant DB</span>
+        </div>
+        <h2 className="fm-card-title mt-0.5">Word &amp; Idiom Lookup</h2>
 
-        <form onSubmit={(e) => void onSearch(e)} className="mt-3 flex gap-2">
+        <form onSubmit={(e) => void onSearch(e)} className="mt-2.5 flex items-center gap-1.5">
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Try: ubiquitous, ephemeral, crocodile tears…"
+            placeholder="Word or idiom…"
             aria-label="Look up an English word or idiom"
-            className="min-w-0 flex-1 rounded-xl border border-hairline bg-paper px-3.5 py-2 text-sm text-ink"
+            className="h-9 min-w-0 flex-1 rounded-xl border border-hairline bg-paper px-3 text-sm text-ink focus:border-indigo-500 focus:outline-none"
           />
           <button
             type="submit"
             disabled={searching || !query.trim()}
-            className="rounded-xl bg-ink px-4 py-2 text-xs font-bold text-paper disabled:opacity-40"
+            className="h-9 shrink-0 rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-40"
           >
-            {searching ? 'Looking…' : 'Look up'}
+            {searching ? '…' : 'Look up'}
           </button>
         </form>
 
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          {QUICK_LOOKUP_WORDS.map((w) => (
+            <button
+              key={w}
+              type="button"
+              onClick={() => void runLookup(w)}
+              className="rounded-full border border-hairline bg-paper px-2 py-0.5 text-[11px] text-secondary transition hover:border-indigo-500/60 hover:text-ink"
+            >
+              {w}
+            </button>
+          ))}
+        </div>
+
         {notFound && (
-          <p className="mt-2.5 text-xs text-secondary">
-            No dictionary record found for “{query.trim()}”. Try the base singular/infinitive form.
+          <p className="mt-2 text-xs text-secondary">
+            No entry for “{query.trim()}”. Try the base form.
           </p>
         )}
 
         {entry && (
-          <div className="mt-3 rounded-xl border border-hairline bg-paper p-3.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <strong className="font-display text-base text-ink">{entry.headword}</strong>
+          <div className="mt-2.5 rounded-xl border border-hairline bg-paper p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <strong className="font-display text-sm text-ink">{entry.headword}</strong>
                 {entry.part_of_speech && (
-                  <span className="rounded-full border border-hairline bg-card px-2 py-0.5 font-mono text-[10px] text-secondary">
+                  <span className="rounded-full border border-hairline bg-card px-1.5 py-0.5 font-mono text-[10px] text-secondary">
                     {entry.part_of_speech}
                   </span>
                 )}
                 {entry.phonetic && (
-                  <span className="font-mono text-muted">{entry.phonetic}</span>
+                  <span className="font-mono text-[11px] text-muted">{entry.phonetic}</span>
                 )}
               </div>
               {entry.audio_url && (
                 <button
                   type="button"
                   onClick={playAudio}
-                  className="rounded-full border border-hairline bg-card px-2.5 py-0.5 font-mono font-semibold text-ink hover:border-ink"
+                  className="inline-flex h-6 items-center rounded-full border border-hairline bg-card px-2 font-mono text-[10px] font-semibold text-ink hover:border-indigo-500"
                 >
                   🔊 Listen
                 </button>
               )}
             </div>
             {entry.definitions[0] && (
-              <p className="mt-1.5 leading-relaxed text-ink/90">
+              <p className="mt-1 leading-snug text-ink/90">
                 {entry.definitions[0].definition}
               </p>
             )}
@@ -359,19 +483,19 @@ function DictionaryLookupCard() {
               <p className="mt-1 italic text-secondary">“{entry.examples[0]}”</p>
             )}
             {entry.synonyms.length > 0 && (
-              <p className="mt-1.5 text-secondary">
-                <strong className="text-ink">Synonyms:</strong>{' '}
-                {entry.synonyms.slice(0, 6).join(', ')}
+              <p className="mt-1 text-secondary">
+                <strong className="text-ink">Syn:</strong>{' '}
+                {entry.synonyms.slice(0, 5).join(', ')}
               </p>
             )}
           </div>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-[11px] text-muted">
-        <span>Shared Lexeme Ladder · 1d → 3d → 7d → 16d → 35d</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2 text-[11px] text-muted">
+        <span>SRS Ladder · 1d → 3d → 7d → 16d → 35d</span>
         <Link to="/subjects/english?view=practice" className="font-semibold text-link hover:underline">
-          English Question Bank →
+          English Bank →
         </Link>
       </div>
     </section>
@@ -394,6 +518,8 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(false)
   const [completed, setCompleted] = useState(0)
   const [finished, setFinished] = useState(false)
+  const [deckCat, setDeckCat] = useState<DeckCategory>('all')
+  const [showAllDecks, setShowAllDecks] = useState(false)
   const epoch = useRef(0)
   const generation = useRef(0)
   const answering = useRef(false)
@@ -557,13 +683,18 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
 
   const revisionReturn = params.get('return_to')
   const firstCuratedId = decks?.curated_items?.[0]?.id
+  const allCurated = decks?.curated_items || []
+  const filteredCurated =
+    deckCat === 'all' ? allCurated : allCurated.filter((d) => deckCategory(d.label) === deckCat)
+  const visibleCurated =
+    showAllDecks || deckCat !== 'all' ? filteredCurated : filteredCurated.slice(0, 8)
 
   return (
-    <div className={embedded ? 'mt-5' : 'mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6'}>
+    <div className={embedded ? 'mt-4' : 'mx-auto max-w-6xl px-4 pb-20 pt-5 sm:px-6'}>
       {revisionReturn && /^rev_[a-f0-9]+$/.test(revisionReturn) && (
         <Link
           to={legacyRevisionLink(revisionReturn)}
-          className="mb-3 inline-flex min-h-10 items-center rounded-full border border-hairline px-4 text-xs font-semibold text-link"
+          className="mb-3 inline-flex h-9 items-center rounded-full border border-hairline px-3.5 text-xs font-semibold text-link"
         >
           ← Return to saved session
         </Link>
@@ -574,8 +705,8 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
           <SunburstHeroCard
             badge="Vocabulary V2 · Word-First SRS"
             title="English Vocabulary Builder"
-            subtitle="Master high-yield idioms, one-word substitutions & academic English across UDC, LDC & MPSC Prelims — with shared word ladders and audio dictionary cards."
-            accent="#7c3aed"
+            subtitle="Master high-yield idioms, one-word substitutions & contextual English across MPSC exams — with shared word ladders and audio dictionary cards."
+            accent="#4f46e5"
             backgroundImage="/images/discover/guides.webp"
             metrics={[
               {
@@ -583,15 +714,15 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
                 label: 'Words Retained',
               },
               {
-                value: String(decks?.curated_items?.length ?? 3),
-                label: 'Curated Word Decks',
+                value: String(allCurated.length || 20),
+                label: 'Word Decks',
               },
               {
                 value: overview ? String(overview.due) : '—',
                 label: 'Due Reviews',
               },
               {
-                value: overview ? String(overview.eligible) : '335',
+                value: overview ? String(overview.eligible) : '3,665',
                 label: 'Exam MCQs',
               },
             ]}
@@ -617,7 +748,7 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
       )}
 
       {auth === 'loading' && (
-        <p role="status" className="mt-6 text-sm text-secondary">
+        <p role="status" className="mt-5 text-sm text-secondary">
           Loading your vocabulary workspace…
         </p>
       )}
@@ -625,62 +756,87 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
       {auth === 'guest' && <GuestTrialPanel />}
 
       {/* Curated Word-First Decks Showcase */}
-      {auth === 'ready' && !!decks?.curated_items?.length && (
-        <section aria-label="Curated English word decks" className="mt-6">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <span className="fm-card-kicker">Word-First Spaced Repetition</span>
-              <h2 className="font-display text-xl font-bold text-ink">
-                Reviewed Exam Word Decks
+      {auth === 'ready' && !!allCurated.length && (
+        <section aria-label="Curated English word decks" className="mt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h2 className="font-display text-lg font-bold text-ink">
+                Reviewed Exam Word Decks ({allCurated.length})
               </h2>
+              <span className="font-mono text-[11px] text-muted">
+                {decks?.curated_known_total || 0} retained · shared SRS ladder
+              </span>
             </div>
-            <span className="text-xs text-secondary">
-              {decks.curated_known_total || 0} distinct words retained · Shared ladder across exams
-            </span>
+            <div className="flex flex-wrap items-center gap-1">
+              {DECK_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setDeckCat(c.id)}
+                  className={
+                    'rounded-full px-2.5 py-1 text-[11px] font-semibold transition ' +
+                    (deckCat === c.id
+                      ? 'bg-indigo-600 text-white'
+                      : 'border border-hairline bg-card text-secondary hover:text-ink')
+                  }
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            {decks.curated_items.map((d) => {
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {visibleCurated.map((d) => {
               const p = d.eligible_words ? Math.round((d.attempted / d.eligible_words) * 100) : 0
               return (
                 <button
                   key={d.id}
                   type="button"
                   onClick={() => openCuratedDeck(d.id)}
-                  className="group flex flex-col justify-between rounded-2xl border border-hairline border-t-4 border-t-violet-600 bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-violet-600"
+                  className="group flex flex-col justify-between rounded-xl border border-hairline bg-card p-3.5 text-left transition hover:-translate-y-0.5 hover:border-indigo-500/60"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-violet-500/12 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-violet-800 dark:text-violet-300">
-                        {(d.collection_id || 'English').toUpperCase()}
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                        {deckBadge(d.collection_id)}
                       </span>
-                      <span className="font-mono text-[11px] text-muted">
-                        {d.daily_new_target || 15}/day cap
+                      <span className="font-mono text-[10px] text-muted">
+                        {d.attempted}/{d.eligible_words}w{d.due ? ` · ${d.due} due` : ''}
                       </span>
                     </div>
-                    <h3 className="mt-2 font-display text-base font-bold text-ink group-hover:text-violet-700 dark:group-hover:text-violet-300">
+                    <h3 className="mt-1.5 line-clamp-2 font-display text-sm font-bold leading-snug text-ink group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
                       {d.label}
                     </h3>
-                    <p className="mt-1 text-xs text-secondary">
-                      {d.attempted}/{d.eligible_words} words checked · {d.known} retained · {d.due}{' '}
-                      due
-                    </p>
                   </div>
-                  <div className="mt-3">
-                    <div className="h-1.5 overflow-hidden rounded-full bg-hairline">
+                  <div className="mt-2.5">
+                    <div className="h-1 overflow-hidden rounded-full bg-hairline">
                       <div
-                        className="h-full rounded-full bg-violet-600"
+                        className="h-full rounded-full bg-indigo-600"
                         style={{ width: `${p}%` }}
                       />
                     </div>
-                    <span className="mt-2 inline-block font-mono text-xs font-bold text-link">
-                      Practise Meaning &amp; Cloze →
-                    </span>
+                    <div className="mt-1.5 flex items-center justify-between font-mono text-[11px]">
+                      <span className="text-muted">{d.known} retained</span>
+                      <span className="font-semibold text-link">Practise →</span>
+                    </div>
                   </div>
                 </button>
               )
             })}
           </div>
+
+          {deckCat === 'all' && filteredCurated.length > 8 && (
+            <div className="mt-3 text-center">
+              <button
+                type="button"
+                onClick={() => setShowAllDecks((v) => !v)}
+                className="h-8 rounded-full border border-hairline bg-card px-4 text-xs font-semibold text-secondary hover:border-ink hover:text-ink"
+              >
+                {showAllDecks ? 'Show fewer decks' : `Show all ${filteredCurated.length} decks`}
+              </button>
+            </div>
+          )}
         </section>
       )}
 
@@ -688,14 +844,16 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
       {auth === 'ready' && decks && (
         <section
           aria-label="Past-paper vocabulary decks"
-          className="mt-6 rounded-2xl border border-hairline bg-card p-5 shadow-sm"
+          className="mt-5 rounded-2xl border border-hairline bg-card p-4 shadow-sm"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="fm-card-kicker">Automatic Bank Recognition</span>
-              <h2 className="font-display text-xl font-bold text-ink">
-                Past-Paper Vocabulary Questions
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h2 className="font-display text-lg font-bold text-ink">
+                Past-Paper Vocabulary MCQs
               </h2>
+              <span className="font-mono text-[11px] text-muted">
+                {overview?.eligible ?? '—'} eligible
+              </span>
             </div>
 
             <select
@@ -703,7 +861,7 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
               aria-label="Choose past-paper subtopic deck"
               value={deck}
               disabled={busy || loading}
-              className="min-h-10 rounded-xl border border-hairline bg-paper px-3 text-xs font-semibold"
+              className="h-9 w-full truncate rounded-xl border border-hairline bg-paper px-3 text-xs font-semibold text-ink sm:w-auto sm:max-w-[260px]"
               onChange={(event) => {
                 ++generation.current
                 setCard(null)
@@ -737,11 +895,11 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
                   {item.label} · {item.eligible} Qs
                 </option>
               ))}
-              {!!decks.curated_items?.length && (
+              {!!allCurated.length && (
                 <optgroup label="Reviewed word decks">
-                  {decks.curated_items.map((item) => (
+                  {allCurated.map((item) => (
                     <option key={item.id} value={'curated:' + item.id}>
-                      ★ {item.label} · {item.eligible_words} words
+                      ★ {item.label} ({item.eligible_words})
                     </option>
                   ))}
                 </optgroup>
@@ -749,7 +907,7 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
             </select>
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {decks.items.map((item) => (
               <button
                 key={item.id}
@@ -776,10 +934,10 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
                   )
                 }}
                 className={
-                  'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ' +
+                  'rounded-full border px-3 py-1 text-xs font-semibold transition ' +
                   (deck === item.id
-                    ? 'border-violet-600 bg-violet-600 text-white'
-                    : 'border-hairline bg-paper text-ink hover:border-ink')
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-hairline bg-paper text-ink hover:border-indigo-500/60')
                 }
               >
                 {item.label} ({item.attempted}/{item.eligible}
@@ -808,8 +966,8 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
       )}
 
       {card && !loading && !finished && (
-        <section className="mt-5 rounded-2xl border border-hairline border-l-4 border-l-violet-600 bg-card p-5 shadow-sm sm:p-7">
-          <div className="mb-4 flex flex-wrap justify-between gap-2 font-mono text-xs text-muted">
+        <section className="mt-4 rounded-2xl border border-hairline bg-card p-4 shadow-sm sm:p-5">
+          <div className="mb-3 flex flex-wrap justify-between gap-2 font-mono text-[11px] text-muted">
             <span>{(card.started ?? card.seen > 0) ? stageLabel(card.stage) : 'New question'}</span>
             <span>
               {restored ? 'Saved feedback restored' : `${completed} completed · 10-card session`}
@@ -819,14 +977,14 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
             direction={card.question.direction}
             passage={card.question.passage}
           />
-          <h2 className="font-display text-lg font-bold leading-relaxed text-ink">
+          <h2 className="font-display text-base font-bold leading-snug text-ink sm:text-lg">
             <SourceQuestionText text={card.question.question_markup || card.question.question} />
           </h2>
           {card.question.figure_image_url && (
             <ZoomableFigure
               src={card.question.figure_image_url}
               alt="Figure from the source question"
-              className="my-4 block max-w-2xl overflow-hidden rounded-xl border border-hairline bg-paper"
+              className="my-3 block max-w-2xl overflow-hidden rounded-xl border border-hairline bg-paper"
             />
           )}
           <AnswerLayoutControl />
@@ -842,15 +1000,15 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
                   void answer('answer', i)
                 }}
                 className={
-                  'flex min-h-12 items-start gap-3 rounded-xl border p-3.5 text-left text-sm transition ' +
+                  'flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm leading-snug transition ' +
                   (result?.answer_text === option
                     ? 'border-correct bg-correct-soft font-semibold'
                     : selected === i
-                      ? 'border-violet-600 bg-violet-500/10'
-                      : 'border-hairline bg-paper hover:border-violet-600')
+                      ? 'border-indigo-600 bg-indigo-500/10'
+                      : 'border-hairline bg-paper hover:border-indigo-500/70')
                 }
               >
-                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-violet-500/12 font-mono text-xs font-bold text-violet-800 dark:text-violet-200">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-500/10 font-mono text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
                   {String.fromCharCode(65 + i)}
                 </span>
                 <SourceQuestionText text={card.question.options_markup?.[i] || option} />
@@ -969,7 +1127,7 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
               <button
                 type="button"
                 onClick={() => openCuratedDeck(firstCuratedId)}
-                className="min-h-10 rounded-full bg-violet-600 px-5 text-xs font-bold text-white"
+                className="h-9 rounded-full bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700"
               >
                 Practise Reviewed Word Decks →
               </button>

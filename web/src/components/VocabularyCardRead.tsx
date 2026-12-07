@@ -41,15 +41,15 @@ export default function VocabularyCardRead({
   return (
     <section
       aria-label="Editorial vocabulary card"
-      className="rounded-2xl border border-hairline bg-paper p-4 sm:p-5"
+      className="rounded-xl border border-hairline bg-paper p-3.5 sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-violet-500/12 px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-violet-800 dark:text-violet-300">
-            Reviewed English Word
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+            English Word
           </span>
           {dict?.part_of_speech && (
-            <span className="rounded-full border border-hairline bg-card px-2.5 py-0.5 font-mono text-[11px] text-secondary">
+            <span className="rounded-full border border-hairline bg-card px-2 py-0.5 font-mono text-[10px] text-secondary">
               {dict.part_of_speech}
             </span>
           )}
@@ -61,35 +61,35 @@ export default function VocabularyCardRead({
           <button
             type="button"
             onClick={playAudio}
-            className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-card px-3 py-1 font-mono text-xs font-semibold text-ink transition hover:border-ink"
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 font-mono text-[11px] font-semibold text-ink transition hover:border-indigo-500"
           >
-            🔊 Pronounce
+            🔊 Listen
           </button>
         )}
       </div>
 
-      <h3 className="mt-2.5 whitespace-pre-wrap font-display text-2xl font-bold text-ink">
+      <h3 className="mt-2 whitespace-pre-wrap font-display text-lg font-bold text-ink sm:text-xl">
         {card.word || 'Word not entered'}
       </h3>
-      <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed text-ink/90">
+      <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink/90">
         {card.meaning || 'Meaning not entered'}
       </p>
-      <p className="mt-3 rounded-xl border border-hairline bg-card px-3.5 py-2.5 whitespace-pre-wrap text-sm leading-relaxed text-secondary">
+      <p className="mt-2.5 rounded-lg border border-hairline bg-card px-3 py-2 whitespace-pre-wrap text-xs leading-relaxed text-secondary">
         <strong className="text-ink">Usage: </strong>
         {card.usage || 'Add a usage example.'}
       </p>
 
       {dict && (dict.synonyms.length > 0 || dict.antonyms.length > 0) && (
-        <div className="mt-3 flex flex-wrap gap-3 text-xs">
+        <div className="mt-2.5 flex flex-wrap gap-2.5 text-[11px]">
           {dict.synonyms.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
-                Synonyms:
+                Syn:
               </span>
               {dict.synonyms.slice(0, 5).map((s) => (
                 <span
                   key={s}
-                  className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-ink"
+                  className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-ink"
                 >
                   {s}
                 </span>
@@ -97,14 +97,14 @@ export default function VocabularyCardRead({
             </div>
           )}
           {dict.antonyms.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
-                Antonyms:
+                Ant:
               </span>
               {dict.antonyms.slice(0, 4).map((a) => (
                 <span
                   key={a}
-                  className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-ink"
+                  className="rounded-full border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-ink"
                 >
                   {a}
                 </span>
@@ -114,28 +114,28 @@ export default function VocabularyCardRead({
         </div>
       )}
 
-      <p className="mt-3 whitespace-pre-wrap text-xs text-muted">
-        <strong>Source note:</strong> {card.source_note || 'Not entered'}
+      <p className="mt-2.5 whitespace-pre-wrap text-[11px] text-muted">
+        <strong>Source:</strong> {card.source_note || 'Not entered'}
       </p>
 
-      <details className="mt-3.5 border-t border-hairline pt-3">
-        <summary className="min-h-10 cursor-pointer text-xs font-semibold text-secondary hover:text-ink">
+      <details className="mt-2.5 border-t border-hairline pt-2.5">
+        <summary className="cursor-pointer py-0.5 text-xs font-semibold text-secondary hover:text-ink">
           Dictionary senses &amp; practice prompts
         </summary>
         {dict && dict.definitions.length > 0 && (
-          <div className="mt-2 space-y-1.5 rounded-xl border border-hairline bg-card p-3 text-xs">
+          <div className="mt-2 space-y-1 rounded-lg border border-hairline bg-card p-2.5 text-xs">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
-              Stored Dictionary Reference ({dict.source_apis.join(' · ')})
+              Dictionary Reference ({dict.source_apis.join(' · ')})
             </div>
             {dict.definitions.slice(0, 3).map((d, i) => (
-              <div key={i} className="leading-relaxed text-secondary">
+              <div key={i} className="leading-snug text-secondary">
                 <strong className="text-ink">{d.part_of_speech}:</strong> {d.definition}
                 {d.example && <em className="block text-muted">“{d.example}”</em>}
               </div>
             ))}
           </div>
         )}
-        <p className="mt-2.5 text-xs font-semibold text-ink">
+        <p className="mt-2 text-xs font-semibold text-ink">
           Recall: Which meaning matches “{card.word}”?
         </p>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-secondary">
@@ -145,7 +145,7 @@ export default function VocabularyCardRead({
             </li>
           ))}
         </ul>
-        <p className="mt-2.5 whitespace-pre-wrap text-xs font-semibold text-ink">
+        <p className="mt-2 whitespace-pre-wrap text-xs font-semibold text-ink">
           Cloze: {card.cloze_sentence.replace('{{word}}', '_____')}
         </p>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-secondary">
