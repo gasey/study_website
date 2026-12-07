@@ -13,6 +13,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Pagination from "../components/Pagination";
+import "../styles/flagship-modules.css";
+import { MasonryCheckboxFilter } from "../components/flagship/MasonryCheckboxFilter";
 import SubjectBookshelf from "../components/SubjectBookshelf";
 import FlagshipExamPanels from "../components/FlagshipExamPanels";
 import { pageNumber, scrollToResults } from "../lib/pagination";
@@ -443,39 +445,10 @@ export default function Exams() {
         </div>
       )}
 
-      {/* Signature 3D Subject-Wise Exam Bookshelf */}
-      {!loading && subjectCollections.length > 0 && !hasQuery && (
-        <div className="mt-5">
-          <SubjectBookshelf
-            subjects={subjectCollections}
-            progress={progress}
-            eyebrow="All-exam subject books"
-            heading="Subject-wise exam bookshelf"
-            subtitle="One combined book for each core subject — questions pulled from UDC, LDC, MCS, Group B and every MPSC exam so you study each subject once."
-            action={
-              filter !== "subjects" ? (
-                <button
-                  type="button"
-                  onClick={() => setFilter("subjects")}
-                  className="finna-inline-pill-btn"
-                >
-                  Open subject cards →
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setFilter("all")}
-                  className="finna-inline-pill-btn"
-                >
-                  Show all exams →
-                </button>
-              )
-            }
-          />
-        </div>
-      )}
-
-      <section aria-labelledby="exam-library-heading" className="ex-section">
+      {/* Center Stage: All Exam Booklets + Right-Side Reading Room Subject Bookshelf */}
+      <div className="rr-library-layout mt-5">
+        <div className="rr-library-main">
+      <section aria-labelledby="exam-library-heading" className="ex-section" style={{ marginTop: 0 }}>
         <div className="ex-toolbar">
           <label className="at-field ex-search">
             <span className="sr-only">Search all exams and subjects</span>
@@ -527,35 +500,21 @@ export default function Exams() {
           </div>
         </div>
 
-        {/* Category chips for effortless browsing of 100+ exam modules */}
+        {/* Category masonry checkboxes for effortless browsing of 100+ exam modules */}
         {!loading && filter === "all" && !hasQuery && examCollections.length > 10 && (
-          <div
-            className="mt-3 flex flex-wrap gap-2"
-            role="group"
-            aria-label="Filter exams by category"
-          >
-            {EXAM_CATEGORIES.filter((cat) => cat.id === "all" || (categoryCounts[cat.id] || 0) > 0).map(
-              (cat) => {
-                const active = category === cat.id;
-                const count = categoryCounts[cat.id] || 0;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCategory(cat.id)}
-                    className={`min-h-9 rounded-pill border px-3 py-1 text-xs font-semibold transition ${
-                      active
-                        ? "border-ink bg-ink text-paper"
-                        : "border-hairline bg-card text-secondary hover:border-ink hover:text-ink"
-                    }`}
-                  >
-                    {cat.label}
-                    <span className="ml-1.5 opacity-75">{count}</span>
-                  </button>
-                );
-              },
-            )}
+          <div className="mt-3">
+            <MasonryCheckboxFilter
+              label="Filter exams by category"
+              options={EXAM_CATEGORIES.filter(
+                (cat) => cat.id === "all" || (categoryCounts[cat.id] || 0) > 0,
+              ).map((cat) => ({
+                id: cat.id,
+                label: cat.label,
+                count: categoryCounts[cat.id] || 0,
+              }))}
+              selectedIds={[category]}
+              onToggle={(id) => setCategory(id as ExamCategoryId)}
+            />
           </div>
         )}
 
@@ -825,6 +784,39 @@ export default function Exams() {
           label="Exam collection pages"
         />
       </section>
+        </div>
+
+        {!loading && subjectCollections.length > 0 && !hasQuery && (
+          <div className="rr-library-side">
+            <SubjectBookshelf
+              subjects={subjectCollections}
+              progress={progress}
+              variant="reading-room"
+              eyebrow="Reading room · All-exam"
+              heading="Subject-wise bookshelf"
+              action={
+                filter !== "subjects" ? (
+                  <button
+                    type="button"
+                    onClick={() => setFilter("subjects")}
+                    className="finna-inline-pill-btn"
+                  >
+                    Open subject cards →
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setFilter("all")}
+                    className="finna-inline-pill-btn"
+                  >
+                    Show all exams →
+                  </button>
+                )
+              }
+            />
+          </div>
+        )}
+      </div>
 
       {comparison.length > 0 && (
         <section

@@ -14,7 +14,6 @@ import {
 import { SITE_MAP, destinationPath } from "../lib/siteMap";
 import MaterialDiscovery from "../components/MaterialDiscovery";
 import ConceptBook, { bookToneFor } from "../components/ConceptBook";
-import "../styles/flagship-modules.css";
 import SubjectBookshelf from "../components/SubjectBookshelf";
 
 const Materials = lazy(() => import("./Materials"));
@@ -224,68 +223,63 @@ export default function Library() {
             </p>
           )}
 
-          {/* Center Stage: All-Exam Booklets & Concept Shelves + Right-Side Reading Room Bookshelf */}
-          <div className="rr-library-layout">
-            <div className="rr-library-main">
-              {shelves.length > 0 && (
-                <section aria-label="Subject library" className="bk-shelf-wrap">
-                  <div className="bk-shelf-head">
-                    <div>
-                      <span className="cr-eyebrow">Core concept shelves</span>
-                      <h2>Pull a volume to open</h2>
-                    </div>
-                    <span className="finna-st-pill finna-st-pill--teal">
-                      {shelves.length} volumes ·{" "}
-                      {totalShelfQuestions.toLocaleString("en-IN")} Qs
-                    </span>
-                  </div>
+          {/* Subject-Wise Exam Bookshelf (Cross-Exam Volumes) */}
+          {subjectModules.length > 0 && (
+            <SubjectBookshelf
+              subjects={subjectModules}
+              progress={examProgress}
+              eyebrow="All-exam subject books"
+              heading="Subject-wise exam bookshelf"
+              subtitle="Five combined books pulling past questions from UDC, LDC, MCS, Group B and every MPSC exam into one subject volume."
+              action={
+                <Link to="/exams?exam_filter=subjects" className="finna-inline-pill-btn">
+                  Open in Exams →
+                </Link>
+              }
+            />
+          )}
 
-                  <div className="bk-shelf-grid">
-                    {shelves.map((s, idx) => (
-                      <ConceptBook
-                        key={s.id}
-                        to={`/library/topics/${s.id}`}
-                        title={s.title}
-                        subtitle={s.description}
-                        eyebrow={`Vol. ${String(idx + 1).padStart(2, "0")}`}
-                        meta={`${s.questions.toLocaleString("en-IN")} questions`}
-                        peekTitle="Inside this volume"
-                        peekNote={s.description}
-                        tone={bookToneFor(s.id || s.title, idx)}
-                      />
-                    ))}
-                  </div>
-                  <div className="bk-shelf-ledge" aria-hidden="true" />
-                </section>
-              )}
-
-              {!loading && !error && !shelves.length && (
-                <section className="at-card">
-                  <h2>Your subject library is getting ready</h2>
-                  <p className="text-sm text-secondary">
-                    Browse all subject categories below or open the index.
-                  </p>
-                </section>
-              )}
-            </div>
-
-            {subjectModules.length > 0 && (
-              <div className="rr-library-side">
-                <SubjectBookshelf
-                  subjects={subjectModules}
-                  progress={examProgress}
-                  variant="reading-room"
-                  eyebrow="Reading room · All-exam"
-                  heading="Subject-wise bookshelf"
-                  action={
-                    <Link to="/exams?exam_filter=subjects" className="finna-inline-pill-btn">
-                      Open in Exams →
-                    </Link>
-                  }
-                />
+          {/* Main Concept Bookshelf (vYaeadj + xrRPRL + oNxEBXj) */}
+          {shelves.length > 0 && (
+            <section aria-label="Subject library" className="bk-shelf-wrap">
+              <div className="bk-shelf-head">
+                <div>
+                  <span className="cr-eyebrow">Core concept shelves</span>
+                  <h2>Pull a volume to open</h2>
+                </div>
+                <span className="finna-st-pill finna-st-pill--teal">
+                  {shelves.length} volumes ·{" "}
+                  {totalShelfQuestions.toLocaleString("en-IN")} Qs
+                </span>
               </div>
-            )}
-          </div>
+
+              <div className="bk-shelf-grid">
+                {shelves.map((s, idx) => (
+                  <ConceptBook
+                    key={s.id}
+                    to={`/library/topics/${s.id}`}
+                    title={s.title}
+                    subtitle={s.description}
+                    eyebrow={`Vol. ${String(idx + 1).padStart(2, "0")}`}
+                    meta={`${s.questions.toLocaleString("en-IN")} questions`}
+                    peekTitle="Inside this volume"
+                    peekNote={s.description}
+                    tone={bookToneFor(s.id || s.title, idx)}
+                  />
+                ))}
+              </div>
+              <div className="bk-shelf-ledge" aria-hidden="true" />
+            </section>
+          )}
+
+          {!loading && !error && !shelves.length && (
+            <section className="at-card">
+              <h2>Your subject library is getting ready</h2>
+              <p className="text-sm text-secondary">
+                Browse all subject categories below or open the index.
+              </p>
+            </section>
+          )}
 
           {/* Tall Hover-Reveal Photographic Study Tools Gallery (XWbWKwL inspiration) */}
           <section className="bk-pocket-section" aria-labelledby="study-tools-gallery">
