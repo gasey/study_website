@@ -1,6 +1,16 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import ConceptBook, { type BookTone, bookToneFor } from './ConceptBook'
 import { moduleHref, type Collection, type ExamProgressSummary } from '../lib/api'
+
+const RR_PALETTE: { h: number; c: number; l: string; light: boolean; art: string }[] = [
+  { h: 245, c: 0.09, l: '36%', light: true, art: 'sun' },
+  { h: 165, c: 0.08, l: '38%', light: true, art: 'arch' },
+  { h: 295, c: 0.07, l: '34%', light: true, art: 'rings' },
+  { h: 28, c: 0.14, l: '56%', light: true, art: 'horizon' },
+  { h: 48, c: 0.13, l: '62%', light: false, art: 'sun' },
+  { h: 185, c: 0.08, l: '42%', light: true, art: 'arch' },
+]
 
 interface SubjectBookMeta {
   title: string
@@ -96,7 +106,7 @@ export default function SubjectBookshelf({
   subjects: Collection[]
   progress?: Record<string, ExamProgressSummary>
   focusedSubjectIds?: string[]
-  variant?: 'featured' | 'compact'
+  variant?: 'featured' | 'compact' | 'reading-room'
   eyebrow?: string
   heading?: string
   subtitle?: string
@@ -121,6 +131,109 @@ export default function SubjectBookshelf({
 
   const totalQs = ordered.reduce((sum, s) => sum + (s.questions || 0), 0)
   const isCompact = variant === 'compact'
+
+  if (variant === 'reading-room') {
+    const startedCount = ordered.filter((s) => (progress?.[s.id]?.unique_questions || 0) > 0).length
+    const rows: Collection[][] = []
+    for (let i = 0; i < ordered.length; i += 2) {
+      rows.push(ordered.slice(i, i + 2))
+    }
+
+    return (
+      <aside aria-label="Subject-wise Reading Room bookshelf" className="rr-bookcase">
+        <header className="rr-bar">
+          <div>
+            <span className="cr-eyebrow">{eyebrow}</span>
+            <h2 className="rr-title">{heading}</h2>
+          </div>
+          <p className="rr-count">
+            <span className="rr-spines" aria-hidden="true">
+              {ordered.map((s, idx) => {
+                const pal = RR_PALETTE[idx % RR_PALETTE.length]
+                const active = (progress?.[s.id]?.unique_questions || 0) > 0
+                return (
+                  <i
+                    key={s.id}
+                    className={`rr-spine${active ? ' is-started' : ''}`}
+                    style={
+                      {
+                        '--h': pal.h,
+                        '--c': pal.c,
+                        '--l': pal.l,
+                      } as CSSProperties
+                    }
+                  />
+                )
+              })}
+            </span>
+            <span className="rr-tally">
+              {startedCount > 0
+                ? `${startedCount} of ${ordered.length} started`
+                : `${ordered.length} books · ${totalQs.toLocaleString('en-IN')} Qs`}
+            </span>
+          </p>
+        </header>
+
+        <div className="rr-shelf" aria-label="Subject books">
+          {rows.map((pair, rIdx) => (
+            <div key={rIdx} className="rr-row">
+              {pair.map((s, cIdx) => {
+                const idx = rIdx * 2 + cIdx
+                const meta = SUBJECT_BOOK_META[s.id]
+                const pal = RR_PALETTE[idx % RR_PALETTE.length]
+                const prog = progress?.[s.id]
+                const pct =
+                  prog && s.questions > 0
+                    ? Math.min(100, Math.round((prog.unique_questions / s.questions) * 100))
+                    : 0
+                const done = pct >= 80
+                const fav = isBookFocused(s.id, focusedSubjectIds)
+                const styleVars = {
+                  '--h': pal.h,
+                  '--c': pal.c,
+                  '--l': pal.l,
+                } as CSSProperties
+                return (
+                  <Link
+                    key={s.id}
+                    to={moduleHref(s)}
+                    className={`rr-book${done ? ' is-done' : ''}${fav ? ' is-fav' : ''}`}
+                    aria-label={`${meta?.title || s.title} (${s.questions.toLocaleString('en-IN')} questions)`}
+                  >
+                    <span className="rr-under" style={styleVars} aria-hidden="true">
+                      <i className="rr-slab s4" />
+                      <i className="rr-slab s3" />
+                      <i className="rr-slab s2" />
+                      <i className="rr-slab s1" />
+                    </span>
+                    <span
+                      className={`rr-cover p-${pal.art}${pal.light ? ' is-light' : ''}`}
+                      style={styleVars}
+                    >
+                      <i className="rr-art" aria-hidden="true" />
+                      <span className="rr-vol">{meta?.vol || `Vol. ${idx + 1}`}</span>
+                      <b>{meta?.title || s.title}</b>
+                      <small>
+                        {s.questions.toLocaleString('en-IN')} Qs{pct > 0 ? ` · ${pct}%` : ''}
+                      </small>
+                    </span>
+                    {(done || fav) && (
+                      <span className="rr-marks" aria-hidden="true">
+                        {done && <i className="rr-mark done">✓</i>}
+                        {fav && <i className="rr-mark fav">★</i>}
+                      </span>
+                    )}
+                  </Link>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+
+        {action && <div className="rr-foot">{action}</div>}
+      </aside>
+    )
+  }
 
   return (
     <section
