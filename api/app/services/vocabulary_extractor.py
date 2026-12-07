@@ -6,53 +6,101 @@ Strict invariants:
 - Idempotent on canonical_id: re-running never duplicates drafts or overwrites editor edits.
 """
 import hashlib
+import html
 import re
 from psycopg.types.json import Jsonb
 from .curated_vocabulary import word_key
 from .vocabulary_dictionary import lookup_or_fetch
 
-RULESET_VERSION = "vocab-extract-v2.0"
+RULESET_VERSION = "vocab-extract-v2.1"
 
 _BOLD_RE = re.compile(r"\*\*([^*]{2,80})\*\*|__([^_]{2,80})__")
+_HTML_SPAN_RE = re.compile(r"<(u|b|strong|i|em)\b[^>]*>([^<]{2,80})</\1>", re.IGNORECASE)
+_ANY_TAG_RE = re.compile(r"<[^>]+>")
 _QUOTED_RE = re.compile(r"['\"“‘]([A-Za-z][A-Za-z\s'-]{1,65}[A-Za-z])['\"”’]")
 _BLANK_RE = re.compile(r"_{3,}")
+_STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "have", "has", "had", "do", "does", "did", "will", "would", "shall",
+    "should", "can", "could", "may", "might", "must", "to", "of", "in",
+    "on", "at", "by", "for", "with", "from", "into", "onto", "upon",
+}
+
+
+def strip_markup_to_plain(raw: str | None) -> str:
+    if not raw:
+        return ""
+    s = _BOLD_RE.sub(lambda x: x.group(1) or x.group(2) or "", raw)
+    s = html.unescape(_ANY_TAG_RE.sub(" ", s))
+    return " ".join(s.split()).strip()
 
 
 def _clean_stem_headword(stem: str) -> str | None:
     """Extract bare headword/idiom from short non-sentence stems."""
+    first_line = (stem or "").strip().splitlines()[0] if (stem or "").strip() else ""
     s = " ".join((stem or "").strip().split())
     # Strip common exam prefixes
     for pat in (
-        r"^(?:choose|select|find|give|pick)\s+(?:the\s+)?(?:correct\s+)?(?:meaning|synonym|antonym|word|idiom|phrase)\s+(?:of|for)\s*[:\-]?\s*",
-        r"^(?:synonym|antonym|meaning)\s+(?:of|for)\s*[:\-]?\s*",
+        r"^(?:choose|select|find|give|pick|identify)\s+(?:the\s+)?(?:correct\s+|most\s+)?(?:alternative\s+which\s+best\s+expresses\s+the\s+meaning\s+of\s+the\s+(?:idiom/phrase|idiom|phrase|word)|word\s+(?:which|that)\s+is\s+(?:most\s+(?:nearly\s+)?|nearly\s+)?(?:opposite|nearest|similar)\s+in\s+meaning\s+(?:to|of)|meaning|synonym|antonym|nearest\s+meaning|opposite|word|idiom|phrase)\s*(?:of|for|to)?\s*(?:the\s+word)?\s*[:\-]?\s*",
+        r"^.*?\b(?:most\s+nearly\s+|nearly\s+)?(?:opposite|similar|nearest)\s+in\s+meaning\s+(?:to|of)\s*(?:the\s+word)?\s*[:\-]?\s*",
+        r"^(?:the\s+)?(?:synonym|antonym|meaning|opposite)\s+(?:of|for|to)\s*[:\-]?\s*",
+        r"^which\s+word\s+is\s+(?:opposite|nearest|similar)\s+in\s+meaning\s+(?:of|to)\s+(?:the\s+word)?\s*[:\-]?\s*",
     ):
         s = re.sub(pat, "", s, flags=re.IGNORECASE).strip()
-    m = _QUOTED_RE.search(s)
-    if m and len(s) <= 95:
+        first_line = re.sub(pat, "", first_line, flags=re.IGNORECASE).strip()
+    m = _QUOTED_RE.search(first_line) or (_QUOTED_RE.search(s) if len(s) <= 120 else None)
+    if m:
         return m.group(1).strip(" .,:;?!\"'“”‘’")
+    cand = first_line.strip(" .,:;?!\"'“”‘’")
+    if 2 <= len(cand) <= 45 and len(cand.split()) <= 7 and not any(w in cand.lower().split() for w in ("sentence", "following", "below", "choose")):
+        return cand
     s = s.strip(" .,:;?!\"'“”‘’")
     if 2 <= len(s) <= 45 and not s.endswith("?") and len(s.split()) <= 7:
         return s
     return None
 
 
-def _extract_target_from_sentence(question: str, markup: str | None) -> tuple[str | None, str | None]:
-    """§3.4 Target-span rule: bold/underline markup, explicit blank, or explicit quotes only."""
+def _extract_target_from_sentence(question: str, markup: str | None) -> tuple[str | None, str | None, str | None]:
+    """§3.4 Target-span rule: HTML/Markdown bold/underline/italic markup, explicit blank, or multiline quoted stem."""
     if markup:
+        hm = _HTML_SPAN_RE.search(markup)
+        if hm:
+            span = html.unescape(hm.group(2) or "").strip(" .,:;?!\"'“”‘’")
+            if 2 <= len(span) <= 65:
+                plain = strip_markup_to_plain(markup)
+                cloze_raw = _HTML_SPAN_RE.sub(" {{word}} ", markup, count=1)
+                cloze = strip_markup_to_plain(cloze_raw)
+                cloze = re.sub(r"\s+\{\{word\}\}\s+([.,:;?!])", r" {{word}}\1", cloze)
+                if cloze.count("{{word}}") == 1 and len(cloze.replace("{{word}}", "").strip()) >= 12:
+                    return span, plain, cloze
         m = _BOLD_RE.search(markup)
         if m:
-            span = (m.group(1) or m.group(2) or "").strip()
+            span = html.unescape((m.group(1) or m.group(2) or "")).strip(" .,:;?!\"'“”‘’")
             if 2 <= len(span) <= 65:
-                plain = _BOLD_RE.sub(lambda x: x.group(1) or x.group(2) or "", markup)
-                cloze = _BOLD_RE.sub("{{word}}", markup, count=1)
-                cloze = _BOLD_RE.sub(lambda x: x.group(1) or x.group(2) or "", cloze)
-                return span, cloze if cloze.count("{{word}}") == 1 else None
+                plain = strip_markup_to_plain(markup)
+                cloze_raw = _BOLD_RE.sub(" {{word}} ", markup, count=1)
+                cloze = strip_markup_to_plain(cloze_raw)
+                cloze = re.sub(r"\s+\{\{word\}\}\s+([.,:;?!])", r" {{word}}\1", cloze)
+                if cloze.count("{{word}}") == 1 and len(cloze.replace("{{word}}", "").strip()) >= 12:
+                    return span, plain, cloze
+    # Multiline stem: Line 1 quotes target word, Line 2 gives context sentence containing that word
+    lines = [ln.strip() for ln in (question or "").splitlines() if ln.strip()]
+    if len(lines) >= 2:
+        qm = _QUOTED_RE.search(lines[0])
+        if qm:
+            span = qm.group(1).strip(" .,:;?!\"'“”‘’")
+            ctx = " ".join(lines[1:])
+            if 3 <= len(span) <= 50 and re.search(rf"\b{re.escape(span)}\b", ctx, re.IGNORECASE):
+                cloze = re.sub(rf"\b{re.escape(span)}\b", "{{word}}", ctx, count=1, flags=re.IGNORECASE)
+                if cloze.count("{{word}}") == 1 and len(cloze.replace("{{word}}", "").strip()) >= 12:
+                    return span, ctx, cloze
     if _BLANK_RE.search(question or ""):
-        cloze = _BLANK_RE.sub("{{word}}", question, count=1)
+        q_clean = " ".join((question or "").split())
+        cloze = _BLANK_RE.sub("{{word}}", q_clean, count=1)
         cloze = _BLANK_RE.sub("___", cloze)
-        if cloze.count("{{word}}") == 1:
-            return "__BLANK__", cloze
-    return None, None
+        if cloze.count("{{word}}") == 1 and len(cloze.replace("{{word}}", "").strip()) >= 12:
+            return "__BLANK__", None, cloze
+    return None, None, None
 
 
 def _distinct_options(options: list[str], must_include: str, limit: int = 4) -> list[str]:
@@ -112,11 +160,14 @@ async def extract_to_draft_material(
                AND q.passage IS NULL
                AND q.answer_source IN ('official', 'key', 'derived')
                AND q.answer_text IS NOT NULL
-               AND vp.subtopic_id IN (
-                 'english/vocabulary/idioms-and-phrases',
-                 'english/vocabulary/one-word-substitution',
-                 'english/vocabulary/synonyms',
-                 'english/vocabulary/antonyms'
+               AND (
+                 vp.subtopic_id IS NULL
+                 OR vp.subtopic_id IN (
+                   'english/vocabulary/idioms-and-phrases',
+                   'english/vocabulary/one-word-substitution',
+                   'english/vocabulary/synonyms',
+                   'english/vocabulary/antonyms'
+                 )
                )
                {sub_clause}
                AND NOT EXISTS (
@@ -138,7 +189,7 @@ async def extract_to_draft_material(
     for row in candidates:
         if len(staged) >= limit:
             break
-        sub = row["subtopic_id"]
+        sub = row["subtopic_id"] or "english/vocabulary/contextual"
         sub_short = sub.rsplit("/", 1)[-1]
         qtext = (row["question"] or "").strip()
         qmark = row["question_markup"]
@@ -157,19 +208,19 @@ async def extract_to_draft_material(
         needs_editor: list[str] = []
 
         if sub_short == "idioms-and-phrases":
-            span, cloze = _extract_target_from_sentence(qtext, qmark)
+            span, plain_u, cloze = _extract_target_from_sentence(qtext, qmark)
             if span and span != "__BLANK__" and cloze:
                 recipe = "idiom-sentence"
                 word = span
                 meaning = ans
-                usage = _BOLD_RE.sub(lambda x: x.group(1) or x.group(2) or "", qmark or qtext)
+                usage = plain_u or strip_markup_to_plain(qmark or qtext)
                 cloze_sentence = cloze
                 rec_opts = _distinct_options(opts, meaning)
                 needs_editor.extend(["cloze_options", "source_note"])
-            elif span == "__BLANK__" and cloze:
+            elif span == "__BLANK__" and cloze and len(ans.split()) >= 2:
                 recipe = "idiom-blank"
                 word = ans
-                usage = qtext.replace("____", ans).replace("___", ans)
+                usage = cloze.replace("{{word}}", ans)
                 cloze_sentence = cloze
                 cloze_opts = _distinct_options(opts, word)
                 needs_editor.extend(["meaning", "recognition_options", "source_note"])
@@ -185,11 +236,11 @@ async def extract_to_draft_material(
 
         elif sub_short == "one-word-substitution":
             defn = re.sub(
-                r"^(?:choose|select|give|find)\s+(?:one\s+word\s+(?:for|substitution\s+for)|the\s+word\s+which\s+means)\s*[:\-]?\s*",
+                r"^(?:choose|select|give|find|pick)\s+(?:the\s+)?(?:correct\s+)?(?:one[- ]word\s+(?:for|substitution\s+for)|word\s+(?:which|that)\s+means)\s*[:\-]?\s*",
                 "",
                 qtext,
                 flags=re.IGNORECASE,
-            ).strip(" .,:;?\"'“”")
+            ).strip(" .,:;?\"'“”‘’")
             if not (8 <= len(defn) <= 300) or len(ans) > 45:
                 continue
             recipe = "one-word-substitution"
@@ -199,15 +250,15 @@ async def extract_to_draft_material(
             needs_editor.extend(["usage", "cloze_sentence", "recognition_options", "source_note"])
 
         elif sub_short == "synonyms":
-            span, cloze = _extract_target_from_sentence(qtext, qmark)
+            span, plain_u, cloze = _extract_target_from_sentence(qtext, qmark)
             head = span if (span and span != "__BLANK__") else _clean_stem_headword(qtext)
             if not head:
                 continue
             recipe = "synonyms"
             word = head
             meaning = ans  # §3.3D: gloss candidate refined via dictionary/editor
-            if span and cloze:
-                usage = _BOLD_RE.sub(lambda x: x.group(1) or x.group(2) or "", qmark or qtext)
+            if span and span != "__BLANK__" and cloze:
+                usage = plain_u or strip_markup_to_plain(qmark or qtext)
                 cloze_sentence = cloze
             rec_opts = _distinct_options(opts, meaning)
             needs_editor.extend(["meaning_confirm", "cloze_options", "source_note"])
@@ -216,18 +267,45 @@ async def extract_to_draft_material(
 
         elif sub_short == "antonyms":
             # §3.3E: word + markup usage harvest only; never use antonym key as meaning
-            span, cloze = _extract_target_from_sentence(qtext, qmark)
+            span, plain_u, cloze = _extract_target_from_sentence(qtext, qmark)
             head = span if (span and span != "__BLANK__") else _clean_stem_headword(qtext)
             if not head:
                 continue
             recipe = "antonyms-harvest"
             word = head
-            if span and cloze:
-                usage = _BOLD_RE.sub(lambda x: x.group(1) or x.group(2) or "", qmark or qtext)
+            if span and span != "__BLANK__" and cloze:
+                usage = plain_u or strip_markup_to_plain(qmark or qtext)
                 cloze_sentence = cloze
             needs_editor.extend(["meaning", "recognition_options", "cloze_options", "source_note"])
             if not usage:
                 needs_editor.extend(["usage", "cloze_sentence"])
+
+        else:
+            # Contextual & confusable vocabulary (subtopic_id IS NULL under english/vocabulary)
+            span, plain_u, cloze = _extract_target_from_sentence(qtext, qmark)
+            if span == "__BLANK__" and cloze:
+                cand_w = ans.strip(" .,:;?!\"'“”‘’")
+                if not cand_w.isalpha() or len(cand_w) < 4 or cand_w.lower() in _STOPWORDS:
+                    continue
+                recipe = "contextual-cloze"
+                word = cand_w
+                usage = cloze.replace("{{word}}", cand_w)
+                cloze_sentence = cloze
+                cloze_opts = _distinct_options(opts, word)
+                needs_editor.extend(["meaning", "recognition_options", "source_note"])
+            elif span and span != "__BLANK__" and cloze:
+                cand_w = span.strip(" .,:;?!\"'“”‘’")
+                if len(cand_w) < 4 or cand_w.lower() in _STOPWORDS:
+                    continue
+                recipe = "contextual-span"
+                word = cand_w
+                meaning = ans
+                usage = plain_u or strip_markup_to_plain(qmark or qtext)
+                cloze_sentence = cloze
+                rec_opts = _distinct_options(opts, meaning)
+                needs_editor.extend(["meaning_confirm", "cloze_options", "source_note"])
+            else:
+                continue
 
         wkey = word_key(word or "")
         if not wkey or len(wkey) < 2 or wkey in seen_words:
@@ -381,7 +459,7 @@ async def extract_to_draft_material(
             (
                 r["canonical_id"],
                 r["appearance_id"],
-                r["subtopic_id"],
+                r["subtopic_id"] or "english/vocabulary/contextual",
                 item["recipe"],
                 r["answer_source"],
                 RULESET_VERSION,
