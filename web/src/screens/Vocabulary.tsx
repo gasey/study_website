@@ -2,6 +2,7 @@ import '../styles/flagship-modules.css'
 import CuratedVocabulary from '../components/CuratedVocabulary'
 import { ZoomableFigure } from '../components/ZoomableFigure'
 import { SunburstHeroCard } from '../components/flagship/FlagshipPrimitives'
+import { MasonryCheckboxFilter } from '../components/flagship/MasonryCheckboxFilter'
 import { learnerExplanation } from '../lib/answerStatus'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -306,23 +307,13 @@ function GuestTrialPanel() {
                 {trial.decks.reduce((s, x) => s + x.words, 0)} words
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1">
-              {DECK_CATEGORIES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setCat(c.id)}
-                  className={
-                    'rounded-full px-2.5 py-1 text-[11px] font-semibold transition ' +
-                    (cat === c.id
-                      ? 'bg-indigo-600 text-white'
-                      : 'border border-hairline bg-card text-secondary hover:text-ink')
-                  }
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+            <MasonryCheckboxFilter
+              label="Filter reviewed English decks"
+              compact
+              options={DECK_CATEGORIES.map((c) => ({ id: c.id, label: c.label }))}
+              selectedIds={[cat]}
+              onToggle={(id) => setCat(id as DeckCategory)}
+            />
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -767,23 +758,13 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
                 {decks?.curated_known_total || 0} retained · shared SRS ladder
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1">
-              {DECK_CATEGORIES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setDeckCat(c.id)}
-                  className={
-                    'rounded-full px-2.5 py-1 text-[11px] font-semibold transition ' +
-                    (deckCat === c.id
-                      ? 'bg-indigo-600 text-white'
-                      : 'border border-hairline bg-card text-secondary hover:text-ink')
-                  }
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+            <MasonryCheckboxFilter
+              label="Filter reviewed exam word decks"
+              compact
+              options={DECK_CATEGORIES.map((c) => ({ id: c.id, label: c.label }))}
+              selectedIds={[deckCat]}
+              onToggle={(id) => setDeckCat(id as DeckCategory)}
+            />
           </div>
 
           <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -907,43 +888,38 @@ function BankVocabulary({ embedded = false }: { embedded?: boolean }) {
             </select>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {decks.items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={busy || loading}
-                onClick={() => {
-                  ++generation.current
-                  setCard(null)
-                  setResult(null)
-                  setSelected(null)
-                  setOverview(null)
-                  setError('')
-                  setCompleted(0)
-                  setFinished(false)
-                  setParams(
-                    (old) => {
-                      const p = new URLSearchParams(old)
-                      for (const key of ['review', 'question_id', 'return_to']) p.delete(key)
-                      if (deck === item.id) p.delete('deck')
-                      else p.set('deck', item.id)
-                      return p
-                    },
-                    { replace: true, preventScrollReset: true },
-                  )
-                }}
-                className={
-                  'rounded-full border px-3 py-1 text-xs font-semibold transition ' +
-                  (deck === item.id
-                    ? 'border-indigo-600 bg-indigo-600 text-white'
-                    : 'border-hairline bg-paper text-ink hover:border-indigo-500/60')
-                }
-              >
-                {item.label} ({item.attempted}/{item.eligible}
-                {item.due ? ` · ${item.due} due` : ''})
-              </button>
-            ))}
+          <div className="mt-2.5">
+            <MasonryCheckboxFilter
+              label="Filter past-paper vocabulary subtopics"
+              compact
+              options={decks.items.map((item) => ({
+                id: item.id,
+                label: item.label,
+                count: item.eligible,
+              }))}
+              selectedIds={deck ? [deck] : []}
+              onToggle={(id) => {
+                if (busy || loading) return
+                ++generation.current
+                setCard(null)
+                setResult(null)
+                setSelected(null)
+                setOverview(null)
+                setError('')
+                setCompleted(0)
+                setFinished(false)
+                setParams(
+                  (old) => {
+                    const p = new URLSearchParams(old)
+                    for (const key of ['review', 'question_id', 'return_to']) p.delete(key)
+                    if (deck === id) p.delete('deck')
+                    else p.set('deck', id)
+                    return p
+                  },
+                  { replace: true, preventScrollReset: true },
+                )
+              }}
+            />
           </div>
         </section>
       )}

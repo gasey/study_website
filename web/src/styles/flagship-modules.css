@@ -1556,3 +1556,121 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 [data-theme="night"] .db-agency-badge.is-rbi { background: rgba(196, 181, 253, 0.18); color: #ddd6fe; }
 
 
+
+/* ── Masonry Checkbox Filter (hue 223deg, FLIP spring pills) ───────────── */
+.mcf-wrap {
+  --mcf-hue: 223deg;
+  --mcf-bg: hsl(var(--mcf-hue) 12% 95%);
+  --mcf-bg-hover: hsl(var(--mcf-hue) 14% 91%);
+  --mcf-border: hsl(var(--mcf-hue) 14% 84%);
+  --mcf-text: hsl(var(--mcf-hue) 15% 18%);
+  --mcf-muted: hsl(var(--mcf-hue) 10% 42%);
+  --mcf-primary: hsl(var(--mcf-hue) 88% 54%);
+  --mcf-primary-soft: hsl(var(--mcf-hue) 88% 54% / 0.12);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.dark .mcf-wrap,
+[data-theme="dark"] .mcf-wrap {
+  --mcf-bg: hsl(var(--mcf-hue) 14% 16%);
+  --mcf-bg-hover: hsl(var(--mcf-hue) 14% 21%);
+  --mcf-border: hsl(var(--mcf-hue) 14% 26%);
+  --mcf-text: hsl(var(--mcf-hue) 12% 92%);
+  --mcf-muted: hsl(var(--mcf-hue) 10% 64%);
+  --mcf-primary: hsl(var(--mcf-hue) 90% 62%);
+  --mcf-primary-soft: hsl(var(--mcf-hue) 90% 62% / 0.18);
+}
+
+.mcf-wrap.is-compact {
+  gap: 0.3rem;
+}
+
+.mcf-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid var(--mcf-border);
+  background: var(--mcf-bg);
+  color: var(--mcf-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.18s ease;
+}
+
+.mcf-wrap.is-compact .mcf-pill {
+  padding: 0.24rem 0.55rem;
+  font-size: 0.7rem;
+}
+
+.mcf-pill:hover {
+  background: var(--mcf-bg-hover);
+  border-color: var(--mcf-primary);
+}
+
+.mcf-pill:focus-within {
+  outline: 2px solid var(--mcf-primary);
+  outline-offset: 2px;
+}
+
+.mcf-pill.is-checked {
+  background: var(--mcf-primary);
+  border-color: var(--mcf-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px hsl(var(--mcf-hue) 88% 54% / 0.28);
+}
+
+.mcf-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.mcf-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: scale(0.5);
+  transition:
+    width 0.22s cubic-bezier(0.34, 1.45, 0.64, 1),
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.mcf-pill.is-checked .mcf-check {
+  width: 11px;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.mcf-label {
+  white-space: nowrap;
+}
+
+.mcf-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.mcf-pill.is-checked .mcf-count {
+  opacity: 0.92;
+}

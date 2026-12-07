@@ -1,3 +1,5 @@
+import '../styles/flagship-modules.css'
+import { MasonryCheckboxFilter } from '../components/flagship/MasonryCheckboxFilter'
 import { examStudySections, groupStudySubjects } from '../lib/examStudyGroups'
 import {useBrowsePosition} from '../hooks/useBrowsePosition'
 import {collectionBooklets} from '../lib/examOverview'
@@ -1098,9 +1100,27 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
               <input maxLength={120} value={search} onChange={e => update(setSearch, e.target.value)} placeholder="Keyword or phrase…" />
             </label>
 
+            {hasMultipleSubjects && (facets?.subjects.length ?? 0) > 0 && (
+              <div className="mb-field">
+                <span>Quick subjects</span>
+                <MasonryCheckboxFilter
+                  label="Quick subject filter"
+                  compact
+                  maxVisible={8}
+                  options={(facets?.subjects || []).map(s => ({
+                    id: s.id,
+                    label: learningSubjectTitle(s.id, s.title, collectionId),
+                    count: s.questions,
+                  }))}
+                  selectedIds={subjectId ? [subjectId] : []}
+                  onToggle={id => taxonomyFilter('subject_id', subjectId === id ? '' : id)}
+                />
+              </div>
+            )}
+
             {hasMultipleSubjects ? (
               <label className="mb-field">
-                <span>Subject</span>
+                <span>All subjects</span>
                 <select value={subjectId} onChange={e => taxonomyFilter('subject_id', e.target.value)}>
                   <option value="">All subjects</option>
                   {subjectId && !selectedSubject && <option value={subjectId}>Selected subject</option>}
@@ -1108,45 +1128,65 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
                 </select>
               </label>
             ) : activeTopicSource && activeTopicSource.topics.length > 0 ? (
-              <label className="mb-field">
+              <div className="mb-field">
                 <span>Topic</span>
-                <select value={topicId} onChange={e => taxonomyFilter('topic_id', e.target.value)}>
-                  <option value="">All topics</option>
-                  {activeTopicSource.topics.map(topic => <option key={topic.id} value={topic.id}>{topic.title} ({topic.questions})</option>)}
-                </select>
-              </label>
+                <MasonryCheckboxFilter
+                  label="Topic filter"
+                  compact
+                  maxVisible={10}
+                  options={activeTopicSource.topics.map(t => ({
+                    id: t.id,
+                    label: t.title,
+                    count: t.questions,
+                  }))}
+                  selectedIds={topicId ? [topicId] : []}
+                  onToggle={id => taxonomyFilter('topic_id', topicId === id ? '' : id)}
+                />
+              </div>
             ) : null}
 
             {hasMultipleSubjects && selectedSubject && selectedSubject.topics.length > 0 && (
-              <label className="mb-field">
+              <div className="mb-field">
                 <span>Topic</span>
-                <select value={topicId} onChange={e => taxonomyFilter('topic_id', e.target.value)}>
-                  <option value="">All topics</option>
-                  {selectedSubject.topics.map(topic => <option key={topic.id} value={topic.id}>{topic.title} ({topic.questions})</option>)}
+                <MasonryCheckboxFilter
+                  label="Topic filter"
+                  compact
+                  maxVisible={10}
+                  options={selectedSubject.topics.map(t => ({
+                    id: t.id,
+                    label: t.title,
+                    count: t.questions,
+                  }))}
+                  selectedIds={topicId ? [topicId] : []}
+                  onToggle={id => taxonomyFilter('topic_id', topicId === id ? '' : id)}
+                />
+              </div>
+            )}
+
+            <div className="mb-field">
+              <span>Status</span>
+              <MasonryCheckboxFilter
+                label="Study status filter"
+                compact
+                options={[
+                  { id: 'study:unseen', label: 'Unseen' },
+                  { id: 'study:ever_wrong', label: 'Wrong' },
+                  { id: 'study:answered', label: 'Attempted' },
+                ]}
+                selectedIds={studyStatus !== 'all' ? ['study:' + studyStatus] : []}
+                onToggle={id => chooseStatus(studyStatus !== 'all' && 'study:' + studyStatus === id ? '' : id)}
+              />
+            </div>
+
+            {(facets?.years.length ?? 0) > 0 && (
+              <label className="mb-field">
+                <span>Year</span>
+                <select aria-label="Exam year" value={yearParam} onChange={e => filter('year', e.target.value)}>
+                  <option value="">All years</option>
+                  {facets?.years.map(y => <option key={y.year} value={String(y.year)}>{y.year} ({y.questions})</option>)}
                 </select>
               </label>
             )}
-
-            <div className="mb-field-pair">
-              {(facets?.years.length ?? 0) > 0 && (
-                <label className="mb-field">
-                  <span>Year</span>
-                  <select aria-label="Exam year" value={yearParam} onChange={e => filter('year', e.target.value)}>
-                    <option value="">All years</option>
-                    {facets?.years.map(y => <option key={y.year} value={String(y.year)}>{y.year} ({y.questions})</option>)}
-                  </select>
-                </label>
-              )}
-              <label className="mb-field">
-                <span>Status</span>
-                <select aria-label="Your study status" value={studyStatus !== 'all' ? 'study:' + studyStatus : ''} onChange={e => chooseStatus(e.target.value)}>
-                  <option value="">All</option>
-                  <option value="study:unseen">Unseen</option>
-                  <option value="study:ever_wrong">Wrong</option>
-                  <option value="study:answered">Attempted</option>
-                </select>
-              </label>
-            </div>
 
             {hasMultipleSections && (
               <label className="mb-field">
