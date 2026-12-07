@@ -12,10 +12,12 @@ SUBJECT_ID_KEY = "subject_id"
 TOPIC_ID_KEY = "topic_id"
 
 _SCORABLE_EXPR = (
-    "(v.answer_text IS NOT NULL"
-    " AND v.answer_source IN ('official','key')"
-    " AND NOT v.key_disputed"
-    " AND v.source_defect IS DISTINCT FROM 'duplicate-options')"
+    "(v.type = 'mcq'"
+    " AND v.answer_text IS NOT NULL"
+    " AND btrim(v.answer_text) <> ''"
+    " AND v.answer_source IN ('official','key','derived','editorial')"
+    " AND v.source_defect IS DISTINCT FROM 'duplicate-options'"
+    " AND v.source_defect IS DISTINCT FROM 'unresolved-source')"
 )
 
 _ALLOWED_ALIASES = frozenset({"a", "cs", "s", "ss"})

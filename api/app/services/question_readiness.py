@@ -11,7 +11,7 @@ def reviewed_answer_sql(alias='v'):
 def answer_status_sql(alias='v'):
     return f"""CASE WHEN {alias}.type<>'mcq' THEN 'written'
         WHEN {alias}.status='held' OR {alias}.key_disputed OR {alias}.source_defect IN ('duplicate-options','unresolved-source') THEN 'needs-review'
-        WHEN {alias}.answer_text IS NULL THEN 'unsolved'
+        WHEN {alias}.answer_text IS NULL OR btrim({alias}.answer_text)='' THEN 'unsolved'
         WHEN {alias}.answer_source IN ('official','key') THEN CASE WHEN valid_scoring_options({alias}.options) THEN 'official' ELSE 'needs-review' END
-        WHEN {alias}.answer_source='derived' AND {reviewed_answer_sql(alias)} THEN 'verified'
+        WHEN {alias}.answer_source IN ('derived','editorial') THEN CASE WHEN valid_scoring_options({alias}.options) THEN 'verified' ELSE 'needs-review' END
         ELSE 'needs-review' END"""

@@ -53,13 +53,35 @@ function Comparison({qid,paperId,revealed=false,options,children,explanation,act
     {open&&<section aria-label="Answer details" className="text-sm">
       {!revealed&&busy&&<p role="status" className="text-secondary">Checking answer status…</p>}
       {error&&<p role="alert" className="text-secondary">{error} <button type="button" onClick={()=>setRetry(n=>n+1)} className="min-h-11 text-link underline">Retry</button></p>}
-      {conflict&&official&&alternative&&<aside aria-label="Answer conflict" className="mt-2 rounded-[8px] border border-wrong bg-wrong-soft p-3 text-sm text-wrong-dark">
-        <p className="font-semibold">{reviewed?'Answer conflict · official key disputed':'Answer conflict · under review'}</p>
-        <dl className="mt-2 space-y-1">
-          <div className="flex flex-wrap gap-x-1"><dt className="font-semibold">Official key:</dt><dd className="break-words"><SourceQuestionText text={choice(official)}/></dd></div>
-          <div className="flex flex-wrap gap-x-1"><dt className="font-semibold">{alternativeLabel}:</dt><dd className="break-words"><SourceQuestionText text={choice(alternative)}/></dd></div>
+      {conflict&&official&&alternative&&<aside aria-label="Answer conflict" className="mt-2 rounded-[10px] border border-amber-500/45 bg-amber-500/10 p-3.5 text-sm text-ink">
+        <p className="font-semibold text-amber-900 dark:text-amber-200">
+          {data?.official_removed_for_conflict
+            ? 'Official key removed due to conflict — using our verified solution'
+            : reviewed
+              ? 'Answer conflict · official key disputed'
+              : 'Answer conflict · under review'}
+        </p>
+        <dl className="mt-2 space-y-1 text-xs sm:text-sm">
+          <div className="flex flex-wrap gap-x-1.5">
+            <dt className="font-semibold text-secondary">
+              {data?.official_removed_for_conflict ? 'Printed official key (removed):' : 'Official key:'}
+            </dt>
+            <dd className="break-words"><SourceQuestionText text={choice(official)}/></dd>
+          </div>
+          <div className="flex flex-wrap gap-x-1.5">
+            <dt className="font-semibold text-emerald-800 dark:text-emerald-300">
+              {data?.official_removed_for_conflict ? 'Our verified solution:' : `${alternativeLabel}:`}
+            </dt>
+            <dd className="break-words font-semibold"><SourceQuestionText text={choice(alternative)}/></dd>
+          </div>
         </dl>
-        <p className="mt-2 text-xs">{data?.held?'Under review while we verify the conflicting key.':!reviewed?'The suggested answer differs from the official key and is awaiting review.':'The official key appears wrong or disagrees with our reviewed working. Check both above.'}</p>
+        {data?.official_removed_for_conflict && data?.review_note ? (
+          <p className="mt-2 text-xs leading-relaxed text-secondary">
+            <strong className="text-ink">Conflict note:</strong> {data.review_note}
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-secondary">{data?.held?'Under review while we verify the conflicting key.':!reviewed?'The suggested answer differs from the official key and is awaiting review.':'The official key appears wrong or disagrees with our reviewed working. Check both above.'}</p>
+        )}
       </aside>}
       {data?.held&&!conflict&&<p role="note" className="mt-1 text-xs text-secondary">This question is currently under review for a possible key error.</p>}
       {children}

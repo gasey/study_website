@@ -520,3 +520,246 @@ async def refresh_conflicts(actor: Annotated[Actor, Depends(identity)]) -> dict:
             (note,),
         )
     return {'refreshed': True, **counts}
+
+
+class OfficialKeyConflictResolve(StrictModel):
+    solution_answer_text: str = Field(min_length=1, max_length=1200)
+    conflict_note: str = Field(min_length=10, max_length=2000)
+    explanation: str | None = Field(default=None, max_length=8000)
+
+
+@router.get('/official-key-conflicts')
+async def list_official_key_conflicts(
+    actor: Annotated[Actor, Depends(identity)],
+    status: Literal['active', 'restored', 'all'] = 'active',
+    q: str = Query(default='', max_length=160),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> dict:
+    """List questions where an official exam key was removed/overridden due to factual conflict."""
+    async with cursor() as cur:
+        await require_role(cur, actor.id, roles=('owner', 'publisher', 'senior', 'reviewer'))
+        q_clean = q.strip()
+        like = f'%{q_clean}%'
+        await cur.execute(
+            """SELECT okc.canonical_id,
+                      okc.official_answer_text,
+                      okc.official_key_ref,
+                      okc.official_source,
+                      okc.solution_answer_text,
+                      okc.conflict_note,
+                      okc.status,
+                      okc.created_by,
+                      okc.created_at,
+                      okc.updated_at,
+                      c.question,
+                      c.options,
+                      c.answer_text AS current_answer_text,
+                      c.answer_source AS current_answer_source,
+                      c.explanation,
+                      a.paper_id,
+                      a.qnum,
+                      p.exam_name,
+                      p.year,
+                      (SELECT count(*)::int FROM attempts att WHERE att.canonical_id = c.id) AS exposure_attempts
+                 FROM official_key_conflicts okc
+                 JOIN canonical_questions c ON c.id = okc.canonical_id
+                 LEFT JOIN appearances a ON a.canonical_id = c.id AND a.is_primary
+                 LEFT JOIN papers p ON p.id = a.paper_id
+                WHERE (%s = 'all' OR okc.status = %s)
+                  AND (%s = '' OR c.id ILIKE %s OR c.question ILIKE %s OR okc.conflict_note ILIKE %s OR COALESCE(p.exam_name, '') ILIKE %s)
+                ORDER BY okc.updated_at DESC, okc.canonical_id
+                LIMIT %s OFFSET %s""",
+            (status, status, q_clean, like, like, like, like, limit, offset),
+        )
+        items = await cur.fetchall()
+        await cur.execute(
+            """SELECT count(*) FILTER (WHERE status = 'active')::int AS active_count,
+                      count(*) FILTER (WHERE status = 'restored')::int AS restored_count,
+                      count(*)::int AS total
+                 FROM official_key_conflicts"""
+        )
+        summary = await cur.fetchone()
+    return {'summary': summary, 'items': items}
+
+
+@router.get('/official-key-conflicts/search')
+async def search_official_key_candidates(
+    actor: Annotated[Actor, Depends(identity)],
+    q: str = Query(min_length=2, max_length=160),
+    limit: int = Query(default=20, ge=1, le=50),
+) -> dict:
+    """Search official-key MCQs so owners can inspect and record an official key conflict."""
+    async with cursor() as cur:
+        await require_role(cur, actor.id, roles=('owner', 'publisher', 'senior', 'reviewer'))
+        clean = q.strip()
+        like = f'%{clean}%'
+        await cur.execute(
+            """SELECT c.id AS canonical_id,
+                      c.question,
+                      c.options,
+                      c.answer_text,
+                      c.answer_source,
+                      c.answer_key_ref,
+                      c.explanation,
+                      a.paper_id,
+                      a.qnum,
+                      p.exam_name,
+                      p.year,
+                      okc.status AS conflict_status,
+                      okc.official_answer_text,
+                      okc.conflict_note
+                 FROM canonical_questions c
+                 LEFT JOIN appearances a ON a.canonical_id = c.id AND a.is_primary
+                 LEFT JOIN papers p ON p.id = a.paper_id
+                 LEFT JOIN official_key_conflicts okc ON okc.canonical_id = c.id
+                WHERE c.status = 'live'
+                  AND c.type = 'mcq'
+                  AND (c.answer_source IN ('official', 'key') OR okc.canonical_id IS NOT NULL)
+                  AND (c.id = %s OR c.id ILIKE %s OR c.question ILIKE %s OR COALESCE(p.exam_name, '') ILIKE %s)
+                ORDER BY (c.id = %s) DESC, p.year DESC NULLS LAST, c.id
+                LIMIT %s""",
+            (clean, like, like, like, clean, limit),
+        )
+        items = await cur.fetchall()
+    return {'items': items}
+
+
+@router.post('/official-key-conflicts/{qid}/resolve')
+async def resolve_official_key_conflict(
+    qid: str,
+    body: OfficialKeyConflictResolve,
+    actor: Annotated[Actor, Depends(identity)],
+) -> dict:
+    """Remove/override an official key ONLY due to factual conflict, preserving the printed official key
+    and surfacing our verified solution + conflict note transparently to learners."""
+    async with cursor() as cur:
+        await require_role(cur, actor.id, roles=('owner',))
+        await cur.execute(
+            """SELECT id, type, status, options, answer_text, answer_source, answer_key_ref, explanation
+                 FROM canonical_questions
+                WHERE id = %s
+                  FOR UPDATE""",
+            (qid,),
+        )
+        q = await cur.fetchone()
+        if not q or q['status'] != 'live' or q['type'] != 'mcq':
+            raise HTTPException(404, 'Live MCQ not found')
+
+        opts = [o for o in (q['options'] or []) if isinstance(o, str)]
+        sol = body.solution_answer_text.strip()
+        if sol not in opts:
+            raise HTTPException(422, 'Our verified solution must match one of the question options exactly')
+
+        await cur.execute("SELECT * FROM official_key_conflicts WHERE canonical_id = %s FOR UPDATE", (qid,))
+        existing = await cur.fetchone()
+        if existing:
+            official_answer = existing['official_answer_text']
+            official_ref = existing['official_key_ref']
+            official_src = existing['official_source']
+        else:
+            if q['answer_source'] not in ('official', 'key') or not q['answer_text']:
+                raise HTTPException(422, 'Only questions with an official or key answer source can be recorded as an official key conflict')
+            official_answer = q['answer_text']
+            official_ref = q['answer_key_ref']
+            official_src = q['answer_source']
+
+        if official_answer == sol:
+            raise HTTPException(422, 'Our verified solution must differ from the printed official key to record a conflict')
+
+        note = body.conflict_note.strip()
+        expl = body.explanation.strip() if body.explanation and body.explanation.strip() else q['explanation']
+
+        await cur.execute(
+            """INSERT INTO official_key_conflicts(
+                 canonical_id, official_answer_text, official_key_ref, official_source,
+                 solution_answer_text, conflict_note, status, created_by, created_at, updated_at
+               ) VALUES (%s, %s, %s, %s, %s, %s, 'active', %s, now(), now())
+               ON CONFLICT (canonical_id) DO UPDATE SET
+                 solution_answer_text = EXCLUDED.solution_answer_text,
+                 conflict_note = EXCLUDED.conflict_note,
+                 status = 'active',
+                 updated_at = now()
+               RETURNING *""",
+            (qid, official_answer, official_ref, official_src, sol, note, actor.id),
+        )
+        saved = await cur.fetchone()
+
+        await cur.execute(
+            """UPDATE canonical_questions
+                  SET answer_text = %s,
+                      answer_source = 'derived',
+                      key_disputed = false,
+                      dispute_note = %s,
+                      explanation = %s,
+                      updated_at = now()
+                WHERE id = %s""",
+            (sol, note, expl, qid),
+        )
+        # Sync appearance-level answer_index & answer_source so every paper view matches
+        await cur.execute("SELECT id, options FROM appearances WHERE canonical_id = %s", (qid,))
+        for app_row in await cur.fetchall():
+            a_opts = app_row['options'] or []
+            a_idx = a_opts.index(sol) if sol in a_opts else None
+            if a_idx is not None:
+                await cur.execute(
+                    "UPDATE appearances SET answer_index = %s, answer_source = 'derived' WHERE id = %s",
+                    (a_idx, app_row['id']),
+                )
+
+        await cur.execute(
+            """INSERT INTO question_score_versions(canonical_id, version, updated_at)
+               VALUES (%s, 1, now())
+               ON CONFLICT (canonical_id) DO UPDATE SET version = question_score_versions.version + 1, updated_at = now()""",
+            (qid,),
+        )
+    return {'resolved': True, 'conflict': saved}
+
+
+@router.post('/official-key-conflicts/{qid}/restore')
+async def restore_official_key_conflict(
+    qid: str,
+    actor: Annotated[Actor, Depends(identity)],
+) -> dict:
+    """Restore the preserved official key back onto the canonical question."""
+    async with cursor() as cur:
+        await require_role(cur, actor.id, roles=('owner',))
+        await cur.execute("SELECT * FROM official_key_conflicts WHERE canonical_id = %s FOR UPDATE", (qid,))
+        okc = await cur.fetchone()
+        if not okc:
+            raise HTTPException(404, 'Official key conflict record not found')
+        await cur.execute(
+            """UPDATE canonical_questions
+                  SET answer_text = %s,
+                      answer_source = %s,
+                      answer_key_ref = COALESCE(%s, answer_key_ref),
+                      key_disputed = false,
+                      dispute_note = NULL,
+                      updated_at = now()
+                WHERE id = %s""",
+            (okc['official_answer_text'], okc['official_source'], okc['official_key_ref'], qid),
+        )
+        await cur.execute("SELECT id, options FROM appearances WHERE canonical_id = %s", (qid,))
+        for app_row in await cur.fetchall():
+            a_opts = app_row['options'] or []
+            a_idx = a_opts.index(okc['official_answer_text']) if okc['official_answer_text'] in a_opts else None
+            if a_idx is not None:
+                await cur.execute(
+                    "UPDATE appearances SET answer_index = %s, answer_source = %s WHERE id = %s",
+                    (a_idx, okc['official_source'], app_row['id']),
+                )
+        await cur.execute(
+            """UPDATE official_key_conflicts
+                  SET status = 'restored', updated_at = now()
+                WHERE canonical_id = %s
+                RETURNING *""",
+            (qid,),
+        )
+        saved = await cur.fetchone()
+        await cur.execute(
+            """INSERT INTO question_score_versions(canonical_id, version, updated_at)
+               VALUES (%s, 1, now())
+               ON CONFLICT (canonical_id) DO UPDATE SET version = question_score_versions.version + 1, updated_at = now()""",
+            (qid,),
+        )
+    return {'restored': True, 'conflict': saved}

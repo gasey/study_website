@@ -33,7 +33,7 @@ async def apply_attempt(cur, attempt):
     a = await attempt_input(cur,attempt)
     if not a or not a['eligible'] or a['outcome'] not in ('correct','wrong'):
         return
-    if not a['scoring_snapshot'] or a['scoring_snapshot'].get('answer_source') not in ('official','key'):
+    if not a['scoring_snapshot'] or a['scoring_snapshot'].get('answer_source') not in ('official','key','derived','editorial'):
         return
     # Guests never acquire a server queue, including through legacy writers.
     await cur.execute('SELECT 1 FROM users WHERE id=%s AND email IS NOT NULL',(a['user_id'],))

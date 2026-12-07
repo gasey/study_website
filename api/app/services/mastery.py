@@ -15,7 +15,7 @@ VERIFIED_ACTIVITY = """
    CROSS JOIN LATERAL jsonb_array_elements(m.payload->'rows') x(value)
    WHERE m.mock_id=a.mock_id AND x.value->>'question_id'=a.canonical_id
    ORDER BY m.created_at DESC,m.id DESC LIMIT 1) ma ON true
- WHERE a.user_id=%(user)s AND COALESCE(a.scoring_snapshot,sq.snapshot)->>'answer_source' IN ('official','key')
+ WHERE a.user_id=%(user)s AND COALESCE(a.scoring_snapshot,sq.snapshot)->>'answer_source' IN ('official','key','derived','editorial')
    AND a.chosen_text IS NOT NULL
 """
 VERIFIED_ATTEMPTS = '''SELECT e.*,qc.subject_id,qc.topic_id AS topic FROM ('''+VERIFIED_ACTIVITY+''') e

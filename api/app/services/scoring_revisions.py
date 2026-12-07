@@ -29,9 +29,7 @@ def evaluate(snapshot,current,chosen,mode):
     elif current.get('key_disputed'):reason='disputed_key'
     elif current.get('source_defect') in {'duplicate-options','unresolved-source'}:reason='source_defect'
     elif not current.get('answer_text'):reason='answer_unavailable'
-    elif current.get('answer_source') not in {'official','key','derived'}:reason='unverified_answer'
-    elif current.get('answer_source')=='derived' and mode=='official':reason='not_official_key'
-    elif current.get('answer_source')=='derived' and not current.get('reviewed_eligible'):reason='derived_review_missing'
+    elif current.get('answer_source') not in {'official','key','derived','editorial'}:reason='unverified_answer'
     elif identity(snapshot.get('question'))!=identity(current.get('question')):reason='question_text_changed'
     old_context={k:snapshot.get(k) for k in CONTEXT_KEYS}
     new_context=current.get('presentation') or {k:current.get(k) for k in CONTEXT_KEYS}

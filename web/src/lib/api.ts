@@ -139,6 +139,7 @@ export interface AnswerComparisonData {
   held:boolean
   review_note:string|null
   notice:string
+  official_removed_for_conflict?:boolean
 }
 export function getAnswerComparison(qid:string,paperId?:string|null,signal?:AbortSignal,restore=false) {
   const params=new URLSearchParams({...paperId?{paper_id:paperId}:{},...restore?{restore:'true'}:{}})

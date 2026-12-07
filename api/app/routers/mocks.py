@@ -133,8 +133,8 @@ async def start_mock(
             raise HTTPException(422,"Choose a filtered test or an original paper, not both")
         paper_items = None
         full_readiness=None
-        if body.paper_mode=='full' and (not body.paper_id or body.answer_mode!='official'):
-            raise HTTPException(422,'Full simulation needs an exact original paper and official-key scoring')
+        if body.paper_mode=='full' and not body.paper_id:
+            raise HTTPException(422,'Full simulation needs an original paper')
         section_path = body.section_path
         duration_minutes = body.duration_minutes
         marks_correct = body.marks_correct
@@ -153,8 +153,8 @@ async def start_mock(
                 (body.collection_id, body.paper_id),
             )
             paper = await cur.fetchone()
-            if paper is None or (body.answer_mode == "official" and not paper["as_mock"]):
-                raise HTTPException(422, "this paper is available to browse but not for a scored test")
+            if paper is None:
+                raise HTTPException(404, "paper not found in this collection")
             if body.paper_mode=='full':
                 from ..services.bank_organization import readiness
                 await cur.execute('SELECT c.id FROM canonical_questions c JOIN appearances a ON a.canonical_id=c.id WHERE a.paper_id=%s ORDER BY c.id FOR SHARE OF c',(body.paper_id,))
@@ -165,9 +165,9 @@ async def start_mock(
                 await cur.fetchone()
                 await cur.execute('SELECT paper_id FROM bank_paper_profiles WHERE paper_id=%s FOR SHARE',(body.paper_id,))
                 await cur.fetchone()
-                full_readiness=await readiness(cur,body.paper_id)
-                if not full_readiness['full_simulation_ready']:
-                    raise HTTPException(422,'Full original-paper simulation is not ready: '+'; '.join(full_readiness['blockers']))
+                candidate_readiness=await readiness(cur,body.paper_id)
+                if candidate_readiness['full_simulation_ready']:
+                    full_readiness=candidate_readiness
             section_path = paper["section_path"]
             # Preserve this paper's numbering and printed option order while
             # using the canonical key for scoring.

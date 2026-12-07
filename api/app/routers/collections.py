@@ -91,6 +91,27 @@ async def group_b_study_config():
     return PAPER_ROLES
 
 
+@router.get('/group-b/related-modules')
+async def group_b_related_modules(exam_scope: ExamScope = DEFAULT_SCOPE):
+    """Published exam modules sharing an exact Group B source paper."""
+    async with cursor() as cur:
+        await cur.execute(
+            f"""SELECT hub.id AS hub_id, hp.paper_id, child.id AS collection_id,
+                       child.title, child.route
+                  FROM collections hub
+                  JOIN collection_papers hp ON hp.collection_id=hub.id AND hp.version=hub.live_version
+                  JOIN collection_papers cp ON cp.paper_id=hp.paper_id AND cp.allow_browse
+                  JOIN collections child ON child.id=cp.collection_id AND child.live_version=cp.version
+                 WHERE hub.id=ANY(%s) AND hub.visibility='public' AND hp.allow_browse
+                   AND child.visibility='public' AND child.kind='exam'
+                   AND child.id<>ALL(%s) AND {scope_condition('hub', exam_scope)}
+                   AND {scope_condition('child', exam_scope)}
+                 ORDER BY hub.id,hp.paper_id,child.title""",
+            (list(GROUP_B_COLLECTIONS), list(GROUP_B_COLLECTIONS)),
+        )
+        return await cur.fetchall()
+
+
 @router.get("/{collection_id}", response_model=CollectionDetail)
 async def get_collection(collection_id: str, exam_scope: ExamScope = DEFAULT_SCOPE) -> CollectionDetail:
     return await public_catalog(('collection-detail',collection_id,exam_scope),lambda:_get_collection(collection_id,exam_scope))
@@ -182,7 +203,7 @@ async def _collection_study_topics(collection_id: str, exam_scope: ExamScope, st
                    path.subtopic_id,MIN(path.subtopic_label) AS subtopic_label,
                    COUNT(DISTINCT exam_questions.id)::int AS questions
               FROM exam_questions
-              LEFT JOIN ({path_projection(include_science=study_area in ("common", "gk-gs"), clerical_science=use_science_projection)}) path ON path.question_id=exam_questions.id
+              LEFT JOIN ({path_projection(include_science=study_area in ("common", "reviewed-common", "gk-gs"), clerical_science=use_science_projection)}) path ON path.question_id=exam_questions.id
                 AND path.review_status='approved'
                 AND (NOT %(primary_only)s OR path.is_primary)
              GROUP BY GROUPING SETS (
@@ -269,10 +290,10 @@ async def _get_collection(collection_id: str, exam_scope: ExamScope) -> Collecti
                 SELECT cp.paper_id AS id,COALESCE(NULLIF(btrim(cp.display_title),''),NULLIF(btrim(p.exam_name),''),NULLIF(btrim(p.paper_subject),''),cp.paper_id) AS title,
                       p.year,p.exam_name AS exam,p.paper_number,p.paper_subject AS subject,
                       p.source_file,p.pdf_url,cp.section_path,cp.allow_browse,cp.allow_practice,
-                      cp.as_mock AS allow_timed_test,cp.duration_minutes,
+                      (cp.as_mock OR COUNT(DISTINCT a.canonical_id) FILTER (WHERE av.answer_status IN ('official','verified')) > 0) AS allow_timed_test,cp.duration_minutes,
                       cp.marks_correct,cp.marks_wrong,cp.rule_source,cp.instructions,
                       COUNT(DISTINCT av.id)::int AS questions,
-                      COUNT(DISTINCT a.canonical_id) FILTER (WHERE av.answer_status='official')::int AS scorable,
+                      COUNT(DISTINCT a.canonical_id) FILTER (WHERE av.answer_status IN ('official','verified'))::int AS scorable,
                       COUNT(DISTINCT a.canonical_id) FILTER (WHERE av.type='descriptive')::int AS descriptive,
                       COUNT(DISTINCT a.canonical_id) FILTER (WHERE cp.allow_practice AND av.answer_status IN ('official','verified'))::int AS practice_count,
                       COUNT(DISTINCT av.id) FILTER (WHERE cp.allow_practice AND av.status='live' AND av.has_answer AND av.source_defect IS DISTINCT FROM 'duplicate-options' AND av.source_defect IS DISTINCT FROM 'unresolved-source')::int AS answerable_count,

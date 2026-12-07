@@ -996,6 +996,49 @@ async def answer_comparison(question_id: str, response: Response,
                     'published_at':None,'document':None,'imported':True}
                 if result['solution']:
                     result['relation']='agree' if opts[ai]==result['solution']['answer_text'] else 'disagree'
+
+        # Official key conflicts: when an official key was removed/overridden ONLY for
+        # factual conflict, preserve and surface the printed official key alongside
+        # our verified solution so learners are transparently informed.
+        await cur.execute(
+            """SELECT official_answer_text, official_key_ref, official_source,
+                      solution_answer_text, conflict_note, updated_at
+                 FROM official_key_conflicts
+                WHERE canonical_id = %s AND status = 'active'""",
+            (question_id,),
+        )
+        okc = await cur.fetchone()
+        if okc:
+            opts = current.get('options') or []
+            off_txt = okc['official_answer_text']
+            sol_txt = current.get('options')[current['answerIndex']] if (
+                type(current.get('answerIndex')) is int and 0 <= current['answerIndex'] < len(opts)
+            ) else okc['solution_answer_text']
+            off_idx = opts.index(off_txt) if off_txt in opts else -1
+            sol_idx = opts.index(sol_txt) if sol_txt in opts else -1
+            result['official'] = {
+                'answer_index': off_idx,
+                'answer_text': off_txt,
+                'explanation': '',
+                'publication_id': None,
+                'published_at': okc['updated_at'],
+                'document': {'id': okc['official_key_ref'], 'title': 'Printed official key (removed due to conflict)', 'key_status': 'disputed', 'page': None, 'url': None} if okc.get('official_key_ref') else None,
+                'imported': True,
+            }
+            result['solution'] = {
+                'answer_index': sol_idx,
+                'answer_text': sol_txt,
+                'explanation': current.get('explanation') or '',
+                'publication_id': None,
+                'published_at': okc['updated_at'],
+                'document': None,
+            }
+            result['relation'] = 'disagree'
+            result['held'] = False
+            result['official_removed_for_conflict'] = True
+            result['review_note'] = okc['conflict_note']
+            result['notice'] = 'The printed official key was removed here due to a documented factual conflict. Our verified solution is used for scoring and shown alongside the disputed official key.'
+
         if not restore and (result['official'] or result['solution']):
             await record_reveal(cur, user_id, question_id)
     return result
