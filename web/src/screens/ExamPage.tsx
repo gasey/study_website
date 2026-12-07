@@ -6,6 +6,8 @@ import ReviewModuleLink from '../components/ReviewModuleLink'
 import {paperOrder,paperLayout,sortArchivePapers} from '../lib/paperArchive'
 import {groupBOverviewDestination} from '../lib/groupBStudy'
 import {GROUP_B_MODULE_TITLES,effectiveContentScope,findExamGroup,isGroupB,studyAreaForScope} from '../lib/groupBPreparation'
+import '../styles/flagship-modules.css'
+import { MasonryCheckboxFilter } from '../components/flagship/MasonryCheckboxFilter'
 import {groupSourceBooklets,representativeBooklet} from '../lib/sourceBooklets'
 import { groupMcsBooklets } from '../lib/mcsBooklets'
 import { groupUdcBooklets } from '../lib/udcBooklets'
@@ -457,13 +459,27 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
           </div>
           <span className="label">{bookletGroups.length} papers</span>
         </div>
-        {!udcPreview&&<div className="mt-4 flex flex-wrap gap-3 rounded-[10px] border border-hairline bg-card p-3">
-          <label className="min-w-[180px] flex-1 text-xs font-semibold">Find a paper<input type="search" value={paperQuery} onChange={e=>paperFilter('paper_q',e.target.value)} placeholder="Department, paper, year or keyword" className="mt-1 block min-h-11 w-full rounded-[8px] border border-hairline bg-canvas px-3 text-sm"/></label>
-          <label className="text-xs font-semibold">Year<select value={paperYear} onChange={e=>paperFilter('paper_year',e.target.value)} className="mt-1 block min-h-11 rounded-[8px] border border-hairline bg-canvas px-3 text-sm"><option value="">All years</option>{[...new Set(c.paper_list.map(p=>p.year).filter((year):year is number=>year!==null))].sort((a,b)=>b-a).map(year=><option key={year} value={year}>{year}</option>)}</select></label>
-          <label className="text-xs font-semibold">Order<select value={archiveOrder} onChange={e=>paperFilter('paper_sort',e.target.value)} className="mt-1 block min-h-11 max-w-full rounded-[8px] border border-hairline bg-canvas px-3 text-sm"><option value="newest">Year: newest first</option><option value="oldest">Year: oldest first</option><option value="exam-asc">Exam: A–Z</option><option value="exam-desc">Exam: Z–A</option></select></label>
-          <label className="text-xs font-semibold">Display<select value={archiveList?'list':'cards'} onChange={e=>paperFilter('paper_layout',e.target.value)} className="mt-1 block min-h-11 rounded-[8px] border border-hairline bg-canvas px-3 text-sm"><option value="list">Exam &amp; year list</option><option value="cards">Paper cards</option></select></label>
-          {(paperQuery||paperYear)&&<button type="button" onClick={()=>setSearchParams(previous=>{const next=new URLSearchParams(previous);for(const key of ['paper_q','paper_year','paper_page'])next.delete(key);return next},{replace:true})} className="self-end rounded-pill border border-hairline px-4 py-3 text-sm">Clear filters</button>}
-        </div>}
+        {!udcPreview&&(()=>{
+          const paperYears=[...new Set(c.paper_list.map(p=>p.year).filter((year):year is number=>year!==null))].sort((a,b)=>b-a)
+          return <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-3.5 shadow-sm">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+              <label className="min-w-0 text-xs font-semibold text-secondary">Find a paper<input type="search" value={paperQuery} onChange={e=>paperFilter('paper_q',e.target.value)} placeholder="Department, paper, year or keyword" className="mt-1 block h-10 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink"/></label>
+              <label className="min-w-0 text-xs font-semibold text-secondary">Order<select value={archiveOrder} onChange={e=>paperFilter('paper_sort',e.target.value)} className="mt-1 block h-10 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink"><option value="newest">Year: newest first</option><option value="oldest">Year: oldest first</option><option value="exam-asc">Exam: A–Z</option><option value="exam-desc">Exam: Z–A</option></select></label>
+              <label className="min-w-0 text-xs font-semibold text-secondary">Display<select value={archiveList?'list':'cards'} onChange={e=>paperFilter('paper_layout',e.target.value)} className="mt-1 block h-10 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink"><option value="list">Exam &amp; year list</option><option value="cards">Paper cards</option></select></label>
+              {(paperQuery||paperYear)&&<button type="button" onClick={()=>setSearchParams(previous=>{const next=new URLSearchParams(previous);for(const key of ['paper_q','paper_year','paper_page'])next.delete(key);return next},{replace:true})} className="h-10 self-end rounded-xl border border-hairline bg-paper px-3.5 text-xs font-semibold text-ink hover:border-ink">Clear filters</button>}
+            </div>
+            {paperYears.length>1&&<div className="flex flex-col gap-1.5 border-t border-hairline pt-2.5">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">Filter by year</span>
+              <MasonryCheckboxFilter
+                label="Filter past papers by year"
+                compact
+                options={paperYears.map(y=>({id:String(y),label:String(y)}))}
+                selectedIds={paperYear?[paperYear]:[]}
+                onToggle={y=>paperFilter('paper_year',paperYear===y?'':y)}
+              />
+            </div>}
+          </div>
+        })()}
         <p id="past-paper-results" tabIndex={-1} role="status" className="mt-3 scroll-mt-28 text-xs text-secondary focus:outline-none">{udcPreview?`Showing ${Math.min(3,bookletGroups.length)} recent paper groups`:<>{bookletGroups.length} matching papers · page {paperPage} of {paperPages}</>}</p>
         {archiveList?<ExamPaperList papers={visiblePapers} groups={visibleBookletGroups} examId={c.id}/>:<div className="exam-paper-grid mt-3">
           {groupedPapers?visibleBookletGroups.map(group=>group.papers.length>1||combined?<McsBookletGroup key={group.id} group={group} examId={c.id}/>:<ExamPaperCard key={group.id} paper={group.papers[0]} examId={c.id}/>):visiblePapers.map(p => <ExamPaperCard key={p.id} paper={p} examId={c.id} />)}

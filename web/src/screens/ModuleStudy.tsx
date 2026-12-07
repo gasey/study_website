@@ -1101,8 +1101,8 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
             </label>
 
             {hasMultipleSubjects && (facets?.subjects.length ?? 0) > 0 && (
-              <div className="mb-field">
-                <span>Quick subjects</span>
+              <div className="mb-field is-full">
+                <span>{(facets?.subjects.length ?? 0) > 8 ? 'Quick subjects' : 'Subjects'}</span>
                 <MasonryCheckboxFilter
                   label="Quick subject filter"
                   compact
@@ -1118,7 +1118,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
               </div>
             )}
 
-            {hasMultipleSubjects ? (
+            {hasMultipleSubjects && ((facets?.subjects.length ?? 0) > 8 || (subjectId && !selectedSubject)) ? (
               <label className="mb-field">
                 <span>All subjects</span>
                 <select value={subjectId} onChange={e => taxonomyFilter('subject_id', e.target.value)}>
@@ -1127,8 +1127,8 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
                   {groupStudySubjects(facets?.subjects || []).map(group => <optgroup key={group.title} label={group.title}>{group.subjects.map(subject => <option key={subject.id} value={subject.id}>{learningSubjectTitle(subject.id, subject.title, collectionId)} ({subject.questions})</option>)}</optgroup>)}
                 </select>
               </label>
-            ) : activeTopicSource && activeTopicSource.topics.length > 0 ? (
-              <div className="mb-field">
+            ) : !hasMultipleSubjects && activeTopicSource && activeTopicSource.topics.length > 0 ? (
+              <div className="mb-field is-full">
                 <span>Topic</span>
                 <MasonryCheckboxFilter
                   label="Topic filter"
@@ -1146,7 +1146,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
             ) : null}
 
             {hasMultipleSubjects && selectedSubject && selectedSubject.topics.length > 0 && (
-              <div className="mb-field">
+              <div className="mb-field is-full">
                 <span>Topic</span>
                 <MasonryCheckboxFilter
                   label="Topic filter"
@@ -1163,7 +1163,7 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
               </div>
             )}
 
-            <div className="mb-field">
+            <div className="mb-field is-full">
               <span>Status</span>
               <MasonryCheckboxFilter
                 label="Study status filter"

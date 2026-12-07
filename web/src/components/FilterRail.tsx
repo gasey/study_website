@@ -1,9 +1,7 @@
-import type { AnswerSource } from '../lib/api'
+import '../styles/flagship-modules.css'
+import type { AnswerSource, TaxonomyFacet } from '../lib/api'
 import { Card, GroupTitle, NotYet } from './ui'
-import type { TaxonomyFacet } from '../lib/api'
-
-/** Filter rail, ported from markup line 390: white card, 14px radius, 16px
- *  padding, flex 1 1 220px capped at 260px, groups 22px apart. */
+import { MasonryCheckboxFilter } from './flagship/MasonryCheckboxFilter'
 
 export interface Filters {
   sources: AnswerSource[]
@@ -25,13 +23,15 @@ export default function FilterRail({
   onChange: (f: Filters) => void
 }) {
   void _pool
+  const subjectEntries = [...new Map(taxonomy.map((f) => [f.subject_id, f.subject])).entries()]
+  const topicEntries = taxonomy.filter((f) => f.subject_id === value.subjectId && f.topic_id)
+
   return (
     <Card
       as="aside"
       aria-label="Filters"
-      className="flex w-full max-w-full flex-col gap-[22px] p-4 sm:max-w-[260px] sm:flex-[1_1_220px]"
+      className="flex w-full max-w-full flex-col gap-5 p-4 lg:max-w-[280px] lg:flex-[0_0_280px]"
     >
-
       <div>
         <GroupTitle>Exam year</GroupTitle>
         <div className="grid grid-cols-2 gap-2">
@@ -46,7 +46,7 @@ export default function FilterRail({
                 placeholder="Any"
                 value={value[key]}
                 onChange={(e) => onChange({ ...value, [key]: e.target.value })}
-                className="h-10 w-full rounded-[6px] border border-hairline2 bg-[#FBF8F1] px-2 font-sans text-sm normal-case tracking-normal text-ink placeholder:text-placeholder focus:border-ink focus:outline-none"
+                className="h-9 w-full rounded-lg border border-hairline bg-paper px-2.5 font-sans text-sm normal-case tracking-normal text-ink placeholder:text-placeholder focus:border-ink focus:outline-none"
               />
             </label>
           ))}
@@ -54,39 +54,65 @@ export default function FilterRail({
       </div>
 
       <div>
-        <GroupTitle>Topic</GroupTitle>
-        {taxonomy.length ? (
-          <div className="flex flex-col gap-2">
-            <label className="sr-only" htmlFor="bank-subject">Subject</label>
-            <select
-              id="bank-subject"
-              aria-label="Filter by subject"
-              value={value.subjectId}
-              onChange={(e) => onChange({ ...value, subjectId: e.target.value, topicId: '' })}
-              className="h-10 rounded-[6px] border border-hairline2 bg-[#FBF8F1] px-2 text-sm text-ink focus:border-ink focus:outline-none"
-            >
-              <option value="">All subjects</option>
-              {['general-knowledge','general-studies'].includes(value.subjectId)&&<option value={value.subjectId}>GK/GS · original {value.subjectId==='general-knowledge'?'GK':'GS'} tags</option>}
-              {[...new Map(taxonomy.map((f) => [f.subject_id, f.subject])).entries()].map(([id, label]) => (
-                <option key={id} value={id}>{label}</option>
-              ))}
-            </select>
-            <label className="sr-only" htmlFor="bank-topic">Topic</label>
-            <select
-              id="bank-topic"
-              aria-label="Filter by topic"
-              value={value.topicId}
-              disabled={!value.subjectId}
-              onChange={(e) => onChange({ ...value, topicId: e.target.value })}
-              className="h-10 rounded-[6px] border border-hairline2 bg-[#FBF8F1] px-2 text-sm text-ink focus:border-ink focus:outline-none disabled:opacity-50"
-            >
-              <option value="">All topics</option>
-              {value.topicId&&!taxonomy.some(f=>f.topic_id===value.topicId)&&<option value={value.topicId}>Original topic selection</option>}
-              {taxonomy.filter((f) => f.subject_id === value.subjectId && f.topic_id).map((f) => (
-                <option key={f.topic_id} value={f.topic_id!}>{f.topic} ({f.questions})</option>
-              ))}
-            </select>
-            <p className="text-xs leading-snug text-muted">GK and GS share learning topics. Original paper wording appears on each question’s source.</p>
+        <GroupTitle>Subject</GroupTitle>
+        {subjectEntries.length ? (
+          <div className="flex flex-col gap-2.5">
+            <MasonryCheckboxFilter
+              label="Filter by subject"
+              compact
+              maxVisible={10}
+              options={subjectEntries.map(([id, label]) => ({ id, label }))}
+              selectedIds={value.subjectId ? [value.subjectId] : []}
+              onToggle={(id) =>
+                onChange({ ...value, subjectId: value.subjectId === id ? '' : id, topicId: '' })
+              }
+            />
+            {subjectEntries.length > 10 && (
+              <>
+                <label className="sr-only" htmlFor="bank-subject">All subjects</label>
+                <select
+                  id="bank-subject"
+                  aria-label="Filter by subject"
+                  value={value.subjectId}
+                  onChange={(e) => onChange({ ...value, subjectId: e.target.value, topicId: '' })}
+                  className="h-9 w-full truncate rounded-lg border border-hairline bg-paper px-2.5 text-xs font-medium text-ink focus:border-ink focus:outline-none"
+                >
+                  <option value="">All subjects</option>
+                  {['general-knowledge', 'general-studies'].includes(value.subjectId) && (
+                    <option value={value.subjectId}>
+                      GK/GS · original {value.subjectId === 'general-knowledge' ? 'GK' : 'GS'} tags
+                    </option>
+                  )}
+                  {subjectEntries.map(([id, label]) => (
+                    <option key={id} value={id}>{label}</option>
+                  ))}
+                </select>
+              </>
+            )}
+
+            {value.subjectId && topicEntries.length > 0 && (
+              <div className="pt-1">
+                <GroupTitle>Topic</GroupTitle>
+                <MasonryCheckboxFilter
+                  label="Filter by topic"
+                  compact
+                  maxVisible={12}
+                  options={topicEntries.map((f) => ({
+                    id: f.topic_id!,
+                    label: f.topic || f.topic_id!,
+                    count: f.questions,
+                  }))}
+                  selectedIds={value.topicId ? [value.topicId] : []}
+                  onToggle={(id) =>
+                    onChange({ ...value, topicId: value.topicId === id ? '' : id })
+                  }
+                />
+              </div>
+            )}
+
+            <p className="text-[11px] leading-snug text-muted">
+              GK and GS share learning topics. Original paper wording appears on each question’s source.
+            </p>
           </div>
         ) : (
           <NotYet>Reviewed subject and topic tags will appear here as they are added.</NotYet>

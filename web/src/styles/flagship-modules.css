@@ -1573,7 +1573,8 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 }
 
 .dark .mcf-wrap,
-[data-theme="dark"] .mcf-wrap {
+[data-theme="dark"] .mcf-wrap,
+[data-theme="night"] .mcf-wrap {
   --mcf-bg: hsl(var(--mcf-hue) 14% 16%);
   --mcf-bg-hover: hsl(var(--mcf-hue) 14% 21%);
   --mcf-border: hsl(var(--mcf-hue) 14% 26%);
@@ -1592,6 +1593,8 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.32rem 0.65rem;
   border-radius: 9999px;
   border: 1px solid var(--mcf-border);
@@ -1632,11 +1635,15 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   box-shadow: 0 2px 8px hsl(var(--mcf-hue) 88% 54% / 0.28);
 }
 
-.mcf-input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
+.mcf-wrap .mcf-input {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
   pointer-events: none;
 }
 
@@ -1645,6 +1652,7 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   align-items: center;
   justify-content: center;
   width: 0;
+  flex-shrink: 0;
   opacity: 0;
   overflow: hidden;
   transform: scale(0.5);
@@ -1662,6 +1670,8 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 
 .mcf-label {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mcf-count {
@@ -1683,10 +1693,30 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   align-items: start;
 }
 
+.rr-library-main {
+  min-width: 0;
+}
+
+.rr-library-main .ex-grid:not([data-layout="list"]) {
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 639px) {
+  .rr-library-main .ex-grid:not([data-layout="list"]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+.rr-library-side {
+  min-width: 0;
+}
+
 @media (min-width: 1180px) {
   .rr-library-layout {
-    grid-template-columns: minmax(0, 1fr) 316px;
-    gap: 1.75rem;
+    grid-template-columns: minmax(0, 1fr) 308px;
+    gap: 1.5rem;
   }
   .rr-library-side {
     position: sticky;
@@ -1707,7 +1737,8 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 }
 
 .dark .rr-bookcase,
-[data-theme="dark"] .rr-bookcase {
+[data-theme="dark"] .rr-bookcase,
+[data-theme="night"] .rr-bookcase {
   background: radial-gradient(
     90% 60% at 50% 0%,
     oklch(22% 0.015 65),
@@ -1725,7 +1756,8 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 }
 
 .dark .rr-bar,
-[data-theme="dark"] .rr-bar {
+[data-theme="dark"] .rr-bar,
+[data-theme="night"] .rr-bar {
   border-bottom-color: oklch(30% 0.015 65);
 }
 
@@ -1735,7 +1767,7 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   font-size: 1.1rem;
   font-weight: 700;
   line-height: 1.2;
-  color: var(--ink, oklch(25% 0.02 50));
+  color: rgb(var(--ism-ink-rgb, 32 24 14));
 }
 
 .rr-count {
@@ -1815,12 +1847,20 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 }
 
 .dark .rr-row::after,
-[data-theme="dark"] .rr-row::after {
+[data-theme="dark"] .rr-row::after,
+[data-theme="night"] .rr-row::after {
   background: linear-gradient(
     to bottom,
     oklch(34% 0.03 65),
     oklch(24% 0.03 58)
   );
+}
+
+.dark .rr-slab,
+[data-theme="dark"] .rr-slab,
+[data-theme="night"] .rr-slab {
+  background: oklch(26% 0.015 65);
+  border-color: oklch(36% 0.015 65);
 }
 
 .rr-book {
