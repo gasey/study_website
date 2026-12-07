@@ -40,6 +40,12 @@ class Document(Strict):
     blocks:list[Block]=Field(default_factory=list,max_length=80)
     collection_id:str|None=Field(default=None,max_length=100)
     subject_id:str|None=Field(default=None,max_length=100)
+    daily_new_target:int|None=Field(default=None,ge=1,le=50)
+    @model_serializer(mode='wrap')
+    def document_legacy_shape(self,handler):
+        value=handler(self)
+        if self.daily_new_target is None:value.pop('daily_new_target',None)
+        return value
     @field_validator('tags')
     @classmethod
     def tags_valid(cls,value):

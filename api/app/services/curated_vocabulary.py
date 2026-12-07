@@ -10,6 +10,7 @@ def word_key(value):
 class WordCard(BaseModel):
     model_config=ConfigDict(extra='forbid')
     language:Literal['english','mizo-english']='english'
+    sense_ordinal:int=Field(default=1,ge=1,le=20)
     word:str=Field(default='',max_length=120)
     meaning:str=Field(default='',max_length=1200)
     usage:str=Field(default='',max_length=2000)
@@ -24,6 +25,7 @@ class WordCard(BaseModel):
     def legacy_shape(self,handler):
         value=handler(self)
         if not self.mizo_options:value.pop('mizo_options',None)
+        if self.sense_ordinal==1:value.pop('sense_ordinal',None)
         return value
 
     @field_validator('recognition_options','cloze_options','mizo_options')
@@ -67,5 +69,5 @@ def validate_document(doc,publish):
     if not cards or any(c is None for c in cards):raise HTTPException(422,'Add at least one complete vocabulary card')
     if not doc.collection_id or not doc.subject_id:raise HTTPException(422,'Tag this vocabulary deck with its reviewed exam and subject applicability')
     for card in cards:publishable(card)
-    keys=[(c.language,word_key(c.word)) for c in cards]
+    keys=[(c.language,word_key(c.word),c.sense_ordinal) for c in cards]
     if len(keys)!=len(set(keys)):raise HTTPException(422,'Use each word/language pair once in a deck')

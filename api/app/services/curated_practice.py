@@ -40,9 +40,10 @@ async def new_today(cur,user,day=None):
       AND (first_review_at AT TIME ZONE 'Asia/Kolkata')::date=COALESCE(%s::date,(now() AT TIME ZONE 'Asia/Kolkata')::date)) AS n""",(user,day,user,day))
     return (await cur.fetchone())['n']
 
-async def new_allowed(cur,user,exposure,day=None):
-    if (not exposure or exposure['first_review_at'] is None) and await new_today(cur,user,day)>=5:
-        raise HTTPException(409,'Today’s five new-card places are complete. Due reviews remain available.')
+async def new_allowed(cur,user,exposure,day=None,deck_target=5):
+    ceiling=max(5,min(50,int(deck_target or 5)))
+    if (not exposure or exposure['first_review_at'] is None) and await new_today(cur,user,day)>=ceiling:
+        raise HTTPException(409,'Today’s new-card target is complete. Due reviews remain available.')
 
 
 def supported(payload):
@@ -105,13 +106,19 @@ async def next_card(cur,user,deck=None,mode='recognition',card_id=None,resume=No
     args={'user':user,'deck':deck,'card':card_id,'scope':scope,'new':await new_today(cur,user),'mode':mode}
     await cur.execute('''SELECT e.* FROM v_curated_vocabulary e
       LEFT JOIN review_items r ON r.user_id=%(user)s AND r.vocab_card_id=e.id
+      LEFT JOIN user_vocab_lexeme_state ls ON ls.user_id=%(user)s AND ls.lexeme_id=e.lexeme_id
       WHERE '''+ACCESS+' AND '+SCOPE+''' AND (%(deck)s::text IS NULL OR e.deck_id=%(deck)s)
       AND (%(card)s::text IS NULL OR e.id=%(card)s)
       AND (%(mode)s IN ('recognition','cloze') OR (e.payload->>'language'='mizo-english'
         AND (%(mode)s='mizo-to-english' OR (%(mode)s='english-to-mizo' AND jsonb_array_length(COALESCE(e.payload->'mizo_options','[]'::jsonb))>0))))
-      AND (r.item_id IS NULL OR r.due_on<=(now() AT TIME ZONE 'Asia/Kolkata')::date OR '''+STALE+''')
-      AND (r.item_id IS NOT NULL OR %(new)s<5)
-      ORDER BY (r.item_id IS NULL),r.due_on NULLS LAST,e.deck_id,e.position LIMIT 30''',args)
+      AND (
+        %(card)s::text IS NOT NULL
+        OR (r.item_id IS NOT NULL AND (r.due_on<=(now() AT TIME ZONE 'Asia/Kolkata')::date OR '''+STALE+'''))
+        OR (r.item_id IS NULL AND (ls.lexeme_id IS NULL OR (ls.due_on IS NOT NULL AND ls.due_on<=(now() AT TIME ZONE 'Asia/Kolkata')::date)))
+      )
+      AND (r.item_id IS NOT NULL OR ls.lexeme_id IS NOT NULL OR %(new)s<COALESCE(e.daily_new_target,5))
+      ORDER BY (COALESCE(r.due_on,ls.due_on) IS NULL AND r.item_id IS NULL AND ls.lexeme_id IS NULL),
+               COALESCE(r.due_on,ls.due_on) NULLS LAST,e.deck_id,e.position LIMIT 30''',args)
     for source in await cur.fetchall():
         if mode not in supported(source['payload']):continue
         await cur.execute('''SELECT p.* FROM vocab_presentations p JOIN vocab_exposures s ON s.user_id=p.user_id AND s.card_id=p.card_id
@@ -146,9 +153,15 @@ async def grade(cur,user,pid,action,index,session=None):
     if action not in ('answer','reveal','defer') or (action=='answer')!=(index is not None):raise HTTPException(422,'Choose an answer, reveal or defer')
     snap=shown['snapshot']
     if index is not None and (not 0<=index<len(snap['options'])):raise HTTPException(422,'Choose one of the displayed word choices')
-    await new_allowed(cur,user,own)
+    await new_allowed(cur,user,own,deck_target=source.get('daily_new_target',5))
     old=await schedule(cur,user,shown['card_id'],True)
+    lexeme_id=source.get('lexeme_id')
+    lex_state=None
+    if lexeme_id:
+        await cur.execute('SELECT * FROM user_vocab_lexeme_state WHERE user_id=%s AND lexeme_id=%s FOR UPDATE',(user,lexeme_id))
+        lex_state=await cur.fetchone()
     stale=bool(old and old['vocab_content_hash']!=source['content_hash'])
+    prior_ladder=(None if stale else old) or lex_state
     correct=None if index is None else index==snap['answer_index']
     attempt=None
     if index is not None:
@@ -158,24 +171,45 @@ async def grade(cur,user,pid,action,index,session=None):
           VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id''',
           (user,shown['card_id'],shown['revision'],shown['content_hash'],shown['mode'],index,snap['options'][index],correct,pid,session,now['now']))
         attempt=(await cur.fetchone())['id']
-        spaced=not own['last_exposure_at'] or now['now']-own['last_exposure_at']>=timedelta(hours=24)
-        box,due=review_queue.step(None if stale else old,now['day'],correct,vocab=True,spaced=spaced)
+        last_exp=own['last_exposure_at'] or (lex_state['last_review_at'] if lex_state else None)
+        spaced=not last_exp or now['now']-last_exp>=timedelta(hours=24)
+        box,due=review_queue.step(prior_ladder,now['day'],correct,vocab=True,spaced=spaced)
     else:
-        box=old['box'] if old and action=='defer' and not stale else 1
-        due=max(old['due_on'],now['day']+timedelta(days=1)) if old and old['due_on'] and action=='defer' and not stale else now['day']+timedelta(days=1)
-    last=bool(correct) if index is not None else bool(old and old['last_result'] and action=='defer' and not stale)
+        box=prior_ladder['box'] if prior_ladder and action=='defer' and not stale else 1
+        due=max(prior_ladder['due_on'],now['day']+timedelta(days=1)) if prior_ladder and prior_ladder['due_on'] and action=='defer' and not stale else now['day']+timedelta(days=1)
+    last=bool(correct) if index is not None else bool(prior_ladder and prior_ladder['last_result'] and action=='defer' and not stale)
     await cur.execute('''INSERT INTO review_items(user_id,item_type,item_id,canonical_id,vocab_card_id,vocab_content_hash,box,due_on,last_result)
       VALUES(%s,'vocab',%s,NULL,%s,%s,%s,%s,%s) ON CONFLICT(user_id,item_type,item_id) DO UPDATE SET
       box=EXCLUDED.box,due_on=EXCLUDED.due_on,last_result=EXCLUDED.last_result,vocab_content_hash=EXCLUDED.vocab_content_hash,updated_at=clock_timestamp()''',
       (user,shown['card_id'],shown['card_id'],shown['content_hash'],box,due,last))
+    if lexeme_id:
+        await cur.execute('''INSERT INTO user_vocab_lexeme_state(user_id,lexeme_id,box,due_on,last_result,seen,correct,lapses,first_review_at,last_review_at,updated_at)
+          VALUES(%s,%s,%s,%s,%s,1,%s,%s,%s,%s,clock_timestamp())
+          ON CONFLICT(user_id,lexeme_id) DO UPDATE SET
+            box=EXCLUDED.box,due_on=EXCLUDED.due_on,last_result=EXCLUDED.last_result,
+            seen=user_vocab_lexeme_state.seen+1,
+            correct=user_vocab_lexeme_state.correct+EXCLUDED.correct,
+            lapses=user_vocab_lexeme_state.lapses+EXCLUDED.lapses,
+            first_review_at=COALESCE(user_vocab_lexeme_state.first_review_at,EXCLUDED.first_review_at),
+            last_review_at=CASE WHEN %s THEN user_vocab_lexeme_state.last_review_at ELSE EXCLUDED.last_review_at END,
+            updated_at=clock_timestamp()''',
+          (user,lexeme_id,box,due,last,int(correct is True),int(correct is False),now['now'],now['now'],action=='defer'))
+        # Sync any already-started sibling cards sharing this lexeme across decks.
+        await cur.execute('''UPDATE review_items r SET box=%s,due_on=%s,last_result=%s,updated_at=clock_timestamp()
+          FROM vocab_cards vc WHERE r.user_id=%s AND r.item_type='vocab' AND r.vocab_card_id=vc.id
+            AND vc.lexeme_id=%s AND r.vocab_card_id<>%s''',(box,due,last,user,lexeme_id,shown['card_id']))
     await cur.execute('''UPDATE vocab_exposures SET version=version+1,seen=seen+1,first_review_at=COALESCE(first_review_at,%s),
       last_exposure_at=CASE WHEN %s THEN last_exposure_at ELSE %s END WHERE user_id=%s AND card_id=%s''',
       (now['now'],action=='defer',now['now'],user,shown['card_id']))
+    dict_info=None
+    if action!='defer' and snap.get('card') and snap['card'].get('word'):
+        from .vocabulary_dictionary import lookup_or_fetch
+        dict_info=await lookup_or_fetch(cur,snap['card']['word'],allow_network=False)
     result={'correct':correct,'outcome':action if index is None else 'correct' if correct else 'wrong',
       'answer_text':None if action=='defer' else snap['answer_text'],'answer_index':None if action=='defer' else snap['answer_index'],'explanation':None,'card':None if action=='defer' else snap['card'],
       'next_due':due_time(due).isoformat() if due else None,'stage':6 if due is None else box if last else 0,
       'graduated':due is None,'source':'reviewed-editorial','answer_source':'editorial','verified':False,'curated':True,
-      'xp':0,'points':0,'policy':'curated-leitner-v1'}
+      'xp':0,'points':0,'policy':'curated-leitner-v1',**(({'dictionary':dict_info}) if dict_info else {})}
     await cur.execute('UPDATE vocab_presentations SET answered_at=%s,action=%s,chosen_index=%s,result=%s WHERE id=%s',
                       (now['now'],action,index,Jsonb(result),pid))
     if attempt is not None:
@@ -206,7 +240,7 @@ async def catalog(cur,user,scope='all',deck=None):
     groups={};global_latest={};graduated=set()
     for row in await rows(cur,user,deck,scope):
         groups.setdefault(row['deck_id'],[]).append(row)
-        key=word_key(row['payload']['word'])
+        key=row.get('lexeme_id') or word_key(row['payload']['word'])
         if row['attempt_id']:
             previous=global_latest.get(key)
             if previous is None or (row['attempted_at'],row['attempt_id'])>(previous['attempted_at'],previous['attempt_id']):global_latest[key]=row
@@ -215,7 +249,7 @@ async def catalog(cur,user,scope='all',deck=None):
     for did,members in groups.items():
         latest={};due=0;started=0;known=set();modes=set()
         for row in members:
-            key=word_key(row['payload']['word']);modes.update(supported(row['payload']))
+            key=row.get('lexeme_id') or word_key(row['payload']['word']);modes.update(supported(row['payload']))
             started+=row['started'];stale=row['started'] and row['vocab_content_hash']!=row['content_hash']
             due+=bool(row['started'] and (stale or row['due_on'] and row['due_on']<=now['day']))
             if row['attempt_id']:
@@ -244,10 +278,11 @@ async def catalog(cur,user,scope='all',deck=None):
             reviewed=(await cur.fetchone())['yes']
         state=tier(attempted,correct,reviewed)
         items.append({'id':did,'label':members[0]['deck_title'],'source':'curated','eligible_cards':len(members),
-          'eligible_words':len({word_key(r['payload']['word']) for r in members}),'started':started,'due':due,
+          'eligible_words':len({r.get('lexeme_id') or word_key(r['payload']['word']) for r in members}),'started':started,'due':due,
           'attempted':attempted,'correct_latest':correct,'known':len(known),'state':state,
           'rusty':bool(state in ('proficient','mastered') and last and now['now']-last>=timedelta(days=45)),
           'last_activity':last,'modes':[m for m in MODES if m in modes],
+          'daily_new_target':members[0].get('daily_new_target',5),
           'collection_id':members[0]['collection_id'],'subject_id':members[0]['subject_id'],
           'url':'/materials/'+did})
     from .curated_release import enabled

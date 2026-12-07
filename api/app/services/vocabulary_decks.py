@@ -80,4 +80,4 @@ async def catalog(cur,user,scope):
     from .curated_practice import catalog as curated_catalog
     curated=await curated_catalog(cur,user,scope)
     return {'curated_items':curated['items'],'curated_known_total':curated['known_total'],'curated_practice_enabled':curated['practice_enabled'],'items':items,'basis':'Latest verified-key answers to canonical questions; not a count of unique words mastered.',
-      'curated_available':bool(curated['items']),'curated_message':'No reviewed word or Mizo–English decks are available for this account in this scope.'}
+      'curated_available':bool(curated['items']),'curated_message':'No reviewed English word decks are available for this account in this scope.'}

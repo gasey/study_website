@@ -81,6 +81,61 @@ export async function vocabularyRequest<T>(
 }
 
 export type CuratedMode='recognition'|'cloze'|'mizo-to-english'|'english-to-mizo'
-export interface CuratedDeck{id:string;label:string;source:'curated';eligible_cards:number;eligible_words:number;started:number;due:number;attempted:number;correct_latest:number;known:number;state:string;rusty:boolean;last_activity:string|null;modes:CuratedMode[];url:string}
+export interface DictionaryDefinition {
+  part_of_speech: string
+  definition: string
+  example?: string | null
+}
+export interface DictionaryEntry {
+  word_key: string
+  headword: string
+  phonetic?: string | null
+  audio_url?: string | null
+  part_of_speech?: string | null
+  definitions: DictionaryDefinition[]
+  examples: string[]
+  synonyms: string[]
+  antonyms: string[]
+  related_words: string[]
+  source_apis: string[]
+}
+export interface TrialCard {
+  id: string
+  deck_id: string
+  deck_title: string
+  collection_id?: string | null
+  word: string
+  meaning: string
+  usage: string
+  prompt: string
+  options: string[]
+  answer_index: number
+  cloze_prompt: string
+  cloze_options: string[]
+  cloze_answer_index: number
+  source_note: string
+  dictionary?: DictionaryEntry | null
+}
+export interface TrialResponse {
+  limit: number
+  items: TrialCard[]
+  decks: { deck_id: string; label: string; collection_id: string | null; words: number }[]
+  policy: string
+  notice: string
+}
+export async function fetchVocabularyTrial(): Promise<TrialResponse> {
+  const r = await fetch('/api' + scopedApiPath('/vocabulary/trial'), { cache: 'no-store' })
+  if (!r.ok) throw new Error('Trial sample could not load.')
+  return r.json()
+}
+export async function fetchDictionaryEntry(word: string): Promise<DictionaryEntry | null> {
+  const trimmed = word.trim()
+  if (!trimmed) return null
+  const r = await fetch('/api/vocabulary/dictionary/' + encodeURIComponent(trimmed))
+  if (!r.ok) return null
+  const data = (await r.json()) as { entry?: DictionaryEntry | null }
+  return data.entry || null
+}
+export interface CuratedDeck{id:string;label:string;source:'curated';eligible_cards:number;eligible_words:number;started:number;due:number;attempted:number;correct_latest:number;known:number;state:string;rusty:boolean;last_activity:string|null;modes:CuratedMode[];daily_new_target?:number;collection_id?:string|null;url:string}
 export interface CuratedCard{id:string;card_id:string;deck_id:string;deck_title:string;mode:CuratedMode;prompt:string;options:string[];expires_at:string;stage:number;seen:number;source:'reviewed-editorial'}
-export interface CuratedResult{answer_index?:number|null;correct:boolean|null;outcome:string;answer_text:string|null;card:import('./materials').CuratedWordCard|null;next_due:string|null;graduated:boolean;stage:number;source:'reviewed-editorial';xp:0;points:0}
+export interface CuratedResult{answer_index?:number|null;correct:boolean|null;outcome:string;answer_text:string|null;card:import('./materials').CuratedWordCard|null;dictionary?:DictionaryEntry|null;next_due:string|null;graduated:boolean;stage:number;source:'reviewed-editorial';xp:0;points:0}

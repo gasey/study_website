@@ -1,0 +1,11 @@
+[Unit]
+Description=Finna Vocabulary Dictionary Enrichment Sync (Free Dictionary API + Wiktionary + Datamuse)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=postgres
+WorkingDirectory=/tmp
+Environment=DATABASE_URL=postgresql:///mpsc?host=/var/run/postgresql
+ExecStart=/srv/api/.venv/bin/python /srv/api/refresh-vocabulary-dictionary.py

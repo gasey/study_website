@@ -228,3 +228,162 @@ async def curated_answer(cid:str,body:Answer,actor:Account,response:Response):
     from ..services import curated_practice
     private(response)
     async with cursor() as cur:return await curated_practice.grade(cur,actor.id,cid,body.action,body.chosen_index)
+
+
+@router.get('/dictionary/{word}')
+async def dictionary_lookup(word:str,response:Response):
+    """Cache-aside English lexical lookup stored permanently in PostgreSQL."""
+    from ..services.vocabulary_dictionary import lookup_or_fetch
+    private(response)
+    cleaned=word.strip()[:120]
+    if not cleaned:raise HTTPException(422,'Enter a word or phrase')
+    async with cursor() as cur:
+        entry=await lookup_or_fetch(cur,cleaned,allow_network=True)
+    return {'entry':entry}
+
+
+@router.get('/trial')
+async def guest_trial(response:Response,exam_scope:ExamScope=DEFAULT_SCOPE):
+    """Bounded 5-card unauthenticated sample (VOCABULARY-V2 §2.3 & §5).
+
+    Strictly client-held: creates zero users, zero review_items, zero attempts,
+    and zero retroactive schedule imports.
+    """
+    from ..services.curated_vocabulary import WordCard,word_key
+    from ..services.vocabulary_dictionary import batch_lookup_cached
+    private(response)
+    async with cursor() as cur:
+        await cur.execute(
+            """SELECT id, deck_id, deck_title, collection_id, payload
+                 FROM v_curated_vocabulary
+                WHERE access = 'free'
+                  AND COALESCE(payload->>'language', 'english') = 'english'
+                  AND (%s = 'all' OR exam_scope_id = %s)
+                ORDER BY position, id
+                LIMIT 5""",
+            (exam_scope, exam_scope),
+        )
+        rows=await cur.fetchall()
+        words=[r['payload'].get('word','') for r in rows]
+        dict_map=await batch_lookup_cached(cur,words)
+        items=[]
+        for r in rows:
+            c=WordCard.model_validate(r['payload'])
+            ans_idx=next((i for i,x in enumerate(c.recognition_options) if word_key(x)==word_key(c.meaning)),0)
+            cloze_idx=next((i for i,x in enumerate(c.cloze_options) if word_key(x)==word_key(c.word)),0)
+            items.append({
+                'id':r['id'],
+                'deck_id':r['deck_id'],
+                'deck_title':r['deck_title'],
+                'collection_id':r['collection_id'],
+                'word':c.word,
+                'meaning':c.meaning,
+                'usage':c.usage,
+                'prompt':f'Which meaning matches “{c.word}”?',
+                'options':c.recognition_options,
+                'answer_index':ans_idx,
+                'cloze_prompt':c.cloze_sentence.replace('{{word}}','_____'),
+                'cloze_options':c.cloze_options,
+                'cloze_answer_index':cloze_idx,
+                'source_note':c.source_note,
+                'dictionary':dict_map.get(word_key(c.word)),
+            })
+        # Also return summary counts of available published curated decks for preview
+        await cur.execute(
+            """SELECT deck_id, MAX(deck_title) AS label, MAX(collection_id) AS collection_id,
+                      COUNT(*)::int AS words
+                 FROM v_curated_vocabulary
+                WHERE access = 'free'
+                  AND COALESCE(payload->>'language', 'english') = 'english'
+                  AND (%s = 'all' OR exam_scope_id = %s)
+                GROUP BY deck_id
+                ORDER BY label""",
+            (exam_scope, exam_scope),
+        )
+        preview_decks=await cur.fetchall()
+    return {
+        'limit':5,
+        'items':items,
+        'decks':preview_decks,
+        'policy':'client-trial-only',
+        'notice':'Sample 5 reviewed English words right here. Create a free account to save your spaced-review schedule across devices.',
+    }
+
+
+class ExtractRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    collection_id:str=Field(default='udc',min_length=1,max_length=80)
+    subtopic_id:str|None=Field(default=None,max_length=120)
+    limit:int=Field(default=40,ge=5,le=80)
+    enrich_dictionary:bool=True
+    title:str|None=Field(default=None,max_length=180)
+
+
+class DictSyncRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    words:list[str]=Field(default_factory=list,max_length=80)
+    from_published_decks:bool=True
+    limit:int=Field(default=50,ge=1,le=80)
+
+
+@router.get('/admin/status')
+async def admin_vocab_status(actor:Account,response:Response):
+    from ..services import content_studio as cms
+    private(response)
+    async with cursor() as cur:
+        if not await cms.owner(cur,actor.id):raise HTTPException(403,'Owner access required')
+        await cur.execute("""SELECT
+            (SELECT count(*)::int FROM vocab_lexemes) AS lexemes,
+            (SELECT count(*)::int FROM vocab_decks) AS published_decks,
+            (SELECT count(*)::int FROM vocab_cards) AS published_cards,
+            (SELECT count(*)::int FROM vocab_dictionary_entries WHERE status='ready') AS dictionary_ready,
+            (SELECT count(*)::int FROM vocab_dictionary_entries) AS dictionary_total,
+            (SELECT count(*)::int FROM vocab_extraction_ledger) AS extracted_questions""")
+        counts=await cur.fetchone()
+    return counts
+
+
+@router.post('/admin/extract')
+async def admin_extract_draft(body:ExtractRequest,actor:Account,response:Response):
+    from ..services import content_studio as cms
+    from ..services.vocabulary_extractor import extract_to_draft_material
+    private(response)
+    async with cursor() as cur:
+        if not await cms.owner(cur,actor.id):raise HTTPException(403,'Owner access required')
+        return await extract_to_draft_material(
+            cur,
+            author_id=actor.id,
+            collection_id=body.collection_id,
+            subtopic_filter=body.subtopic_id,
+            limit=body.limit,
+            enrich_dictionary=body.enrich_dictionary,
+            title_override=body.title,
+        )
+
+
+@router.post('/admin/dictionary-sync')
+async def admin_dictionary_sync(body:DictSyncRequest,actor:Account,response:Response):
+    from ..services import content_studio as cms
+    from ..services.vocabulary_dictionary import lookup_or_fetch
+    private(response)
+    async with cursor() as cur:
+        if not await cms.owner(cur,actor.id):raise HTTPException(403,'Owner access required')
+        targets=list(body.words)
+        if body.from_published_decks and len(targets)<body.limit:
+            await cur.execute(
+                """SELECT DISTINCT payload->>'word' AS word
+                     FROM v_curated_vocabulary
+                    WHERE COALESCE(payload->>'language','english')='english'
+                    LIMIT %s""",
+                (body.limit,),
+            )
+            targets.extend([r['word'] for r in await cur.fetchall() if r.get('word')])
+        synced=0
+        seen=set()
+        for w in targets[:body.limit]:
+            k=w.strip().lower()
+            if not k or k in seen:continue
+            seen.add(k)
+            res=await lookup_or_fetch(cur,w,refresh_days=7,allow_network=True)
+            if res:synced+=1
+    return {'requested':len(seen),'ready':synced}
