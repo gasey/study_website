@@ -81,7 +81,6 @@ const ContributorBoard = lazy(() => import('./screens/ContributorBoard'))
 const Arithmetic = lazy(() => import('./screens/Arithmetic'))
 const English = lazy(() => import('./screens/English'))
 const Mizo = lazy(() => import('./screens/Mizo'))
-const GroupBStudy = lazy(() => import('./screens/GroupBStudy'))
 
 function NotFound() {
   return (
@@ -253,6 +252,30 @@ function TestsRoute() {
   return <NotFound />
 }
 
+function GroupBRedirect() {
+  const { search, hash } = useLocation()
+  const params = new URLSearchParams(search)
+  const collection = params.get('collection')
+  const target =
+    collection === 'group-b-gazetted'
+      ? '/exams/group-b-gazetted'
+      : '/exams/group-b-non-gazetted'
+  params.delete('collection')
+
+  const area = params.get('study_area')
+  if (area === 'technical') params.set('content_scope', 'specialist')
+  else if (area === 'common') params.set('content_scope', 'common')
+  else if ((area === 'english' || area === 'gk-gs') && !params.has('subject_id')) {
+    params.set('content_scope', 'common')
+    params.set('subject_id', area)
+  }
+  params.delete('study_area')
+
+  if (params.get('view') === 'home') params.set('view', 'overview')
+  const qs = params.toString()
+  return <Navigate to={{ pathname: target, search: qs ? '?' + qs : '', hash }} replace />
+}
+
 function TrailLegacyRedirect() {
   const { id } = useParams()
   return <Navigate to={id ? `/games/${encodeURIComponent(id)}?mode=trail` : '/games?mode=trail'} replace />
@@ -358,7 +381,7 @@ export default function App() {
                 <Route path="/english" element={<English />} />
                 <Route path="/arithmetic" element={<Arithmetic />} />
                 <Route path="/mizo" element={<Mizo />} />
-                <Route path="/group-b" element={<GroupBStudy />} />
+                <Route path="/group-b" element={<GroupBRedirect />} />
                 <Route path="/revise" element={<Revise />} />
                 <Route path="/atlas/:chapter?" element={<Atlas />} />
                 <Route path="/chronicle" element={<Chronicle />} />
