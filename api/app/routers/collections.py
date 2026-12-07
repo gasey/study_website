@@ -316,11 +316,17 @@ async def _get_collection(collection_id: str, exam_scope: ExamScope) -> Collecti
         )
         paper_rows = await cur.fetchall()
         source_identities = await identities_for(cur, [r['id'] for r in paper_rows])
-        papers = [CollectionPaper(
-            **{**r, "paper_label": display_identity(r["id"], None, source_identities)["paper_label"], "source_pdf_url": source_pdf_url(r.get("source_file"), r.get("pdf_url")),
-               "marks_correct": float(r["marks_correct"]) if r["marks_correct"] is not None else None,
-               "marks_wrong": float(r["marks_wrong"]) if r["marks_wrong"] is not None else None}
-        ) for r in paper_rows]
+        papers = []
+        for r in paper_rows:
+            ident = display_identity(r["id"], None, source_identities)
+            papers.append(CollectionPaper(
+                **{**r,
+                   "exam": ident.get("exam") or r["exam"],
+                   "paper_label": ident["paper_label"],
+                   "source_pdf_url": source_pdf_url(r.get("source_file"), r.get("pdf_url")),
+                   "marks_correct": float(r["marks_correct"]) if r["marks_correct"] is not None else None,
+                   "marks_wrong": float(r["marks_wrong"]) if r["marks_wrong"] is not None else None}
+            ))
     # Keep indexed receipt probes below 50k questions. The measured full-bank
     # authority scan is only cheaper for large pools; CASE evaluates one branch.
     # The paper query is scoped by its paper, and matched already scopes question IDs.

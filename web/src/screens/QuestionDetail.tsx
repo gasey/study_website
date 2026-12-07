@@ -473,8 +473,13 @@ export default function QuestionDetail() {
               <strong>{a.exam ?? a.paper_id}</strong>
               <span>
                 {[
-                  a.year ?? null,
-                  a.paper_label || (a.paper ? `Paper ${a.paper}` : null),
+                  a.year && !(a.exam ?? '').includes(String(a.year)) ? a.year : null,
+                  a.paper_label ||
+                    (a.paper && a.paper_subject
+                      ? `Paper ${a.paper} (${a.paper_subject})`
+                      : a.paper
+                        ? `Paper ${a.paper}`
+                        : a.paper_subject || null),
                   a.section_label ? `Section ${a.section_label}` : null,
                   a.qnum ? `Q${a.qnum}` : null,
                   a.page ? `p.${a.page}` : null,

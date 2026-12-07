@@ -279,7 +279,7 @@ export default function PrelimsCommandHub({
             ) : (
               <>
                 <p className="fm-card-copy">
-                  Pair historical CSP papers with today’s synthesized Current Affairs Edition (DIPR, PIB, AIR News &amp; RBI).
+                  Pair historical MCS Prelims papers with today’s synthesized Current Affairs Edition (DIPR, PIB, AIR News &amp; RBI).
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <Link to="/daily-brief" className="rounded-xl border border-hairline bg-canvas p-3 transition hover:border-ink">

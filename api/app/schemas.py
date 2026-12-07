@@ -18,6 +18,7 @@ class Appearance(BaseModel):
     year: int | None = None
     exam: str | None = None
     paper: str | None = None
+    paper_subject: str | None = None
     qnum: str | None = None
     page: int | None = None
     series: str | None = None

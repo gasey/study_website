@@ -392,13 +392,14 @@ async def list_questions(
                 SELECT {_COLS},selected._total_count,src.figure_image,COALESCE(src.has_diagram,false) AS has_diagram,
                        src.paper_id AS source_paper_id,src.year AS source_year,
                        src.exam AS source_exam,src.paper AS source_paper,
+                       src.paper_subject AS source_paper_subject,
                        src.qnum AS source_qnum,src.page AS source_page,
                        src.series AS source_series,src.source_file,src.pdf_url
                   FROM selected JOIN v_all_questions v ON v.id=selected.id
                   LEFT JOIN question_classifications qc ON qc.question_id=v.id AND qc.review_status='approved'
                 LEFT JOIN LATERAL (
                     SELECT a.figure_image,a.has_diagram,a.paper_id,a.qnum,a.page,a.series,
-                           p.year,p.exam_name AS exam,p.paper_number AS paper,p.source_file,p.pdf_url
+                           p.year,p.exam_name AS exam,p.paper_number AS paper,p.paper_subject,p.source_file,p.pdf_url
                       FROM appearances a JOIN papers p ON p.id=a.paper_id
                      WHERE a.canonical_id=v.id AND {scope_condition('p', exam_scope)} {source_area}
                      ORDER BY (a.paper_id=%(source_paper_id)s) DESC NULLS LAST,
@@ -513,6 +514,7 @@ async def question_items(cur, selected_rows, atlas_user=None):
             source = Appearance(
                 paper_id=row["source_paper_id"], year=row.get("source_year"),
                 exam=row.get("source_exam"), paper=row.get("source_paper"),
+                paper_subject=row.get("source_paper_subject"),
                 qnum=row.get("source_qnum"), page=row.get("source_page"),
                 series=row.get("source_series"),
                 source_pdf_url=source_pdf_url(row.get("source_file"), row.get("pdf_url")),
@@ -1111,6 +1113,7 @@ async def get_question(question_id: str, exam_scope: ExamScope = DEFAULT_SCOPE) 
 
         await cur.execute(
             f"""SELECT a.paper_id, p.year, p.exam_name AS exam, p.paper_number AS paper,
+                      p.paper_subject,
                       a.qnum, a.page, a.series, a.direction, a.question_markup,a.options_markup,
                       a.figure_image,
                       p.source_file, p.pdf_url

@@ -138,14 +138,15 @@ async def state(cur, row, include_items=False):
         # Current holds still apply. Withdrawn/missing items become skipped slots.
         await cur.execute(f'''SELECT {_COLS},src.figure_image,COALESCE(src.has_diagram,false) AS has_diagram,
           src.paper_id AS source_paper_id,src.year AS source_year,src.exam AS source_exam,
-          src.paper AS source_paper,src.qnum AS source_qnum,src.page AS source_page,
+          src.paper AS source_paper,src.paper_subject AS source_paper_subject,
+          src.qnum AS source_qnum,src.page AS source_page,
           src.series AS source_series,src.source_file,src.pdf_url
           FROM unnest(%(ids)s::text[],%(papers)s::text[]) WITH ORDINALITY chosen(selected_id,selected_paper,ord)
           JOIN v_all_questions v ON v.id=chosen.selected_id
           LEFT JOIN question_classifications qc ON qc.question_id=v.id AND qc.review_status='approved'
           JOIN LATERAL (
             SELECT a.figure_image,a.has_diagram,a.paper_id,a.qnum,a.page,a.series,
-              p.year,p.exam_name AS exam,p.paper_number AS paper,p.source_file,p.pdf_url
+              p.year,p.exam_name AS exam,p.paper_number AS paper,p.paper_subject,p.source_file,p.pdf_url
             FROM appearances a JOIN papers p ON p.id=a.paper_id
             WHERE a.canonical_id=v.id AND a.paper_id=chosen.selected_paper
               AND (%(review)s OR EXISTS(SELECT 1 FROM collection_papers cp JOIN collections c

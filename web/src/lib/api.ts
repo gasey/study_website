@@ -18,6 +18,7 @@ export interface Appearance {
   year: number | null
   exam: string | null
   paper: string | null
+  paper_subject?: string | null
   qnum: string | null
   page: number | null
   series: string | null

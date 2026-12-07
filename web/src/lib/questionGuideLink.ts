@@ -343,12 +343,36 @@ export function formatQuestionSource(q: Pick<Question, 'source_appearance' | 'fi
     }
   }
   const parts: string[] = []
-  const examName = src.exam || src.paper_id?.split('/').pop() || 'Source paper'
+  const examName = (
+    src.exam ||
+    src.paper_id?.split('/').pop()?.replace(/\.pdf$/i, '').replace(/[.\s]+$/, '') ||
+    'Source paper'
+  ).trim()
+  const lowerExam = examName.toLowerCase()
   parts.push(examName)
   if (src.year && !examName.includes(String(src.year))) parts.push(String(src.year))
-  if (src.paper_label) parts.push(src.paper_label)
-  else if (src.paper) parts.push(`Paper ${src.paper}`)
-  if (src.section_label) parts.push(src.section_label)
+  if (src.paper_label) {
+    const cleanLabel = src.year
+      ? src.paper_label.replace(new RegExp(`\\s*[·\\-–]\\s*${src.year}\\b`), '').trim()
+      : src.paper_label.trim()
+    if (cleanLabel && !lowerExam.includes(cleanLabel.toLowerCase())) parts.push(cleanLabel)
+  } else {
+    const subject = src.paper_subject?.trim() || ''
+    const paperTag = src.paper ? `Paper ${src.paper}` : ''
+    const hasPaperInExam = src.paper
+      ? new RegExp(`\\bpaper[\\s\\-–]*${src.paper.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(examName)
+      : false
+    const hasSubjectInExam = subject ? lowerExam.includes(subject.toLowerCase()) : false
+    if (paperTag && !hasPaperInExam && subject && !hasSubjectInExam) {
+      parts.push(`${paperTag} (${subject})`)
+    } else {
+      if (paperTag && !hasPaperInExam) parts.push(paperTag)
+      if (subject && !hasSubjectInExam) parts.push(subject)
+    }
+  }
+  if (src.section_label && !parts.some((p) => p.toLowerCase().includes(src.section_label!.toLowerCase()))) {
+    parts.push(src.section_label)
+  }
   if (src.series) parts.push(`Series ${src.series}`)
   if (src.qnum) parts.push(`Q${src.qnum}`)
   if (src.page) parts.push(`p. ${src.page}`)
