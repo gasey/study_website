@@ -1,7 +1,9 @@
+import '../styles/flagship-modules.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import QuestionCard from '../components/QuestionCard'
 import { AnswerLayoutControl } from '../components/AnswerLayout'
+import { MasonryCheckboxFilter } from '../components/flagship/MasonryCheckboxFilter'
 import {
   currentMock,
   getCollection,
@@ -28,17 +30,23 @@ type StudioMode = 'practice' | 'mock'
 type PracticePace = '50' | '25' | 'step'
 type PracticeQueue = 'unseen' | 'ever_wrong' | 'all'
 type PracticeFormat = 'mcq' | 'written'
+type MockPresetId = '25' | '50' | '100'
+type NegPreset = '0' | '0.25' | '0.33'
+
+const MOCK_PRESETS: { id: MockPresetId; count: number; minutes: number; label: string; sub: string }[] = [
+  { id: '25', count: 25, minutes: 30, label: '25 Qs', sub: '30m sprint' },
+  { id: '50', count: 50, minutes: 60, label: '50 Qs', sub: '60m half' },
+  { id: '100', count: 100, minutes: 120, label: '100 Qs', sub: '120m full' },
+]
 
 function estimateFullPaperMinutes(qCount: number, configured?: number | null): number {
-  if (configured && configured >= 15) return configured
-  return Math.max(30, Math.min(180, Math.round(Math.max(20, qCount) * 1.2)))
+  if (configured && configured >= 10) return configured
+  return Math.max(15, Math.min(180, Math.round(Math.max(10, qCount) * 1.2)))
 }
 
 function paperMockCount(p: CollectionPaper): { count: number; useOfficial: boolean } {
-  if (p.allow_timed_test && p.scorable >= 20) {
-    return { count: p.scorable, useOfficial: true }
-  }
-  return { count: p.practice_count || p.answerable_count || p.scorable || 0, useOfficial: false }
+  const scorable = p.scorable || p.practice_count || p.answerable_count || 0
+  return { count: scorable, useOfficial: p.scorable > 0 }
 }
 
 /** Unified `/practice` studio — ONE place for both Guided Practice and real Full-Paper Mocks.
@@ -111,6 +119,11 @@ export default function Practice() {
   const [examDetail, setExamDetail] = useState<CollectionDetail | null>(null)
   const [loadingPapers, setLoadingPapers] = useState(false)
   const [paperFilter, setPaperFilter] = useState('')
+  const [paperYear, setPaperYear] = useState('')
+  const [showAllPapers, setShowAllPapers] = useState(false)
+  const [mockPreset, setMockPreset] = useState<MockPresetId>('100')
+  const [negPreset, setNegPreset] = useState<NegPreset>('0')
+  const [mockSection, setMockSection] = useState('')
 
   // Active guided practice run state (supports 50-by-50, 25-by-25, and Step 1-by-1 progression)
   const [running, setRunning] = useState(params.get('autostart') === '1')
@@ -213,34 +226,45 @@ export default function Practice() {
     return [...map.values()].sort((a, b) => b.count - a.count)
   }, [taxonomy, subjectId])
 
+  const availablePaperYears = useMemo(() => {
+    const raw = examDetail?.paper_list ?? []
+    const yrs = new Set<number>()
+    for (const p of raw) {
+      if (paperMockCount(p).count >= 10 && p.year) yrs.add(p.year)
+    }
+    return [...yrs].sort((a, b) => b - a)
+  }, [examDetail])
+
   const eligiblePapers = useMemo(() => {
     const raw = examDetail?.paper_list ?? []
     const needle = paperFilter.trim().toLowerCase()
     return raw
       .filter((p) => {
         const { count } = paperMockCount(p)
-        if (count < 15) return false
+        if (count < 10) return false
+        if (paperYear && String(p.year ?? '') !== paperYear) return false
         if (!needle) return true
         const id = paperIdentity(p)
         return `${id.title} ${id.exam} ${p.year ?? ''}`.toLowerCase().includes(needle)
       })
       .sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || paperMockCount(b).count - paperMockCount(a).count)
-  }, [examDetail, paperFilter])
+  }, [examDetail, paperFilter, paperYear])
 
   const generatedFullPaper = useMemo(() => {
     if (!examDetail) return null
-    const officialCount = examDetail.scorable || 0
-    const practiceCount = examDetail.practice_count || examDetail.answerable_count || 0
-    const useOfficial = officialCount >= 100 || (officialCount >= 20 && officialCount >= practiceCount)
-    const pool = useOfficial ? officialCount : practiceCount
-    const qCount = Math.min(100, pool)
-    if (qCount < 20) return null
+    const pool = examDetail.scorable || examDetail.practice_count || examDetail.answerable_count || 0
+    if (pool < 10) return null
+    const presetObj = MOCK_PRESETS.find((p) => p.id === mockPreset) || MOCK_PRESETS[2]
+    const qCount = Math.min(presetObj.count, pool)
+    const minutes =
+      qCount === presetObj.count ? presetObj.minutes : estimateFullPaperMinutes(qCount)
     return {
       qCount,
-      minutes: estimateFullPaperMinutes(qCount),
-      useOfficial,
+      pool,
+      minutes,
+      useOfficial: (examDetail.scorable || 0) >= qCount,
     }
-  }, [examDetail])
+  }, [examDetail, mockPreset])
 
   async function loadPracticeBatch(opts: {
     exam: string
@@ -413,6 +437,15 @@ export default function Practice() {
     void launchUntimedRun()
   }
 
+  function selectMockExam(nextId: string) {
+    examInitializedRef.current = true
+    setExamId(nextId)
+    setPaperYear('')
+    setPaperFilter('')
+    setMockSection('')
+    setShowAllPapers(false)
+  }
+
   function startFullPaperMock(paper?: CollectionPaper) {
     const target = mockExamId || 'udc'
     const qs = new URLSearchParams()
@@ -424,115 +457,125 @@ export default function Practice() {
     } else if (generatedFullPaper) {
       qs.set('count', String(generatedFullPaper.qCount))
       qs.set('minutes', String(generatedFullPaper.minutes))
+      if (mockSection) qs.set('section', mockSection)
+      if (negPreset !== '0') qs.set('neg', negPreset)
       if (!generatedFullPaper.useOfficial) qs.set('mode', 'derived')
     }
     navigate(`/exams/${encodeURIComponent(target)}/mock?${qs.toString()}`)
   }
 
+  const visiblePapers = showAllPapers ? eligiblePapers : eligiblePapers.slice(0, 10)
+  const mockSections = (examDetail?.section_list ?? []).filter((s) => (s.scorable || s.questions) >= 10)
+
   return (
-    <div className="finna-page pr-shell" data-screen="practice">
-      <header className="av-hero pr-hero">
-        <div className="av-hero-copy">
-          <span className="cr-eyebrow">One workspace · two clear modes</span>
-          <h1>Practice &amp; Full-Paper Mock</h1>
-          <p>
-            Use <strong>Guided Practice</strong> to clear questions <strong>50 by 50</strong>, <strong>Step 1-by-1</strong>, or{' '}
-            <strong>Unattempted only</strong> by exam, subject, or topic (English, GK, Polity…).
-            Switch to <strong>Full-Paper Mock</strong> for a real full-length timed exam paper.
-          </p>
+    <div className="mx-auto max-w-[1380px] px-3 pb-20 pt-4 sm:px-5" data-screen="practice">
+      {/* Consolidated Compact Studio Header + Integrated Mode Switch */}
+      <header className="flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-3.5 shadow-sm sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <div className="min-w-0">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-muted">
+              Study &amp; Timed Exam Studio
+            </span>
+            <h1 className="font-display text-xl font-bold leading-tight text-ink sm:text-2xl">
+              {studioMode === 'mock' ? 'Timed Mock Studio' : 'Guided Practice Studio'}
+            </h1>
+          </div>
+
+          <div
+            className="inline-flex items-center gap-1 rounded-full border border-hairline bg-paper p-1"
+            role="tablist"
+            aria-label="Study mode"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={studioMode === 'practice'}
+              onClick={() => switchStudioMode('practice')}
+              className={
+                'rounded-full px-3.5 py-1.5 text-xs font-bold transition ' +
+                (studioMode === 'practice'
+                  ? 'bg-ink text-paper shadow-sm'
+                  : 'text-secondary hover:text-ink')
+              }
+            >
+              Guided Practice
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={studioMode === 'mock'}
+              onClick={() => switchStudioMode('mock')}
+              className={
+                'rounded-full px-3.5 py-1.5 text-xs font-bold transition ' +
+                (studioMode === 'mock'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-secondary hover:text-ink')
+              }
+            >
+              Timed Mock
+            </button>
+          </div>
         </div>
-        <div className="av-hero-actions">
-          <Link to="/revise" className="cr-glass-btn cr-glass-btn--accent">
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Link
+            to="/revise"
+            className="inline-flex h-9 items-center rounded-full border border-indigo-500/35 bg-indigo-500/10 px-3.5 text-xs font-bold text-indigo-700 hover:border-indigo-500 dark:text-indigo-300"
+          >
             ↻ Smart Review
           </Link>
-          <Link to="/practice/build" className="cr-glass-btn">
-            Build custom test
+          <Link
+            to="/practice/build"
+            className="inline-flex h-9 items-center rounded-full border border-hairline bg-paper px-3.5 text-xs font-semibold text-ink hover:border-ink"
+          >
+            Custom Builder
           </Link>
-          <Link to="/tests" className="cr-glass-btn">
-            Shared tests
+          <Link
+            to="/tests"
+            className="inline-flex h-9 items-center rounded-full border border-hairline bg-paper px-3.5 text-xs font-semibold text-ink hover:border-ink"
+          >
+            Shared Tests
           </Link>
         </div>
       </header>
 
       {activeMock && (
-        <section className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-ink bg-card p-4 shadow-[var(--ism-card-shadow)]">
+        <section className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-indigo-600 bg-card px-4 py-3 shadow-sm">
           <div>
-            <p className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-exams-dark">
-              Full-Paper Mock in progress
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-indigo-700 dark:text-indigo-300">
+              Timed Mock in progress
             </p>
-            <p className="mt-1 text-base font-semibold text-ink">
+            <p className="text-sm font-semibold text-ink">
               {activeMock.questions.length} questions · {Math.max(0, Math.ceil(activeMock.seconds_remaining / 60))} min remaining
             </p>
           </div>
           <Link
             to={mockResumePath(activeMock)}
-            className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 py-2 text-sm font-bold text-paper"
+            className="inline-flex h-9 items-center rounded-full bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700"
           >
-            Resume Full-Paper Mock →
+            Resume Mock →
           </Link>
         </section>
       )}
 
       {catalogError && (
-        <p role="alert" className="mt-4 rounded-lg border border-wrong bg-wrong-soft p-3 text-sm text-wrong-dark">
+        <p role="alert" className="mt-3.5 rounded-lg border border-wrong bg-wrong-soft p-3 text-sm text-wrong-dark">
           {catalogError}
         </p>
       )}
 
-      {/* Primary 2-mode switch: Practice (untimed) vs Full-Paper Mock (real timed paper) */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2" role="tablist" aria-label="Study mode">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={studioMode === 'practice'}
-          onClick={() => switchStudioMode('practice')}
-          className={`flex flex-col items-start gap-1 rounded-[18px] border-2 p-4 text-left transition ${
-            studioMode === 'practice'
-              ? 'border-ink bg-card shadow-[var(--ism-card-shadow)]'
-              : 'border-hairline bg-paper/70 hover:border-hairline2'
-          }`}
-        >
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-practice-dark">
-            Mode 1 · Guided untimed study
-          </span>
-          <strong className="font-display text-xl text-ink">Practice (50 by 50 · Step-by-Step)</strong>
-          <span className="text-xs leading-relaxed text-secondary">
-            Filter by exam, subject, or topic · clear Unattempted or Missed MCQs systematically with instant answers.
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={studioMode === 'mock'}
-          onClick={() => switchStudioMode('mock')}
-          className={`flex flex-col items-start gap-1 rounded-[18px] border-2 p-4 text-left transition ${
-            studioMode === 'mock'
-              ? 'border-ink bg-card shadow-[var(--ism-card-shadow)]'
-              : 'border-hairline bg-paper/70 hover:border-hairline2'
-          }`}
-        >
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-exams-dark">
-            Mode 2 · Always full paper
-          </span>
-          <strong className="font-display text-xl text-ink">Full-Paper Mock</strong>
-          <span className="text-xs leading-relaxed text-secondary">
-            Real past paper or full 100-question exam · server countdown · answers scored at submit.
-          </span>
-        </button>
-      </div>
-
       {studioMode === 'practice' ? (
         <form
           onSubmit={handleStartPractice}
-          className="pr-setup-card mt-5 space-y-6 rounded-[22px] border border-hairline bg-card p-6 shadow-[var(--ism-card-shadow)] sm:p-7"
+          className="mt-4 space-y-4 rounded-2xl border border-hairline bg-card p-4 shadow-sm sm:p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
-            <div className="finna-segments" role="group" aria-label="Question format">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-hairline pb-3">
+            <div className="inline-flex items-center gap-1 rounded-full border border-hairline bg-paper p-0.5" role="group" aria-label="Question format">
               <button
                 type="button"
                 aria-pressed={format === 'mcq'}
                 onClick={() => setFormat('mcq')}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${format === 'mcq' ? 'bg-ink text-paper' : 'text-secondary hover:text-ink'}`}
               >
                 ◉ MCQs
               </button>
@@ -540,48 +583,40 @@ export default function Practice() {
                 type="button"
                 aria-pressed={format === 'written'}
                 onClick={() => setFormat('written')}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${format === 'written' ? 'bg-ink text-paper' : 'text-secondary hover:text-ink'}`}
               >
-                ✎ Written answers
+                ✎ Written
               </button>
             </div>
-            <Link to="/bank" className="text-sm font-bold text-link hover:underline">
+            <Link to="/bank" className="text-xs font-bold text-link hover:underline">
               Full question bank →
             </Link>
           </div>
 
-          <div>
-            <p className="finna-eyebrow">01 · What to practise</p>
+          <div className="space-y-3">
             {quickExams.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Quick exam picks">
-                <button
-                  type="button"
-                  aria-pressed={examId === ''}
-                  onClick={() => {
+              <div className="space-y-1.5">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                  Quick exam focus
+                </span>
+                <MasonryCheckboxFilter
+                  label="Quick exam picks"
+                  compact
+                  options={[
+                    { id: '', label: 'All exams' },
+                    ...quickExams.map((ex) => ({ id: ex.id, label: shortExamLabel(ex) })),
+                  ]}
+                  selectedIds={[examId]}
+                  onToggle={(id) => {
                     examInitializedRef.current = true
-                    setExamId('')
+                    setExamId(id)
                   }}
-                  className={`pp-exam-pill${examId === '' ? ' is-active' : ''}`}
-                >
-                  All exams
-                </button>
-                {quickExams.map((ex) => (
-                  <button
-                    key={ex.id}
-                    type="button"
-                    aria-pressed={examId === ex.id}
-                    onClick={() => {
-                      examInitializedRef.current = true
-                      setExamId(ex.id)
-                    }}
-                    className={`pp-exam-pill${examId === ex.id ? ' is-active' : ''}`}
-                  >
-                    {shortExamLabel(ex)}
-                  </button>
-                ))}
+                />
               </div>
             )}
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-[0.06em] text-muted">
+
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <label className="flex min-w-0 flex-col gap-1 text-[11px] font-bold uppercase tracking-[0.05em] text-muted">
                 Exam
                 <select
                   aria-label="Exam"
@@ -590,7 +625,7 @@ export default function Practice() {
                     examInitializedRef.current = true
                     setExamId(e.target.value)
                   }}
-                  className="min-h-11 rounded-lg border border-hairline2 bg-paper px-3 text-sm font-normal normal-case tracking-normal text-ink"
+                  className="h-10 w-full truncate rounded-xl border border-hairline bg-paper px-3 text-sm font-normal normal-case tracking-normal text-ink"
                 >
                   <option value="">All exams</option>
                   {examCollections.map((ex) => (
@@ -601,7 +636,7 @@ export default function Practice() {
                 </select>
               </label>
 
-              <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-[0.06em] text-muted">
+              <label className="flex min-w-0 flex-col gap-1 text-[11px] font-bold uppercase tracking-[0.05em] text-muted">
                 Subject
                 <select
                   aria-label="Subject"
@@ -610,7 +645,7 @@ export default function Practice() {
                     setSubjectId(e.target.value)
                     setTopicId('')
                   }}
-                  className="min-h-11 rounded-lg border border-hairline2 bg-paper px-3 text-sm font-normal normal-case tracking-normal text-ink"
+                  className="h-10 w-full truncate rounded-xl border border-hairline bg-paper px-3 text-sm font-normal normal-case tracking-normal text-ink"
                 >
                   <option value="">All subjects</option>
                   {subjects.map(([id, label]) => (
@@ -621,16 +656,16 @@ export default function Practice() {
                 </select>
               </label>
 
-              <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-[0.06em] text-muted">
-                {topicsForSubject.length > 0 ? 'Topic' : 'Search'}
+              <label className="flex min-w-0 flex-col gap-1 text-[11px] font-bold uppercase tracking-[0.05em] text-muted">
+                {topicsForSubject.length > 0 ? 'Topic' : 'Keyword'}
                 {topicsForSubject.length > 0 ? (
                   <select
                     aria-label="Topic"
                     value={topicId}
                     onChange={(e) => setTopicId(e.target.value)}
-                    className="min-h-11 rounded-lg border border-hairline2 bg-paper px-3 text-sm font-normal normal-case tracking-normal text-ink"
+                    className="h-10 w-full truncate rounded-xl border border-hairline bg-paper px-3 text-sm font-normal normal-case tracking-normal text-ink"
                   >
-                    <option value="">All topics in subject</option>
+                    <option value="">All topics</option>
                     {topicsForSubject.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.label} ({t.count.toLocaleString('en-IN')})
@@ -645,97 +680,70 @@ export default function Practice() {
                     value={query}
                     maxLength={120}
                     onChange={(e) => setQuery(e.target.value)}
-                    className="min-h-11 rounded-lg border border-hairline2 bg-paper px-3 text-sm font-normal normal-case tracking-normal text-ink"
+                    className="h-10 w-full rounded-xl border border-hairline bg-paper px-3 text-sm font-normal normal-case tracking-normal text-ink"
                   />
                 )}
               </label>
             </div>
 
             {topicsForSubject.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Quick topic filter">
-                <button
-                  type="button"
-                  aria-pressed={!topicId}
-                  onClick={() => setTopicId('')}
-                  className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${!topicId ? 'border-ink bg-ink text-paper' : 'border-hairline bg-paper text-ink'}`}
-                >
-                  All topics
-                </button>
-                {topicsForSubject.slice(0, 10).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    aria-pressed={topicId === t.id}
-                    onClick={() => setTopicId(topicId === t.id ? '' : t.id)}
-                    className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${topicId === t.id ? 'border-ink bg-ink text-paper' : 'border-hairline bg-paper text-ink'}`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+              <MasonryCheckboxFilter
+                label="Quick topic filter"
+                compact
+                maxVisible={12}
+                options={[
+                  { id: '', label: 'All topics' },
+                  ...topicsForSubject.map((t) => ({ id: t.id, label: t.label, count: t.count })),
+                ]}
+                selectedIds={[topicId]}
+                onToggle={(id) => setTopicId(topicId === id ? '' : id)}
+              />
             )}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {format === 'mcq' && (
-              <div>
-                <p className="finna-eyebrow">02 · Question queue</p>
-                <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Question queue">
-                  {([
-                    ['unseen', 'Unattempted'],
-                    ['ever_wrong', 'Missed only'],
-                    ['all', 'All MCQs'],
-                  ] as const).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      aria-pressed={queue === val}
-                      onClick={() => setQueue(val)}
-                      className={
-                        'min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold ' +
-                        (queue === val ? 'border-ink bg-ink text-paper' : 'border-hairline bg-paper text-ink')
-                      }
-                    >
-                      {label}
-                    </button>
-                  ))}
+          <div className="flex flex-wrap items-end justify-between gap-4 border-t border-hairline pt-3.5">
+            <div className="flex flex-wrap items-center gap-4">
+              {format === 'mcq' && (
+                <div className="space-y-1">
+                  <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                    Queue
+                  </span>
+                  <MasonryCheckboxFilter
+                    label="Question queue"
+                    compact
+                    options={[
+                      { id: 'unseen', label: 'Unattempted' },
+                      { id: 'ever_wrong', label: 'Missed only' },
+                      { id: 'all', label: 'All MCQs' },
+                    ]}
+                    selectedIds={[queue]}
+                    onToggle={(id) => setQueue(id as PracticeQueue)}
+                  />
                 </div>
-              </div>
-            )}
+              )}
 
-            <div>
-              <p className="finna-eyebrow">{format === 'mcq' ? '03 · Pace' : '02 · Batch size'}</p>
-              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Practice pace">
-                {([
-                  ['50', '50 by 50'],
-                  ['25', '25 by 25'],
-                  ['step', 'Step 1-by-1'],
-                ] as const).map(([val, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    aria-pressed={pace === val}
-                    onClick={() => setPace(val)}
-                    className={
-                      'min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold ' +
-                      (pace === val ? 'border-ink bg-ink text-paper' : 'border-hairline bg-paper text-ink')
-                    }
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className="space-y-1">
+                <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                  Pace
+                </span>
+                <MasonryCheckboxFilter
+                  label="Practice pace"
+                  compact
+                  options={[
+                    { id: '50', label: '50 by 50' },
+                    { id: '25', label: '25 by 25' },
+                    { id: 'step', label: 'Step 1-by-1' },
+                  ]}
+                  selectedIds={[pace]}
+                  onToggle={(id) => setPace(id as PracticePace)}
+                />
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-5">
-            <p className="text-xs font-medium text-secondary">
-              Work through the entire filtered pool systematically — move batch by batch with instant answers &amp; guide links.
-            </p>
             <button
               type="submit"
               disabled={loadingRun}
-              className="finna-btn min-h-12 px-7 text-[15px] disabled:opacity-50"
+              className="inline-flex h-10 items-center rounded-full bg-ink px-6 text-sm font-bold text-paper transition hover:opacity-90 disabled:opacity-50"
             >
               {loadingRun
                 ? 'Loading…'
@@ -743,140 +751,277 @@ export default function Practice() {
                   ? 'Browse written prompts →'
                   : pace === 'step'
                     ? 'Start Step-by-Step →'
-                    : `Start ${pace} by ${pace} Practice →`}
+                    : `Start ${pace}-Q Practice →`}
             </button>
           </div>
         </form>
       ) : (
-        <section className="pr-setup-card mt-5 space-y-6 rounded-[22px] border border-hairline bg-card p-6 shadow-[var(--ism-card-shadow)] sm:p-7">
-          <div>
-            <p className="finna-eyebrow">01 · Choose your exam</p>
-            {quickExams.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Exam for full-paper mock">
-                {quickExams.map((ex) => (
-                  <button
-                    key={ex.id}
-                    type="button"
-                    aria-pressed={mockExamId === ex.id}
-                    onClick={() => setExamId(ex.id)}
-                    className={`pp-exam-pill${mockExamId === ex.id ? ' is-active' : ''}`}
-                  >
-                    {shortExamLabel(ex)}
-                  </button>
-                ))}
+        /* Consolidated 2-Column Timed Mock Studio */
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,370px)_minmax(0,1fr)]">
+          {/* Left Sticky Column: Instant Timed Mock Builder */}
+          <aside className="space-y-4 rounded-2xl border border-hairline bg-card p-4 shadow-sm lg:sticky lg:top-20">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  1 · Instant Timed Mock
+                </span>
+                {examDetail && (
+                  <span className="font-mono text-[11px] font-semibold text-muted">
+                    {(examDetail.scorable || 0).toLocaleString('en-IN')} scorable
+                  </span>
+                )}
               </div>
-            )}
-            <div className="mt-3 max-w-md">
+
+              {quickExams.length > 0 && (
+                <div className="mt-2">
+                  <MasonryCheckboxFilter
+                    label="Quick exam picks for mock"
+                    compact
+                    options={quickExams.map((ex) => ({ id: ex.id, label: shortExamLabel(ex) }))}
+                    selectedIds={mockExamId ? [mockExamId] : []}
+                    onToggle={(id) => selectMockExam(id)}
+                  />
+                </div>
+              )}
+
               <select
-                aria-label="Exam for full-paper mock"
+                aria-label="Exam for timed mock"
                 value={mockExamId}
-                onChange={(e) => setExamId(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-hairline2 bg-paper px-3 text-sm text-ink"
+                onChange={(e) => selectMockExam(e.target.value)}
+                className="mt-2.5 h-10 w-full truncate rounded-xl border border-hairline bg-paper px-3 text-xs font-semibold text-ink"
               >
                 {examCollections.map((ex) => (
                   <option key={ex.id} value={ex.id}>
-                    {ex.title}
+                    {ex.title} ({(ex.scorable || ex.questions).toLocaleString('en-IN')} Qs)
                   </option>
                 ))}
               </select>
             </div>
-          </div>
 
-          {/* Option A: Full-Length Fresh Exam Paper (100 Qs · 120 min) */}
-          {generatedFullPaper && examDetail && (
-            <div className="rounded-[16px] border-2 border-ink/20 bg-paper p-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-exams-dark">
-                    Full-length generated paper
-                  </span>
-                  <h2 className="mt-1 font-display text-xl text-ink">
-                    {examDetail.title} · Full Mock Paper
-                  </h2>
-                  <p className="mt-1 text-sm text-secondary">
-                    <strong>{generatedFullPaper.qCount} questions</strong> · <strong>{generatedFullPaper.minutes} minutes</strong> · real exam timer, question palette, scored at submit.
-                  </p>
+            {mockSections.length > 1 && (
+              <div>
+                <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                  Section / Paper Track
+                </span>
+                <div className="mt-1.5">
+                  <MasonryCheckboxFilter
+                    label="Filter mock by section"
+                    compact
+                    options={[
+                      { id: '', label: 'Full exam mix' },
+                      ...mockSections.map((s) => ({
+                        id: s.path,
+                        label: s.title,
+                        count: s.scorable || s.questions,
+                      })),
+                    ]}
+                    selectedIds={[mockSection]}
+                    onToggle={(id) => setMockSection(id)}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                2 · Length &amp; Timer
+              </span>
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Mock length preset">
+                {MOCK_PRESETS.map((pr) => {
+                  const active = mockPreset === pr.id
+                  return (
+                    <button
+                      key={pr.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setMockPreset(pr.id)}
+                      className={
+                        'flex flex-col items-center rounded-xl border px-2 py-2 text-center transition ' +
+                        (active
+                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                          : 'border-hairline bg-paper text-ink hover:border-indigo-500/60')
+                      }
+                    >
+                      <strong className="text-xs font-bold">{pr.label}</strong>
+                      <span className={`text-[10px] ${active ? 'text-white/85' : 'text-muted'}`}>
+                        {pr.sub}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                3 · Negative Marking
+              </span>
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Negative marking">
+                {(
+                  [
+                    ['0', 'None (0)'],
+                    ['0.25', '−0.25'],
+                    ['0.33', '−0.33'],
+                  ] as const
+                ).map(([val, label]) => {
+                  const active = negPreset === val
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setNegPreset(val)}
+                      className={
+                        'h-8 rounded-lg border text-xs font-semibold transition ' +
+                        (active
+                          ? 'border-ink bg-ink text-paper'
+                          : 'border-hairline bg-paper text-secondary hover:text-ink')
+                      }
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {generatedFullPaper && examDetail ? (
+              <div className="space-y-2.5 border-t border-hairline pt-3">
+                <div className="rounded-xl border border-hairline bg-paper px-3 py-2 text-xs">
+                  <div className="font-bold text-ink">{examDetail.title}</div>
+                  <div className="mt-0.5 text-secondary">
+                    <strong>{generatedFullPaper.qCount} MCQs</strong> ·{' '}
+                    <strong>{generatedFullPaper.minutes} min</strong> ·{' '}
+                    {negPreset === '0' ? 'No negative' : `−${negPreset} wrong`}
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => startFullPaperMock()}
-                  className="finna-btn min-h-12 px-6 text-[15px]"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-full bg-indigo-600 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700"
                 >
-                  Start Full-Length Mock →
+                  Start Timed Mock ({generatedFullPaper.qCount} Qs · {generatedFullPaper.minutes}m) →
                 </button>
               </div>
-            </div>
-          )}
+            ) : (
+              <p className="border-t border-hairline pt-3 text-xs text-secondary">
+                {loadingPapers
+                  ? 'Checking scorable MCQ pool…'
+                  : 'Select an exam with at least 10 scorable MCQs to launch a timed mock.'}
+              </p>
+            )}
 
-          {/* Option B: Real Original Past Papers in Printed Order */}
-          <div>
-            <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="text-[11px] leading-snug text-muted">
+              Server countdown · question palette · answers scored on submit · 1 free mock/month (Pro unlimited).
+            </p>
+          </aside>
+
+          {/* Right Main Column: Exact Original Past Papers */}
+          <section className="min-w-0 space-y-3 rounded-2xl border border-hairline bg-card p-4 shadow-sm sm:p-5">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="finna-eyebrow">02 · Or sit an exact past paper (printed Q1–Q100 order)</p>
-                <p className="mt-1 text-xs text-secondary">
-                  Every past paper loads all eligible MCQs from that booklet — never cut down to a 20-question mini-quiz.
-                </p>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                  Exact Past-Paper Booklets
+                </span>
+                <h2 className="font-display text-lg font-bold text-ink">
+                  {examDetail ? `${examDetail.title} Past Papers` : 'Original Past Papers'}
+                  {!loadingPapers && (
+                    <span className="ml-2 font-mono text-xs font-semibold text-muted">
+                      ({eligiblePapers.length})
+                    </span>
+                  )}
+                </h2>
               </div>
-              {eligiblePapers.length > 4 && (
-                <input
-                  type="search"
-                  aria-label="Filter past papers"
-                  placeholder="Filter by year or paper…"
-                  value={paperFilter}
-                  onChange={(e) => setPaperFilter(e.target.value)}
-                  className="min-h-10 rounded-lg border border-hairline2 bg-paper px-3 text-sm text-ink"
-                />
-              )}
+
+              <input
+                type="search"
+                aria-label="Filter past papers"
+                placeholder="Search paper or year…"
+                value={paperFilter}
+                onChange={(e) => setPaperFilter(e.target.value)}
+                className="h-9 w-full rounded-xl border border-hairline bg-paper px-3 text-xs text-ink sm:w-56"
+              />
             </div>
+
+            {availablePaperYears.length > 1 && (
+              <MasonryCheckboxFilter
+                label="Filter past papers by year"
+                compact
+                options={availablePaperYears.map((y) => ({ id: String(y), label: String(y) }))}
+                selectedIds={paperYear ? [paperYear] : []}
+                onToggle={(y) => setPaperYear(paperYear === y ? '' : y)}
+              />
+            )}
 
             {loadingPapers ? (
-              <p className="mt-4 text-sm text-secondary">Loading full papers…</p>
-            ) : eligiblePapers.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-hairline bg-paper p-4 text-sm text-secondary">
-                No single past paper with enough MCQs matched your filter for this exam — use the Full-Length Generated Paper above or switch to Practice.
-              </p>
-            ) : (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {eligiblePapers.slice(0, 12).map((p) => {
-                  const id = paperIdentity(p)
-                  const { count } = paperMockCount(p)
-                  const mins = estimateFullPaperMinutes(count, p.duration_minutes)
-                  return (
-                    <article
-                      key={p.id}
-                      className="flex flex-col justify-between gap-3 rounded-[14px] border border-hairline bg-paper p-4"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="rounded-md border border-hairline bg-card px-2 py-0.5 font-mono font-bold text-ink">
-                            {p.year || 'Past paper'}
-                          </span>
-                        </div>
-                        <h3 className="mt-2 font-display text-base font-semibold leading-snug text-ink">
-                          {id.title}
-                        </h3>
-                        <p className="mt-1 text-xs text-secondary">
-                          {count} MCQs · {mins} min{p.descriptive > 0 ? ` · ${p.descriptive} written excluded` : ''}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => startFullPaperMock(p)}
-                        className="inline-flex min-h-11 items-center justify-center rounded-pill border border-ink bg-ink px-4 py-2 text-sm font-semibold text-paper hover:opacity-90"
-                      >
-                        Start Full Paper ({count} Qs) →
-                      </button>
-                    </article>
-                  )
-                })}
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="h-24 animate-pulse rounded-xl bg-paper" />
+                ))}
               </div>
-            )}
-          </div>
+            ) : eligiblePapers.length === 0 ? (
+              <div className="rounded-xl border border-hairline bg-paper p-5 text-center text-xs text-secondary">
+                No past papers matched this filter. Clear the year/search or launch the Instant Timed Mock on the left.
+              </div>
+            ) : (
+              <>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {visiblePapers.map((p) => {
+                    const id = paperIdentity(p)
+                    const { count } = paperMockCount(p)
+                    const mins = estimateFullPaperMinutes(count, p.duration_minutes)
+                    return (
+                      <article
+                        key={p.id}
+                        className="flex flex-col justify-between gap-2.5 rounded-xl border border-hairline bg-paper p-3.5 transition hover:border-indigo-500/60"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                              {p.year || 'Paper'}
+                            </span>
+                            <span className="font-mono text-[11px] font-semibold text-muted">
+                              {count} Qs · {mins}m
+                            </span>
+                          </div>
+                          <h3 className="mt-1.5 line-clamp-2 font-display text-sm font-bold leading-snug text-ink">
+                            {id.title}
+                          </h3>
+                          {p.descriptive > 0 && (
+                            <p className="mt-0.5 text-[11px] text-muted">
+                              {p.descriptive} written prompts excluded from auto-scoring
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => startFullPaperMock(p)}
+                          className="inline-flex h-9 items-center justify-center rounded-full bg-ink px-3.5 text-xs font-bold text-paper transition hover:bg-indigo-600"
+                        >
+                          Sit Full Paper ({count} Qs) →
+                        </button>
+                      </article>
+                    )
+                  })}
+                </div>
 
-          <p className="border-t border-hairline pt-4 text-xs font-medium text-secondary">
-            Free tier includes 1 Full-Paper Mock per month · Pro includes unlimited mocks · untimed Practice is always available.
-          </p>
-        </section>
+                {eligiblePapers.length > 10 && (
+                  <div className="pt-1 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllPapers((v) => !v)}
+                      className="h-8 rounded-full border border-hairline bg-paper px-4 text-xs font-semibold text-secondary hover:border-ink hover:text-ink"
+                    >
+                      {showAllPapers
+                        ? 'Show fewer papers'
+                        : `Show all ${eligiblePapers.length} mockable papers`}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
       )}
 
       {runError && (

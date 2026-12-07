@@ -42,6 +42,8 @@ export default function MockRunner() {
   const paperMode = requestedSimulation && !!paperId && answerMode === 'official' ? 'full' : 'practice'
   const requestedCount = Number(searchParams.get('count') || 0)
   const requestedMinutes = Number(searchParams.get('minutes') || 0)
+  const rawNeg = searchParams.get('neg')
+  const requestedMarksWrong = rawNeg !== null && rawNeg !== '' ? Number(rawNeg) : undefined
   const [mock, setMock] = useState<MockSession | null>(null)
   const [paperTitle, setPaperTitle] = useState('Timed practice')
   const [ready,setReady]=useState<MockReady|null>(null)
@@ -87,7 +89,7 @@ export default function MockRunner() {
         if(dead||run!==generation.current)return
         if(collection&&isLaterExamCollection(collection)){navigate('/exams/'+encodeURIComponent(collectionId)+'?view=papers',{replace:true});return}
         const readiness=paperMode==='full'&&paperId?await getPaperReadiness(collectionId,paperId):null
-        const prepared=prepareMock({collectionId,collection,shared,paperId,sectionPath,answerMode,paperMode,requestedCount,requestedMinutes,readiness})
+        const prepared=prepareMock({collectionId,collection,shared,paperId,sectionPath,answerMode,paperMode,requestedCount,requestedMinutes,requestedMarksWrong,readiness})
         if(!dead&&run===generation.current){setReady(prepared);setLoadingSlow(false)}
       }catch(e){if(!dead&&run===generation.current)setError((e as Error).message)}finally{window.clearTimeout(slowTimer)}
     })()

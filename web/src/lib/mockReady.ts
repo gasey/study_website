@@ -18,9 +18,10 @@ export function prepareMock(input: {
   collectionId: string; collection: CollectionDetail | null; shared: SharedTest | null
   paperId?: string; sectionPath?: string; answerMode: 'official' | 'derived-practice'
   paperMode: 'practice' | 'full'; requestedCount: number; requestedMinutes: number
+  requestedMarksWrong?: number
   readiness?: PaperReadiness | null
 }): MockReady {
-  const {collectionId,collection,shared,paperId,sectionPath,answerMode,paperMode,requestedCount,requestedMinutes,readiness}=input
+  const {collectionId,collection,shared,paperId,sectionPath,answerMode,paperMode,requestedCount,requestedMinutes,requestedMarksWrong,readiness}=input
   if(shared)return {
     request:{collection_id:'shared-tests',learning_test_id:shared.id,learning_test_version:shared.revision},
     title:`${shared.title} · edition ${shared.revision}`,countLabel:`${shared.question_count} questions`,
@@ -39,7 +40,10 @@ export function prepareMock(input: {
   const requestedDuration=Number.isFinite(requestedMinutes)&&requestedMinutes>=5&&requestedMinutes<=240
     ?Math.round(requestedMinutes):paper?.duration_minutes||Math.max(30,Math.min(180,Math.round(count*1.2)))
   let minutes=paper?.duration_minutes||requestedDuration
-  let marksCorrect=paper?.marks_correct??1,marksWrong=paper?.marks_wrong??0
+  let marksCorrect=paper?.marks_correct??1
+  let marksWrong=(!paperId && Number.isFinite(requestedMarksWrong) && (requestedMarksWrong as number)>=0 && (requestedMarksWrong as number)<=1)
+    ? (requestedMarksWrong as number)
+    : (paper?.marks_wrong??0)
   let rules='Practice scoring. These settings do not establish an official exam scheme.'
   if(paperMode==='full'){
     const scheme=readiness?.scheme
@@ -51,7 +55,7 @@ export function prepareMock(input: {
   }
   const eligible=paper?(answerMode==='official'?paper.scorable:paper.practice_count):null
   return {
-    request:{collection_id:collectionId,section_path:sectionPath,paper_id:paperId,answer_mode:answerMode,paper_mode:paperMode,count,duration_minutes:requestedDuration},
+    request:{collection_id:collectionId,section_path:sectionPath,paper_id:paperId,answer_mode:answerMode,paper_mode:paperMode,count,duration_minutes:requestedDuration,...(marksWrong>0&&!paperId?{marks_wrong:marksWrong}:{})},
     title:`${collection.title}${paper?' · '+(paper.paper_label||paper.title):section?' · '+section.title:''}`,
     countLabel:paperMode==='full'?`${readiness!.appearances} questions`:paper?`Up to ${eligible} eligible questions from ${paper.questions} in this paper`:`${count} questions`,
     minutes,marksCorrect,marksWrong,rules,
