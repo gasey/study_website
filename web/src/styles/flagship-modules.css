@@ -14,6 +14,19 @@
 }
 
 /* ── 1. Consolidated 2-Column Top Strip + Sunburst Hero Card ─────────────── */
+.fm-top-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .fm-top-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .fm-editorial-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -2025,4 +2038,82 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   margin-top: 0.85rem;
   display: flex;
   justify-content: flex-end;
+}
+
+/* ── Mobile Responsiveness Polish: Library, Exams & Flagship Modules ───── */
+@media (max-width: 639px) {
+  .av-hero {
+    padding: 16px 14px !important;
+    gap: 12px !important;
+  }
+  .av-hero-actions {
+    width: 100%;
+    gap: 8px;
+  }
+  .av-tabs {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .av-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .av-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .bk-shelf-wrap {
+    padding: 16px 14px 0 !important;
+    border-radius: 18px !important;
+  }
+  .bk-shelf-head {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .bk-shelf-head h2 {
+    font-size: 18px;
+  }
+  .bk-shelf-ledge {
+    margin: 0 -14px !important;
+  }
+  .bk-shelf-grid:not(.sb-shelf-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px 10px !important;
+    padding: 4px 2px 16px !important;
+  }
+  .bk-shelf-grid:not(.sb-shelf-grid) .bk-stage {
+    max-width: 148px;
+  }
+  .ex-toolbar {
+    gap: 8px;
+  }
+  .ex-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .ex-toolbar-pills {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ex-results-head h2 {
+    font-size: 18px;
+  }
+  .rr-bookcase {
+    padding: 0.85rem;
+    border-radius: 1rem;
+  }
+  .rr-row {
+    gap: 0.6rem;
+    padding: 0.2rem 0.15rem 0.65rem;
+  }
+  .rr-cover b {
+    font-size: 0.74rem;
+  }
+  .fm-card-body {
+    padding: 1rem;
+  }
 }

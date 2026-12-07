@@ -516,10 +516,24 @@
 @media (max-width:639px) {
   .exam-overview[data-compact-header="true"] { padding-top:10px; }
   .exam-compact-masthead { gap:8px; padding-bottom:10px; }
-  .exam-compact-tabs { width:100%; }
+  .exam-compact-tabs { width:100%; max-width:100%; overflow:hidden; }
+  .exam-compact-tabs .module-view-nav {
+    display:flex !important; flex-wrap:nowrap !important;
+    overflow-x:auto; max-width:100%; scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+  }
+  .exam-compact-tabs .module-view-nav::-webkit-scrollbar { display:none; }
+  .exam-compact-tabs .module-view-nav > :is(a,button) {
+    flex-shrink:0; white-space:nowrap;
+    padding:6px 11px !important; font-size:12.5px !important;
+  }
+  .mb-reading-bar { padding:8px 10px; gap:8px; }
+  .mb-reading-left { flex:1 1 100%; }
+  .mb-reading-right { width:100%; flex-wrap:wrap; justify-content:space-between; }
   .mb-filter-stack { grid-template-columns:minmax(0, 1fr); }
-  .mb-question-list .sq-card { padding:14px 14px 13px !important; }
-  .sq-stem { font-size:18px; }
+  .mb-question-list .sq-card { padding:13px 13px 12px !important; }
+  .sq-stem { font-size:16.5px; line-height:1.5; }
+  .sq-option { font-size:14px; }
 }
 
 

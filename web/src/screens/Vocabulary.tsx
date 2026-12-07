@@ -396,7 +396,7 @@ function DictionaryLookupCard() {
   }
 
   return (
-    <section className="fm-card flex flex-col justify-between gap-2.5" aria-label="English dictionary lookup">
+    <section className="fm-card flex flex-col justify-between gap-2.5 p-4 sm:p-5" aria-label="English dictionary lookup">
       <div>
         <div className="flex items-center justify-between gap-2">
           <span className="fm-card-kicker">Lexical Desk · 5,650+ Terms</span>
