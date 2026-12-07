@@ -349,7 +349,7 @@ async def _get_collection(collection_id: str, exam_scope: ExamScope) -> Collecti
         ) SELECT mx.path,GROUPING(mx.path) AS is_total,
             COUNT(DISTINCT av.id)::int AS questions,
             COUNT(DISTINCT mx.paper_id)::int AS papers,
-            COUNT(DISTINCT av.id) FILTER (WHERE av.answer_status='official')::int AS scorable,
+            COUNT(DISTINCT av.id) FILTER (WHERE av.answer_status IN ('official','verified'))::int AS scorable,
             COUNT(DISTINCT av.id) FILTER (WHERE av.answer_status IN ('official','verified'))::int AS practice_count,
             COUNT(DISTINCT av.id) FILTER (WHERE av.has_answer AND av.source_defect IS DISTINCT FROM 'duplicate-options' AND av.source_defect IS DISTINCT FROM 'unresolved-source')::int AS answerable_count,
             COUNT(DISTINCT av.id) FILTER (WHERE av.answer_status='needs-review')::int AS needs_review,
