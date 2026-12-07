@@ -4,11 +4,9 @@ import { getExamStudyTopics, type CollectionDetail, type ExamStudyTopics } from 
 import {
   ExamAccordionGallery,
   MasonryFilterCloud,
-  StudyQueueDeck,
   SunburstHeroCard,
   type AccordionSlide,
   type MasonryOption,
-  type QueueItem,
 } from './FlagshipPrimitives'
 
 interface PrelimsPillar {
@@ -55,9 +53,9 @@ export default function PrelimsCommandHub({
 }) {
   const [activePaper, setActivePaper] = useState<'gs' | 'aptitude'>('gs')
   const [toolTab, setToolTab] = useState<'gate' | 'ca'>('gate')
-  const [deckTab, setDeckTab] = useState<'mix' | 'queue'>('mix')
   const [topics, setTopics] = useState<ExamStudyTopics | null>(initialTopics)
-  const [selectedChips, setSelectedChips] = useState<string[]>(['polity', 'mizoram', 'current-affairs'])
+  const [selectedPillarId, setSelectedPillarId] = useState<string>('polity')
+  const [selectedMode, setSelectedMode] = useState<string>('')
 
   const [gsRight, setGsRight] = useState(58)
   const [gsWrong, setGsWrong] = useState(18)
@@ -98,7 +96,7 @@ export default function PrelimsCommandHub({
 
   function switchPaper(next: 'gs' | 'aptitude') {
     setActivePaper(next)
-    setSelectedChips(next === 'gs' ? ['polity', 'mizoram', 'current-affairs'] : ['verbal-reasoning', 'comprehension'])
+    setSelectedPillarId(next === 'gs' ? 'polity' : 'verbal-reasoning')
   }
 
   const slides: AccordionSlide[] = useMemo(
@@ -140,60 +138,45 @@ export default function PrelimsCommandHub({
     [pillars, topicCountMap],
   )
 
-  const selectedPillars = pillars.filter((p) => selectedChips.includes(p.id))
-  const firstPillar = selectedPillars[0]
-  const wantsWrong = selectedChips.includes('mode:wrong')
-  const wantsUnseen = selectedChips.includes('mode:unseen')
+  const selectedChips = useMemo(
+    () => [selectedPillarId, selectedMode].filter(Boolean),
+    [selectedPillarId, selectedMode],
+  )
+
+  function toggleChip(id: string) {
+    if (id.startsWith('mode:')) {
+      setSelectedMode((cur) => (cur === id ? '' : id))
+      return
+    }
+    setSelectedPillarId((cur) => (cur === id ? '' : id))
+  }
+
+  const activePillar = pillars.find((p) => p.id === selectedPillarId) || null
 
   const matchedCount = useMemo(() => {
-    if (!selectedPillars.length) return activePaper === 'gs' ? gsSectionCount : csatSectionCount
-    return selectedPillars.reduce(
-      (sum, p) => sum + ((p.topicId ? topicCountMap.get(p.topicId) : topicCountMap.get(p.subjectId)) ?? p.fallbackCount),
-      0,
+    if (!activePillar) return activePaper === 'gs' ? gsSectionCount : csatSectionCount
+    return (
+      (activePillar.topicId
+        ? topicCountMap.get(activePillar.topicId)
+        : topicCountMap.get(activePillar.subjectId)) ?? activePillar.fallbackCount
     )
-  }, [selectedPillars, activePaper, gsSectionCount, csatSectionCount, topicCountMap])
+  }, [activePillar, activePaper, gsSectionCount, csatSectionCount, topicCountMap])
 
   const customLaunchHref = useMemo(() => {
-    const qs = new URLSearchParams({ view: 'practice', section: activePaper })
-    if (firstPillar) {
-      qs.set('subject_id', firstPillar.subjectId)
-      if (firstPillar.topicId) qs.set('topic_id', firstPillar.topicId)
+    const qs = new URLSearchParams({ view: 'browse', section: activePaper })
+    if (activePillar) {
+      qs.set('subject_id', activePillar.subjectId)
+      if (activePillar.topicId) qs.set('topic_id', activePillar.topicId)
     }
-    if (wantsWrong) qs.set('status', 'wrong')
-    else if (wantsUnseen) qs.set('status', 'unseen')
+    if (selectedMode === 'mode:wrong') qs.set('status', 'wrong')
+    else if (selectedMode === 'mode:unseen') qs.set('status', 'unseen')
     return `/exams/combined-prelims?${qs.toString()}#exam-question-browser`
-  }, [activePaper, firstPillar, wantsWrong, wantsUnseen])
+  }, [activePaper, activePillar, selectedMode])
 
-  const queueItems: QueueItem[] = useMemo(
-    () =>
-      pillars.map((p) => {
-        const count = (p.topicId ? topicCountMap.get(p.topicId) : topicCountMap.get(p.subjectId)) ?? p.fallbackCount
-        const qs = new URLSearchParams({ view: 'practice', section: activePaper, subject_id: p.subjectId })
-        if (p.topicId) qs.set('topic_id', p.topicId)
-        return {
-          id: p.id,
-          title: p.title,
-          subtitle: `${p.weightLabel} · ${count.toLocaleString('en-IN')} PYQs`,
-          count,
-          href: `/exams/combined-prelims?${qs.toString()}#exam-question-browser`,
-          ctaLabel: 'Drill →',
-          gradA: p.gradA,
-          gradB: p.gradB,
-        }
-      }),
-    [pillars, topicCountMap, activePaper],
-  )
-
-  const deckSwitcher = (
-    <div className="fm-seg-tabs" role="tablist" aria-label="Study deck mode">
-      <button type="button" role="tab" aria-selected={deckTab === 'mix'} className={`fm-seg-tab${deckTab === 'mix' ? ' is-active' : ''}`} onClick={() => setDeckTab('mix')}>
-        Quick Mix
-      </button>
-      <button type="button" role="tab" aria-selected={deckTab === 'queue'} className={`fm-seg-tab${deckTab === 'queue' ? ' is-active' : ''}`} onClick={() => setDeckTab('queue')}>
-        Priority Queue
-      </button>
-    </div>
-  )
+  const paperMockHref =
+    activePaper === 'gs'
+      ? '/exams/combined-prelims/mock?section=gs&count=100&minutes=120&neg=0.33'
+      : '/exams/combined-prelims/mock?section=aptitude&count=80&minutes=120&neg=0.33'
 
   return (
     <div className="fm-hub">
@@ -233,10 +216,11 @@ export default function PrelimsCommandHub({
             { value: answeredCount != null ? answeredCount.toLocaleString('en-IN') : '—', label: 'Attempted' },
           ]}
           primaryCta={{
-            label: activePaper === 'gs' ? 'Start Prelims Mock →' : 'Start CSAT Drill →',
-            to: activePaper === 'gs'
-              ? '/practice?mode=mock&exam=combined-prelims'
-              : '/exams/combined-prelims?view=practice&section=aptitude#exam-question-browser',
+            label:
+              activePaper === 'gs'
+                ? 'Paper I GS Mock (100 Qs · −⅓) →'
+                : 'Paper II CSAT Mock (80 Qs · −⅓) →',
+            to: paperMockHref,
           }}
           secondaryCta={{
             label: activePaper === 'gs' ? 'Browse Paper I' : 'Browse Paper II',
@@ -330,40 +314,30 @@ export default function PrelimsCommandHub({
         }
       />
 
-      {/* Band 3: One Consolidated Drill Builder & Priority Queue Card */}
-      {deckTab === 'mix' ? (
-        <MasonryFilterCloud
-          eyebrow={activePaper === 'gs' ? 'Paper I Custom Mix' : 'Paper II CSAT Mix'}
-          heading={`Build a ${activePaper === 'gs' ? 'GS' : 'CSAT'} focus drill`}
-          description="Toggle high-yield syllabus blocks to launch a targeted Prelims sprint."
-          options={masonryOptions}
-          selectedIds={selectedChips}
-          onToggle={(id) => setSelectedChips((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
-          onClear={() => setSelectedChips([])}
-          headerRight={deckSwitcher}
-          footerSummary={`${matchedCount.toLocaleString('en-IN')} ${activePaper === 'gs' ? 'Paper I GS' : 'Paper II CSAT'} questions matched`}
-          actions={
+      {/* Band 3: Exact Single-Topic Prelims Drill Launcher + Concept Guides */}
+      <MasonryFilterCloud
+        eyebrow={activePaper === 'gs' ? 'Paper I Focus Launcher' : 'Paper II CSAT Launcher'}
+        heading={`Launch a ${activePaper === 'gs' ? 'GS' : 'CSAT'} sprint`}
+        description="Pick one topic (or keep all) and optionally filter to unattempted or past mistakes."
+        options={masonryOptions}
+        selectedIds={selectedChips}
+        onToggle={toggleChip}
+        onClear={() => {
+          setSelectedPillarId('')
+          setSelectedMode('')
+        }}
+        footerSummary={`${matchedCount.toLocaleString('en-IN')} ${activePaper === 'gs' ? 'Paper I GS' : 'Paper II CSAT'} questions matched`}
+        actions={
+          <div className="flex flex-wrap gap-2">
             <Link to={customLaunchHref} className="inline-flex min-h-10 items-center rounded-pill border border-ink bg-ink px-4 text-xs font-semibold text-paper hover:opacity-90">
-              Launch Prelims Drill →
+              Start Prelims Drill →
             </Link>
-          }
-        />
-      ) : (
-        <StudyQueueDeck
-          key={activePaper}
-          storageKey={`finna.queue.prelims.${activePaper}.v1`}
-          eyebrow="Priority Revision Queue"
-          heading={activePaper === 'gs' ? 'Paper I GS Queue' : 'Paper II CSAT Queue'}
-          items={queueItems}
-          headerRight={deckSwitcher}
-          popoverTitle="MCS Prelims Blueprint"
-          popoverLines={[
-            'Paper I (GS · 200m): Merit-deciding paper covering History, Polity, Geography, Science, CA & Mizoram.',
-            'Paper II (CSAT · 200m): Qualifying gate requiring 33% (66/200) for Paper I evaluation.',
-            'Negative marking (−⅓) applies to wrong answers.',
-          ]}
-        />
-      )}
+            <Link to="/guides" className="inline-flex min-h-10 items-center rounded-pill border border-hairline bg-paper px-3.5 text-xs font-semibold text-ink hover:border-ink">
+              Concept Guides →
+            </Link>
+          </div>
+        }
+      />
     </div>
   )
 }

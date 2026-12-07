@@ -122,7 +122,12 @@ export default function Practice() {
   const [paperYear, setPaperYear] = useState('')
   const [showAllPapers, setShowAllPapers] = useState(false)
   const [mockPreset, setMockPreset] = useState<MockPresetId>('100')
-  const [negPreset, setNegPreset] = useState<NegPreset>('0')
+  const [negPreset, setNegPreset] = useState<NegPreset>(() => {
+    const raw = params.get('neg')
+    if (raw === '0' || raw === '0.25' || raw === '0.33') return raw
+    const ex = params.get('exam') || ''
+    return ex === 'udc' || ex === 'combined-prelims' ? '0.33' : '0'
+  })
   const [mockSection, setMockSection] = useState('')
 
   // Active guided practice run state (supports 50-by-50, 25-by-25, and Step 1-by-1 progression)

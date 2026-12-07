@@ -4,11 +4,9 @@ import { getExamStudyTopics, type CollectionDetail, type ExamStudyTopics } from 
 import {
   ExamAccordionGallery,
   MasonryFilterCloud,
-  StudyQueueDeck,
   SunburstHeroCard,
   type AccordionSlide,
   type MasonryOption,
-  type QueueItem,
 } from './FlagshipPrimitives'
 
 const UDC_PILLARS = [
@@ -85,8 +83,8 @@ export default function UdcCommandHub({
 }) {
   const [topics, setTopics] = useState<ExamStudyTopics | null>(initialTopics)
   const [toolTab, setToolTab] = useState<'sim' | 'written'>('sim')
-  const [deckTab, setDeckTab] = useState<'mix' | 'queue'>('mix')
-  const [selectedChips, setSelectedChips] = useState<string[]>(['gk-gs', 'computer-science'])
+  const [selectedSubject, setSelectedSubject] = useState<string>('gk-gs')
+  const [selectedModes, setSelectedModes] = useState<string[]>([])
 
   const [p1Correct, setP1Correct] = useState(55)
   const [p1Wrong, setP1Wrong] = useState(10)
@@ -164,59 +162,46 @@ export default function UdcCommandHub({
     [subjectMap],
   )
 
-  const selectedSubjectIds = selectedChips.filter((id) => !id.startsWith('mode:'))
-  const primarySubject = selectedSubjectIds[0]
-  const wantsWritten = selectedChips.includes('mode:written')
-  const wantsUnseen = selectedChips.includes('mode:unseen')
-  const wantsWrong = selectedChips.includes('mode:wrong')
+  const selectedChips = useMemo(
+    () => (selectedSubject ? [selectedSubject, ...selectedModes] : selectedModes),
+    [selectedSubject, selectedModes],
+  )
+
+  const wantsWritten = selectedModes.includes('mode:written')
+  const wantsUnseen = selectedModes.includes('mode:unseen')
+  const wantsWrong = selectedModes.includes('mode:wrong')
+
+  function toggleChip(id: string) {
+    if (id.startsWith('mode:')) {
+      setSelectedModes((prev) => {
+        if (prev.includes(id)) return prev.filter((x) => x !== id)
+        if (id === 'mode:unseen') return [...prev.filter((x) => x !== 'mode:wrong'), id]
+        if (id === 'mode:wrong') return [...prev.filter((x) => x !== 'mode:unseen'), id]
+        return [...prev, id]
+      })
+      return
+    }
+    setSelectedSubject((cur) => (cur === id ? '' : id))
+  }
 
   const matchedCount = useMemo(() => {
-    if (!selectedSubjectIds.length) return collection.questions
-    return selectedSubjectIds.reduce((sum, sid) => sum + (subjectMap.get(sid)?.questions || 0), 0)
-  }, [selectedSubjectIds, subjectMap, collection.questions])
+    if (!selectedSubject) return collection.questions
+    return subjectMap.get(selectedSubject)?.questions || 0
+  }, [selectedSubject, subjectMap, collection.questions])
 
   const customLaunchHref = useMemo(() => {
     const qs = new URLSearchParams()
-    qs.set('view', wantsWritten ? 'browse' : 'practice')
+    qs.set('view', 'browse')
     if (wantsWritten) qs.set('answer_status', 'written')
-    else if (primarySubject) qs.set('subject_id', primarySubject)
+    else if (selectedSubject) qs.set('subject_id', selectedSubject)
     if (wantsWrong) qs.set('status', 'wrong')
     else if (wantsUnseen) qs.set('status', 'unseen')
     return `/exams/udc?${qs.toString()}#exam-question-browser`
-  }, [primarySubject, wantsWritten, wantsUnseen, wantsWrong])
-
-  const queueItems: QueueItem[] = useMemo(
-    () =>
-      UDC_PILLARS.map((p) => {
-        const count = subjectMap.get(p.id)?.questions ?? 0
-        return {
-          id: p.id,
-          title: p.title,
-          subtitle: `${p.weightLabel} · ${count ? `${count.toLocaleString('en-IN')} Qs` : 'Past papers'}`,
-          count,
-          href: `/exams/udc?view=practice&subject_id=${encodeURIComponent(p.id)}#exam-question-browser`,
-          ctaLabel: 'Drill →',
-          gradA: p.gradA,
-          gradB: p.gradB,
-        }
-      }),
-    [subjectMap],
-  )
+  }, [selectedSubject, wantsWritten, wantsUnseen, wantsWrong])
 
   const writtenCount = useMemo(
     () => collection.paper_list.reduce((sum, p) => sum + (p.descriptive || 0), 0),
     [collection.paper_list],
-  )
-
-  const deckSwitcher = (
-    <div className="fm-seg-tabs" role="tablist" aria-label="Study deck mode">
-      <button type="button" role="tab" aria-selected={deckTab === 'mix'} className={`fm-seg-tab${deckTab === 'mix' ? ' is-active' : ''}`} onClick={() => setDeckTab('mix')}>
-        Quick Mix
-      </button>
-      <button type="button" role="tab" aria-selected={deckTab === 'queue'} className={`fm-seg-tab${deckTab === 'queue' ? ' is-active' : ''}`} onClick={() => setDeckTab('queue')}>
-        Priority Queue
-      </button>
-    </div>
   )
 
   return (
@@ -226,7 +211,7 @@ export default function UdcCommandHub({
         <SunburstHeroCard
           badge="UDC · 2026 Combined Pattern"
           title="Upper Division Clerk"
-          subtitle="2 Papers · 400 Marks (+2 / −⅔). Master Paper I GK & Written English alongside Paper II Computer, Arithmetic & Reasoning."
+          subtitle="2 Papers · 400 Marks (+2 / −⅔). 350 marks objective MCQs (auto-scored) + 50 marks Paper I Written English."
           accent="#0A7D8C"
           backgroundImage="/images/discover/guides.webp"
           metrics={[
@@ -234,8 +219,8 @@ export default function UdcCommandHub({
             { value: collection.paper_list.length ? String(collection.paper_list.length) : '54', label: 'Booklets' },
             { value: answeredCount != null ? answeredCount.toLocaleString('en-IN') : '—', label: 'Attempted' },
           ]}
-          primaryCta={{ label: 'Start UDC Mock →', to: '/practice?mode=mock&exam=udc' }}
-          secondaryCta={{ label: 'Browse Bank', to: '/exams/udc?view=browse' }}
+          primaryCta={{ label: 'Start UDC Mock (−⅓) →', to: '/practice?mode=mock&exam=udc&neg=0.33' }}
+          secondaryCta={{ label: 'Browse Questions', to: '/exams/udc?view=browse' }}
         />
 
         <article className="fm-card">
@@ -321,43 +306,34 @@ export default function UdcCommandHub({
         rightSlot={<Link to="/exams/udc?view=topics" className="text-xs font-bold text-link underline">Full Syllabus →</Link>}
       />
 
-      {/* Band 3: One Consolidated Drill Builder & Priority Queue Card */}
-      {deckTab === 'mix' ? (
-        <MasonryFilterCloud
-          eyebrow="Custom Study Deck"
-          heading="Build a focused UDC drill"
-          description="Select subjects or modes to launch right into matching UDC questions."
-          options={masonryOptions}
-          selectedIds={selectedChips}
-          onToggle={(id) => setSelectedChips((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
-          onClear={() => setSelectedChips([])}
-          headerRight={deckSwitcher}
-          footerSummary={
-            wantsWritten
-              ? `${writtenCount} UDC written prompts`
-              : `${matchedCount.toLocaleString('en-IN')} UDC questions matched`
-          }
-          actions={
+      {/* Band 3: Exact Single-Subject + Filter Drill Launcher (No duplicate Queue) */}
+      <MasonryFilterCloud
+        eyebrow="Quick Drill Launcher"
+        heading="Launch a focused UDC session"
+        description="Pick one subject (or keep all) and optionally filter to unattempted, past mistakes, or written prompts."
+        options={masonryOptions}
+        selectedIds={selectedChips}
+        onToggle={toggleChip}
+        onClear={() => {
+          setSelectedSubject('')
+          setSelectedModes([])
+        }}
+        footerSummary={
+          wantsWritten
+            ? `${writtenCount} UDC written prompts (Paper I)`
+            : `${matchedCount.toLocaleString('en-IN')} UDC questions matched`
+        }
+        actions={
+          <div className="flex flex-wrap gap-2">
             <Link to={customLaunchHref} className="inline-flex min-h-10 items-center rounded-pill border border-ink bg-ink px-4 text-xs font-semibold text-paper hover:opacity-90">
-              {wantsWritten ? 'Open Written Desk →' : 'Launch UDC Drill →'}
+              {wantsWritten ? 'Open Written Prompts →' : 'Start UDC Drill →'}
             </Link>
-          }
-        />
-      ) : (
-        <StudyQueueDeck
-          storageKey="finna.queue.udc.v1"
-          eyebrow="Personal Revision Order"
-          heading="UDC Study Queue"
-          items={queueItems}
-          headerRight={deckSwitcher}
-          popoverTitle="2026 Combined Assistant / UDC Blueprint"
-          popoverLines={[
-            'Paper I (200m, 3h): GK 50 Qs (100m) + English 25 Qs (50m) + Written English (50m).',
-            'Paper II (200m, 3h): Computer 35 Qs (70m) + Arithmetic 30 Qs (60m) + Reasoning 35 Qs (70m).',
-            'Negative marking: −⅔ mark per wrong MCQ; 0 for skipped.',
-          ]}
-        />
-      )}
+            <Link to="/practice?mode=mock&exam=udc&count=100&neg=0.33" className="inline-flex min-h-10 items-center rounded-pill border border-hairline bg-paper px-3.5 text-xs font-semibold text-ink hover:border-ink">
+              100-Q Timed Mock (−⅓) →
+            </Link>
+          </div>
+        }
+      />
     </div>
   )
 }

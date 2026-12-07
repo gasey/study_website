@@ -4,11 +4,9 @@ import { getExamStudyTopics, type CollectionDetail, type ExamStudyTopics } from 
 import {
   ExamAccordionGallery,
   MasonryFilterCloud,
-  StudyQueueDeck,
   SunburstHeroCard,
   type AccordionSlide,
   type MasonryOption,
-  type QueueItem,
 } from './FlagshipPrimitives'
 
 const LDC_PILLARS = [
@@ -100,8 +98,9 @@ export default function LdcCommandHub({
 }) {
   const [topics, setTopics] = useState<ExamStudyTopics | null>(initialTopics)
   const [toolTab, setToolTab] = useState<'typing' | 'shortcuts'>('typing')
-  const [deckTab, setDeckTab] = useState<'mix' | 'queue'>('mix')
-  const [selectedChips, setSelectedChips] = useState<string[]>(['computer-science', 'gk-gs'])
+  const [selectedSubject, setSelectedSubject] = useState<string>('computer-science')
+  const [selectedYear, setSelectedYear] = useState<string>('')
+  const [selectedMode, setSelectedMode] = useState<string>('')
 
   const [promptIdx, setPromptIdx] = useState(0)
   const [typed, setTyped] = useState('')
@@ -219,62 +218,39 @@ export default function LdcCommandHub({
     [subjectMap],
   )
 
-  const selectedSubjects = selectedChips.filter((id) => !id.includes(':'))
-  const selectedYear = selectedChips.includes('year:2026') ? '2026' : selectedChips.includes('year:2025') ? '2025' : ''
-  const wantsWrong = selectedChips.includes('mode:wrong')
-  const wantsUnseen = selectedChips.includes('mode:unseen')
+  const selectedChips = useMemo(
+    () => [selectedSubject, selectedYear ? `year:${selectedYear}` : '', selectedMode].filter(Boolean),
+    [selectedSubject, selectedYear, selectedMode],
+  )
+
+  function toggleChip(id: string) {
+    if (id.startsWith('year:')) {
+      const y = id.slice(5)
+      setSelectedYear((cur) => (cur === y ? '' : y))
+      return
+    }
+    if (id.startsWith('mode:')) {
+      setSelectedMode((cur) => (cur === id ? '' : id))
+      return
+    }
+    setSelectedSubject((cur) => (cur === id ? '' : id))
+  }
 
   const matchedCount = useMemo(() => {
-    if (!selectedSubjects.length) return collection.questions
-    return selectedSubjects.reduce((s, sid) => s + (subjectMap.get(sid)?.questions || 0), 0)
-  }, [selectedSubjects, subjectMap, collection.questions])
+    if (!selectedSubject) return collection.questions
+    return subjectMap.get(selectedSubject)?.questions || 0
+  }, [selectedSubject, subjectMap, collection.questions])
 
   const customLaunchHref = useMemo(() => {
-    const qs = new URLSearchParams({ view: 'practice' })
-    if (selectedSubjects[0]) qs.set('subject_id', selectedSubjects[0])
+    const qs = new URLSearchParams({ view: 'browse' })
+    if (selectedSubject) qs.set('subject_id', selectedSubject)
     if (selectedYear) qs.set('year', selectedYear)
-    if (wantsWrong) qs.set('status', 'wrong')
-    else if (wantsUnseen) qs.set('status', 'unseen')
+    if (selectedMode === 'mode:wrong') qs.set('status', 'wrong')
+    else if (selectedMode === 'mode:unseen') qs.set('status', 'unseen')
     return `/exams/ldc?${qs.toString()}#exam-question-browser`
-  }, [selectedSubjects, selectedYear, wantsWrong, wantsUnseen])
-
-  const queueItems: QueueItem[] = useMemo(() => {
-    if (!collection.paper_list.length) {
-      return LDC_PILLARS.map((p) => ({
-        id: p.id,
-        title: p.title,
-        subtitle: p.weightLabel,
-        count: subjectMap.get(p.id)?.questions ?? 0,
-        href: `/exams/ldc?view=practice&subject_id=${encodeURIComponent(p.id)}#exam-question-browser`,
-        ctaLabel: 'Drill →',
-        gradA: p.gradA,
-        gradB: p.gradB,
-      }))
-    }
-    return collection.paper_list.slice(0, 6).map((p, idx) => ({
-      id: p.id,
-      title: p.paper_label || p.title,
-      subtitle: `${p.year || 'Past paper'} · ${p.questions} Qs${p.descriptive ? ` · ${p.descriptive} written` : ''}`,
-      count: p.questions,
-      href: `/exams/ldc?view=browse&paper=${encodeURIComponent(p.id)}#exam-question-browser`,
-      ctaLabel: 'Open →',
-      gradA: idx % 2 === 0 ? '#1f4be0' : '#0891b2',
-      gradB: idx % 2 === 0 ? '#4f46e5' : '#0f766e',
-    }))
-  }, [collection.paper_list, subjectMap])
+  }, [selectedSubject, selectedYear, selectedMode])
 
   const shortcut = SHORTCUT_DRILLS[shortcutIdx]
-
-  const deckSwitcher = (
-    <div className="fm-seg-tabs" role="tablist" aria-label="Study deck mode">
-      <button type="button" role="tab" aria-selected={deckTab === 'mix'} className={`fm-seg-tab${deckTab === 'mix' ? ' is-active' : ''}`} onClick={() => setDeckTab('mix')}>
-        Quick Mix
-      </button>
-      <button type="button" role="tab" aria-selected={deckTab === 'queue'} className={`fm-seg-tab${deckTab === 'queue' ? ' is-active' : ''}`} onClick={() => setDeckTab('queue')}>
-        Paper Queue
-      </button>
-    </div>
-  )
 
   return (
     <div className="fm-hub">
@@ -287,12 +263,12 @@ export default function LdcCommandHub({
           accent="#1F4BE0"
           backgroundImage="/images/discover/calendar.webp"
           metrics={[
-            { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '515+', label: 'Past-paper Qs' },
+            { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '515+', label: 'LDC Past Qs' },
             { value: collection.paper_list.length ? String(collection.paper_list.length) : '6', label: '2025–26 Papers' },
             { value: answeredCount != null ? answeredCount.toLocaleString('en-IN') : '—', label: 'Attempted' },
           ]}
           primaryCta={{ label: 'Start LDC Mock →', to: '/practice?mode=mock&exam=ldc' }}
-          secondaryCta={{ label: 'Browse Bank', to: '/exams/ldc?view=browse' }}
+          secondaryCta={{ label: 'Browse Questions', to: '/exams/ldc?view=browse' }}
         />
 
         <article className="fm-card">
@@ -389,39 +365,53 @@ export default function LdcCommandHub({
         rightSlot={<Link to="/exams/ldc?view=topics" className="text-xs font-bold text-link underline">Full Syllabus →</Link>}
       />
 
-      {/* Band 3: One Consolidated Drill Builder & Paper Queue Card */}
-      {deckTab === 'mix' ? (
-        <MasonryFilterCloud
-          eyebrow="Custom Clerical Deck"
-          heading="Build an LDC practice set"
-          description="Combine subjects, 2026 Law & Judicial vs 2025 MPSC papers, and unattempted filters."
-          options={masonryOptions}
-          selectedIds={selectedChips}
-          onToggle={(id) => setSelectedChips((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
-          onClear={() => setSelectedChips([])}
-          headerRight={deckSwitcher}
-          footerSummary={`${matchedCount.toLocaleString('en-IN')} LDC Qs${selectedYear ? ` · ${selectedYear} papers` : ''}`}
-          actions={
-            <Link to={customLaunchHref} className="inline-flex min-h-10 items-center rounded-pill border border-ink bg-ink px-4 text-xs font-semibold text-paper hover:opacity-90">
-              Launch LDC Drill →
-            </Link>
-          }
-        />
-      ) : (
-        <StudyQueueDeck
-          storageKey="finna.queue.ldc.v1"
-          eyebrow="Past Papers Queue"
-          heading="LDC 2025–2026 Paper Queue"
-          items={queueItems}
-          headerRight={deckSwitcher}
-          popoverTitle="LDC Exam Strategy"
-          popoverLines={[
-            'Computer Science & MS Office lead recent Mizoram LDC papers (148 Qs).',
-            'Includes 2026 Law & Judicial Dept papers alongside February 2025 MPSC Paper I & II.',
-            'Pair objective practice with daily 30 WPM+ typing accuracy drills.',
-          ]}
-        />
-      )}
+      {/* Band 3: Exact Single-Subject LDC Drill Launcher */}
+      <MasonryFilterCloud
+        eyebrow="Quick Clerical Drill"
+        heading="Launch a focused LDC set"
+        description="Pick one subject (or all), optionally narrow to 2025 or 2026 papers, and start right away."
+        options={masonryOptions}
+        selectedIds={selectedChips}
+        onToggle={toggleChip}
+        onClear={() => {
+          setSelectedSubject('')
+          setSelectedYear('')
+          setSelectedMode('')
+        }}
+        footerSummary={`${matchedCount.toLocaleString('en-IN')} LDC Qs${selectedYear ? ` · ${selectedYear} papers` : ''}`}
+        actions={
+          <Link to={customLaunchHref} className="inline-flex min-h-10 items-center rounded-pill border border-ink bg-ink px-4 text-xs font-semibold text-paper hover:opacity-90">
+            Start LDC Drill →
+          </Link>
+        }
+      />
+
+      {/* Band 4: Bonus Clerical Expansion Bridge (15,000+ aligned PYQs beyond the 6 LDC papers) */}
+      <section className="rounded-2xl border border-hairline bg-card p-4 shadow-sm sm:p-5" aria-label="Bonus clerical practice">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="fm-card-kicker">Finished the 6 LDC Papers?</span>
+            <h2 className="fm-card-title mt-0.5">Bonus Clerical PYQs (Same Syllabus · 15,000+ Qs)</h2>
+            <p className="mt-1 text-xs text-secondary">
+              UDC and Group B Non-Gazetted share the same MPSC Computer, GK, English &amp; Arithmetic syllabus — keep drilling without running out of past questions.
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link to="/exams/udc?view=browse&subject_id=computer-science#exam-question-browser" className="inline-flex min-h-9 items-center rounded-pill border border-hairline bg-paper px-3.5 text-xs font-semibold text-ink hover:border-ink">
+            UDC Computer &amp; MS Office →
+          </Link>
+          <Link to="/exams/udc?view=browse&subject_id=gk-gs#exam-question-browser" className="inline-flex min-h-9 items-center rounded-pill border border-hairline bg-paper px-3.5 text-xs font-semibold text-ink hover:border-ink">
+            UDC Clerical GK →
+          </Link>
+          <Link to="/exams/udc?view=browse&subject_id=english#exam-question-browser" className="inline-flex min-h-9 items-center rounded-pill border border-hairline bg-paper px-3.5 text-xs font-semibold text-ink hover:border-ink">
+            UDC English &amp; Vocab →
+          </Link>
+          <Link to="/exams/group-b-non-gazetted?view=browse&content_scope=common#exam-question-browser" className="inline-flex min-h-9 items-center rounded-pill border border-ink bg-ink px-3.5 text-xs font-semibold text-paper hover:opacity-90">
+            Group B Common Bank (12K+ Qs) →
+          </Link>
+        </div>
+      </section>
     </div>
   )
 }
