@@ -494,7 +494,7 @@ export default function DailyBrief() {
 
   return (
     <main className="db-studio-page">
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-6xl min-w-0 px-3 py-4 sm:px-6 sm:py-6">
         <div className="fm-hub">
           {/* ── BAND 1: Consolidated 2-Card Top Strip (Sunburst Hero + Date Desk) ── */}
           <div className="fm-top-strip">
@@ -548,14 +548,14 @@ export default function DailyBrief() {
             />
 
             {/* Right Interactive Card: Edition Navigator & Archive Desk */}
-            <section className="fm-card flex flex-col justify-between gap-3" aria-label="Edition date navigator">
-              <div>
+            <section className="fm-card db-panel flex min-w-0 flex-col justify-between gap-3" aria-label="Edition date navigator">
+              <div className="min-w-0 w-full">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <span className="fm-card-kicker">Edition Navigator</span>
                     <h2 className="fm-card-title">Today &amp; Past Archive</h2>
                   </div>
-                  <label className="flex items-center gap-1.5 font-mono text-[11px] text-secondary">
+                  <label className="flex max-w-full min-w-0 items-center gap-1.5 font-mono text-[11px] text-secondary">
                     <span className="sr-only">Choose Current Affairs date</span>
                     <input
                       type="date"
@@ -566,7 +566,7 @@ export default function DailyBrief() {
                       onChange={(e) => {
                         if (e.target.value) selectDate(e.target.value)
                       }}
-                      className="rounded-lg border border-hairline bg-paper px-2.5 py-1 font-mono text-xs text-ink"
+                      className="max-w-full min-w-0 rounded-lg border border-hairline bg-paper px-2.5 py-1 font-mono text-xs text-ink"
                     />
                   </label>
                 </div>
@@ -657,7 +657,7 @@ export default function DailyBrief() {
 
                 {/* Horizontal Edition Date Strip */}
                 {visibleDates.length > 0 && (
-                  <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+                  <div className="db-date-strip mt-3 flex w-full max-w-full min-w-0 gap-1.5 overflow-x-auto pb-1.5">
                     {visibleDates.map((d) => {
                       const active = d.date === selectedDate && !briefIdParam
                       return (
@@ -724,15 +724,15 @@ export default function DailyBrief() {
 
           {/* ── BAND 3: Consolidated Studio (Masonry FLIP Filters + View-Transition Deck) ── */}
           {loading && (
-            <section className="fm-card space-y-3" aria-busy="true">
-              <div className="h-6 w-56 animate-pulse rounded-lg bg-amber-500/15" />
+            <section className="fm-card db-panel space-y-3" aria-busy="true">
+              <div className="h-6 w-56 max-w-full animate-pulse rounded-lg bg-amber-500/15" />
               <div className="h-24 animate-pulse rounded-xl bg-amber-500/10" />
               <div className="h-24 animate-pulse rounded-xl bg-amber-500/10" />
             </section>
           )}
 
           {!loading && !brief && dayReleases.length === 0 && (
-            <section className="fm-card text-center">
+            <section className="fm-card db-panel text-center">
               <p className="text-sm font-semibold text-ink">
                 No Current Affairs records captured for {fmtDate(selectedDate)}.
               </p>
@@ -746,9 +746,9 @@ export default function DailyBrief() {
           )}
 
           {!loading && (brief || dayReleases.length > 0) && (
-            <section ref={studioRef} id="brief-studio" className="scroll-mt-24 space-y-4">
+            <section ref={studioRef} id="brief-studio" className="min-w-0 scroll-mt-24 space-y-4">
               {/* Studio Control Header (Tab Switcher + Search + Shuffle + Reset) */}
-              <div className="fm-card flex flex-wrap items-center gap-2.5">
+              <div className="fm-card db-studio-toolbar">
                 <div className="fm-seg" role="tablist" aria-label="Daily brief sections">
                   {brief && (
                     <>
@@ -789,10 +789,10 @@ export default function DailyBrief() {
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Filter by keyword (Mizoram, RBI, Polity…)"
                   aria-label="Filter current affairs items"
-                  className="min-w-[200px] flex-1 rounded-full border border-hairline bg-paper px-3.5 py-2 text-xs text-ink sm:max-w-xs"
+                  className="w-full min-w-0 flex-1 rounded-full border border-hairline bg-paper px-3.5 py-2 text-xs text-ink sm:w-auto sm:min-w-[200px] sm:max-w-xs"
                 />
 
-                <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                <div className="flex w-full flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto">
                   {tab === 'mcqs' && brief && brief.mcqs.length > 0 && (
                     <button
                       type="button"
@@ -885,9 +885,9 @@ export default function DailyBrief() {
               )}
 
               {/* Element-Scoped View Transition Content Deck */}
-              <div className="db-deck-scope">
+              <div className="db-deck-scope min-w-0 max-w-full">
                 {tab === 'facts' && brief && (
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid min-w-0 gap-3 md:grid-cols-2">
                     {filteredFacts.map((fact, idx) => {
                       const fid = fact.id || `f-${idx}`
                       const done = Boolean(reviewedFacts[fid])
@@ -895,16 +895,16 @@ export default function DailyBrief() {
                         <article
                           key={fid}
                           style={{ viewTransitionName: `db-fact-${fid.replace(/[^a-zA-Z0-9_-]/g, '')}` }}
-                          className={`db-fact-card flex flex-col justify-between gap-3${done ? ' is-reviewed' : ''}`}
+                          className={`db-fact-card flex min-w-0 flex-col justify-between gap-3${done ? ' is-reviewed' : ''}`}
                         >
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
                                 <span className="font-mono text-xs font-extrabold text-amber-700 dark:text-amber-300">
                                   #{idx + 1}
                                 </span>
                                 {fact.topic && (
-                                  <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                                  <span className="max-w-full truncate rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-900 dark:text-amber-200">
                                     {fact.topic}
                                   </span>
                                 )}
@@ -916,7 +916,7 @@ export default function DailyBrief() {
                                 }
                                 aria-pressed={done}
                                 className={
-                                  'rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold transition ' +
+                                  'shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold transition ' +
                                   (done
                                     ? 'border-emerald-600 bg-emerald-600 text-white'
                                     : 'border-hairline bg-paper text-secondary hover:border-ink hover:text-ink')
@@ -925,7 +925,7 @@ export default function DailyBrief() {
                                 {done ? '✓ Reviewed' : 'Mark read'}
                               </button>
                             </div>
-                            <p className="mt-2.5 text-[0.94rem] leading-relaxed text-ink">
+                            <p className="mt-2.5 break-words text-[0.94rem] leading-relaxed text-ink [overflow-wrap:anywhere]">
                               {fact.text}
                             </p>
                           </div>
@@ -982,10 +982,10 @@ export default function DailyBrief() {
                               </span>
                             )}
                           </div>
-                          <h3 className="mt-1.5 font-display text-[1.04rem] font-bold leading-snug text-ink">
+                          <h3 className="mt-1.5 break-words font-display text-[1.04rem] font-bold leading-snug text-ink [overflow-wrap:anywhere]">
                             {m.question}
                           </h3>
-                          <div className="mt-3.5 grid gap-2">
+                          <div className="mt-3.5 grid min-w-0 gap-2">
                             {m.options.map((opt, oi) => {
                               const isChosen = chosen === oi
                               const isRight = oi === m.correct_index
@@ -1005,7 +1005,7 @@ export default function DailyBrief() {
                                   className={`db-mcq-opt${stateCls}`}
                                 >
                                   <span className="db-mcq-keycap">{LETTERS[oi] ?? oi + 1}</span>
-                                  <span className="flex-1 text-ink">{opt}</span>
+                                  <span className="min-w-0 flex-1 break-words text-ink [overflow-wrap:anywhere]">{opt}</span>
                                   {answered && isRight && (
                                     <span className="font-mono text-xs font-bold text-emerald-600">✓</span>
                                   )}
@@ -1017,7 +1017,7 @@ export default function DailyBrief() {
                             })}
                           </div>
                           {answered && m.explanation && (
-                            <div className="mt-3.5 rounded-xl border border-hairline bg-paper/80 p-3.5 text-xs leading-relaxed text-secondary">
+                            <div className="mt-3.5 break-words rounded-xl border border-hairline bg-paper/80 p-3.5 text-xs leading-relaxed text-secondary [overflow-wrap:anywhere]">
                               <strong className="text-ink">Explanation: </strong>
                               {m.explanation}
                             </div>
@@ -1036,7 +1036,7 @@ export default function DailyBrief() {
                 )}
 
                 {tab === 'releases' && (
-                  <div className="fm-card">
+                  <div className="fm-card db-panel min-w-0">
                     {!brief && dayReleases.length > 0 && (
                       <p className="mb-3 rounded-xl border border-amber-500/25 bg-amber-500/8 px-3.5 py-2.5 text-xs leading-relaxed text-secondary">
                         Showing all <strong>{dayReleases.length}</strong> official Mizoram DIPR, PIB, RBI,
@@ -1050,15 +1050,15 @@ export default function DailyBrief() {
                         return (
                           <li
                             key={r.id}
-                            className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                            className="flex min-w-0 items-start justify-between gap-2.5 py-3 first:pt-0 last:pb-0 sm:gap-3"
                           >
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <span className={`db-agency-badge is-${grp}`}>{r.feed_label}</span>
                               <a
                                 href={r.url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="mt-1.5 block text-sm font-semibold leading-snug text-ink hover:text-link hover:underline"
+                                className="mt-1.5 block break-words text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere] hover:text-link hover:underline"
                               >
                                 {r.title}
                               </a>
@@ -1067,7 +1067,7 @@ export default function DailyBrief() {
                               href={r.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="shrink-0 rounded-full border border-hairline bg-paper px-3 py-1 font-mono text-xs font-semibold text-link hover:border-link"
+                              className="shrink-0 rounded-full border border-hairline bg-paper px-2.5 py-1 font-mono text-xs font-semibold text-link hover:border-link sm:px-3"
                             >
                               Open ↗
                             </a>

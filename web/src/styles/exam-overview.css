@@ -1,5 +1,5 @@
 /* Exam & Subject Overview shell — wider canvas & tighter margins on exam-specific page only */
-.exam-overview { max-width:1480px; margin:0 auto; padding:14px 14px 72px; }
+.exam-overview { max-width:1480px; margin:0 auto; padding:14px 14px 72px; overflow-x:clip; }
 .exam-overview-heading { padding:18px 0 24px; border-bottom:1px solid rgb(var(--ism-hairline-rgb)); }
 .exam-overview-heading h1 { font-family:var(--font-reading); font-size:clamp(30px, 4vw, 42px); font-weight:600; letter-spacing:-.02em; line-height:1.12; }
 .exam-overview-heading p { font-size:15.5px; max-width:68ch; }

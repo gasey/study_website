@@ -199,7 +199,7 @@ export function ExamAccordionGallery({
                 <div>
                   <div className="fm-ag-caption-wrap">
                     <span className="fm-ag-bar" aria-hidden="true" />
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <h3 className="fm-ag-title">{slide.title}</h3>
                       <p className="fm-ag-desc">{slide.description}</p>
                     </div>

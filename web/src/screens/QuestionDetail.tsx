@@ -464,7 +464,9 @@ export default function QuestionDetail() {
 
         <section className="finna-qd-aside-card">
           <h2>
-            Asked in {q.appearances.length} paper{q.appearances.length === 1 ? '' : 's'}
+            {q.appearances.length > 1
+              ? `Asked in ${q.appearances.length} papers`
+              : 'Source paper'}
           </h2>
           {q.appearances.map((a, i) => (
             <div key={i} className="finna-qd-appearance">

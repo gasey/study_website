@@ -11,6 +11,8 @@
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* ── 1. Consolidated 2-Column Top Strip + Sunburst Hero Card ─────────────── */
@@ -19,6 +21,13 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 1rem;
   align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fm-top-strip > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 900px) {
@@ -83,6 +92,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
   border-radius: 20px;
   overflow: clip;
   border: 1px solid var(--hairline, #e2ddd2);
@@ -153,6 +164,7 @@
 .fm-sunburst-inner {
   position: relative;
   z-index: 1;
+  min-width: 0;
   padding: 1.4rem 1.45rem;
   display: flex;
   flex-direction: column;
@@ -166,6 +178,7 @@
   align-items: center;
   gap: 0.45rem;
   align-self: flex-start;
+  max-width: 100%;
   padding: 0.25rem 0.7rem;
   border-radius: 999px;
   font-family: var(--font-mono, monospace);
@@ -181,12 +194,13 @@
 
 .fm-sunburst-title {
   font-family: var(--font-display, 'Newsreader', Georgia, serif);
-  font-size: clamp(1.55rem, 2.3vw, 2.05rem);
+  font-size: clamp(1.4rem, 2.3vw, 2.05rem);
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.02em;
   color: #ffffff;
   margin-top: 0.35rem;
+  overflow-wrap: anywhere;
 }
 
 .fm-sunburst-sub {
@@ -194,14 +208,21 @@
   line-height: 1.5;
   color: rgba(226, 232, 240, 0.86);
   margin-top: 0.35rem;
+  overflow-wrap: anywhere;
 }
 
 .fm-sunburst-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   gap: 0.55rem;
   padding-top: 0.75rem;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+@media (max-width: 520px) {
+  .fm-sunburst-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .fm-sunburst-metric strong {
@@ -434,6 +455,7 @@
 
 .fm-ag-top-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -515,29 +537,40 @@
     flex-direction: column;
     height: auto;
     perspective: none;
+    min-width: 0;
+    max-width: 100%;
   }
   .fm-ag-panel,
   .fm-ag-panel.is-before,
   .fm-ag-panel.is-after,
   .fm-ag-panel.is-active {
     flex: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     transform: none;
     min-height: 62px;
   }
   .fm-ag-panel.is-active {
-    min-height: 245px;
+    min-height: 235px;
   }
   .fm-ag-rail {
     position: relative;
     inset: auto;
     flex-direction: row;
-    padding: 1rem 1.15rem;
+    padding: 0.9rem 1rem;
+    min-width: 0;
   }
   .fm-ag-rail-label {
     writing-mode: horizontal-tb;
     transform: none;
     flex: 1;
-    margin: 0 0.75rem;
+    min-width: 0;
+    margin: 0 0.65rem;
+  }
+  .fm-ag-content {
+    padding: 1rem;
+    min-width: 0;
   }
   .fm-ag-panel:not(.is-active) .fm-ag-content {
     display: none;
@@ -546,6 +579,9 @@
 
 /* ── 3. Spring Masonry Checkboxes (Jon Kantner inspired) ─────────────────── */
 .fm-masonry-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow: clip;
   border-radius: 22px;
   border: 1px solid var(--hairline, #e2ddd2);
   background: var(--bg-card, #ffffff);
@@ -1378,10 +1414,91 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   --exam-deep: #78350f;
   --exam-soft: #fef3c7;
   --exam-line: rgba(180, 83, 9, 0.24);
+  overflow-x: clip;
+  max-width: 100%;
   background:
     radial-gradient(960px 380px at 14% 0%, rgba(217, 119, 6, 0.11), transparent 68%),
     linear-gradient(180deg, #faf5eb 0%, #f9f8f5 100%);
   min-height: calc(100vh - 64px);
+}
+
+.db-panel {
+  padding: 1.1rem 1.2rem;
+}
+
+.db-studio-toolbar {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fm-seg {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid var(--hairline, #e2ddd2);
+  background: var(--bg-canvas, #f4f5f8);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fm-seg::-webkit-scrollbar {
+  display: none;
+}
+
+.fm-seg-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0.35rem 0.72rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary, #5a554c);
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.fm-seg-btn:hover {
+  color: var(--ink, #171614);
+}
+
+.fm-seg-btn.is-active {
+  background: var(--ink, #171614);
+  color: var(--paper, #ffffff);
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.4);
+}
+
+[data-theme="night"] .fm-seg {
+  background: #1b2234;
+  border-color: #2e3b56;
+}
+
+[data-theme="night"] .fm-seg-btn {
+  color: #cbd5e1;
+}
+
+[data-theme="night"] .fm-seg-btn.is-active {
+  background: var(--exam-accent, #f59e0b);
+  color: #0b1120;
+}
+
+.db-date-strip {
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 [data-theme="night"] .db-studio-page {
@@ -1435,10 +1552,15 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 .db-deck-scope {
   view-transition-scope: all;
   position: relative;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .db-fact-card {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border-radius: 16px;
   border: 1px solid var(--hairline, #e2ddd2);
   border-left: 4px solid var(--exam-accent, #b45309);
@@ -1469,6 +1591,9 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 }
 
 .db-mcq-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border-radius: 18px;
   border: 1px solid var(--hairline, #e2ddd2);
   border-left: 4px solid var(--exam-accent, #b45309);
@@ -1488,6 +1613,9 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   align-items: flex-start;
   gap: 0.7rem;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   border: 1.5px solid var(--hairline, #e2ddd2);
   background: var(--bg-paper, #faf8f4);
@@ -2115,5 +2243,40 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
   }
   .fm-card-body {
     padding: 1rem;
+  }
+  .fm-sunburst-inner {
+    padding: 1.05rem 1rem;
+  }
+  .db-panel {
+    padding: 0.95rem 0.95rem;
+  }
+  .db-studio-toolbar {
+    padding: 0.75rem 0.85rem;
+  }
+  .fm-seg {
+    width: 100%;
+  }
+  .fm-seg-btn {
+    padding: 0.32rem 0.62rem;
+    font-size: 0.74rem;
+  }
+  .fm-masonry-card {
+    padding: 1rem;
+    border-radius: 16px;
+  }
+  .fm-chip {
+    max-width: 100%;
+    padding: 0.4rem 0.76rem;
+    font-size: 0.78rem;
+  }
+  .db-fact-card {
+    padding: 0.85rem 0.95rem;
+  }
+  .db-mcq-card {
+    padding: 0.95rem;
+  }
+  .db-mcq-opt {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.86rem;
   }
 }
