@@ -232,7 +232,7 @@ real signed-in session.
 (written sections have no subject id). Other exams have no fixed section list, so no garden yet;
 `gardenExamFor()` opens Prelims for Prelims, UDC for everything else.
 
-Data (`GET /api/me/garden`, `api/app/services/garden.py`, rule `garden-v1`, nothing stored):
+Data (`GET /api/me/garden`, `api/app/services/garden.py`, rule `garden-v2`, nothing stored):
 
 - **Mastery %** = Σ tier weight over the section's topics ÷ number of practisable topics
   (approved classification + scorable question). Weights: exploring .15, practicing .4,
@@ -242,8 +242,13 @@ Data (`GET /api/me/garden`, `api/app/services/garden.py`, rule `garden-v1`, noth
 - **Stage**: seed < 25 ≤ sprout < 50 ≤ growing < 80 ≤ blooming; blooming also needs nothing
   due and not wilting ("revised on time"), else it shows growing.
 - **Wilting**: ≥ 7 IST days since the section's last verified answer. Growth is kept.
-- **Water**: due `review_items` (questions only, no word cards) per subject via
-  `review_queue.selection_sql()`. "Water · n" / "Water everything" start a normal Smart
+- **Sections** may group bank subjects (`garden.GROUPS`): `gk-gs` = general-knowledge +
+  general-studies; UDC uses `gk-gs-science`, which adds science (the clerical overlay in
+  `learning_taxonomy`). Prelims keeps Science as its own plant. One subject per plant.
+- **Water**: due question `review_items` counted directly (scorable, approved classification,
+  not in a live mock/game). The shared `v_bank_review_items` projection was 11.3 s on
+  production data, against 0.7–0.8 s for this query; counts matched it exactly for the test
+  learner. A question that also has a word card is skipped, so the count can only undercount. "Water · n" / "Water everything" start a normal Smart
   Review session with `subject_ids`; sessions cap at 20.
 - Subjects are shared across exams (UDC and Prelims both use `gk-gs`, `english`,
   `mathematics`), so one plant shows the same growth in both gardens. That matches
@@ -252,3 +257,14 @@ Data (`GET /api/me/garden`, `api/app/services/garden.py`, rule `garden-v1`, noth
 Guests get a create-account card (the endpoint is account-only). Left out: the profile
 visibility switch, the exam-rail carousel slide, the phone home chip, and plant illustrations
 (the design's bar plants are used, as its README allows).
+
+### Migration 0155 rehearsal (10 Dec 2026)
+
+On the Oracle host, `pg_dump mpsc` → `mpsc_rehearsal_0155` (210 s), then 0155 applied with
+`psql -v ON_ERROR_STOP=1`, as `migrate.sh` does. Applies cleanly. The trigger function diff is
+only the three new anchor columns; production's body was 0102's. The clone was dropped.
+
+Before deploying, settle how 0155 gets applied: production's ledger has 0152–0154 under
+`.sql` names and lacks 0149/0150, so a plain `migrate.sh` would also run those five.
+Grants could not be checked on the clone (`--no-privileges`, as `migrate.sh` clones too);
+0155 grants `mpsc` on both new tables and the sequence.

@@ -725,11 +725,11 @@ function GardenCard({ main }: { main: string | null }) {
   const [plots, setPlots] = useState<GardenSection[] | null>(null)
   useEffect(() => {
     let live = true
-    getGarden(exam.sections.map((s) => s.subjectId!)).then((g) => { if (live) setPlots(g.sections) }).catch(() => { if (live) setPlots(null) })
+    getGarden(exam.sections.map((s) => s.gardenId)).then((g) => { if (live) setPlots(g.sections) }).catch(() => { if (live) setPlots(null) })
     return () => { live = false }
   }, [exam])
   if (!plots) return null
-  const name = (p: GardenSection) => exam.sections.find((s) => s.subjectId === p.subject_id)?.name || p.label
+  const name = (p: GardenSection) => exam.sections.find((s) => s.gardenId === p.subject_id)?.name || p.label
   const blooming = plots.filter((p) => p.stage === 'blooming').length
   const wilting = plots.filter((p) => p.wilting).length
   const thirsty = [...plots].sort((a, b) => Number(b.wilting) - Number(a.wilting) || b.due - a.due).find((p) => p.due || p.wilting)

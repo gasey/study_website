@@ -64,3 +64,24 @@ def test_garden_reads_mastery_due_and_wilting_without_writes(client, actor, data
     assert client.get('/api/me/garden', headers=h).status_code == 422
     client.cookies.clear()
     assert client.get(route).status_code in (401, 403)
+
+
+def test_grouped_sections_expand_and_refuse_overlap(client, actor, database):
+    conn = database[1]
+    for sid, label in [('general-knowledge', 'General Knowledge'), ('general-studies', 'General Studies'), ('science', 'Science')]:
+        conn.execute("INSERT INTO review_taxonomy(id,label,level,version) VALUES(%s,%s,'subject','test') ON CONFLICT DO NOTHING", (sid, label))
+    conn.execute("INSERT INTO review_taxonomy(id,label,parent_id,level,version) VALUES('general-studies/test','Synthetic GS','general-studies','topic','test') ON CONFLICT DO NOTHING")
+    user, h = learner(database, actor)
+    _, ids = questions(database, 3)
+    conn.execute("UPDATE question_classifications SET subject_id='general-studies',subject_label='General Studies',topic_id='general-studies/test' WHERE question_id=ANY(%s)", (ids,))
+    due(conn, user, ids)
+    udc = client.get('/api/me/garden?subject=gk-gs-science&subject=english', headers=h)
+    assert udc.status_code == 200, udc.text
+    gk = udc.json()['sections'][0]
+    assert gk['subject_id'] == 'gk-gs-science' and gk['label'] == 'General Knowledge'
+    assert gk['due'] == 3 and gk['topics'] >= 1
+    # A subject cannot be counted by two plants at once.
+    assert client.get('/api/me/garden?subject=gk-gs&subject=general-studies', headers=h).status_code == 422
+    water = client.post('/api/review-sessions', headers=h, json={'request_key': uuid4().hex, 'subject_ids': ['gk-gs-science']})
+    assert water.status_code == 200, water.text
+    assert sorted(water.json()['question_ids']) == sorted(ids)

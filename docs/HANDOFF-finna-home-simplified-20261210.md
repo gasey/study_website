@@ -41,10 +41,12 @@ Start here in the next chat. Full detail, decisions and limits are in
 ## Next steps, in order
 
 1. ~~Commit~~ Done: `76708afff` (Community, Profile, Garden). Nothing is pushed.
-2. **Before any deploy:** rehearse migration 0155 on a disposable clone of a production
-   dump (CLAUDE.md rule). Production schema is past 0154 per the other session's
-   migrations 0145–0148 (uncommitted in the main checkout) — confirm the live latest
-   number first; renumber 0155 only if it is already taken.
+2. ~~Rehearse 0155~~ Done 10 Dec on a production clone: applies cleanly (details in the
+   record doc). **Do not run `scripts/migrate.sh` as-is**: production recorded 0152–0154
+   with a `.sql` suffix, so it would re-run them, and it would also apply 0149/0150 (another
+   session's, never applied on production). Apply 0155 alone and insert its ledger row
+   (`0155_community_rooms_and_study_groups`, `sha256sum | cut -c1-16`), or settle the
+   ledger with the owner first.
 3. Deploy (API + web) with `scripts/deploy.sh` after approval; never build on Oracle;
    verify study.hawayu.in and family.hawayu.in.
 4. Then test signed-in flows on production with the owner (posting, answering, accept,

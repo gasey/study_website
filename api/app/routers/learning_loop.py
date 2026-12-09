@@ -52,7 +52,8 @@ async def my_mastery(user:Account):
 async def my_garden(user:Account,subject:list[str]=Query(...,min_length=1,max_length=12)):
     from ..services import garden
     async with cursor() as cur:
-        return await garden.sections(cur,user,list(dict.fromkeys(subject)))
+        try:return await garden.sections(cur,user,subject)
+        except ValueError as e:raise HTTPException(422,str(e)) from e
 
 
 @router.get('/api/me/review-queue')
@@ -108,6 +109,11 @@ async def start_review(body:ReviewStart,user:Account,request:Request):
     if body.deck_id is None:payload.pop('deck_id')
     if body.subject_ids is None:payload.pop('subject_ids')
     if body.subject_ids and (body.deck_id or body.item_type=='vocab'):raise HTTPException(422,'A section review covers questions only')
+    subjects=None
+    if body.subject_ids:
+        from ..services.garden import expand
+        try:subjects=[m for _,m in expand(body.subject_ids)]
+        except ValueError as e:raise HTTPException(422,str(e)) from e
     native=bool(getattr(request.state,'mobile_session',None))
     from ..services.curated_sessions import supports_words
     if body.deck_id and not supports_words(request):raise HTTPException(403,'Word-card sessions need the updated website')
@@ -128,7 +134,7 @@ async def start_review(body:ReviewStart,user:Account,request:Request):
         await capture_plan(cur,user)
         from ..services import curated_release
         if body.deck_id and not curated_release.enabled():curated_release.require_writes()
-        rows=await review_queue.selection(cur,user,body.size,body.focus_only,body.through,body.item_type,body.deck_id,include_curated=supports_words(request) and curated_release.enabled(),subjects=body.subject_ids)
+        rows=await review_queue.selection(cur,user,body.size,body.focus_only,body.through,body.item_type,body.deck_id,include_curated=supports_words(request) and curated_release.enabled(),subjects=subjects)
         for item in rows:
             if item['curated']:item['paper_id']=None
             else:

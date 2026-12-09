@@ -56,7 +56,7 @@ export default function Garden() {
 
   const examId = GARDEN_EXAMS.some((e) => e.id === params.get('exam')) ? params.get('exam')! : gardenExamFor(primary)
   const exam = GARDEN_EXAMS.find((e) => e.id === examId) || GARDEN_EXAMS[0]
-  const subjects = exam.sections.map((s) => s.subjectId!)
+  const subjects = exam.sections.map((s) => s.gardenId)
   const subjectKey = subjects.join(',')
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function Garden() {
 
   // Name each plant as the exam's syllabus does, not by the registry label.
   const plots = (data?.sections || []).map((p) => ({
-    ...p, name: exam.sections.find((s) => s.subjectId === p.subject_id)?.name || p.label,
+    ...p, name: exam.sections.find((s) => s.gardenId === p.subject_id)?.name || p.label,
   }))
   const dueTotal = plots.reduce((n, p) => n + p.due, 0)
   const thirsty = plots.filter((p) => p.due)

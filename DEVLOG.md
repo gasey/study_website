@@ -1,5 +1,13 @@
 # Devlog
 
+10 December IST — **Migration 0155 rehearsed on a production clone; Garden fixed from what the rehearsal showed.**
+
+- Clone: `pg_dump mpsc | psql mpsc_rehearsal_0155` on the Oracle host (210 s, 151 ledger rows), dropped afterwards; `mpsc` untouched (still 151 rows, latest 0154).
+- 0155 applied cleanly (exit 0). `posts` has 0 rows, so the new CHECKs had nothing to reject. `discussion_post_content_immutable()` before/after diff: only the anchor ROW gained `room_id, group_id, intent`; production's live body was 0102's, so nothing regressed.
+- **Deploy trap: do not run `migrate.sh` as-is.** Production recorded 0152–0154 as `…​.sql` with full-length checksums (another tool), so `migrate.sh` would treat them as pending and re-run them. 0149 and 0150 (another session's work) were never applied on production. Apply 0155 alone and record it, or settle the ledger first. Re-running 0149/0150/0152–0154 was not rehearsed.
+- Garden fixes found on real data: (1) `GET /api/me/garden` took **11.3 s** for the heaviest learner, nearly all of it in the shared `v_bank_review_items` view, which re-evaluates `v_vocabulary_eligible` once per review item. Garden now counts due questions from `review_items` directly: **0.7–0.8 s**, with due counts identical to the old projection for that learner. (2) `gk-gs` is a virtual exam subject, not a taxonomy id, so UDC's GK plant was missing. Sections now expand: `gk-gs` = general-knowledge + general-studies; `gk-gs-science` (UDC) also takes science.
+- **Pre-existing, not fixed:** the same view makes `/api/me/review-queue` (run twice per Revise load) and every review-session start, including Garden's "Water", take about 11 s for a 45-item queue. It needs its own migration.
+
 10 December IST — **Finna Garden built on `finna-home-simplified` (not committed, not deployed). No migration.**
 
 - `/garden` → `web/src/screens/Garden.tsx`, from the Finna Garden design. `GET /api/me/garden?subject=…` (`api/app/services/garden.py`) is a read-only projection: growth from `user_topic_mastery` tiers over the section's practisable topics, last-practised from `last_verified_activity_at`, water from due `review_items`. `POST /api/review-sessions` takes optional `subject_ids` (left out of the request fingerprint when absent) so "Water" revises only those sections.

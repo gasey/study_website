@@ -249,10 +249,15 @@ export function writeRevised(v: Record<string, true>) {
 /* ---------- Finna Garden ---------- */
 
 /** Exams whose sections are written out (official syllabus): each practisable
- *  section is one plant. Other exams have no fixed section list yet. */
-export const GARDEN_EXAMS: { id: string; label: string; sections: SyllabusSection[] }[] = [
-  { id: 'udc', label: 'UDC', sections: UDC_SECTIONS.filter((s) => s.subjectId) },
-  { id: 'combined-prelims', label: 'MCS Prelims', sections: (PRELIMS_CONFIG.sections || []).filter((s) => s.subjectId) },
+ *  section is one plant. Other exams have no fixed section list yet.
+ *  `gardenId` is the API section: `gk-gs` groups General Knowledge + General
+ *  Studies; UDC's GK also reads general science (Prelims has its own Science). */
+export interface GardenSectionCfg extends SyllabusSection { gardenId: string }
+const garden = (sections: SyllabusSection[], gk: string): GardenSectionCfg[] =>
+  sections.filter((s) => s.subjectId).map((s) => ({ ...s, gardenId: s.subjectId === 'gk-gs' ? gk : s.subjectId! }))
+export const GARDEN_EXAMS: { id: string; label: string; sections: GardenSectionCfg[] }[] = [
+  { id: 'udc', label: 'UDC', sections: garden(UDC_SECTIONS, 'gk-gs-science') },
+  { id: 'combined-prelims', label: 'MCS Prelims', sections: garden(PRELIMS_CONFIG.sections || [], 'gk-gs') },
 ]
 
 /** Exams that share UDC's syllabus open the UDC garden. */
