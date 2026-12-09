@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Figtree'; src: url('fonts/figtree-latin-wght.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Newsreader'; src: url('fonts/newsreader-latin-wght.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('fonts/ibm-plex-mono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+[data-finna-phone] *::-webkit-scrollbar { display: none; }
+[data-finna-phone] * { scrollbar-width: none; }
+[data-finna-phone] button, [data-finna-phone] input { font: inherit; color: inherit; }
+</style>
+</helmet>
+<div data-finna-phone="1" style="height: 100%; min-height: 100%; display: flex; flex-direction: column; background: #F3F5FA; color: #0E1330; font-family: 'Figtree', system-ui, sans-serif; position: relative; overflow: hidden;">
+  <sc-if value="{{ isWeb }}" hint-placeholder-val="{{ false }}">
+    <div style="flex-shrink: 0; padding: 6px 10px; background: #FFFFFF; border-bottom: 1px solid #EEF1F8;">
+      <div style="height: 34px; border-radius: 999px; background: #F1F3F4; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 13.5px; color: #4A5170;"><span style="font-size: 11px;">🔒</span>{{ url }}</div>
+    </div>
+    <sc-if value="{{ showChrome }}" hint-placeholder-val="{{ true }}">
+      <div style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+        <button onClick="{{ goHome }}" style="border: 0; background: none; padding: 0; cursor: pointer; margin-right: auto; display: flex; flex-direction: column; text-align: left;">
+          <span style="font-size: 23px; font-weight: 800; letter-spacing: -.035em; line-height: 1;">Finna<i style="color: #1F4BE0; font-style: normal;">.</i></span>
+        </button>
+        <button onClick="{{ goSearch }}" aria-label="Search" style="width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"></path></svg></button>
+        <button onClick="{{ goCommunity }}" aria-label="Community" style="width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></button>
+        <button onClick="{{ goProfile }}" aria-label="Profile" style="width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer;"><span style="width: 32px; height: 32px; border-radius: 99px; background: #0E1330; color: #FFFFFF; font-size: 11.5px; font-weight: 800; display: grid; place-items: center;">LH</span></button>
+        <button onClick="{{ openMenu }}" aria-label="Menu" style="width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+      </div>
+    </sc-if>
+  </sc-if>
+  <sc-if value="{{ appBar }}" hint-placeholder-val="{{ true }}">
+    <div style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 8px; background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+      <sc-if value="{{ canBack }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ back }}" aria-label="Back" style="width: 44px; height: 44px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer;">‹</button>
+      </sc-if>
+      <span style="flex: 1; min-width: 0; padding-left: {{ titlePad }}; font-size: 21px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ appTitle }}</span>
+      <button onClick="{{ goSearch }}" aria-label="Search" style="width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"></path></svg></button>
+      <button aria-label="Inbox, 3 unread" style="position: relative; width: 44px; height: 44px; border: 0; background: none; font-size: 19px; cursor: pointer;">✉<span style="position: absolute; top: 6px; right: 5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: #C0301E; color: #FFFFFF; font-size: 10px; font-weight: 800; display: grid; place-items: center;">3</span></button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ inMock }}" hint-placeholder-val="{{ false }}">
+    <div style="flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; background: #0E1330; color: #FFFFFF;">
+      <span style="flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">UDC quick mock</span>
+      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; padding: 5px 10px; border-radius: 9px; background: rgba(255,255,255,.12);">{{ timer }}</span>
+      <button onClick="{{ submitMock }}" style="height: 40px; padding: 0 14px; border-radius: 11px; border: 0; background: #FFC83D; color: #0E1330; font-size: 14px; font-weight: 800; cursor: pointer;">Submit</button>
+    </div>
+  </sc-if>
+
+  <div ref="{{ scrollRef }}" style="flex: 1; overflow-y: auto; overflow-x: hidden;">
+    <sc-if value="{{ sHome }}" hint-placeholder-val="{{ true }}">
+      <div style="padding: 16px; display: flex; flex-direction: column; gap: 18px;">
+        <button onClick="{{ resume }}" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid #DDE3F3; background: #FFFFFF; text-align: left; cursor: pointer;">
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 11px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #1A3FBF;">Continue</span><span style="font-size: 15px; font-weight: 700;">UDC · Paper II · question 14</span></span>
+          <span style="height: 40px; padding: 0 14px; border-radius: 11px; background: #1F4BE0; color: #FFFFFF; font-size: 14px; font-weight: 700; display: grid; place-items: center;">Resume</span>
+        </button>
+        <div style="display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; flex-shrink: 0;">
+          <span style="flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 999px; background: #FEF3C7; color: #92400E; font-size: 13px; font-weight: 800; display: flex; align-items: center;">★ 6-day streak</span>
+          <span style="flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DDE3F3; font-size: 13px; font-weight: 800; display: flex; align-items: center;">LV 4 · 62%</span>
+          <button onClick="{{ goGarden }}" style="flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #BFE3CF; background: #EAF6EF; color: #0F7A57; font-size: 13px; font-weight: 800; cursor: pointer;">Garden · 1 wilting</button>
+        </div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15;">What are you studying today?</h1>
+        <label style="height: 52px; display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 1.5px solid #DDE3F3; border-radius: 15px; padding: 0 14px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5170" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input value="{{ query }}" onChange="{{ onQuery }}" placeholder="Search an exam" style="flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 16px;"></input>
+        </label>
+        <div style="display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; flex-shrink: 0; margin: 0 -16px; padding: 0 16px;">
+          <sc-for list="{{ boards }}" as="b" hint-placeholder-count="4">
+            <button onClick="{{ b.go }}" style="flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ b.border }}; background: {{ b.bg }}; color: {{ b.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ b.label }}</button>
+          </sc-for>
+        </div>
+        <sc-if value="{{ showMine }}" hint-placeholder-val="{{ true }}">
+          <section style="display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #1A3FBF;">Your exams</span>
+            <sc-for list="{{ mine }}" as="e" hint-placeholder-count="2">
+              <button onClick="{{ e.open }}" style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1.5px solid {{ e.border }}; background: #FFFFFF; text-align: left; cursor: pointer;">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; min-width: 42px; text-align: center; padding: 7px 0; border-radius: 9px; background: {{ e.bg }}; color: {{ e.ink }};">{{ e.short }}</span>
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 15.5px; font-weight: 700;">{{ e.title }}</span><span style="font-size: 12.5px; color: #4A5170;">{{ e.meta }}</span></span>
+                <span style="color: #1F4BE0; font-weight: 800;">›</span>
+              </button>
+            </sc-for>
+          </section>
+        </sc-if>
+        <section style="display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #4A5170;">{{ catTitle }}</span>
+          <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+            <sc-for list="{{ cats }}" as="c" hint-placeholder-count="5">
+              <div style="border-top: {{ c.border }};">
+                <button onClick="{{ c.toggle }}" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border: 0; background: none; text-align: left; cursor: pointer;">
+                  <span style="flex: 1; font-size: 15px; font-weight: 700;">{{ c.label }}</span>
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4A5170;">{{ c.count }}</span>
+                  <span style="font-size: 16px; color: #4A5170; transform: rotate({{ c.rot }}); transition: transform .2s;">›</span>
+                </button>
+                <sc-if value="{{ c.open }}" hint-placeholder-val="{{ false }}">
+                  <div style="padding: 0 8px 8px;">
+                    <sc-for list="{{ c.exams }}" as="e" hint-placeholder-count="2">
+                      <button onClick="{{ e.open }}" style="width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 8px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer;">
+                        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; min-width: 38px; text-align: center; padding: 5px 0; border-radius: 7px; background: {{ e.bg }}; color: {{ e.ink }};">{{ e.short }}</span>
+                        <span style="flex: 1; font-size: 15px; font-weight: 600;">{{ e.title }}</span>
+                      </button>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <section style="display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #4A5170;">Study tools for every exam</span>
+          <div style="display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; flex-shrink: 0; margin: 0 -16px; padding: 0 16px 4px; scroll-snap-type: x mandatory;">
+            <sc-for list="{{ tools }}" as="t" hint-placeholder-count="3">
+              <div style="flex: 0 0 230px; scroll-snap-align: start; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+                <div style="height: 110px; background: #E9EDF9 url('{{ t.img }}') center / cover no-repeat;"></div>
+                <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15.5px; font-weight: 800;">{{ t.name }}</span><span style="font-size: 13px; color: #4A5170; line-height: 1.35;">{{ t.line }}</span></div>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ sExam }}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid #DDE3F3;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; min-width: 52px; text-align: center; padding: 13px 0; border-radius: 12px; background: #E0F2FE; color: #0369A1;">UDC</span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 11px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #4A5170;">MPSC · Clerical</span>
+            <span style="font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15;">Upper Division Clerk</span>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button onClick="{{ toggleSave }}" style="height: 40px; padding: 0 14px; border-radius: 11px; border: 1.5px solid {{ saveBorder }}; background: {{ saveBg }}; color: {{ saveInk }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ saveLabel }}</button>
+          <sc-if value="{{ saved }}" hint-placeholder-val="{{ true }}"><span style="height: 40px; padding: 0 12px; border-radius: 11px; background: #DCE5FF; color: #1A3FBF; font-size: 13px; font-weight: 800; display: flex; align-items: center;">● Main exam</span></sc-if>
+        </div>
+        <span style="font-size: 13.5px; color: #4A5170;">Same syllabus as <b style="color: #1A3FBF;">Assistant</b></span>
+        <div style="display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; flex-shrink: 0; margin: 0 -16px; padding: 0 8px;">
+          <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+            <button onClick="{{ t.go }}" style="flex-shrink: 0; padding: 12px 12px; border: 0; border-bottom: 2.5px solid {{ t.line }}; background: none; font-size: 14.5px; font-weight: 700; color: {{ t.ink }}; cursor: pointer;">{{ t.label }}</button>
+          </sc-for>
+        </div>
+      </div>
+
+      <sc-if value="{{ tOverview }}" hint-placeholder-val="{{ true }}">
+        <div style="padding: 16px; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #DDE3F3; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+            <sc-for list="{{ facts }}" as="f" hint-placeholder-count="4">
+              <div style="background: #FFFFFF; padding: 14px; display: flex; flex-direction: column;"><span style="font-size: 19px; font-weight: 800;">{{ f.v }}</span><span style="font-size: 12.5px; color: #4A5170;">{{ f.l }}</span></div>
+            </sc-for>
+          </div>
+          <sc-for list="{{ paperCards }}" as="p" hint-placeholder-count="2">
+            <button onClick="{{ p.go }}" style="display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 16px; border: 1px solid #DDE3F3; background: #FFFFFF; text-align: left; cursor: pointer;">
+              <span style="font-size: 11px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #1A3FBF;">{{ p.k }}</span>
+              <span style="font-size: 17px; font-weight: 800;">{{ p.h }}</span>
+              <span style="font-size: 14px; color: #4A5170; line-height: 1.45;">{{ p.t }}</span>
+              <span style="font-size: 14px; font-weight: 700; color: #1A3FBF; margin-top: 4px;">Practise →</span>
+            </button>
+          </sc-for>
+          <section style="display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #4A5170;">Related exams</span>
+            <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+              <sc-for list="{{ related }}" as="r" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: {{ r.border }};">
+                  <span style="flex: 1; display: flex; flex-direction: column; gap: 3px;"><span style="font-size: 15px; font-weight: 700;">{{ r.name }}</span><span style="align-self: flex-start; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 800; background: {{ r.bg }}; color: {{ r.ink }};">{{ r.rel }}</span></span>
+                  <span style="font-size: 18px; color: #4A5170;">›</span>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+          <section style="display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #4A5170;">Explore Finna</span>
+            <div style="display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; flex-shrink: 0; margin: 0 -16px; padding: 0 16px 4px; scroll-snap-type: x mandatory;">
+              <sc-for list="{{ rail }}" as="t" hint-placeholder-count="3">
+                <div style="flex: 0 0 260px; scroll-snap-align: start; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+                  <div style="height: 120px; background: #E9EDF9 url('{{ t.img }}') center / cover no-repeat;"></div>
+                  <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 11px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: {{ t.tone }};">{{ t.kicker }}</span><span style="font-size: 15.5px; font-weight: 800;">{{ t.title }}</span></div>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ tSyllabus }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+          <sc-for list="{{ sections }}" as="s" hint-placeholder-count="5">
+            <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+              <button onClick="{{ s.toggle }}" style="width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 0; background: none; text-align: left; cursor: pointer;">
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 15.5px; font-weight: 700;">{{ s.name }}</span><span style="font-size: 12.5px; color: #4A5170;">{{ s.detail }}</span></span>
+                <span style="font-size: 16px; color: #4A5170; transform: rotate({{ s.rot }});">›</span>
+              </button>
+              <sc-if value="{{ s.open }}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 0 14px 8px;">
+                  <sc-for list="{{ s.topics }}" as="t" hint-placeholder-count="3">
+                    <button onClick="{{ t.toggle }}" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; border: 0; border-top: 1px solid #EEF1F8; background: none; text-align: left; cursor: pointer;">
+                      <span style="width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid {{ t.box }}; background: {{ t.fill }}; color: #FFFFFF; font-size: 12px; display: grid; place-items: center;">{{ t.tick }}</span>
+                      <span style="flex: 1; font-size: 14.5px; color: {{ t.ink }};">{{ t.name }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ tPapers }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 16px;">
+          <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+            <sc-for list="{{ papers }}" as="p" hint-placeholder-count="6">
+              <button onClick="{{ goPractice }}" style="width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 0; border-top: {{ p.border }}; background: none; text-align: left; cursor: pointer;">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; width: 40px;">{{ p.year }}</span>
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 15px; font-weight: 700;">{{ p.title }}</span><span style="font-size: 12.5px; color: #4A5170;">{{ p.detail }}</span></span>
+                <span style="font-size: 18px; color: #4A5170;">›</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ tPractice }}" hint-placeholder-val="{{ false }}">
+        <div style="position: sticky; top: 0; z-index: 3; background: #F3F5FA; padding: 12px 16px 8px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; gap: 8px;">
+            <label style="flex: 1; height: 44px; display: flex; align-items: center; gap: 8px; border: 1.5px solid #DDE3F3; border-radius: 12px; background: #FFFFFF; padding: 0 12px;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#4A5170" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+              <input value="{{ pq }}" onChange="{{ onPq }}" placeholder="Search questions" style="flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 15px;"></input>
+            </label>
+            <button onClick="{{ openFilters }}" style="height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid {{ filterBorder }}; background: {{ filterBg }}; color: {{ filterInk }}; font-size: 14px; font-weight: 800; cursor: pointer;">{{ filterLabel }}</button>
+          </div>
+          <div style="display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; flex-shrink: 0; align-items: center;">
+            <span style="flex-shrink: 0; font-size: 13px; font-weight: 800;">{{ resultCount }}</span>
+            <sc-for list="{{ activeChips }}" as="c" hint-placeholder-count="1">
+              <button onClick="{{ c.remove }}" style="flex-shrink: 0; height: 30px; padding: 0 10px; border-radius: 999px; border: 0; background: #DCE5FF; color: #1A3FBF; font-size: 12.5px; font-weight: 700; cursor: pointer;">{{ c.label }} ×</button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="padding: 0 12px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <sc-for list="{{ qList }}" as="q" hint-placeholder-count="2">
+            <article style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; gap: 10px;"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: #4A5170; padding-top: 4px;">{{ q.num }}</span><span style="flex: 1; font-family: 'Newsreader', Georgia, serif; font-size: 18px; line-height: 1.45;">{{ q.stem }}</span></div>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <sc-for list="{{ q.opts }}" as="o" hint-placeholder-count="4">
+                  <button onClick="{{ o.pick }}" style="min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid {{ o.border }}; background: {{ o.bg }}; color: {{ o.ink }}; text-align: left; font-size: 15px; cursor: pointer;">
+                    <span style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 7px; display: grid; place-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; background: {{ o.lbg }}; color: {{ o.link }};">{{ o.letter }}</span>
+                    <span style="flex: 1;">{{ o.text }}</span>
+                    <sc-if value="{{ o.hasMark }}" hint-placeholder-val="{{ false }}"><span style="padding: 2px 8px; border-radius: 99px; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; background: {{ o.markBg }}; color: #FFFFFF;">{{ o.mark }}</span></sc-if>
+                  </button>
+                </sc-for>
+              </div>
+              <sc-if value="{{ q.revealed }}" hint-placeholder-val="{{ false }}">
+                <div style="border-top: 1px solid #DDE3F3; padding-top: 12px; display: flex; flex-direction: column; gap: 10px;">
+                  <p style="margin: 0; font-size: 14.5px; line-height: 1.55;">{{ q.explain }}</p>
+                  <div style="display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; color: #4A5170;">
+                    <span style="padding: 2px 9px; border-radius: 99px; background: #DCE5FF; color: #1A3FBF; font-weight: 700;">{{ q.topic }}</span>
+                    <span style="color: #0F7A57; font-weight: 700;">✓ Official key</span>
+                    <span style="flex: 1;"></span>
+                    <button onClick="{{ goCommunity }}" style="border: 0; background: none; padding: 0; font-size: 13px; font-weight: 700; color: #1A3FBF; cursor: pointer;">Discuss</button>
+                  </div>
+                  <div style="padding-top: 10px; border-top: 1px dashed #DDE3F3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                    <span style="padding: 2px 7px; border-radius: 999px; background: #E9EDF9; border: 1px solid #DDE3F3; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #4A5170;">Source</span>
+                    <span style="font-size: 12.5px; font-weight: 600; color: #4A5170;">{{ q.source }}</span>
+                    <span style="min-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #DDE3F3; background: #E9EDF9; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #1A3FBF; display: inline-flex; align-items: center;">PDF ↗</span>
+                  </div>
+                </div>
+              </sc-if>
+            </article>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ tMocks }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+          <p style="margin: 0; font-size: 14px; color: #4A5170;">+2 for a right answer, −⅔ for a wrong one, 0 for a blank.</p>
+          <sc-for list="{{ mocks }}" as="m" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 16px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px;">
+              <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 16px; font-weight: 800;">{{ m.t }}</span><span style="font-size: 13px; color: #4A5170;">{{ m.d }}</span></span>
+              <button onClick="{{ startMock }}" style="height: 42px; padding: 0 16px; border-radius: 11px; border: 0; background: {{ m.bg }}; color: {{ m.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">Start</button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </sc-if>
+
+    <sc-if value="{{ sMock }}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 14px 16px 0; display: flex; gap: 4px;">
+        <sc-for list="{{ dots }}" as="d" hint-placeholder-count="6">
+          <span style="flex: 1; height: 5px; border-radius: 99px; background: {{ d.bg }};"></span>
+        </sc-for>
+      </div>
+      <div style="padding: 14px 16px 120px; display: flex; flex-direction: column; gap: 14px;">
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #4A5170;">Question {{ mockPos }}</span>
+        <span style="font-family: 'Newsreader', Georgia, serif; font-size: 21px; line-height: 1.45;">{{ mq.stem }}</span>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <sc-for list="{{ mq.opts }}" as="o" hint-placeholder-count="4">
+            <button onClick="{{ o.pick }}" style="min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 13px; border: 1.5px solid {{ o.border }}; background: {{ o.bg }}; text-align: left; font-size: 16px; cursor: pointer;">
+              <span style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; display: grid; place-items: center; font-family: 'IBM Plex Mono', monospace; font-size: 12px; background: {{ o.lbg }}; color: {{ o.link }};">{{ o.letter }}</span>{{ o.text }}
+            </button>
+          </sc-for>
+        </div>
+        <button onClick="{{ toggleMark }}" style="align-self: flex-start; height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ markBorder }}; background: {{ markBg }}; color: {{ markInk }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ markLabel }}</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ sResults }}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 16px; display: flex; flex-direction: column; gap: 14px;">
+        <section style="background: #0E1330; color: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 6px;">
+          <span style="font-size: 11px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #FFC83D;">UDC quick mock · result</span>
+          <span style="font-size: 40px; font-weight: 800; letter-spacing: -.02em;">{{ scoreText }}</span>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px;">
+            <sc-for list="{{ resStats }}" as="r" hint-placeholder-count="3">
+              <span style="display: flex; flex-direction: column;"><span style="font-size: 20px; font-weight: 800; color: {{ r.ink }};">{{ r.v }}</span><span style="font-size: 12.5px; color: #E0E7FF;">{{ r.l }}</span></span>
+            </sc-for>
+          </div>
+        </section>
+        <div style="display: flex; gap: 8px;">
+          <button onClick="{{ startMock }}" style="flex: 1; height: 46px; border-radius: 12px; border: 1.5px solid #DDE3F3; background: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: pointer;">Retake</button>
+          <button onClick="{{ goExamPractice }}" style="flex: 1; height: 46px; border-radius: 12px; border: 0; background: #1F4BE0; color: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: pointer;">Practise mistakes</button>
+        </div>
+        <span style="font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #4A5170;">Review</span>
+        <sc-for list="{{ review }}" as="r" hint-placeholder-count="3">
+          <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-left: 4px solid {{ r.edge }}; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;">
+            <span style="font-size: 12px; font-weight: 800; color: {{ r.edge }};">{{ r.state }}</span>
+            <span style="font-family: 'Newsreader', Georgia, serif; font-size: 16.5px; line-height: 1.4;">{{ r.stem }}</span>
+            <span style="font-size: 13px; color: #4A5170;">Answer: {{ r.answer }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ sCommunity }}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{ noThread }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; flex-shrink: 0; padding: 12px 16px; background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+          <sc-for list="{{ rooms }}" as="r" hint-placeholder-count="5">
+            <button onClick="{{ r.go }}" style="flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ r.border }}; background: {{ r.bg }}; color: {{ r.ink }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ r.label }}</button>
+          </sc-for>
+        </div>
+        <sc-if value="{{ isGroup }}" hint-placeholder-val="{{ false }}">
+          <div style="margin: 12px 12px 0; background: #0E1330; color: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 11px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #FFC83D;">This week's group goal</span>
+            <span style="font-size: 22px; font-weight: 800;">310 / 300 questions</span>
+            <span style="height: 6px; border-radius: 99px; background: #FFC83D; display: block;"></span>
+            <span style="font-size: 13.5px; color: #E0E7FF;">Next: Sunday 7 pm · Paper II mock together</span>
+          </div>
+        </sc-if>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <sc-for list="{{ posts }}" as="p" hint-placeholder-count="3">
+            <button onClick="{{ p.open }}" style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; text-align: left; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 8px; width: 100%;">
+                <span style="width: 30px; height: 30px; border-radius: 99px; background: {{ p.avBg }}; color: {{ p.avInk }}; font-size: 11px; font-weight: 800; display: grid; place-items: center;">{{ p.initials }}</span>
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 14px; font-weight: 700;">{{ p.author }}</span><span style="font-size: 12px; color: #4A5170;">{{ p.room }} · {{ p.time }}</span></span>
+                <span style="padding: 2px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 800; background: {{ p.kBg }}; color: {{ p.kInk }};">{{ p.kind }}</span>
+              </span>
+              <span style="font-size: 16px; font-weight: 700; line-height: 1.35;">{{ p.title }}</span>
+              <span style="font-size: 13.5px; color: #4A5170;">▲ {{ p.helpful }} · {{ p.replyLabel }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ hasThread }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 12px 12px 90px; display: flex; flex-direction: column; gap: 10px;">
+          <button onClick="{{ closeThread }}" style="align-self: flex-start; min-height: 40px; border: 0; background: none; padding: 0 4px; color: #1A3FBF; font-size: 14px; font-weight: 700; cursor: pointer;">‹ Back</button>
+          <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+            <span style="font-size: 13px; color: #4A5170;">{{ th.author }} · {{ th.room }}</span>
+            <span style="font-size: 19px; font-weight: 800; line-height: 1.3;">{{ th.title }}</span>
+            <span style="font-size: 15px; line-height: 1.55;">{{ th.body }}</span>
+          </div>
+          <sc-for list="{{ th.replies }}" as="r" hint-placeholder-count="2">
+            <div style="background: #FFFFFF; border: 1.5px solid {{ r.border }}; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px;">
+              <span style="display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700;">{{ r.author }}<sc-if value="{{ r.accepted }}" hint-placeholder-val="{{ false }}"><span style="padding: 2px 8px; border-radius: 99px; background: #D5F2E5; color: #0F7A57; font-size: 11.5px;">✓ Accepted</span></sc-if></span>
+              <span style="font-size: 14.5px; line-height: 1.55;">{{ r.body }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="position: absolute; left: 0; right: 0; bottom: {{ composerBottom }}; padding: 10px 12px; background: #FFFFFF; border-top: 1px solid #DDE3F3; display: flex; gap: 8px;">
+          <input placeholder="Write an answer" style="flex: 1; min-width: 0; height: 44px; border: 1.5px solid #DDE3F3; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; background: #F3F5FA; outline: none;"></input>
+          <button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: #1F4BE0; color: #FFFFFF; font-size: 14px; font-weight: 700;">Post</button>
+        </div>
+      </sc-if>
+    </sc-if>
+
+    <sc-if value="{{ sProfile }}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; padding: 20px 16px 0; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid #DDE3F3;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <span style="width: 64px; height: 64px; border-radius: 99px; background: #0E1330; color: #FFFFFF; font-size: 22px; font-weight: 800; display: grid; place-items: center;">LH</span>
+          <span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 21px; font-weight: 800;">Lalhmingsanga</span><span style="font-size: 13px; color: #4A5170;">@lalhming · Aizawl</span></span>
+        </div>
+        <div style="display: flex; gap: 16px; font-size: 13.5px;"><span><b>38</b> followers</span><span><b>21</b> following</span><span><b>7</b> accepted</span></div>
+        <div style="display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; flex-shrink: 0; margin: 0 -16px; padding: 0 8px;">
+          <sc-for list="{{ pTabs }}" as="t" hint-placeholder-count="5">
+            <button onClick="{{ t.go }}" style="flex-shrink: 0; padding: 12px; border: 0; border-bottom: 2.5px solid {{ t.line }}; background: none; font-size: 14.5px; font-weight: 700; color: {{ t.ink }}; cursor: pointer;">{{ t.label }}</button>
+          </sc-for>
+        </div>
+      </div>
+      <sc-if value="{{ ptOverview }}" hint-placeholder-val="{{ true }}">
+        <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+          <section style="background: #0E1330; color: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; gap: 24px;"><span style="display: flex; flex-direction: column;"><span style="font-size: 28px; font-weight: 800; line-height: 1;">6</span><span style="font-size: 12.5px; color: #E0E7FF;">day streak</span></span><span style="display: flex; flex-direction: column;"><span style="font-size: 28px; font-weight: 800; line-height: 1;">LV 4</span><span style="font-size: 12.5px; color: #E0E7FF;">1,240 / 2,000 XP</span></span></div>
+            <span style="height: 6px; border-radius: 99px; background: rgba(255,255,255,.15); display: block; overflow: hidden;"><span style="display: block; width: 62%; height: 100%; background: #FFC83D;"></span></span>
+          </section>
+          <button onClick="{{ goGarden }}" style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; border: 1.5px solid #BFE3CF; background: #EAF6EF; text-align: left; cursor: pointer;">
+            <span style="display: flex; align-items: flex-end; gap: 4px; height: 40px;"><span style="width: 9px; height: 32px; border-radius: 99px 99px 2px 2px; background: #0F7A57;"></span><span style="width: 9px; height: 40px; border-radius: 99px 99px 2px 2px; background: #0F7A57;"></span><span style="width: 9px; height: 14px; border-radius: 99px 99px 2px 2px; background: #C9A86A;"></span><span style="width: 9px; height: 26px; border-radius: 99px 99px 2px 2px; background: #7CCBA5;"></span></span>
+            <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 11px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #0F7A57;">Finna Garden</span><span style="font-size: 15px; font-weight: 700;">3 blooming · 1 wilting</span></span>
+            <span style="font-size: 18px; color: #0F7A57;">›</span>
+          </button>
+          <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+            <sc-for list="{{ myExams }}" as="e" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: {{ e.border }};">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; min-width: 38px; text-align: center; padding: 5px 0; border-radius: 7px; background: {{ e.bg }}; color: {{ e.ink }};">{{ e.short }}</span>
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 15px; font-weight: 700;">{{ e.title }}</span><span style="font-size: 12px; color: {{ e.metaInk }}; font-weight: 700;">{{ e.meta }}</span></span>
+              </div>
+            </sc-for>
+          </section>
+        </div>
+      </sc-if>
+      <sc-if value="{{ ptProgress }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 16px;">
+          <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+            <sc-for list="{{ progress }}" as="p" hint-placeholder-count="5">
+              <div style="padding: 12px 14px; border-top: {{ p.border }}; display: flex; flex-direction: column; gap: 6px;">
+                <span style="display: flex; justify-content: space-between; font-size: 14.5px;"><b>{{ p.name }}</b><span style="font-family: 'IBM Plex Mono', monospace;">{{ p.pct }}</span></span>
+                <span style="height: 6px; border-radius: 99px; background: #E9EDF9; overflow: hidden; display: block;"><span style="display: block; height: 100%; width: {{ p.pct }}; background: {{ p.color }};"></span></span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ ptBoard }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 16px;">
+          <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; overflow: hidden;">
+            <sc-for list="{{ board }}" as="r" hint-placeholder-count="5">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: {{ r.border }}; background: {{ r.bg }};">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; width: 22px; color: {{ r.rankInk }};">{{ r.rank }}</span>
+                <span style="flex: 1; font-size: 15px; font-weight: 700;">{{ r.name }}</span>
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px;">{{ r.xp }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+    </sc-if>
+
+    <sc-if value="{{ sGarden }}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+        <p style="margin: 0; font-size: 14.5px; color: #4A5170; line-height: 1.5;">Right answers grow a plant. Revising due questions waters it. 7 days without practice and it wilts.</p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <sc-for list="{{ plots }}" as="p" hint-placeholder-count="4">
+            <div style="background: {{ p.bg }}; border: 1.5px solid {{ p.border }}; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+              <div style="height: 80px; border-radius: 11px; background: {{ p.soil }}; display: flex; align-items: flex-end; justify-content: center; gap: 4px; padding-bottom: 10px;">
+                <sc-for list="{{ p.leaves }}" as="l" hint-placeholder-count="4"><span style="width: 10px; height: {{ l.h }}; border-radius: 99px 99px 3px 3px; background: {{ l.c }};"></span></sc-for>
+              </div>
+              <span style="font-size: 14px; font-weight: 800; line-height: 1.25;">{{ p.name }}</span>
+              <span style="font-size: 12px; color: {{ p.noteInk }}; font-weight: 700;">{{ p.stage }}</span>
+              <button onClick="{{ p.water }}" style="min-height: 38px; border-radius: 10px; border: 1.5px solid {{ p.btnBorder }}; background: {{ p.btnBg }}; color: {{ p.btnInk }}; font-size: 13px; font-weight: 700; cursor: pointer;">{{ p.btn }}</button>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{ inMock }}" hint-placeholder-val="{{ false }}">
+    <div style="flex-shrink: 0; display: flex; gap: 8px; padding: 10px 12px; background: #FFFFFF; border-top: 1px solid #DDE3F3;">
+      <button onClick="{{ prevQ }}" style="height: 48px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #DDE3F3; background: #FFFFFF; font-size: 15px; font-weight: 700; cursor: pointer;">‹ Prev</button>
+      <button onClick="{{ openPalette }}" style="flex: 1; height: 48px; border-radius: 12px; border: 1.5px solid #DDE3F3; background: #F3F5FA; font-family: 'IBM Plex Mono', monospace; font-size: 14px; cursor: pointer;">{{ paletteLabel }}</button>
+      <button onClick="{{ nextQ }}" style="height: 48px; padding: 0 16px; border-radius: 12px; border: 0; background: #1F4BE0; color: #FFFFFF; font-size: 15px; font-weight: 700; cursor: pointer;">Next ›</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showTabs }}" hint-placeholder-val="{{ true }}">
+    <nav style="flex-shrink: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: #FFFFFF; border-top: 1px solid #DDE3F3; padding: 6px 4px 4px;">
+      <sc-for list="{{ tabbar }}" as="t" hint-placeholder-count="5">
+        <button onClick="{{ t.go }}" style="min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: none; color: {{ t.ink }}; cursor: pointer;">
+          <span style="width: 56px; height: 30px; border-radius: 99px; background: {{ t.pill }}; display: grid; place-items: center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ t.icon }}"></path></svg></span>
+          <span style="font-size: 12px; font-weight: {{ t.weight }};">{{ t.label }}</span>
+        </button>
+      </sc-for>
+    </nav>
+  </sc-if>
+
+  <sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ closeSheet }}" style="position: absolute; inset: 0; background: rgba(14,19,48,.45); z-index: 20;"></div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 82%; overflow-y: auto; background: #FFFFFF; border-radius: 22px 22px 0 0; padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 16px;">
+      <span style="align-self: center; width: 40px; height: 4px; border-radius: 99px; background: #C4CEE7;"></span>
+      <sc-if value="{{ sheetFilters }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; justify-content: space-between;"><span style="font-size: 19px; font-weight: 800;">Filters</span><button onClick="{{ clearAll }}" style="border: 0; background: none; color: #1A3FBF; font-size: 14px; font-weight: 700; cursor: pointer;">Clear all</button></div>
+        <sc-for list="{{ filterGroups }}" as="g" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #4A5170;">{{ g.title }}</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+              <sc-for list="{{ g.opts }}" as="o" hint-placeholder-count="3">
+                <button onClick="{{ o.toggle }}" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ o.border }}; background: {{ o.bg }}; color: {{ o.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ o.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <button onClick="{{ closeSheet }}" style="height: 50px; border-radius: 14px; border: 0; background: #1F4BE0; color: #FFFFFF; font-size: 15.5px; font-weight: 800; cursor: pointer;">Show {{ resultCount }}</button>
+      </sc-if>
+      <sc-if value="{{ sheetPalette }}" hint-placeholder-val="{{ false }}">
+        <span style="font-size: 19px; font-weight: 800;">Questions</span>
+        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;">
+          <sc-for list="{{ palette }}" as="p" hint-placeholder-count="6">
+            <button onClick="{{ p.go }}" style="height: 48px; border-radius: 11px; border: 1.5px solid {{ p.border }}; background: {{ p.bg }}; color: {{ p.ink }}; font-family: 'IBM Plex Mono', monospace; font-size: 14px; cursor: pointer;">{{ p.n }}</button>
+          </sc-for>
+        </div>
+        <span style="font-size: 13px; color: #4A5170;">Blue: answered · Amber: marked · White: not answered</span>
+      </sc-if>
+      <sc-if value="{{ sheetMenu }}" hint-placeholder-val="{{ false }}">
+        <sc-for list="{{ menuGroups }}" as="g" hint-placeholder-count="2">
+          <div style="display: flex; flex-direction: column;">
+            <span style="font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: #4A5170; padding-bottom: 4px;">{{ g.title }}</span>
+            <sc-for list="{{ g.items }}" as="i" hint-placeholder-count="3">
+              <button onClick="{{ i.go }}" style="min-height: 48px; display: flex; align-items: center; justify-content: space-between; border: 0; border-top: 1px solid #EEF1F8; background: none; font-size: 15.5px; font-weight: 700; text-align: left; cursor: pointer;">{{ i.label }}<span style="color: #4A5170;">›</span></button>
+            </sc-for>
+          </div>
+        </sc-for>
+      </sc-if>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 396, &quot;height&quot;: 820}, &quot;variant&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;app&quot;, &quot;web&quot;], &quot;default&quot;: &quot;app&quot;, &quot;tsType&quot;: &quot;string&quot;}, &quot;start&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;home&quot;, &quot;exam&quot;, &quot;exam:practice&quot;, &quot;exam:filters&quot;, &quot;mock&quot;, &quot;results&quot;, &quot;community&quot;, &quot;profile&quot;, &quot;garden&quot;], &quot;default&quot;: &quot;home&quot;, &quot;tsType&quot;: &quot;string&quot;}}">
+const EXAMS = [
+  ['udc', 'UDC', 'Upper Division Clerk', 'Clerical & Office', '#E0F2FE', '#0369A1'], ['ldc', 'LDC', 'Lower Division Clerk', 'Clerical & Office', '#DCE5FF', '#1A3FBF'], ['ast', 'AST', 'Assistant', 'Clerical & Office', '#F1EAFF', '#5B21B6'],
+  ['mcs', 'MCS', 'MCS Combined Prelims', 'Civil Services & Forest', '#DCE5FF', '#1A3FBF'], ['acf', 'ACF', 'Asst. Conservator of Forests', 'Civil Services & Forest', '#D5F2E5', '#0F7A57'],
+  ['gbg', 'GB', 'Group B Gazetted', 'Group B', '#F1EAFF', '#5B21B6'], ['gbn', 'GB', 'Group B Non-Gazetted', 'Group B', '#E0F2FE', '#0369A1'],
+  ['mes', 'MES', 'Mizoram Engineering Service', 'Engineering & Tech', '#FEF3C7', '#92400E'], ['je', 'JE', 'Junior Engineer', 'Engineering & Tech', '#FEF3C7', '#92400E'],
+  ['nrs', 'NRS', 'Staff Nurse', 'Medical & Health', '#E0F2FE', '#0369A1'],
+].map(([id, short, title, cat, bg, ink]) => ({ id, short, title, cat, bg, ink }));
+const CATS = ['Clerical & Office', 'Civil Services & Forest', 'Group B', 'Engineering & Tech', 'Medical & Health'];
+const Q = [
+  { id: 'q1', sec: 'gk', topic: 'Mizoram GK', stem: 'Mizoram became the 23rd state of India in which year?', options: ['1972', '1986', '1987', '1989'], answer: 2, explain: 'Mizoram became a full state on 20 February 1987, after the Mizo Peace Accord of 1986.', source: 'UDC 2021 · Paper I', year: 2021 },
+  { id: 'q2', sec: 'gk', topic: 'Indian polity', stem: 'Which article guarantees the Right to Constitutional Remedies?', options: ['Article 19', 'Article 21', 'Article 32', 'Article 44'], answer: 2, explain: 'Article 32 lets a person move the Supreme Court directly to enforce fundamental rights.', source: 'UDC 2019 · Paper I', year: 2019 },
+  { id: 'q3', sec: 'english', topic: 'Vocabulary', stem: 'Choose the word closest in meaning to BENEVOLENT.', options: ['Kind', 'Cruel', 'Lazy', 'Proud'], answer: 0, explain: 'Benevolent means well-meaning and kindly.', source: 'UDC 2023 · Paper I', year: 2023 },
+  { id: 'q5', sec: 'computer', topic: 'Keyboard shortcuts', stem: 'Which shortcut undoes the last action in MS Word?', options: ['Ctrl + Y', 'Ctrl + Z', 'Ctrl + U', 'Ctrl + X'], answer: 1, explain: 'Ctrl + Z undoes, Ctrl + Y redoes.', source: 'UDC 2023 · Paper II', year: 2023 },
+  { id: 'q7', sec: 'arithmetic', topic: 'Profit & loss', stem: 'An article bought for ₹400 is sold for ₹460. What is the profit per cent?', options: ['12%', '15%', '16%', '18%'], answer: 1, explain: 'Profit = ₹60; 60 ÷ 400 × 100 = 15%.', source: 'UDC 2019 · Paper II', year: 2019 },
+  { id: 'q9', sec: 'reasoning', topic: 'Number series', stem: 'Find the next number: 2, 6, 12, 20, 30, ?', options: ['36', '40', '42', '44'], answer: 2, explain: 'Gaps 4, 6, 8, 10, so next is 30 + 12 = 42.', source: 'UDC 2023 · Paper II', year: 2023 },
+];
+const SECS = [['gk', 'General Knowledge', 'Paper I · 50 MCQs', ['Mizoram GK', 'Current affairs', 'Indian polity', 'History']], ['english', 'General English', 'Paper I · 25 MCQs', ['Grammar', 'Vocabulary', 'Comprehension']], ['computer', 'Basic Computer', 'Paper II · 35 MCQs', ['MS Office', 'Keyboard shortcuts', 'Hardware']], ['arithmetic', 'Simple Arithmetic', 'Paper II · 30 MCQs', ['Percentages', 'Profit & loss', 'Time & work']], ['reasoning', 'Reasoning', 'Paper II · 35 MCQs', ['Number series', 'Coding-decoding', 'Analogy']]];
+const PEOPLE = { zt: ['Zothanpuia', 'ZT', '#D5F2E5', '#0F7A57'], vh: ['Vanlalhriatpuia', 'VH', '#FEF3C7', '#92400E'], lm: ['Lalmuanpuii', 'LM', '#FCE7F3', '#9D174D'], lr: ['Lalremruati', 'LR', '#F1EAFF', '#5B21B6'] };
+const POSTS = [
+  { id: 'p1', room: 'udc', who: 'vh', kind: 'Post', time: '5h', title: 'What I wish I knew before UDC 2023', body: 'Paper II computer questions repeat a lot. Do every past computer question twice.', helpful: 31, replies: [{ who: 'lm', body: 'Same for Mizoram GK in Paper I.', accepted: false }] },
+  { id: 'p2', room: 'udc', who: 'lm', kind: 'Doubt', time: '1d', title: 'Is Article 32 or 226 the "heart and soul"?', body: 'Which one does the exam expect?', helpful: 7, replies: [{ who: 'zt', body: 'Article 32. Ambedkar called it the heart and soul of the Constitution; 226 is the High Court power.', accepted: true }] },
+  { id: 'p3', room: 'mcs', who: 'zt', kind: 'Post', time: '1d', title: 'CSAT: my routine to stay above 66', body: 'Two passages and ten reasoning questions every morning.', helpful: 24, replies: [] },
+  { id: 'p4', room: 'grp', who: 'vh', kind: 'Post', time: '3h', title: 'Sunday plan', body: 'Paper II quick mock at 7, then we each explain one question we got wrong.', helpful: 3, replies: [] },
+];
+const ROOMN = { udc: 'UDC & Assistant 2026', mcs: 'MCS Prelims 2026', grp: 'Aizawl UDC evening group' };
+const ICONS = { home: 'm3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z', exam: 'M8 4H5v17h14V4h-3M9 3h6v4H9ZM8 12h8M8 16h5', library: 'M3 4h5v16H3ZM11 4h4v16h-4ZM18 4l3 15', community: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75', profile: 'M20 21v-2a7 7 0 0 0-14 0v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0' };
+const L = ['A', 'B', 'C', 'D'];
+const pad = (n) => String(n).padStart(2, '0');
+const chip = (a) => ({ bg: a ? '#0E1330' : '#FFFFFF', ink: a ? '#FFFFFF' : '#0E1330', border: a ? '#0E1330' : '#DDE3F3' });
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const st = props.start || 'home';
+    const [screen, sub] = st.split(':');
+    this.state = { screen, tab: screen === 'exam' ? (sub === 'filters' ? 'practice' : sub || 'overview') : 'overview', ptab: 'overview', query: '', board: 'MPSC', openCat: 'Clerical & Office', saved: true,
+      ans: {}, revised: {}, openSec: 'gk', f: { secs: [], status: 'all', years: [], paper: 'all' }, pq: '', sheet: sub === 'filters' ? 'filters' : null,
+      mockIdx: 0, mockAns: {}, marked: {}, mockStart: Date.now(), room: 'following', thread: null, watered: {}, history: [] };
+    this.scrollRef = React.createRef();
+  }
+  componentDidMount() { this.tick = setInterval(() => { if (this.state.screen === 'mock') this.forceUpdate(); }, 1000); }
+  componentWillUnmount() { clearInterval(this.tick); }
+  nav = (screen, extra = {}) => { this.setState((s) => ({ history: [...s.history, { screen: s.screen, tab: s.tab }], screen, sheet: null, thread: null, ...extra })); if (this.scrollRef.current) this.scrollRef.current.scrollTop = 0; };
+  renderVals() {
+    const s = this.state, web = (this.props.variant || 'app') === 'web', scr = s.screen;
+    const F = s.f, setF = (p) => this.setState((st) => ({ f: { ...st.f, ...p } }));
+    const togg = (a, v) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]);
+    const paperOf = (sec) => (['gk', 'english'].includes(sec) ? 'I' : 'II');
+    const qf = Q.filter((q) => (F.paper === 'all' || paperOf(q.sec) === F.paper) && (!F.secs.length || F.secs.includes(q.sec)) && (!F.years.length || F.years.includes(q.year))
+      && (F.status === 'all' || (F.status === 'unseen' ? s.ans[q.id] === undefined : F.status === 'wrong' ? s.ans[q.id] !== undefined && s.ans[q.id] !== q.answer : s.ans[q.id] !== undefined))
+      && (!s.pq.trim() || q.stem.toLowerCase().includes(s.pq.trim().toLowerCase())));
+    const activeN = F.secs.length + F.years.length + (F.status !== 'all' ? 1 : 0) + (F.paper !== 'all' ? 1 : 0);
+    const optStyle = (i, picked, answer, revealed) => { const isP = picked === i, isA = answer === i;
+      if (revealed && isA) return { bg: '#D5F2E5', border: '#0F7A57', ink: '#0E1330', lbg: '#0F7A57', link: '#FFFFFF', mark: isP ? 'Correct' : 'Answer', markBg: '#0F7A57' };
+      if (revealed && isP) return { bg: '#FBDDD7', border: '#C0301E', ink: '#0E1330', lbg: '#C0301E', link: '#FFFFFF', mark: 'Your pick', markBg: '#C0301E' };
+      if (revealed) return { bg: '#FFFFFF', border: '#DDE3F3', ink: '#4A5170', lbg: '#F3F5FA', link: '#4A5170', mark: '', markBg: '' };
+      if (isP) return { bg: '#F7F9FF', border: '#1F4BE0', ink: '#0E1330', lbg: '#1F4BE0', link: '#FFFFFF', mark: '', markBg: '' };
+      return { bg: '#FFFFFF', border: '#DDE3F3', ink: '#0E1330', lbg: '#F3F5FA', link: '#4A5170', mark: '', markBg: '' }; };
+    const mq = Q[s.mockIdx];
+    const elapsed = Math.floor((Date.now() - s.mockStart) / 1000), left = Math.max(0, 600 - elapsed);
+    let right = 0, wrong = 0; Q.forEach((q) => { const p = s.mockAns[q.id]; if (p === undefined) return; if (p === q.answer) right++; else wrong++; });
+    const pts = Math.round((right * 2 - wrong * 2 / 3) * 100) / 100;
+    const thread = s.thread ? POSTS.find((p) => p.id === s.thread) : null;
+    const postsShown = POSTS.filter((p) => (s.room === 'following' ? p.room !== 'grp' : s.room === 'doubts' ? p.kind === 'Doubt' : p.room === s.room));
+    const titles = { home: 'Finna', exam: 'UDC', mock: 'Mock', results: 'Result', community: thread ? 'Thread' : 'Community', profile: 'Profile', garden: 'Finna Garden' };
+    const tabKey = { home: 'home', exam: 'exams', results: 'exams', community: 'community', profile: 'profile', garden: 'profile' }[scr];
+    const PLOTS = [['General Knowledge', 72, 0, 6], ['General English', 81, 1, 2], ['Basic Computer', 88, 0, 0], ['Simple Arithmetic', 34, 9, 8], ['Reasoning', 58, 2, 5]];
+    return {
+      isWeb: web, url: 'study.hawayu.in' + ({ home: '/', exam: '/exams/udc', mock: '/exams/udc/mock', results: '/results', community: '/community', profile: '/profile', garden: '/garden' }[scr] || '/'), path: { home: '/', exam: '/exams/udc', mock: '/exams/udc/mock', results: '/results', community: '/community', profile: '/profile', garden: '/garden' }[scr] || '/',
+      showChrome: web && scr !== 'mock', appBar: !web && scr !== 'mock', inMock: scr === 'mock',
+      canBack: !web && scr !== 'home' && s.history.length > 0, titlePad: !web && scr !== 'home' && s.history.length > 0 ? '0' : '8px', appTitle: titles[scr],
+      back: () => this.setState((st) => { const h = [...st.history]; const last = h.pop() || { screen: 'home', tab: 'overview' }; return { history: h, screen: last.screen, tab: last.tab, thread: null, sheet: null }; }),
+      showTabs: !web && scr !== 'mock',
+      tabbar: [['home', 'Home', 'home'], ['exams', 'Exams', 'exam'], ['library', 'Library', 'library'], ['community', 'Community', 'community'], ['profile', 'Profile', 'profile']].map(([id, label, ic]) => { const a = tabKey === id; return {
+        label, icon: ICONS[ic], ink: a ? '#1A3FBF' : '#4A5170', pill: a ? '#DCE5FF' : 'transparent', weight: a ? 800 : 600,
+        go: () => (id === 'home' ? this.nav('home') : id === 'exams' ? this.nav('exam', { tab: 'overview' }) : id === 'library' ? this.setState({ sheet: 'menu' }) : this.nav(id)) }; }),
+      scrollRef: this.scrollRef,
+      sHome: scr === 'home', sExam: scr === 'exam', sMock: scr === 'mock', sResults: scr === 'results', sCommunity: scr === 'community', sProfile: scr === 'profile', sGarden: scr === 'garden',
+      goHome: () => this.nav('home'), goSearch: () => this.nav('home'), goCommunity: () => this.nav('community'), goProfile: () => this.nav('profile'), goGarden: () => this.nav('garden'),
+      openMenu: () => this.setState({ sheet: 'menu' }), resume: () => this.nav('exam', { tab: 'practice' }),
+      query: s.query, onQuery: (e) => this.setState({ query: e.target.value }),
+      boards: ['MPSC', 'SSC', 'UPSC', 'More soon'].map((b) => ({ label: b, ...chip(s.board === b), go: () => { if (b !== 'More soon') this.setState({ board: b }); } })),
+      showMine: !s.query.trim(), mine: EXAMS.filter((e) => ['udc', 'mcs'].includes(e.id)).map((e) => ({ ...e, meta: e.id === 'udc' ? '● Main exam · 24% practised' : 'Saved', border: e.id === 'udc' ? '#1F4BE0' : '#DDE3F3', open: () => this.nav('exam', { tab: 'overview' }) })),
+      catTitle: s.query.trim() ? 'Matching exams' : 'All ' + s.board + ' exams',
+      cats: CATS.map((c, i) => { const ex = EXAMS.filter((e) => e.cat === c && (!s.query.trim() || (e.title + e.short).toLowerCase().includes(s.query.trim().toLowerCase()))); const open = !!s.query.trim() || s.openCat === c;
+        return { label: c, count: ex.length, open: open && ex.length > 0, rot: open ? '90deg' : '0deg', border: i ? '1px solid #EEF1F8' : '0', toggle: () => this.setState({ openCat: s.openCat === c ? null : c }),
+          exams: ex.map((e) => ({ ...e, open: () => this.nav('exam', { tab: 'overview' }) })) }; }).filter((c) => !s.query.trim() || c.count),
+      tools: [['Atlas', 'Maps for rivers, peaks, borders', 'images/atlas.webp'], ['Chronicle', 'Dates exams keep asking', 'images/chronicle.webp'], ['Stats', "India's ranks, kept up to date", 'images/stats.webp']].map(([name, line, img]) => ({ name, line, img })),
+      saved: s.saved, saveLabel: s.saved ? '★ Saved' : '☆ Save exam', saveBg: s.saved ? '#FFFFFF' : '#1F4BE0', saveInk: s.saved ? '#0E1330' : '#FFFFFF', saveBorder: s.saved ? '#DDE3F3' : '#1F4BE0', toggleSave: () => this.setState({ saved: !s.saved }),
+      tabs: [['overview', 'Overview'], ['syllabus', 'Syllabus'], ['papers', 'Papers'], ['practice', 'Practice'], ['mocks', 'Mocks']].map(([id, label]) => ({ label, line: s.tab === id ? '#1F4BE0' : 'transparent', ink: s.tab === id ? '#0E1330' : '#4A5170', go: () => this.setState({ tab: id }) })),
+      tOverview: s.tab === 'overview', tSyllabus: s.tab === 'syllabus', tPapers: s.tab === 'papers', tPractice: s.tab === 'practice', tMocks: s.tab === 'mocks',
+      facts: [['2 papers', 'Paper I and II'], ['3 hours', 'each paper'], ['400 marks', '350 MCQ + 50 written'], ['+2 / −⅔', 'per MCQ']].map(([v, l]) => ({ v, l })),
+      paperCards: [['Paper I · 200 marks', 'GK and English', '50 GK and 25 English MCQs, plus written précis, essay and comprehension.', 'I'], ['Paper II · 200 marks', 'Computer, Arithmetic, Reasoning', '35 computer, 30 arithmetic and 35 reasoning MCQs.', 'II']].map(([k, h, t, p]) => ({ k, h, t, go: () => this.setState({ tab: 'practice', f: { ...F, paper: p } }) })),
+      related: [['Assistant', 'Same syllabus', '#D5F2E5', '#0F7A57'], ['Lower Division Clerk', 'Overlapping subjects', '#FEF3C7', '#92400E'], ['Group B Non-Gazetted', 'Group it belongs to', '#F1EAFF', '#5B21B6']].map(([name, rel, bg, ink], i) => ({ name, rel, bg, ink, border: i ? '1px solid #EEF1F8' : '0' })),
+      rail: [['images/stats.webp', 'Daily brief', '#B45309', "Today's current affairs in five minutes"], ['images/guides.webp', 'Finna Garden', '#0F7A57', 'Watch your sections grow'], ['images/chronicle.webp', 'Chronicle', '#9D174D', 'Dates that keep coming back'], ['images/atlas.webp', 'Atlas', '#0F7A57', 'See the places behind the questions']].map(([img, kicker, tone, title]) => ({ img, kicker, tone, title })),
+      sections: SECS.map(([id, name, detail, topics]) => { const open = s.openSec === id; return { name, detail, open, rot: open ? '90deg' : '0deg', toggle: () => this.setState({ openSec: open ? null : id }),
+        topics: topics.map((t) => { const k = id + t, d = !!s.revised[k]; return { name: t, tick: d ? '✓' : '', box: d ? '#0F7A57' : '#C4CEE7', fill: d ? '#0F7A57' : '#FFFFFF', ink: d ? '#4A5170' : '#0E1330', toggle: () => this.setState((st) => ({ revised: { ...st.revised, [k]: !st.revised[k] } })) }; }) }; }),
+      papers: [2023, 2021, 2019].flatMap((y) => [[y, 'Paper I', 'GK · English · Written'], [y, 'Paper II', 'Computer · Arithmetic · Reasoning']]).map(([year, title, detail], i) => ({ year, title, detail, border: i ? '1px solid #EEF1F8' : '0' })),
+      goPractice: () => this.setState({ tab: 'practice' }),
+      pq: s.pq, onPq: (e) => this.setState({ pq: e.target.value }),
+      filterLabel: activeN ? 'Filters · ' + activeN : 'Filters', filterBg: activeN ? '#DCE5FF' : '#FFFFFF', filterInk: activeN ? '#1A3FBF' : '#0E1330', filterBorder: activeN ? '#DCE5FF' : '#DDE3F3',
+      openFilters: () => this.setState({ sheet: 'filters' }), resultCount: qf.length + ' questions',
+      activeChips: [].concat(F.paper !== 'all' ? [{ label: 'Paper ' + F.paper, remove: () => setF({ paper: 'all' }) }] : [], F.secs.map((x) => ({ label: SECS.find((y) => y[0] === x)[1], remove: () => setF({ secs: F.secs.filter((z) => z !== x) }) })),
+        F.status !== 'all' ? [{ label: { unseen: 'Not answered', wrong: 'Got wrong', answered: 'Answered' }[F.status], remove: () => setF({ status: 'all' }) }] : [], F.years.map((y) => ({ label: String(y), remove: () => setF({ years: F.years.filter((z) => z !== y) }) }))),
+      clearAll: () => this.setState({ f: { secs: [], status: 'all', years: [], paper: 'all' }, pq: '' }),
+      filterGroups: [
+        { title: 'Paper', opts: [['all', 'Both'], ['I', 'Paper I'], ['II', 'Paper II']].map(([id, label]) => ({ label, ...chip(F.paper === id), toggle: () => setF({ paper: id, secs: [] }) })) },
+        { title: 'Section', opts: SECS.filter(([id]) => F.paper === 'all' || paperOf(id) === F.paper).map(([id, name]) => ({ label: name, ...chip(F.secs.includes(id)), toggle: () => setF({ secs: togg(F.secs, id) }) })) },
+        { title: 'Your status', opts: [['all', 'All'], ['unseen', 'Not answered'], ['wrong', 'Got wrong'], ['answered', 'Answered']].map(([id, label]) => ({ label, ...chip(F.status === id), toggle: () => setF({ status: id }) })) },
+        { title: 'Exam year', opts: [2023, 2021, 2019].map((y) => ({ label: String(y), ...chip(F.years.includes(y)), toggle: () => setF({ years: togg(F.years, y) }) })) },
+      ],
+      qList: qf.map((q, i) => { const p = s.ans[q.id] ?? null, rev = p !== null; return { ...q, num: pad(i + 1), revealed: rev,
+        opts: q.options.map((text, j) => { const st = optStyle(j, p, q.answer, rev); return { text, letter: L[j], ...st, hasMark: !!st.mark, pick: () => { if (!rev) this.setState((x) => ({ ans: { ...x.ans, [q.id]: j } })); } }; }) }; }),
+      mocks: [['Quick mock', '6 questions · 10 minutes', '#1F4BE0', '#FFFFFF'], ['Full Paper I', '75 MCQs · 3 hours', '#F3F5FA', '#0E1330'], ['Full Paper II', '100 MCQs · 3 hours', '#F3F5FA', '#0E1330']].map(([t, d, bg, ink]) => ({ t, d, bg, ink })),
+      startMock: () => this.nav('mock', { mockIdx: 0, mockAns: {}, marked: {}, mockStart: Date.now() }),
+      timer: pad(Math.floor(left / 60)) + ':' + pad(left % 60), submitMock: () => this.nav('results'),
+      dots: Q.map((q, i) => ({ bg: i === s.mockIdx ? '#0E1330' : s.marked[q.id] ? '#FFC83D' : s.mockAns[q.id] !== undefined ? '#1F4BE0' : '#DDE3F3' })),
+      mockPos: (s.mockIdx + 1) + ' of ' + Q.length,
+      mq: { stem: mq.stem, opts: mq.options.map((text, j) => { const st = optStyle(j, s.mockAns[mq.id] ?? null, mq.answer, false); return { text, letter: L[j], ...st, pick: () => this.setState((x) => ({ mockAns: { ...x.mockAns, [mq.id]: j } })) }; }) },
+      markLabel: s.marked[mq.id] ? '⚑ Marked for review' : '⚑ Mark for review', markBorder: s.marked[mq.id] ? '#B45309' : '#DDE3F3', markBg: s.marked[mq.id] ? '#FEF3C7' : '#FFFFFF', markInk: s.marked[mq.id] ? '#92400E' : '#4A5170',
+      toggleMark: () => this.setState((x) => ({ marked: { ...x.marked, [mq.id]: !x.marked[mq.id] } })),
+      prevQ: () => this.setState({ mockIdx: Math.max(0, s.mockIdx - 1) }), nextQ: () => this.setState({ mockIdx: Math.min(Q.length - 1, s.mockIdx + 1) }),
+      paletteLabel: Object.keys(s.mockAns).length + ' / ' + Q.length + ' answered', openPalette: () => this.setState({ sheet: 'palette' }),
+      palette: Q.map((q, i) => { const a = s.mockAns[q.id] !== undefined, m = !!s.marked[q.id]; return { n: i + 1, bg: m ? '#FEF3C7' : a ? '#1F4BE0' : '#FFFFFF', ink: m ? '#92400E' : a ? '#FFFFFF' : '#0E1330', border: i === s.mockIdx ? '#0E1330' : m ? '#B45309' : a ? '#1F4BE0' : '#DDE3F3', go: () => this.setState({ mockIdx: i, sheet: null }) }; }),
+      scoreText: pts + ' / ' + Q.length * 2, resStats: [[right, 'Right', '#7CCBA5'], [wrong, 'Wrong', '#FF8674'], [Q.length - right - wrong, 'Blank', '#FFFFFF']].map(([v, l, ink]) => ({ v, l, ink })),
+      review: Q.map((q) => { const p = s.mockAns[q.id]; const st = p === undefined ? ['Blank', '#4A5170'] : p === q.answer ? ['Right', '#0F7A57'] : ['Wrong', '#C0301E']; return { stem: q.stem, answer: q.options[q.answer], state: st[0], edge: st[1] }; }),
+      goExamPractice: () => this.nav('exam', { tab: 'practice', f: { ...F, status: 'wrong' } }),
+      noThread: !thread, hasThread: !!thread, composerBottom: web ? '0' : '0',
+      rooms: [['following', 'Following'], ['doubts', 'Doubts'], ['udc', 'UDC 2026'], ['mcs', 'MCS 2026'], ['grp', 'My study group']].map(([id, label]) => ({ label, ...chip(s.room === id), go: () => this.setState({ room: id }) })),
+      isGroup: s.room === 'grp',
+      posts: postsShown.map((p) => { const a = PEOPLE[p.who]; return { ...p, author: a[0], initials: a[1], avBg: a[2], avInk: a[3], room: ROOMN[p.room], kBg: p.kind === 'Doubt' ? '#FEF3C7' : '#E9EDF9', kInk: p.kind === 'Doubt' ? '#92400E' : '#4A5170',
+        replyLabel: p.replies.length ? p.replies.length + (p.kind === 'Doubt' ? (p.replies.length === 1 ? ' answer' : ' answers') : (p.replies.length === 1 ? ' reply' : ' replies')) : 'No answers yet', open: () => this.setState({ thread: p.id }) }; }),
+      th: thread ? { author: PEOPLE[thread.who][0], room: ROOMN[thread.room], title: thread.title, body: thread.body, replies: thread.replies.map((r) => ({ author: PEOPLE[r.who][0], body: r.body, accepted: r.accepted, border: r.accepted ? '#0F7A57' : '#DDE3F3' })) } : { replies: [] },
+      closeThread: () => this.setState({ thread: null }),
+      pTabs: [['overview', 'Overview'], ['progress', 'Progress'], ['board', 'Leaderboard']].map(([id, label]) => ({ label, line: s.ptab === id ? '#1F4BE0' : 'transparent', ink: s.ptab === id ? '#0E1330' : '#4A5170', go: () => this.setState({ ptab: id }) })),
+      ptOverview: s.ptab === 'overview', ptProgress: s.ptab === 'progress', ptBoard: s.ptab === 'board',
+      myExams: EXAMS.filter((e) => ['udc', 'ast', 'mcs'].includes(e.id)).map((e, i) => ({ ...e, meta: e.id === 'udc' ? '● Main exam' : 'Saved', metaInk: e.id === 'udc' ? '#1A3FBF' : '#4A5170', border: i ? '1px solid #EEF1F8' : '0' })),
+      progress: [['General Knowledge', 72, '#0369A1'], ['General English', 81, '#1F4BE0'], ['Basic Computer', 88, '#7C3AED'], ['Simple Arithmetic', 54, '#B45309'], ['Reasoning', 69, '#0F7A57']].map(([name, p, color], i) => ({ name, pct: p + '%', color, border: i ? '1px solid #EEF1F8' : '0' })),
+      board: [['Zothanpuia', 1840], ['Lalmuanpuii', 1610], ['You', 1240, true], ['Vanlalhriatpuia', 1180], ['Rohmingthanga', 960]].map(([name, xp, me], i) => ({ name, xp: xp.toLocaleString('en-IN') + ' XP', rank: i + 1, rankInk: i < 3 ? '#B45309' : '#4A5170', bg: me ? '#F7F9FF' : '#FFFFFF', border: i ? '1px solid #EEF1F8' : '0' })),
+      plots: PLOTS.map(([name, pct, idle, due]) => { const w = !!s.watered[name], wilt = !w && idle >= 7, d = w ? 0 : due, st = pct >= 80 ? 3 : pct >= 50 ? 2 : pct >= 25 ? 1 : 0;
+        return { name, stage: wilt ? 'Wilting · ' + idle + ' days' : ['Seed', 'Sprout', 'Growing', 'Blooming'][st] + ' · ' + pct + '%', noteInk: wilt ? '#92400E' : '#0F7A57',
+          bg: wilt ? '#FFFBF0' : '#FFFFFF', border: wilt ? '#E7C98A' : '#DDE3F3', soil: wilt ? '#F6EBD2' : '#EAF6EF',
+          leaves: [0, 1, 2, 3].map((i) => ({ h: (i <= st ? [18, 32, 48, 62][i] * (wilt ? 0.7 : 1) : 6) + 'px', c: i <= st ? (wilt ? '#C9A86A' : i === st ? '#0F7A57' : '#7CCBA5') : '#D6DBE8' })),
+          btn: d ? 'Water · ' + d : 'Practise', btnBg: d ? '#0F7A57' : '#FFFFFF', btnInk: d ? '#FFFFFF' : '#0E1330', btnBorder: d ? '#0F7A57' : '#DDE3F3',
+          water: () => this.setState((x) => ({ watered: { ...x.watered, [name]: true } })) }; }),
+      sheetOpen: !!s.sheet, sheetFilters: s.sheet === 'filters', sheetPalette: s.sheet === 'palette', sheetMenu: s.sheet === 'menu', closeSheet: () => this.setState({ sheet: null }),
+      menuGroups: [
+        { title: web ? 'Exams' : 'Library', items: (web ? [['Upper Division Clerk', () => this.nav('exam', { tab: 'overview' })], ['MCS Combined Prelims', () => this.nav('exam', { tab: 'overview' })], ['All exams', () => this.nav('home')]] : [['Subjects & shelves', () => this.setState({ sheet: null })], ['Question bank', () => this.nav('exam', { tab: 'practice' })], ['Revise', () => this.setState({ sheet: null })]]).map(([label, go]) => ({ label, go })) },
+        { title: 'Study tools', items: [['Atlas'], ['Chronicle'], ['Stats'], ['Exam calendar'], ['Finna Garden', () => this.nav('garden')]].map(([label, go]) => ({ label, go: go || (() => this.setState({ sheet: null })) })) },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

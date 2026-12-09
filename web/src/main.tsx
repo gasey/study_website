@@ -9,6 +9,7 @@ import './styles/exam-paper.css'
 import './styles/finna.css'
 import './styles/finna-admin.css'
 import './styles/finna-mobile.css'
+import './styles/finna-home.css'
 import './styles/vault.css'
 
 applyStudyTheme(getStudyTheme())

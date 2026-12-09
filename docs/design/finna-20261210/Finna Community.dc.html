@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Figtree'; src: url('fonts/figtree-latin-wght.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Newsreader'; src: url('fonts/newsreader-latin-wght.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('fonts/ibm-plex-mono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+body { margin: 0; background: #F3F5FA; color: #0E1330; font-family: 'Figtree', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: #1A3FBF; text-decoration: none; } a:hover { color: #1F4BE0; }
+button, input, textarea { font: inherit; color: inherit; }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F3F5FA;">
+  <header style="position: sticky; top: 0; z-index: 50; background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 18px;">
+      <a href="Finna Home Simplified.dc.html" style="display: flex; flex-direction: column; gap: 3px; color: #0E1330;">
+        <span style="font-size: 27px; font-weight: 800; letter-spacing: -.035em; line-height: 1;">Finna<i style="color: #1F4BE0; font-style: normal;">.</i></span>
+        <small style="font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #1A3FBF; line-height: 1.1;">MPSC Study</small>
+      </a>
+      <div style="display: flex; gap: 4px;">
+        <a href="Finna Home Simplified.dc.html" style="height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #0E1330;" style-hover="background: #DCE5FF;">Exams <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"></path></svg></a>
+        <a href="Finna Exam Module v2.dc.html?screen=subject" style="height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #0E1330;" style-hover="background: #DCE5FF;">Library <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"></path></svg></a>
+      </div>
+      <div style="flex: 1 1 260px; max-width: 440px; margin-right: auto; height: 44px; display: flex; align-items: center; gap: 11px; border: 1.5px solid #DDE3F3; border-radius: 14px; background: #F3F5FA; padding: 0 14px; color: #4A5170; font-size: 14.5px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <span style="flex: 1;">Search</span>
+        <kbd style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; border: 1px solid #DDE3F3; border-radius: 6px; padding: 2px 6px; background: #FFFFFF;">Ctrl K</kbd>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <a href="Finna Community.dc.html" aria-label="Community" title="Community" style="width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: #DCE5FF; color: #1A3FBF;">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        </a>
+        <a href="#" aria-label="Inbox, 3 unread" title="Inbox" style="position: relative; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #0E1330; font-size: 19px;" style-hover="background: #F3F5FA;">✉<span style="position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: #C0301E; color: #FFFFFF; font-size: 10px; font-weight: 800; display: grid; place-items: center;">3</span></a>
+        <a href="Finna Profile.dc.html" aria-label="Profile" style="width: 38px; height: 38px; border-radius: 999px; background: #0E1330; color: #FFFFFF; display: grid; place-items: center; font-size: 13px; font-weight: 800; margin-left: 4px;">LH</a>
+      </div>
+    </div>
+  </header>
+
+  <div style="max-width: 1280px; margin: 0 auto; padding: 24px 24px 80px; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start;">
+    <nav style="flex: 0 0 220px; position: sticky; top: 92px; display: flex; flex-direction: column; gap: 20px;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <sc-for list="{{ mainNav }}" as="n" hint-placeholder-count="3">
+          <button onClick="{{ n.go }}" style="display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-radius: 10px; border: 0; background: {{ n.bg }}; color: {{ n.ink }}; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer;" style-hover="background: #E9EDF9;"><span>{{ n.label }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4A5170;">{{ n.count }}</span></button>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170; padding: 0 12px 6px;">Your exam rooms</span>
+        <sc-for list="{{ roomNav }}" as="r" hint-placeholder-count="3">
+          <button onClick="{{ r.go }}" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 0; background: {{ r.bg }}; color: {{ r.ink }}; font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer;" style-hover="background: #E9EDF9;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; min-width: 34px; text-align: center; padding: 3px 0; border-radius: 6px; background: {{ r.sbg }}; color: {{ r.sink }};">{{ r.stamp }}</span>
+            <span style="flex: 1; min-width: 0;">{{ r.name }}</span>
+          </button>
+        </sc-for>
+        <button onClick="{{ goBrowse }}" style="padding: 8px 12px; border: 0; background: none; text-align: left; font-size: 14px; font-weight: 700; color: #1A3FBF; cursor: pointer;">+ Browse rooms</button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170; padding: 0 12px 6px;">Study groups</span>
+        <sc-for list="{{ groupNav }}" as="g" hint-placeholder-count="1">
+          <button onClick="{{ g.go }}" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 0; background: {{ g.bg }}; color: {{ g.ink }}; font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer;" style-hover="background: #E9EDF9;">
+            <span style="display: flex;"><sc-for list="{{ g.faces }}" as="m" hint-placeholder-count="3"><span style="width: 20px; height: 20px; margin-right: -6px; border-radius: 99px; border: 2px solid #F3F5FA; background: {{ m.avBg }}; color: {{ m.avInk }}; font-size: 8px; font-weight: 800; display: grid; place-items: center;">{{ m.initials }}</span></sc-for></span>
+            <span style="flex: 1; min-width: 0; padding-left: 6px;">{{ g.name }}</span>
+          </button>
+        </sc-for>
+        <button style="padding: 8px 12px; border: 0; background: none; text-align: left; font-size: 14px; font-weight: 700; color: #1A3FBF; cursor: pointer;">+ New study group</button>
+      </div>
+    </nav>
+
+    <main style="flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+      <sc-if value="{{ isList }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">{{ listKicker }}</span>
+          <h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em;">{{ listTitle }}</h1>
+        </div>
+        <sc-if value="{{ isGroup }}" hint-placeholder-val="{{ false }}">
+          <section style="background: #0E1330; color: #FFFFFF; border-radius: 18px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+              <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #FFC83D;">This week's group goal</span>
+              <span style="font-size: 13.5px; color: #E0E7FF;">{{ grp.private }}</span>
+            </div>
+            <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;"><span style="font-size: 30px; font-weight: 800;">{{ grp.doneTotal }} / {{ grp.goal }}</span><span style="font-size: 14px; color: #E0E7FF;">questions answered together</span></div>
+            <span style="height: 8px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; display: block;"><span style="display: block; height: 100%; width: {{ grp.pct }}; background: #FFC83D;"></span></span>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;">
+              <sc-for list="{{ grp.members }}" as="m" hint-placeholder-count="4">
+                <a href="{{ m.href }}" style="display: flex; align-items: center; gap: 8px; color: #FFFFFF;">
+                  <span style="width: 28px; height: 28px; border-radius: 99px; background: {{ m.avBg }}; color: {{ m.avInk }}; font-size: 10.5px; font-weight: 800; display: grid; place-items: center;">{{ m.initials }}</span>
+                  <span style="display: flex; flex-direction: column;"><span style="font-size: 13.5px; font-weight: 700;">{{ m.name }}</span><span style="font-size: 12px; color: #E0E7FF;">{{ m.done }} this week</span></span>
+                </a>
+              </sc-for>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.15);">
+              <span style="flex: 1; min-width: 200px; font-size: 14.5px;"><b>Next session:</b> {{ grp.next }}</span>
+              <a href="Finna Exam Module v2.dc.html?screen=mocks" style="height: 38px; display: flex; align-items: center; padding: 0 14px; border-radius: 10px; background: #FFC83D; color: #0E1330; font-size: 14px; font-weight: 800;">Join the mock</a>
+            </div>
+          </section>
+        </sc-if>
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; gap: 6px;">
+            <sc-for list="{{ kinds }}" as="k" hint-placeholder-count="2">
+              <button onClick="{{ k.go }}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ k.border }}; background: {{ k.bg }}; color: {{ k.ink }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ k.label }}</button>
+            </sc-for>
+            <span style="flex: 1;"></span>
+            <span style="align-self: center; font-size: 13px; color: #4A5170;">Posting to {{ postRoomName }}</span>
+          </div>
+          <textarea value="{{ draft }}" onChange="{{ onDraft }}" placeholder="{{ draftHint }}" rows="3" style="width: 100%; box-sizing: border-box; resize: vertical; border: 1.5px solid #DDE3F3; border-radius: 12px; padding: 12px 14px; font-size: 15.5px; line-height: 1.5; outline: none; background: #F3F5FA;"></textarea>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 13px; color: #4A5170; flex: 1;">Tip: paste a question link to attach it.</span>
+            <button onClick="{{ submitPost }}" disabled="{{ draftEmpty }}" style="min-height: 40px; padding: 0 18px; border-radius: 12px; border: 0; background: {{ postBtnBg }}; color: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: {{ postBtnCursor }};">{{ postBtnLabel }}</button>
+          </div>
+        </section>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <sc-for list="{{ sorts }}" as="s" hint-placeholder-count="3">
+            <button onClick="{{ s.go }}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: {{ s.bg }}; color: {{ s.ink }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ s.label }}</button>
+          </sc-for>
+        </div>
+        <sc-for list="{{ posts }}" as="p" hint-placeholder-count="3">
+          <article style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span style="width: 36px; height: 36px; border-radius: 999px; background: {{ p.avBg }}; color: {{ p.avInk }}; display: grid; place-items: center; font-size: 12.5px; font-weight: 800;">{{ p.initials }}</span>
+              <span style="display: flex; flex-direction: column; flex: 1; min-width: 160px;">
+                <a href="{{ p.href }}" style="font-size: 14.5px; font-weight: 700; color: #0E1330;">{{ p.author }}</a>
+                <span style="font-size: 12.5px; color: #4A5170;">{{ p.room }} · {{ p.time }}</span>
+              </span>
+              <span style="padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: {{ p.kindBg }}; color: {{ p.kindInk }};">{{ p.kindLabel }}</span>
+            </div>
+            <button onClick="{{ p.open }}" style="border: 0; background: none; padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 6px;">
+              <span style="font-size: 17px; font-weight: 700; line-height: 1.35;">{{ p.title }}</span>
+              <span style="font-size: 15px; line-height: 1.55; color: #0E1330; text-wrap: pretty;">{{ p.body }}</span>
+            </button>
+            <sc-if value="{{ p.hasQ }}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: #F3F5FA;">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #4A5170; padding-top: 3px;">Q</span>
+                <span style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                  <span style="font-family: 'Newsreader', Georgia, serif; font-size: 16.5px; line-height: 1.4;">{{ p.qStem }}</span>
+                  <span style="font-size: 12.5px; color: #4A5170;">{{ p.qSource }}</span>
+                </span>
+                <a href="Finna Exam Module v2.dc.html?screen=practice" style="font-size: 13.5px; font-weight: 700; white-space: nowrap;">Open →</a>
+              </div>
+            </sc-if>
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <button onClick="{{ p.toggleHelpful }}" style="height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ p.hBorder }}; background: {{ p.hBg }}; color: {{ p.hInk }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">▲ Helpful · {{ p.helpful }}</button>
+              <button onClick="{{ p.open }}" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid #DDE3F3; background: #FFFFFF; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ p.replyLabel }}</button>
+              <sc-if value="{{ p.solved }}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 13px; font-weight: 700; color: #0F7A57;">✓ Answered</span>
+              </sc-if>
+              <span style="flex: 1;"></span>
+              <button onClick="{{ p.toggleSave }}" style="height: 34px; padding: 0 10px; border: 0; background: none; color: #4A5170; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ p.saveLabel }}</button>
+              <button style="height: 34px; padding: 0 10px; border: 0; background: none; color: #4A5170; font-size: 13.5px; font-weight: 700; cursor: pointer;">Report</button>
+            </div>
+          </article>
+        </sc-for>
+        <sc-if value="{{ noPosts }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0; padding: 32px 0; text-align: center; color: #4A5170;">Nothing here yet. Start the conversation.</p>
+        </sc-if>
+      </sc-if>
+
+      <sc-if value="{{ isBrowse }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Exam rooms</span>
+          <h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em;">Join people preparing for the same exam</h1>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;">
+          <sc-for list="{{ allRooms }}" as="r" hint-placeholder-count="6">
+            <div style="display: flex; flex-direction: column; gap: 10px; padding: 18px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; min-width: 40px; text-align: center; padding: 6px 0; border-radius: 8px; background: {{ r.sbg }}; color: {{ r.sink }};">{{ r.stamp }}</span>
+                <span style="font-size: 16px; font-weight: 700;">{{ r.name }}</span>
+              </div>
+              <span style="font-size: 14px; color: #4A5170; flex: 1;">{{ r.about }}</span>
+              <button onClick="{{ r.toggle }}" style="align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 10px; border: 1.5px solid {{ r.jBorder }}; background: {{ r.jBg }}; color: {{ r.jInk }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ r.jLabel }}</button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isThread }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ back }}" style="align-self: flex-start; border: 0; background: none; padding: 0; color: #1A3FBF; font-size: 14px; font-weight: 700; cursor: pointer;">← Back</button>
+        <article style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span style="width: 40px; height: 40px; border-radius: 999px; background: {{ t.avBg }}; color: {{ t.avInk }}; display: grid; place-items: center; font-size: 13px; font-weight: 800;">{{ t.initials }}</span>
+            <span style="display: flex; flex-direction: column; flex: 1; min-width: 160px;">
+              <a href="{{ t.href }}" style="font-size: 15px; font-weight: 700; color: #0E1330;">{{ t.author }}</a>
+              <span style="font-size: 13px; color: #4A5170;">{{ t.room }} · {{ t.time }}</span>
+            </span>
+            <button onClick="{{ t.toggleFollow }}" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ t.fBorder }}; background: {{ t.fBg }}; color: {{ t.fInk }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ t.fLabel }}</button>
+          </div>
+          <h1 style="margin: 0; font-size: 24px; font-weight: 800; line-height: 1.3; letter-spacing: -.01em;">{{ t.title }}</h1>
+          <p style="margin: 0; font-size: 16px; line-height: 1.6; text-wrap: pretty;">{{ t.body }}</p>
+          <sc-if value="{{ t.hasQ }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: #F3F5FA;">
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                <span style="font-family: 'Newsreader', Georgia, serif; font-size: 18px; line-height: 1.45;">{{ t.qStem }}</span>
+                <span style="font-size: 12.5px; color: #4A5170;">{{ t.qSource }}</span>
+              </span>
+              <a href="Finna Exam Module v2.dc.html?screen=practice" style="font-size: 13.5px; font-weight: 700; white-space: nowrap;">Try it →</a>
+            </div>
+          </sc-if>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button onClick="{{ t.toggleHelpful }}" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ t.hBorder }}; background: {{ t.hBg }}; color: {{ t.hInk }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">▲ Helpful · {{ t.helpful }}</button>
+          </div>
+        </article>
+        <h2 style="margin: 8px 0 0; font-size: 18.5px; font-weight: 700;">{{ t.replyCount }}</h2>
+        <sc-for list="{{ replies }}" as="r" hint-placeholder-count="2">
+          <div style="background: #FFFFFF; border: 1.5px solid {{ r.border }}; border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span style="width: 32px; height: 32px; border-radius: 999px; background: {{ r.avBg }}; color: {{ r.avInk }}; display: grid; place-items: center; font-size: 11.5px; font-weight: 800;">{{ r.initials }}</span>
+              <span style="font-size: 14.5px; font-weight: 700;">{{ r.author }}</span>
+              <span style="font-size: 12.5px; color: #4A5170;">{{ r.time }}</span>
+              <span style="flex: 1;"></span>
+              <sc-if value="{{ r.accepted }}" hint-placeholder-val="{{ false }}">
+                <span style="padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #D5F2E5; color: #0F7A57;">✓ Accepted answer</span>
+              </sc-if>
+            </div>
+            <p style="margin: 0; font-size: 15.5px; line-height: 1.6; text-wrap: pretty;">{{ r.body }}</p>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <button onClick="{{ r.toggleHelpful }}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ r.hBorder }}; background: {{ r.hBg }}; color: {{ r.hInk }}; font-size: 13px; font-weight: 700; cursor: pointer;">▲ {{ r.helpful }}</button>
+              <sc-if value="{{ r.canAccept }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ r.accept }}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: none; color: #0F7A57; font-size: 13px; font-weight: 700; cursor: pointer;">{{ r.acceptLabel }}</button>
+              </sc-if>
+            </div>
+          </div>
+        </sc-for>
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <textarea value="{{ reply }}" onChange="{{ onReply }}" placeholder="Write an answer. Explain the reasoning, not only the option." rows="3" style="width: 100%; box-sizing: border-box; resize: vertical; border: 1.5px solid #DDE3F3; border-radius: 12px; padding: 12px 14px; font-size: 15.5px; line-height: 1.5; outline: none; background: #F3F5FA;"></textarea>
+          <button onClick="{{ submitReply }}" disabled="{{ replyEmpty }}" style="align-self: flex-end; min-height: 40px; padding: 0 18px; border-radius: 12px; border: 0; background: {{ replyBtnBg }}; color: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: pointer;">Post answer</button>
+        </section>
+      </sc-if>
+    </main>
+
+    <aside style="flex: 1 1 260px; max-width: 320px; position: sticky; top: 92px; display: flex; flex-direction: column; gap: 16px;">
+      <sc-if value="{{ hasRoomInfo }}" hint-placeholder-val="{{ false }}">
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; min-width: 40px; text-align: center; padding: 6px 0; border-radius: 8px; background: {{ room.sbg }}; color: {{ room.sink }};">{{ room.stamp }}</span>
+            <span style="font-size: 16px; font-weight: 800;">{{ room.name }}</span>
+          </div>
+          <p style="margin: 0; font-size: 14px; color: #4A5170; line-height: 1.5;">{{ room.about }}</p>
+          <a href="{{ room.examHref }}" style="font-size: 14px; font-weight: 700;">Go to the exam page →</a>
+        </section>
+      </sc-if>
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+        <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Unanswered doubts</span>
+        <sc-for list="{{ unanswered }}" as="u" hint-placeholder-count="3">
+          <button onClick="{{ u.open }}" style="border: 0; background: none; padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 14.5px; font-weight: 700; line-height: 1.35;">{{ u.title }}</span>
+            <span style="font-size: 12.5px; color: #4A5170;">{{ u.room }}</span>
+          </button>
+        </sc-for>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+        <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">People helping in your rooms</span>
+        <sc-for list="{{ people }}" as="m" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="width: 34px; height: 34px; border-radius: 999px; background: {{ m.avBg }}; color: {{ m.avInk }}; display: grid; place-items: center; font-size: 12px; font-weight: 800;">{{ m.initials }}</span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><a href="{{ m.href }}" style="font-size: 14px; font-weight: 700; color: #0E1330;">{{ m.name }}</a><span style="font-size: 12.5px; color: #4A5170;">{{ m.note }}</span></span>
+            <button onClick="{{ m.toggle }}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ m.fBorder }}; background: {{ m.fBg }}; color: {{ m.fInk }}; font-size: 13px; font-weight: 700; cursor: pointer;">{{ m.fLabel }}</button>
+          </div>
+        </sc-for>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const ROOMS = {
+  udc: { stamp: 'UDC', sbg: '#E0F2FE', sink: '#0369A1', name: 'UDC & Assistant 2026', about: 'For everyone sitting the combined UDC / Assistant exam. Same syllabus, one room.', examHref: 'Finna Exam Module v2.dc.html?exam=udc' },
+  prelims: { stamp: 'MCS', sbg: '#DCE5FF', sink: '#1A3FBF', name: 'MCS Prelims 2026', about: 'GS and CSAT doubts, strategy and answer discussions.', examHref: 'Finna Exam Module v2.dc.html?exam=prelims' },
+  ldc: { stamp: 'LDC', sbg: '#DCE5FF', sink: '#1A3FBF', name: 'LDC 2026', about: 'Lower Division Clerk aspirants.', examHref: '#' },
+  gbng: { stamp: 'GB', sbg: '#E0F2FE', sink: '#0369A1', name: 'Group B Non-Gazetted', about: 'Common English, GK and current affairs across Group B posts.', examHref: '#' },
+  mes: { stamp: 'MES', sbg: '#FEF3C7', sink: '#92400E', name: 'MES (AE / SDO)', about: 'Civil, mechanical and electrical branches.', examHref: '#' },
+  nurse: { stamp: 'NRS', sbg: '#E0F2FE', sink: '#0369A1', name: 'Staff Nurse', about: 'Nursing and general paper preparation.', examHref: '#' },
+};
+const PEOPLE = {
+  zt: { name: 'Zothanpuia', initials: 'ZT', avBg: '#D5F2E5', avInk: '#0F7A57', note: '41 accepted answers' },
+  lr: { name: 'Lalremruati', initials: 'LR', avBg: '#F1EAFF', avInk: '#5B21B6', note: 'Helps with CSAT reasoning' },
+  vh: { name: 'Vanlalhriatpuia', initials: 'VH', avBg: '#FEF3C7', avInk: '#92400E', note: 'Sat UDC 2023' },
+  lm: { name: 'Lalmuanpuii', initials: 'LM', avBg: '#FCE7F3', avInk: '#9D174D', note: 'Posts daily GK notes' },
+  rt: { name: 'Rohmingthanga', initials: 'RT', avBg: '#E0F2FE', avInk: '#0369A1', note: '' },
+  me: { name: 'You', initials: 'LH', avBg: '#0E1330', avInk: '#FFFFFF', note: '' },
+};
+ROOMS.g1 = { stamp: 'GRP', sbg: '#FEF3C7', sink: '#92400E', name: 'Aizawl UDC evening group', about: 'Four friends sitting UDC 2026. Private group.', examHref: 'Finna Exam Module v2.dc.html?exam=udc', group: true };
+const GROUPS = { g1: { members: ['me', 'vh', 'lm', 'rt'], goal: 300, done: { me: 86, vh: 120, lm: 64, rt: 40 }, next: 'Sunday 7 pm · UDC Paper II quick mock, together' } };
+const profHref = (k) => 'Finna Profile.dc.html' + (k === 'me' ? '' : '?user=' + k);
+const SEED = [
+  { id: 'gp1', room: 'g1', who: 'vh', kind: 'post', time: '3h ago', title: 'Sunday plan', body: 'Paper II quick mock at 7, then we each explain one question we got wrong. I will take arithmetic.', helpful: 3, replies: [{ who: 'lm', time: '2h ago', body: 'I will take reasoning.', helpful: 1 }] },
+  { id: 'p1', room: 'prelims', who: 'lr', kind: 'doubt', time: '2h ago', title: 'Syllogism: why does "Some bags are pens" follow?', body: 'I understand All pens are bags. But how can we say some bags are pens if we never saw a bag that is a pen?', q: { stem: 'Statements: All pens are books. All books are bags. Conclusions: I. All pens are bags. II. Some bags are pens.', source: 'MCS Prelims 2020 · Paper II' }, helpful: 12, replies: [
+    { who: 'zt', time: '1h ago', body: 'If all pens are bags, every pen is inside the bag circle. So at least the pens are bags, which means some bags are pens. This "converse" of All A are B always gives Some B are A.', helpful: 9, accepted: true },
+    { who: 'vh', time: '45m ago', body: 'Draw it: pens circle inside books circle inside bags circle. Any part of the pens circle is a bag that is a pen.', helpful: 3 },
+  ] },
+  { id: 'p2', room: 'udc', who: 'vh', kind: 'post', time: '5h ago', title: 'What I wish I knew before UDC 2023', body: 'Paper II computer questions repeat a lot: shortcuts, file extensions, basic networking. I lost easy marks there. Do every past computer question twice.', helpful: 31, replies: [
+    { who: 'lm', time: '4h ago', body: 'Same for Mizoram GK in Paper I. The same 30 or so facts keep coming back.', helpful: 6 },
+  ] },
+  { id: 'p3', room: 'udc', who: 'lm', kind: 'doubt', time: '1d ago', title: 'Is Article 32 or 226 the "heart and soul"?', body: 'One book says 32, another talks about 226 for High Courts. Which one does the exam expect?', q: { stem: 'Which article of the Constitution of India guarantees the Right to Constitutional Remedies?', source: 'UDC 2019 · Paper I' }, helpful: 7, replies: [] },
+  { id: 'p4', room: 'prelims', who: 'zt', kind: 'post', time: '1d ago', title: 'CSAT: my routine to stay above 66', body: 'Two comprehension passages and ten reasoning questions every morning. I check score with the quick mock on Sundays. Started at 52, now around 110.', helpful: 24, replies: [] },
+  { id: 'p5', room: 'gbng', who: 'lr', kind: 'doubt', time: '2d ago', title: 'Does Group B NG have the same GK as UDC?', body: 'I am applying for a technical post. Should I use the UDC GK practice or something else?', helpful: 4, replies: [] },
+];
+
+class Component extends DCLogic {
+  state = { view: 'following', room: 'udc', thread: null, posts: SEED.map((p) => ({ ...p, liked: false, saved: false, replies: p.replies.map((r) => ({ ...r, liked: false })) })),
+    joined: { udc: true, prelims: true, g1: true }, follow: { zt: true }, kind: 'doubt', draft: '', reply: '', sort: 'new' };
+  go = (view, extra = {}) => { this.setState({ view, thread: null, ...extra }); window.scrollTo({ top: 0 }); };
+  updPost(id, fn) { this.setState((s) => ({ posts: s.posts.map((p) => (p.id === id ? fn(p) : p)) })); }
+  renderVals() {
+    const s = this.state;
+    const followingIds = Object.keys(s.follow).filter((k) => s.follow[k]);
+    let list = s.posts;
+    if (s.view === 'following') list = list.filter((p) => s.joined[p.room] || followingIds.includes(p.who) || p.who === 'me');
+    if (s.view === 'room') list = list.filter((p) => p.room === s.room);
+    if (s.view === 'following') list = list.filter((p) => !ROOMS[p.room].group);
+    if (s.view === 'doubts') list = list.filter((p) => p.kind === 'doubt' && s.joined[p.room]);
+    if (s.view === 'mine') list = list.filter((p) => p.who === 'me' || p.replies.some((r) => r.who === 'me'));
+    if (s.sort === 'helpful') list = [...list].sort((a, b) => b.helpful - a.helpful);
+    if (s.sort === 'open') list = list.filter((p) => p.kind === 'doubt' && !p.replies.some((r) => r.accepted));
+    const postRoom = s.view === 'room' ? s.room : (Object.keys(s.joined).find((k) => s.joined[k]) || 'udc');
+    const mapPost = (p) => { const a = PEOPLE[p.who], solved = p.replies.some((r) => r.accepted); return {
+      ...p, href: profHref(p.who), author: a.name, initials: a.initials, avBg: a.avBg, avInk: a.avInk, room: ROOMS[p.room].name,
+      kindLabel: p.kind === 'doubt' ? 'Doubt' : 'Post', kindBg: p.kind === 'doubt' ? '#FEF3C7' : '#E9EDF9', kindInk: p.kind === 'doubt' ? '#92400E' : '#4A5170',
+      hasQ: !!p.q, qStem: p.q ? p.q.stem : '', qSource: p.q ? p.q.source : '', solved: p.kind === 'doubt' && solved,
+      replyLabel: p.replies.length ? p.replies.length + (p.kind === 'doubt' ? (p.replies.length === 1 ? ' answer' : ' answers') : (p.replies.length === 1 ? ' reply' : ' replies')) : (p.kind === 'doubt' ? 'Answer' : 'Reply'),
+      hBorder: p.liked ? '#1F4BE0' : '#DDE3F3', hBg: p.liked ? '#DCE5FF' : '#FFFFFF', hInk: p.liked ? '#1A3FBF' : '#0E1330',
+      saveLabel: p.saved ? '★ Saved' : 'Save',
+      toggleHelpful: () => this.updPost(p.id, (x) => ({ ...x, liked: !x.liked, helpful: x.helpful + (x.liked ? -1 : 1) })),
+      toggleSave: () => this.updPost(p.id, (x) => ({ ...x, saved: !x.saved })),
+      open: () => { this.setState({ thread: p.id, reply: '' }); window.scrollTo({ top: 0 }); } }; };
+    const th = s.thread ? s.posts.find((p) => p.id === s.thread) : null;
+    const t = th ? mapPost(th) : {};
+    if (th) { const a = PEOPLE[th.who]; const f = !!s.follow[th.who]; Object.assign(t, { href: profHref(th.who),
+      fLabel: th.who === 'me' ? 'You' : f ? 'Following' : '+ Follow', fBorder: f ? '#DCE5FF' : '#DDE3F3', fBg: f ? '#DCE5FF' : '#FFFFFF', fInk: f ? '#1A3FBF' : '#0E1330',
+      toggleFollow: () => { if (th.who !== 'me') this.setState((st) => ({ follow: { ...st.follow, [th.who]: !st.follow[th.who] } })); },
+      replyCount: th.replies.length ? th.replies.length + (th.kind === 'doubt' ? (th.replies.length === 1 ? ' answer' : ' answers') : (th.replies.length === 1 ? ' reply' : ' replies')) : 'No answers yet' }); }
+    const isOwnDoubt = th && th.kind === 'doubt' && th.who === 'me';
+    const replies = th ? [...th.replies].sort((a, b) => (b.accepted ? 1 : 0) - (a.accepted ? 1 : 0)).map((r) => { const a = PEOPLE[r.who]; const idx = th.replies.indexOf(r); return {
+      ...r, author: a.name, initials: a.initials, avBg: a.avBg, avInk: a.avInk, accepted: !!r.accepted, border: r.accepted ? '#0F7A57' : '#DDE3F3',
+      hBorder: r.liked ? '#1F4BE0' : '#DDE3F3', hBg: r.liked ? '#DCE5FF' : '#FFFFFF', hInk: r.liked ? '#1A3FBF' : '#0E1330',
+      canAccept: isOwnDoubt, acceptLabel: r.accepted ? 'Unaccept' : '✓ Accept answer',
+      toggleHelpful: () => this.updPost(th.id, (x) => ({ ...x, replies: x.replies.map((y, j) => (j === idx ? { ...y, liked: !y.liked, helpful: y.helpful + (y.liked ? -1 : 1) } : y)) })),
+      accept: () => this.updPost(th.id, (x) => ({ ...x, replies: x.replies.map((y, j) => ({ ...y, accepted: j === idx ? !y.accepted : false })) })) }; }) : [];
+    const titles = { following: ['Community', 'Following'], doubts: ['Community', 'Doubts in your rooms'], mine: ['Community', 'Your posts & answers'], room: [ROOMS[s.room].group ? 'Study group' : 'Exam room', ROOMS[s.room].name] };
+    const tt = titles[s.view] || titles.following;
+    const roomInfo = s.view === 'room' ? ROOMS[s.room] : null;
+    const draftEmpty = !s.draft.trim();
+    return {
+      isList: !th && s.view !== 'browse', isBrowse: !th && s.view === 'browse', isThread: !!th,
+      mainNav: [['following', 'Following', ''], ['doubts', 'Doubts', s.posts.filter((p) => p.kind === 'doubt' && s.joined[p.room] && !p.replies.length).length + ' open'], ['mine', 'Your posts & answers', '']].map(([id, label, count]) => ({
+        label, count, bg: s.view === id && !th ? '#DCE5FF' : 'transparent', ink: s.view === id && !th ? '#1A3FBF' : '#0E1330', go: () => this.go(id) })),
+      isGroup: !th && s.view === 'room' && !!ROOMS[s.room].group,
+      grp: (() => { const g = GROUPS.g1; const doneTotal = Object.values(g.done).reduce((n, x) => n + x, 0); return { goal: g.goal, doneTotal, pct: Math.min(100, Math.round(doneTotal / g.goal * 100)) + '%', next: g.next, private: 'Private · ' + g.members.length + ' members',
+        members: g.members.map((k) => ({ ...PEOPLE[k], name: k === 'me' ? 'You' : PEOPLE[k].name, done: g.done[k], href: profHref(k) })) }; })(),
+      groupNav: Object.keys(GROUPS).map((k) => ({ name: ROOMS[k].name, faces: GROUPS[k].members.slice(0, 3).map((m) => PEOPLE[m]), bg: s.view === 'room' && s.room === k && !th ? '#DCE5FF' : 'transparent', ink: s.view === 'room' && s.room === k && !th ? '#1A3FBF' : '#0E1330', go: () => this.go('room', { room: k }) })),
+      roomNav: Object.keys(ROOMS).filter((k) => s.joined[k] && !ROOMS[k].group).map((k) => ({ ...ROOMS[k], bg: s.view === 'room' && s.room === k && !th ? '#DCE5FF' : 'transparent', ink: s.view === 'room' && s.room === k && !th ? '#1A3FBF' : '#0E1330', go: () => this.go('room', { room: k }) })),
+      goBrowse: () => this.go('browse'),
+      listKicker: tt[0], listTitle: tt[1],
+      kinds: [['doubt', 'Ask a doubt'], ['post', 'Share something']].map(([id, label]) => ({ label, bg: s.kind === id ? '#0E1330' : '#FFFFFF', ink: s.kind === id ? '#FFFFFF' : '#0E1330', border: s.kind === id ? '#0E1330' : '#DDE3F3', go: () => this.setState({ kind: id }) })),
+      postRoomName: ROOMS[postRoom].name,
+      draft: s.draft, onDraft: (e) => this.setState({ draft: e.target.value }), draftEmpty,
+      draftHint: s.kind === 'doubt' ? 'What are you stuck on? Paste the question or describe it.' : 'Share a tip, a routine or a resource.',
+      postBtnBg: draftEmpty ? '#C4CEE7' : '#1F4BE0', postBtnCursor: draftEmpty ? 'default' : 'pointer', postBtnLabel: s.kind === 'doubt' ? 'Ask' : 'Post',
+      submitPost: () => { if (draftEmpty) return; const text = s.draft.trim(); const first = text.split(/[.?!\n]/)[0].slice(0, 90);
+        this.setState((st) => ({ draft: '', posts: [{ id: 'n' + Date.now(), room: postRoom, who: 'me', kind: st.kind, time: 'just now', title: first, body: text === first ? '' : text, helpful: 0, liked: false, saved: false, replies: [] }, ...st.posts] })); },
+      sorts: [['new', 'Newest'], ['helpful', 'Most helpful'], ['open', 'Unanswered']].map(([id, label]) => ({ label, bg: s.sort === id ? '#DCE5FF' : 'transparent', ink: s.sort === id ? '#1A3FBF' : '#4A5170', go: () => this.setState({ sort: id }) })),
+      posts: list.map(mapPost), noPosts: list.length === 0,
+      allRooms: Object.keys(ROOMS).filter((k) => !ROOMS[k].group).map((k) => { const j = !!s.joined[k]; return { ...ROOMS[k], jLabel: j ? '✓ Joined' : 'Join room', jBorder: j ? '#DCE5FF' : '#1F4BE0', jBg: j ? '#DCE5FF' : '#1F4BE0', jInk: j ? '#1A3FBF' : '#FFFFFF',
+        toggle: () => this.setState((st) => ({ joined: { ...st.joined, [k]: !st.joined[k] } })) }; }),
+      t, replies, back: () => this.setState({ thread: null }),
+      reply: s.reply, onReply: (e) => this.setState({ reply: e.target.value }), replyEmpty: !s.reply.trim(), replyBtnBg: s.reply.trim() ? '#1F4BE0' : '#C4CEE7',
+      submitReply: () => { if (!s.reply.trim() || !th) return; this.updPost(th.id, (x) => ({ ...x, replies: [...x.replies, { who: 'me', time: 'just now', body: s.reply.trim(), helpful: 0, liked: false }] })); this.setState({ reply: '' }); },
+      hasRoomInfo: !!roomInfo, room: roomInfo || {},
+      unanswered: s.posts.filter((p) => p.kind === 'doubt' && !p.replies.length).slice(0, 3).map((p) => ({ title: p.title, room: ROOMS[p.room].name, open: () => { this.setState({ thread: p.id, reply: '' }); window.scrollTo({ top: 0 }); } })),
+      people: ['zt', 'lr', 'lm'].map((k) => { const a = PEOPLE[k], f = !!s.follow[k]; return { ...a, href: profHref(k), fLabel: f ? 'Following' : 'Follow', fBorder: f ? '#DCE5FF' : '#DDE3F3', fBg: f ? '#DCE5FF' : '#FFFFFF', fInk: f ? '#1A3FBF' : '#0E1330',
+        toggle: () => this.setState((st) => ({ follow: { ...st.follow, [k]: !st.follow[k] } })) }; }),
+    };
+  }
+}
+</script>
+</body>
+</html>

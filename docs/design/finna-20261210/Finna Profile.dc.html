@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Figtree'; src: url('fonts/figtree-latin-wght.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Newsreader'; src: url('fonts/newsreader-latin-wght.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('fonts/ibm-plex-mono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+body { margin: 0; background: #F3F5FA; color: #0E1330; font-family: 'Figtree', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: #1A3FBF; text-decoration: none; } a:hover { color: #1F4BE0; }
+button, input, textarea { font: inherit; color: inherit; }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F3F5FA;">
+  <header style="position: sticky; top: 0; z-index: 50; background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 18px;">
+      <a href="Finna Home Simplified.dc.html" style="display: flex; flex-direction: column; gap: 3px; color: #0E1330;">
+        <span style="font-size: 27px; font-weight: 800; letter-spacing: -.035em; line-height: 1;">Finna<i style="color: #1F4BE0; font-style: normal;">.</i></span>
+        <small style="font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #1A3FBF; line-height: 1.1;">MPSC Study</small>
+      </a>
+      <div style="display: flex; gap: 4px;">
+        <a href="Finna Home Simplified.dc.html" style="height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #0E1330;" style-hover="background: #DCE5FF;">Exams <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"></path></svg></a>
+        <a href="Finna Exam Module v2.dc.html?screen=subject" style="height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #0E1330;" style-hover="background: #DCE5FF;">Library <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"></path></svg></a>
+      </div>
+      <div style="flex: 1 1 260px; max-width: 440px; margin-right: auto; height: 44px; display: flex; align-items: center; gap: 11px; border: 1.5px solid #DDE3F3; border-radius: 14px; background: #F3F5FA; padding: 0 14px; color: #4A5170; font-size: 14.5px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <span style="flex: 1;">Search</span>
+        <kbd style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; border: 1px solid #DDE3F3; border-radius: 6px; padding: 2px 6px; background: #FFFFFF;">Ctrl K</kbd>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <a href="Finna Community.dc.html" aria-label="Community" title="Community" style="width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #0E1330;" style-hover="background: #F3F5FA;">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        </a>
+        <a href="#" aria-label="Inbox, 3 unread" title="Inbox" style="position: relative; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #0E1330; font-size: 19px;" style-hover="background: #F3F5FA;">✉<span style="position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: #C0301E; color: #FFFFFF; font-size: 10px; font-weight: 800; display: grid; place-items: center;">3</span></a>
+        <a href="Finna Profile.dc.html" aria-label="Profile" style="width: 38px; height: 38px; border-radius: 999px; background: #0E1330; color: #FFFFFF; display: grid; place-items: center; font-size: 13px; font-weight: 800; margin-left: 4px; box-shadow: 0 0 0 3px #DCE5FF;">LH</a>
+      </div>
+    </div>
+  </header>
+
+  <div style="background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+    <div style="max-width: 1120px; margin: 0 auto; padding: 28px 24px 0; display: flex; flex-direction: column; gap: 20px;">
+      <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+        <span style="width: 84px; height: 84px; border-radius: 999px; background: {{ u.avBg }}; color: {{ u.avInk }}; display: grid; place-items: center; font-size: 28px; font-weight: 800; letter-spacing: -.02em;">{{ u.initials }}</span>
+        <div style="flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 4px;">
+          <h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em;">{{ u.name }}</h1>
+          <span style="font-size: 14.5px; color: #4A5170;">{{ u.line }}</span>
+          <sc-if value="{{ hasBio }}" hint-placeholder-val="{{ false }}"><p style="margin: 4px 0 0; font-size: 15px; line-height: 1.5; max-width: 560px;">{{ u.bio }}</p></sc-if>
+          <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; margin-top: 4px;">
+            <span><b>{{ followers }}</b> <span style="color: #4A5170;">followers</span></span>
+            <span><b>{{ followingCount }}</b> <span style="color: #4A5170;">following</span></span>
+            <span><b>{{ acceptedCount }}</b> <span style="color: #4A5170;">accepted answers</span></span>
+          </div>
+        </div>
+        <sc-if value="{{ isOther }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; gap: 8px;">
+            <button onClick="{{ toggleFollow }}" style="height: 42px; padding: 0 18px; border-radius: 12px; border: 1.5px solid {{ fBorder }}; background: {{ fBg }}; color: {{ fInk }}; font-size: 14.5px; font-weight: 700; cursor: pointer;">{{ fLabel }}</button>
+            <button style="height: 42px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #DDE3F3; background: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: pointer;">Message</button>
+            <button aria-label="More" style="width: 42px; height: 42px; border-radius: 12px; border: 1.5px solid #DDE3F3; background: #FFFFFF; font-size: 18px; cursor: pointer;">⋯</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ isMe }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+          <div role="tablist" aria-label="View profile as" style="display: flex; gap: 4px; padding: 4px; background: #E9EDF9; border-radius: 12px;">
+            <sc-for list="{{ viewAs }}" as="v" hint-placeholder-count="2">
+              <button onClick="{{ v.go }}" style="padding: 8px 14px; border-radius: 9px; border: 0; background: {{ v.bg }}; box-shadow: {{ v.shadow }}; font-size: 13.5px; font-weight: 800; cursor: pointer;">{{ v.label }}</button>
+            </sc-for>
+          </div>
+          <span style="font-size: 12.5px; color: #4A5170;">{{ viewNote }}</span>
+        </div>
+        </sc-if>
+      </div>
+      <nav role="tablist" style="display: flex; gap: 4px; overflow-x: auto; margin-bottom: -1px;">
+        <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="6">
+          <button role="tab" aria-selected="{{ t.active }}" onClick="{{ t.go }}" style="padding: 12px 14px; border: 0; border-bottom: 2.5px solid {{ t.line }}; background: none; font-size: 15px; font-weight: 700; color: {{ t.ink }}; cursor: pointer; white-space: nowrap;" style-hover="color: #0E1330;">{{ t.label }}</button>
+        </sc-for>
+      </nav>
+    </div>
+  </div>
+
+  <main style="max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; display: flex; flex-direction: column; gap: 24px;">
+    <sc-if value="{{ tabOverview }}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start;">
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: baseline;">
+            <h2 style="margin: 0; font-size: 18.5px; font-weight: 700;">My exams</h2>
+            <a href="Finna Home Simplified.dc.html" style="font-size: 14px; font-weight: 700;">Add an exam →</a>
+          </div>
+          <sc-for list="{{ exams }}" as="e" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid {{ e.border }}; background: {{ e.bg }};">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; min-width: 40px; text-align: center; padding: 6px 0; border-radius: 8px; background: {{ e.sbg }}; color: {{ e.sink }};">{{ e.stamp }}</span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                <a href="{{ e.href }}" style="font-size: 15.5px; font-weight: 700; color: #0E1330;">{{ e.name }}</a>
+                <span style="font-size: 12.5px; color: {{ e.metaInk }}; font-weight: {{ e.metaWeight }};">{{ e.meta }}</span>
+              </span>
+              <sc-if value="{{ e.canMain }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ e.makeMain }}" style="border: 0; background: none; color: #1A3FBF; font-size: 13px; font-weight: 700; cursor: pointer;">Make main</button>
+              </sc-if>
+              <button onClick="{{ e.remove }}" aria-label="Remove" style="width: 28px; height: 28px; border-radius: 999px; border: 0; background: none; color: #4A5170; cursor: pointer;">×</button>
+            </div>
+          </sc-for>
+          <p style="margin: 0; font-size: 13px; color: #4A5170;">Your main exam sets the defaults for Home, search and practice.</p>
+        </section>
+        <section style="background: #0E1330; color: #FFFFFF; border-radius: 20px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; align-items: baseline; justify-content: space-between;">
+            <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #FFC83D;">Streak & XP</span>
+            <button onClick="{{ goBoard }}" style="border: 0; background: none; color: #E0E7FF; font-size: 13.5px; font-weight: 700; cursor: pointer;">Leaderboard →</button>
+          </div>
+          <div style="display: flex; gap: 28px; flex-wrap: wrap;">
+            <span style="display: flex; flex-direction: column;"><span style="font-size: 34px; font-weight: 800; line-height: 1;">6</span><span style="font-size: 13px; color: #E0E7FF;">day streak</span></span>
+            <span style="display: flex; flex-direction: column;"><span style="font-size: 34px; font-weight: 800; line-height: 1;">LV 4</span><span style="font-size: 13px; color: #E0E7FF;">Steady learner</span></span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="height: 8px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; display: block;"><span style="display: block; width: 62%; height: 100%; background: #FFC83D;"></span></span>
+            <span style="font-size: 13px; color: #E0E7FF;">1,240 / 2,000 XP to level 5</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
+            <sc-for list="{{ week }}" as="d" hint-placeholder-count="7">
+              <span style="display: flex; flex-direction: column; align-items: center; gap: 4px;"><span style="width: 100%; height: 28px; border-radius: 6px; background: {{ d.bg }};"></span><span style="font-size: 11px; color: #E0E7FF;">{{ d.l }}</span></span>
+            </sc-for>
+          </div>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px;">
+          <h2 style="margin: 0; font-size: 18.5px; font-weight: 700;">This week</h2>
+          <sc-for list="{{ weekStats }}" as="r" hint-placeholder-count="4">
+            <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; padding: 6px 0; border-top: 1px solid #EEF1F8;"><span style="color: #4A5170;">{{ r.l }}</span><span style="font-weight: 700;">{{ r.v }}</span></div>
+          </sc-for>
+        </section>
+        <a href="Finna Garden.dc.html" style="background: #EAF6EF; border: 1.5px solid #BFE3CF; border-radius: 20px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; color: #0E1330;" style-hover="border-color: #0F7A57;">
+          <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #0F7A57;">Finna Garden</span>
+          <span style="display: flex; align-items: flex-end; gap: 6px; height: 56px;"><span style="width: 12px; height: 44px; border-radius: 99px 99px 3px 3px; background: #0F7A57;"></span><span style="width: 12px; height: 52px; border-radius: 99px 99px 3px 3px; background: #0F7A57;"></span><span style="width: 12px; height: 56px; border-radius: 99px 99px 3px 3px; background: #0F7A57;"></span><span style="width: 12px; height: 18px; border-radius: 99px 99px 3px 3px; background: #C9A86A;"></span><span style="width: 12px; height: 34px; border-radius: 99px 99px 3px 3px; background: #7CCBA5;"></span></span>
+          <span style="font-size: 15px; font-weight: 700;">3 blooming · 1 wilting</span>
+          <span style="font-size: 13.5px; color: #4A5170;">Simple Arithmetic needs water. Open garden →</span>
+        </a>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ tabProgress }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; gap: 6px;">
+        <sc-for list="{{ progExams }}" as="x" hint-placeholder-count="2">
+          <button onClick="{{ x.go }}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ x.border }}; background: {{ x.bg }}; color: {{ x.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ x.label }}</button>
+        </sc-for>
+      </div>
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+        <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(120px, 2fr) 90px 90px; gap: 16px; padding: 12px 22px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #4A5170; background: #F7F9FF;">
+          <span>Section</span><span>Accuracy</span><span style="text-align: right;">Answered</span><span style="text-align: right;">Weak topic</span>
+        </div>
+        <sc-for list="{{ progress }}" as="p" hint-placeholder-count="5">
+          <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(120px, 2fr) 90px 90px; gap: 16px; align-items: center; padding: 14px 22px; border-top: 1px solid #DDE3F3;">
+            <span style="font-size: 15px; font-weight: 700;">{{ p.name }}</span>
+            <span style="display: flex; align-items: center; gap: 10px;"><span style="flex: 1; height: 8px; border-radius: 99px; background: #E9EDF9; overflow: hidden; display: block;"><span style="display: block; height: 100%; width: {{ p.pct }}; background: {{ p.color }};"></span></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; width: 38px; text-align: right;">{{ p.pct }}</span></span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; text-align: right;">{{ p.answered }}</span>
+            <span style="font-size: 13px; text-align: right; color: #C0301E; font-weight: 700;">{{ p.weak }}</span>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ tabMocks }}" hint-placeholder-val="{{ false }}">
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+        <sc-for list="{{ mocks }}" as="m" hint-placeholder-count="5">
+          <div style="display: flex; align-items: center; gap: 16px; padding: 16px 22px; border-top: {{ m.border }}; flex-wrap: wrap;">
+            <span style="font-size: 13px; color: #4A5170; width: 70px;">{{ m.date }}</span>
+            <span style="flex: 1; min-width: 200px; display: flex; flex-direction: column;"><span style="font-size: 15.5px; font-weight: 700;">{{ m.title }}</span><span style="font-size: 13px; color: #4A5170;">{{ m.detail }}</span></span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500;">{{ m.score }}</span>
+            <sc-if value="{{ m.hasGate }}" hint-placeholder-val="{{ false }}">
+              <span style="padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: {{ m.gBg }}; color: {{ m.gInk }};">{{ m.gate }}</span>
+            </sc-if>
+            <a href="Finna Exam Module v2.dc.html?screen=mocks" style="font-size: 14px; font-weight: 700;">Review →</a>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ tabSaved }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <p style="margin: 0; font-size: 15px; color: #4A5170;">Questions you saved to your vault. They also come back in Revise.</p>
+        <a href="#" style="font-size: 14px; font-weight: 700;">Revise all saved →</a>
+      </div>
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+        <sc-for list="{{ saved }}" as="q" hint-placeholder-count="4">
+          <div style="display: flex; align-items: flex-start; gap: 14px; padding: 16px 22px; border-top: {{ q.border }};">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+              <span style="font-family: 'Newsreader', Georgia, serif; font-size: 17px; line-height: 1.45;">{{ q.stem }}</span>
+              <span style="font-size: 12.5px; color: #4A5170;">{{ q.meta }}</span>
+            </span>
+            <button onClick="{{ q.remove }}" style="border: 0; background: none; color: #4A5170; font-size: 13.5px; font-weight: 700; cursor: pointer;">Remove</button>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ tabPosts }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; gap: 6px;">
+        <sc-for list="{{ postFilters }}" as="f" hint-placeholder-count="3">
+          <button onClick="{{ f.go }}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ f.border }}; background: {{ f.bg }}; color: {{ f.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ f.label }}</button>
+        </sc-for>
+      </div>
+      <sc-for list="{{ activity }}" as="a" hint-placeholder-count="3">
+        <a href="Finna Community.dc.html" style="display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; color: #0E1330;" style-hover="border-color: #1F4BE0;">
+          <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: #4A5170;">
+            <span style="padding: 2px 9px; border-radius: 999px; font-weight: 700; background: {{ a.kBg }}; color: {{ a.kInk }};">{{ a.kind }}</span>{{ a.room }} · {{ a.time }}
+            <sc-if value="{{ a.accepted }}" hint-placeholder-val="{{ false }}"><span style="color: #0F7A57; font-weight: 800;">✓ Accepted</span></sc-if>
+          </span>
+          <span style="font-size: 16px; font-weight: 700;">{{ a.title }}</span>
+          <span style="font-size: 14.5px; color: #4A5170; line-height: 1.5;">{{ a.body }}</span>
+          <span style="font-size: 13px; color: #4A5170;">▲ {{ a.helpful }} helpful</span>
+        </a>
+      </sc-for>
+    </sc-if>
+
+    <sc-if value="{{ tabBoard }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 6px;">
+          <sc-for list="{{ boardScopes }}" as="b" hint-placeholder-count="3">
+            <button onClick="{{ b.go }}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ b.border }}; background: {{ b.bg }}; color: {{ b.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ b.label }}</button>
+          </sc-for>
+        </div>
+        <span style="font-size: 13.5px; color: #4A5170;">XP this week · resets Monday</span>
+      </div>
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+        <sc-for list="{{ board }}" as="r" hint-placeholder-count="6">
+          <div style="display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-top: {{ r.border }}; background: {{ r.bg }};">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; width: 28px; color: {{ r.rankInk }};">{{ r.rank }}</span>
+            <span style="width: 34px; height: 34px; border-radius: 999px; background: {{ r.avBg }}; color: {{ r.avInk }}; display: grid; place-items: center; font-size: 12px; font-weight: 800;">{{ r.initials }}</span>
+            <span style="flex: 1; font-size: 15px; font-weight: 700;">{{ r.name }}</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px;">{{ r.xp }} XP</span>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ tabSettings }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 16px; max-width: 760px;">
+        <sc-for list="{{ settingGroups }}" as="g" hint-placeholder-count="3">
+          <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; padding: 6px 22px;">
+            <h2 style="margin: 0; padding: 14px 0 6px; font-size: 16px; font-weight: 800;">{{ g.title }}</h2>
+            <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #EEF1F8;">
+                <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 15px; font-weight: 700;">{{ r.label }}</span><span style="font-size: 13px; color: #4A5170;">{{ r.help }}</span></span>
+                <sc-if value="{{ r.isToggle }}" hint-placeholder-val="{{ true }}">
+                  <button onClick="{{ r.toggle }}" role="switch" aria-checked="{{ r.on }}" style="width: 44px; height: 26px; border-radius: 99px; border: 0; padding: 3px; background: {{ r.trackBg }}; cursor: pointer; display: flex; justify-content: {{ r.justify }};"><span style="width: 20px; height: 20px; border-radius: 99px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(14,19,48,.2);"></span></button>
+                </sc-if>
+                <sc-if value="{{ r.isLink }}" hint-placeholder-val="{{ false }}">
+                  <a href="#" style="font-size: 14px; font-weight: 700;">{{ r.value }}</a>
+                </sc-if>
+              </div>
+            </sc-for>
+          </section>
+        </sc-for>
+        <button style="align-self: flex-start; border: 0; background: none; padding: 0; color: #C0301E; font-size: 14px; font-weight: 700; cursor: pointer;">Sign out</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ tabGroups }}" hint-placeholder-val="{{ false }}">
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+        <sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 16px 22px; border-top: {{ g.border }}; flex-wrap: wrap;">
+            <span style="flex: 1; min-width: 200px; display: flex; flex-direction: column;"><span style="font-size: 15.5px; font-weight: 700;">{{ g.name }}</span><span style="font-size: 13px; color: #4A5170;">{{ g.detail }}</span></span>
+            <a href="Finna Community.dc.html" style="font-size: 14px; font-weight: 700;">{{ g.cta }}</a>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+    <sc-if value="{{ tabPublicExams }}" hint-placeholder-val="{{ false }}">
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+        <sc-for list="{{ publicExams }}" as="e" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 16px 22px; border-top: {{ e.border }};">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; min-width: 40px; text-align: center; padding: 6px 0; border-radius: 8px; background: {{ e.sbg }}; color: {{ e.sink }};">{{ e.stamp }}</span>
+            <span style="flex: 1; font-size: 15.5px; font-weight: 700;">{{ e.name }}</span>
+            <a href="Finna Community.dc.html" style="font-size: 14px; font-weight: 700;">Room →</a>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;user&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;me&quot;, &quot;zt&quot;, &quot;vh&quot;, &quot;lr&quot;, &quot;lm&quot;, &quot;rt&quot;], &quot;default&quot;: &quot;me&quot;, &quot;tsType&quot;: &quot;string&quot;}, &quot;viewAs&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;me&quot;, &quot;public&quot;], &quot;default&quot;: &quot;me&quot;, &quot;tsType&quot;: &quot;string&quot;}}">
+const USERS = {
+  me: { name: 'Lalhmingsanga', initials: 'LH', avBg: '#0E1330', avInk: '#FFFFFF', line: '@lalhming · Preparing for UDC & Assistant 2026 · Aizawl', bio: '', followers: 38, following: 21, accepted: 7, exams: ['udc', 'assistant', 'prelims'] },
+  zt: { name: 'Zothanpuia', initials: 'ZT', avBg: '#D5F2E5', avInk: '#0F7A57', line: '@zothan · MCS Prelims 2026 · Lunglei', bio: 'Second attempt at Prelims. I answer reasoning and CSAT doubts most evenings.', followers: 412, following: 56, accepted: 41, exams: ['prelims', 'udc'],
+    posts: [
+      { kind: 'Answer', room: 'MCS Prelims 2026', time: '1h ago', title: 'Re: Syllogism: why does "Some bags are pens" follow?', body: 'If all pens are bags, every pen is inside the bag circle, so some bags are pens.', helpful: 9, accepted: true },
+      { kind: 'Post', room: 'MCS Prelims 2026', time: '1d ago', title: 'CSAT: my routine to stay above 66', body: 'Two comprehension passages and ten reasoning questions every morning.', helpful: 24, accepted: false },
+    ], groups: [{ name: 'Lunglei Prelims circle', detail: 'Public group · 9 members · meets Saturdays', cta: 'Ask to join →' }] },
+  vh: { name: 'Vanlalhriatpuia', initials: 'VH', avBg: '#FEF3C7', avInk: '#92400E', line: '@hriatpuia · Sat UDC 2023 · Aizawl', bio: 'Sharing what worked for me in UDC 2023.', followers: 205, following: 30, accepted: 12, exams: ['udc'],
+    posts: [{ kind: 'Post', room: 'UDC & Assistant 2026', time: '5h ago', title: 'What I wish I knew before UDC 2023', body: 'Paper II computer questions repeat a lot. Do every past computer question twice.', helpful: 31, accepted: false }],
+    groups: [{ name: 'Aizawl UDC evening group', detail: 'Private group · you are a member', cta: 'Open group →' }] },
+  lr: { name: 'Lalremruati', initials: 'LR', avBg: '#F1EAFF', avInk: '#5B21B6', line: '@remruati · MCS Prelims 2026', bio: '', followers: 96, following: 64, accepted: 5, exams: ['prelims'],
+    posts: [{ kind: 'Doubt', room: 'MCS Prelims 2026', time: '2h ago', title: 'Syllogism: why does "Some bags are pens" follow?', body: 'How can we say some bags are pens?', helpful: 12, accepted: false }], groups: [] },
+  lm: { name: 'Lalmuanpuii', initials: 'LM', avBg: '#FCE7F3', avInk: '#9D174D', line: '@muanpuii · UDC & Assistant 2026', bio: 'Daily Mizoram GK notes.', followers: 158, following: 40, accepted: 9, exams: ['udc', 'assistant'],
+    posts: [{ kind: 'Doubt', room: 'UDC & Assistant 2026', time: '1d ago', title: 'Is Article 32 or 226 the "heart and soul"?', body: 'Which one does the exam expect?', helpful: 7, accepted: false }],
+    groups: [{ name: 'Aizawl UDC evening group', detail: 'Private group · you are a member', cta: 'Open group →' }] },
+  rt: { name: 'Rohmingthanga', initials: 'RT', avBg: '#E0F2FE', avInk: '#0369A1', line: '@rohming · UDC 2026', bio: '', followers: 22, following: 18, accepted: 0, exams: ['udc'], posts: [], groups: [{ name: 'Aizawl UDC evening group', detail: 'Private group · you are a member', cta: 'Open group →' }] },
+};
+const EX = {
+  udc: { stamp: 'UDC', sbg: '#E0F2FE', sink: '#0369A1', name: 'Upper Division Clerk', href: 'Finna Exam Module v2.dc.html?exam=udc' },
+  assistant: { stamp: 'AST', sbg: '#F1EAFF', sink: '#5B21B6', name: 'Assistant', href: '#' },
+  prelims: { stamp: 'MCS', sbg: '#DCE5FF', sink: '#1A3FBF', name: 'MCS Combined Prelims', href: 'Finna Exam Module v2.dc.html?exam=prelims' },
+};
+const PROGRESS = {
+  udc: [['General Knowledge', 72, 118, 'Mizoram GK', '#0369A1'], ['General English', 81, 64, 'Comprehension', '#1F4BE0'], ['Basic Computer', 88, 92, '—', '#7C3AED'], ['Simple Arithmetic', 54, 47, 'Time & work', '#B45309'], ['Reasoning', 69, 58, 'Coding-decoding', '#0F7A57']],
+  prelims: [['History & Culture', 58, 40, 'Art & culture', '#B45309'], ['Polity', 74, 36, 'Amendments', '#1F4BE0'], ['Geography', 61, 22, 'Drainage', '#0F7A57'], ['CSAT Reasoning', 66, 30, 'Seating', '#1F4BE0'], ['Comprehension', 71, 12, 'Assumptions', '#0369A1']],
+};
+const MOCKS = [
+  ['6 Dec', 'UDC Paper II quick mock', '10 questions · 9 min', '14.67 / 20', null],
+  ['4 Dec', 'MCS CSAT quick mock', '8 questions · 10 min', '13.33 / 20', true],
+  ['1 Dec', 'UDC Paper I quick mock', '10 questions · 10 min', '11.33 / 20', null],
+  ['27 Nov', 'MCS CSAT quick mock', '8 questions · 10 min', '5.83 / 20', false],
+];
+const SAVED = [
+  { stem: 'Which shortcut undoes the last action in MS Word?', meta: 'UDC 2023 · Paper II · Keyboard shortcuts' },
+  { stem: 'The Sixth Schedule of the Constitution provides for the administration of tribal areas in which states?', meta: 'MCS Prelims 2024 · Paper I · Sixth Schedule' },
+  { stem: 'A can finish a job in 12 days and B in 6 days. Working together, how many days will they take?', meta: 'UDC 2021 · Paper II · Time & work' },
+  { stem: 'Find the next letter: A, C, F, J, O, ?', meta: 'MCS Prelims 2024 · Paper II · Series' },
+];
+const ACTIVITY = [
+  { kind: 'Answer', room: 'MCS Prelims 2026', time: '3h ago', title: 'Re: Ratio questions with three parts', body: 'Add the parts first, then divide the total. 2:3:5 means 10 parts in all.', helpful: 8, accepted: true, pub: true },
+  { kind: 'Doubt', room: 'UDC & Assistant 2026', time: '2d ago', title: 'Is précis marked on word count?', body: 'The syllabus says 10 marks. Does going over the word limit lose marks?', helpful: 5, accepted: false, pub: true },
+  { kind: 'Post', room: 'UDC & Assistant 2026', time: '1w ago', title: 'My Paper II computer checklist', body: 'Shortcuts, file extensions, units of memory, basic networking terms. These four cover most past questions.', helpful: 19, accepted: false, pub: true },
+];
+const BOARD = {
+  udc: [['Zothanpuia', 'ZT', '#D5F2E5', '#0F7A57', 1840], ['Lalmuanpuii', 'LM', '#FCE7F3', '#9D174D', 1610], ['Lalhmingsanga', 'LH', '#0E1330', '#FFFFFF', 1240, true], ['Vanlalhriatpuia', 'VH', '#FEF3C7', '#92400E', 1180], ['Rohmingthanga', 'RT', '#E0F2FE', '#0369A1', 960], ['Lalrinpuii', 'LP', '#F1EAFF', '#5B21B6', 870]],
+  prelims: [['Lalremruati', 'LR', '#F1EAFF', '#5B21B6', 2210], ['Zothanpuia', 'ZT', '#D5F2E5', '#0F7A57', 1990], ['Malsawmtluanga', 'MT', '#DCE5FF', '#1A3FBF', 1500], ['Lalhmingsanga', 'LH', '#0E1330', '#FFFFFF', 640, true]],
+  following: [['Zothanpuia', 'ZT', '#D5F2E5', '#0F7A57', 1990], ['Lalhmingsanga', 'LH', '#0E1330', '#FFFFFF', 1240, true]],
+};
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    let user = props.user ?? 'me'; try { user = new URLSearchParams(location.search).get('user') || user; } catch {}
+    if (!USERS[user]) user = 'me';
+    this.state = { user, followingU: {}, as: props.viewAs ?? 'me', tab: 'overview', saved: { udc: true, assistant: true, prelims: true }, main: 'udc', progEx: 'udc', savedQs: SAVED, postF: 'all', boardScope: 'udc',
+      settings: { publicExams: true, publicPosts: true, publicProgress: false, emailAnswers: true, emailDigest: false, darkTheme: false } };
+  }
+  componentDidUpdate(prev) {
+    if (prev.user !== this.props.user && this.props.user && USERS[this.props.user]) this.setState({ user: this.props.user, tab: this.props.user === 'me' ? 'overview' : 'posts' }); if (prev.viewAs !== this.props.viewAs && this.props.viewAs) this.setState({ as: this.props.viewAs, tab: this.props.viewAs === 'public' ? 'posts' : 'overview' }); }
+  renderVals() {
+    const s = this.state, other = s.user !== 'me', pub = other || s.as === 'public', U = USERS[s.user];
+    const tabsMe = [['overview', 'Overview'], ['progress', 'Progress'], ['mocks', 'Mock history'], ['saved', 'Saved questions'], ['posts', 'Posts & answers'], ['board', 'Leaderboard'], ['settings', 'Settings']];
+    const tabsPub = other ? [['posts', 'Posts & answers'], ['pexams', 'Exams'], ['groups', 'Study groups']] : [['posts', 'Posts & answers'], ['pexams', 'Exams'], ['groups', 'Study groups']].concat(s.settings.publicProgress ? [['progress', 'Progress']] : []);
+    const tabsList = pub ? tabsPub : tabsMe;
+    const tab = tabsList.some((t) => t[0] === s.tab) ? s.tab : tabsList[0][0];
+    const savedIds = Object.keys(s.saved).filter((k) => s.saved[k]);
+    const chip = (a) => ({ bg: a ? '#0E1330' : '#FFFFFF', ink: a ? '#FFFFFF' : '#0E1330', border: a ? '#0E1330' : '#DDE3F3' });
+    const set = (k) => () => this.setState((st) => ({ settings: { ...st.settings, [k]: !st.settings[k] } }));
+    const tg = (k, label, help) => { const on = !!s.settings[k]; return { label, help, isToggle: true, isLink: false, on, trackBg: on ? '#1F4BE0' : '#C4CEE7', justify: on ? 'flex-end' : 'flex-start', toggle: set(k) }; };
+    const ln = (label, help, value) => ({ label, help, isToggle: false, isLink: true, value });
+    const myGroups = [{ name: 'Aizawl UDC evening group', detail: 'Private · 4 members · Sunday mocks', cta: 'Open group →' }];
+    const act = (other ? U.posts : ACTIVITY).filter((a) => s.postF === 'all' || (s.postF === 'answers' ? a.kind === 'Answer' : a.kind !== 'Answer'));
+    return {
+      u: U, hasBio: !!U.bio, isOther: other, isMe: !other,
+      followers: U.followers + (other && s.followingU[s.user] ? 1 : 0), followingCount: U.following, acceptedCount: U.accepted,
+      fLabel: s.followingU[s.user] ? 'Following' : '+ Follow', fBg: s.followingU[s.user] ? '#DCE5FF' : '#1F4BE0', fInk: s.followingU[s.user] ? '#1A3FBF' : '#FFFFFF', fBorder: s.followingU[s.user] ? '#DCE5FF' : '#1F4BE0',
+      toggleFollow: () => this.setState((st) => ({ followingU: { ...st.followingU, [st.user]: !st.followingU[st.user] } })),
+      tabGroups: tab === 'groups', groups: (other ? U.groups : myGroups).map((g, i) => ({ ...g, border: i ? '1px solid #DDE3F3' : '0' })),
+      viewAs: [['me', 'You'], ['public', 'Public view']].map(([id, label]) => ({ label, bg: s.as === id ? '#FFFFFF' : 'transparent', shadow: s.as === id ? '0 1px 3px rgba(14,19,48,.12)' : 'none',
+        go: () => this.setState({ as: id, tab: id === 'public' ? 'posts' : 'overview' }) })),
+      viewNote: pub ? 'This is what other learners see.' : 'Only you can see these tabs.',
+      tabs: tabsList.map(([id, label]) => ({ label, active: tab === id, line: tab === id ? '#1F4BE0' : 'transparent', ink: tab === id ? '#0E1330' : '#4A5170', go: () => this.setState({ tab: id }) })),
+      tabOverview: tab === 'overview', tabProgress: tab === 'progress', tabMocks: tab === 'mocks', tabSaved: tab === 'saved', tabPosts: tab === 'posts', tabBoard: tab === 'board', tabSettings: tab === 'settings', tabPublicExams: tab === 'pexams',
+      exams: savedIds.map((k) => { const m = s.main === k; return { ...EX[k], border: m ? '#1F4BE0' : '#DDE3F3', bg: m ? '#F7F9FF' : '#FFFFFF',
+        meta: m ? '● Main exam' : 'Saved', metaInk: m ? '#1A3FBF' : '#4A5170', metaWeight: m ? 800 : 500, canMain: !m,
+        makeMain: () => this.setState({ main: k }),
+        remove: () => this.setState((st) => { const sv = { ...st.saved, [k]: false }; const main = st.main === k ? (Object.keys(sv).find((x) => sv[x]) || null) : st.main; return { saved: sv, main }; }) }; }),
+      week: ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => ({ l, bg: i < 6 ? (i === 5 ? '#FFC83D' : 'rgba(255,200,61,.55)') : 'rgba(255,255,255,.12)' })),
+      weekStats: [['Questions answered', '86'], ['Accuracy', '71%'], ['Mocks taken', '2'], ['Answers you gave', '3']].map(([l, v]) => ({ l, v })),
+      goBoard: () => this.setState({ tab: 'board' }),
+      progExams: ['udc', 'prelims'].map((k) => ({ label: EX[k].name, ...chip(s.progEx === k), go: () => this.setState({ progEx: k }) })),
+      progress: PROGRESS[s.progEx].map(([name, pct, answered, weak, color]) => ({ name, pct: pct + '%', answered, weak, color })),
+      mocks: MOCKS.map(([date, title, detail, score, gate], i) => ({ date, title, detail, score, border: i ? '1px solid #DDE3F3' : '0', hasGate: gate !== null,
+        gate: gate ? '✓ Above 66/200' : '✕ Below 66/200', gBg: gate ? '#D5F2E5' : '#FBDDD7', gInk: gate ? '#0F7A57' : '#C0301E' })),
+      saved: s.savedQs.map((q, i) => ({ ...q, border: i ? '1px solid #DDE3F3' : '0', remove: () => this.setState((st) => ({ savedQs: st.savedQs.filter((x) => x !== q) })) })),
+      postFilters: [['all', 'All'], ['posts', 'Posts & doubts'], ['answers', 'Answers']].map(([id, label]) => ({ label, ...chip(s.postF === id), go: () => this.setState({ postF: id }) })),
+      activity: act.map((a) => ({ ...a, kBg: a.kind === 'Answer' ? '#D5F2E5' : a.kind === 'Doubt' ? '#FEF3C7' : '#E9EDF9', kInk: a.kind === 'Answer' ? '#0F7A57' : a.kind === 'Doubt' ? '#92400E' : '#4A5170' })),
+      boardScopes: [['udc', 'UDC room'], ['prelims', 'MCS Prelims room'], ['following', 'People I follow']].map(([id, label]) => ({ label, ...chip(s.boardScope === id), go: () => this.setState({ boardScope: id }) })),
+      board: BOARD[s.boardScope].map(([name, initials, avBg, avInk, xp, me], i) => ({ name: me ? name + ' (you)' : name, initials, avBg, avInk, xp: xp.toLocaleString('en-IN'), rank: i + 1,
+        rankInk: i < 3 ? '#B45309' : '#4A5170', bg: me ? '#F7F9FF' : '#FFFFFF', border: i ? '1px solid #DDE3F3' : '0' })),
+      settingGroups: [
+        { title: 'Public profile', rows: [tg('publicExams', 'Show my exams', 'Others see which exam rooms you are in.'), tg('publicPosts', 'Show my posts & answers', 'Your community activity appears on your profile.'), tg('publicProgress', 'Show my progress', 'Section accuracy becomes visible to others.')] },
+        { title: 'Notifications', rows: [tg('emailAnswers', 'Email me when my doubt is answered', ''), tg('emailDigest', 'Weekly study summary', 'One email every Monday.')] },
+        { title: 'Account', rows: [ln('Email', 'lalhming@example.com', 'Change'), ln('Password', 'Last changed 3 months ago', 'Change'), ln('Plan', 'Free', 'See plans'), tg('darkTheme', 'Dark theme', '')] },
+      ],
+      publicExams: (other ? U.exams : savedIds.filter(() => s.settings.publicExams)).map((k, i) => ({ ...EX[k], border: i ? '1px solid #DDE3F3' : '0' })),
+    };
+  }
+}
+</script>
+</body>
+</html>

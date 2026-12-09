@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Figtree'; src: url('fonts/figtree-latin-wght.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('fonts/ibm-plex-mono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+body { margin: 0; background: #F3F5FA; color: #0E1330; font-family: 'Figtree', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: #1A3FBF; text-decoration: none; } a:hover { color: #1F4BE0; }
+button { font: inherit; color: inherit; }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F3F5FA;">
+  <header style="position: sticky; top: 0; z-index: 50; background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 18px;">
+      <a href="Finna Home Simplified.dc.html" style="display: flex; flex-direction: column; gap: 3px; color: #0E1330;">
+        <span style="font-size: 27px; font-weight: 800; letter-spacing: -.035em; line-height: 1;">Finna<i style="color: #1F4BE0; font-style: normal;">.</i></span>
+        <small style="font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #1A3FBF; line-height: 1.1;">MPSC Study</small>
+      </a>
+      <div style="display: flex; gap: 4px;">
+        <a href="Finna Home Simplified.dc.html" style="height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #0E1330;" style-hover="background: #DCE5FF;">Exams ▾</a>
+        <a href="Finna Exam Module v2.dc.html?screen=subject" style="height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #0E1330;" style-hover="background: #DCE5FF;">Library ▾</a>
+      </div>
+      <div style="flex: 1 1 260px; max-width: 440px; margin-right: auto; height: 44px; display: flex; align-items: center; gap: 11px; border: 1.5px solid #DDE3F3; border-radius: 14px; background: #F3F5FA; padding: 0 14px; color: #4A5170; font-size: 14.5px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <span style="flex: 1;">Search</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <a href="Finna Community.dc.html" aria-label="Community" style="width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #0E1330;" style-hover="background: #F3F5FA;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></a>
+        <a href="#" aria-label="Inbox" style="width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #0E1330; font-size: 19px;">✉</a>
+        <a href="Finna Profile.dc.html" aria-label="Profile" style="width: 38px; height: 38px; border-radius: 999px; background: #0E1330; color: #FFFFFF; display: grid; place-items: center; font-size: 13px; font-weight: 800; margin-left: 4px;">LH</a>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; display: flex; flex-direction: column; gap: 22px;">
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #0F7A57;">Finna Garden · UDC</span>
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.02em;">Each section is a plant. Practice grows it.</h1>
+        <p style="margin: 0; font-size: 16px; color: #4A5170; max-width: 620px; text-wrap: pretty;">Right answers help a plant grow. Revising questions that are due waters it. A section you leave for 7 days starts to wilt.</p>
+      </div>
+      <div style="display: flex; gap: 4px; padding: 4px; background: #E9EDF9; border-radius: 12px;">
+        <sc-for list="{{ examTabs }}" as="t" hint-placeholder-count="2">
+          <button onClick="{{ t.go }}" style="padding: 8px 14px; border-radius: 9px; border: 0; background: {{ t.bg }}; box-shadow: {{ t.shadow }}; font-size: 13.5px; font-weight: 800; cursor: pointer;">{{ t.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+      <section style="flex: 999 1 560px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px;">
+        <sc-for list="{{ plots }}" as="p" hint-placeholder-count="5">
+          <article style="background: {{ p.bg }}; border: 1.5px solid {{ p.border }}; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="height: 120px; border-radius: 14px; background: {{ p.soil }}; display: flex; align-items: flex-end; justify-content: center; gap: 6px; padding-bottom: 14px; position: relative; overflow: hidden;">
+              <sc-for list="{{ p.leaves }}" as="l" hint-placeholder-count="4">
+                <span style="width: 14px; height: {{ l.h }}; border-radius: 99px 99px 4px 4px; background: {{ l.c }}; transition: height .5s, background .5s;"></span>
+              </sc-for>
+              <span style="position: absolute; top: 10px; left: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: {{ p.stageInk }}; letter-spacing: .06em; text-transform: uppercase;">{{ p.stage }}</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 16px; font-weight: 800;">{{ p.name }}</span>
+              <span style="font-size: 13px; color: {{ p.noteInk }}; font-weight: {{ p.noteWeight }};">{{ p.note }}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="flex: 1; height: 6px; border-radius: 99px; background: #E9EDF9; overflow: hidden; display: block;"><span style="display: block; height: 100%; width: {{ p.pct }}; background: #0F7A57;"></span></span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px;">{{ p.pct }}</span>
+            </div>
+            <button onClick="{{ p.water }}" style="min-height: 38px; border-radius: 10px; border: 1.5px solid {{ p.btnBorder }}; background: {{ p.btnBg }}; color: {{ p.btnInk }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ p.btn }}</button>
+          </article>
+        </sc-for>
+      </section>
+
+      <aside style="flex: 1 1 280px; max-width: 340px; display: flex; flex-direction: column; gap: 14px;">
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+          <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Today</span>
+          <span style="font-size: 22px; font-weight: 800;">{{ dueTotal }} questions need water</span>
+          <sc-for list="{{ due }}" as="d" hint-placeholder-count="3">
+            <div style="display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding-top: 8px; border-top: 1px solid #EEF1F8;"><span>{{ d.name }}</span><span style="font-weight: 700; color: {{ d.ink }};">{{ d.n }} due</span></div>
+          </sc-for>
+          <button onClick="{{ waterAll }}" style="min-height: 44px; border-radius: 12px; border: 0; background: #0F7A57; color: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: pointer;">Water everything · ~{{ dueMins }} min</button>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">How plants grow</span>
+          <sc-for list="{{ stages }}" as="s" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 10px; font-size: 14px;">
+              <span style="width: 64px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #0F7A57;">{{ s.name }}</span>
+              <span style="color: #4A5170;">{{ s.rule }}</span>
+            </div>
+          </sc-for>
+          <div style="display: flex; align-items: center; gap: 10px; font-size: 14px; padding-top: 8px; border-top: 1px solid #EEF1F8;">
+            <span style="width: 64px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #B45309;">Wilting</span>
+            <span style="color: #4A5170;">No practice for 7 days. Growth is kept; water to revive.</span>
+          </div>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 18px; display: flex; align-items: center; gap: 12px;">
+          <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-size: 15px; font-weight: 700;">Show garden on my profile</span><span style="font-size: 13px; color: #4A5170;">Others see plant stages only, not scores.</span></span>
+          <button onClick="{{ toggleShare }}" role="switch" aria-checked="{{ shareOn }}" style="width: 44px; height: 26px; border-radius: 99px; border: 0; padding: 3px; background: {{ shareTrack }}; cursor: pointer; display: flex; justify-content: {{ shareJustify }};"><span style="width: 20px; height: 20px; border-radius: 99px; background: #FFFFFF;"></span></button>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const PLOTS = {
+  udc: [['General Knowledge', 72, 0, 6], ['General English', 81, 1, 2], ['Basic Computer', 88, 0, 0], ['Simple Arithmetic', 34, 9, 8], ['Reasoning', 58, 2, 5]],
+  prelims: [['History & Culture', 41, 3, 7], ['Polity', 64, 1, 4], ['Geography', 22, 11, 6], ['Science', 50, 0, 3], ['Mizoram GK', 77, 0, 2], ['CSAT Reasoning', 60, 4, 5]],
+};
+const STAGES = [['Seed', 0, 'Start answering this section.'], ['Sprout', 25, '25% mastery.'], ['Growing', 50, '50% mastery.'], ['Blooming', 80, '80% mastery and revised on time.']];
+class Component extends DCLogic {
+  state = { exam: 'udc', watered: {}, share: true };
+  renderVals() {
+    const s = this.state;
+    const rows = PLOTS[s.exam].map(([name, pct, idle, due]) => { const k = s.exam + name; const w = !!s.watered[k]; return { name, pct, idle: w ? 0 : idle, due: w ? 0 : due, k }; });
+    const stageOf = (p) => (p >= 80 ? 3 : p >= 50 ? 2 : p >= 25 ? 1 : 0);
+    const dueTotal = rows.reduce((n, r) => n + r.due, 0);
+    return {
+      examTabs: [['udc', 'UDC'], ['prelims', 'MCS Prelims']].map(([id, label]) => ({ label, bg: s.exam === id ? '#FFFFFF' : 'transparent', shadow: s.exam === id ? '0 1px 3px rgba(14,19,48,.12)' : 'none', go: () => this.setState({ exam: id }) })),
+      plots: rows.map((r) => { const st = stageOf(r.pct), wilt = r.idle >= 7;
+        const green = wilt ? '#C9A86A' : '#0F7A57', light = wilt ? '#E7D7B4' : '#7CCBA5';
+        return { name: r.name, pct: r.pct + '%', stage: wilt ? 'Wilting' : STAGES[st][0], stageInk: wilt ? '#92400E' : '#0F7A57',
+          bg: wilt ? '#FFFBF0' : '#FFFFFF', border: wilt ? '#E7C98A' : '#DDE3F3', soil: wilt ? '#F6EBD2' : '#EAF6EF',
+          leaves: [0, 1, 2, 3].map((i) => ({ h: (i <= st ? [26, 46, 70, 92][Math.min(i, 3)] * (wilt ? 0.7 : 1) : 8) + 'px', c: i <= st ? (i === st ? green : light) : '#D6DBE8' })),
+          note: wilt ? 'Not practised for ' + r.idle + ' days' : r.due ? r.due + ' questions due for revision' : 'Watered · nothing due',
+          noteInk: wilt ? '#92400E' : r.due ? '#0E1330' : '#0F7A57', noteWeight: wilt || !r.due ? 700 : 500,
+          btn: r.due ? 'Water · ' + r.due + ' questions' : 'Practise to grow',
+          btnBg: r.due ? '#0F7A57' : '#FFFFFF', btnInk: r.due ? '#FFFFFF' : '#0E1330', btnBorder: r.due ? '#0F7A57' : '#DDE3F3',
+          water: () => this.setState((st2) => ({ watered: { ...st2.watered, [r.k]: true } })) }; }),
+      dueTotal, dueMins: Math.max(1, Math.round(dueTotal * 0.75)),
+      due: rows.filter((r) => r.due).map((r) => ({ name: r.name, n: r.due, ink: r.idle >= 7 ? '#92400E' : '#0E1330' })),
+      waterAll: () => this.setState((st2) => { const w = { ...st2.watered }; rows.forEach((r) => { w[r.k] = true; }); return { watered: w }; }),
+      stages: STAGES.map(([name, , rule]) => ({ name, rule })),
+      shareOn: s.share, shareTrack: s.share ? '#1F4BE0' : '#C4CEE7', shareJustify: s.share ? 'flex-end' : 'flex-start', toggleShare: () => this.setState({ share: !s.share }),
+    };
+  }
+}
+</script>
+</body>
+</html>

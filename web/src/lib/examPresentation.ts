@@ -50,7 +50,7 @@ export function examCategory(id: string, title = ''): Exclude<ExamCategoryId, 'a
   if (/\b(group[- ]?b|gazetted|non[- ]?gazetted)\b/.test(text)) {
     return 'group-b'
   }
-  if (/\b(udc|ldc|clerk|assistant|stenographer|typist|secretariat|desk|office)\b/.test(text) && !/\b(engineer|conservator|surgeon|professor|librarian|jailor|director|controller|divisional|leso)\b/.test(text)) {
+  if (/\b(udc|ldc|clerk|assistant|stenographer|typist|secretariat|desk|office)\b/.test(text) && !/\b(engineer|conservator|surgeon|professor|librarian|jailor|director|controller|divisional|leso|prosecutor|police|sub-inspector|tourist)\b/.test(text)) {
     return 'clerical'
   }
   if (/\b(mes|engineer|je\b|junior engineer|iti|instructor|technical|surveyor|mines|mechanic|electric|civil|computer|draftsman|architecture|geology|geologist|horticulture|agriculture|veterinary|fisheries|statistics|statistic|meteorology|metrology|planning|leso)\b/.test(text)) {

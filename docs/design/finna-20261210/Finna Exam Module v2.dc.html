@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Figtree'; src: url('fonts/figtree-latin-wght.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Newsreader'; src: url('fonts/newsreader-latin-wght.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('fonts/ibm-plex-mono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+body { margin: 0; background: #F3F5FA; color: #0E1330; font-family: 'Figtree', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: #1A3FBF; text-decoration: none; } a:hover { color: #1F4BE0; }
+button, input { font: inherit; color: inherit; }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F3F5FA;">
+  <sc-if value="{{ showNav }}" hint-placeholder-val="{{ true }}">
+    <header style="position: sticky; top: 0; z-index: 50; background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+      <div style="max-width: 1280px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 18px;">
+        <a href="Finna Home Simplified.dc.html" style="display: flex; flex-direction: column; gap: 3px; color: #0E1330;">
+          <span style="font-size: 27px; font-weight: 800; letter-spacing: -.035em; line-height: 1;">Finna<i style="color: #1F4BE0; font-style: normal;">.</i></span>
+          <small style="font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #1A3FBF; line-height: 1.1;">MPSC Study</small>
+        </a>
+        <div style="display: flex; gap: 4px;">
+          <a href="Finna Home Simplified.dc.html" style="height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #0E1330; background: {{ navExamBg }};" style-hover="background: #DCE5FF;">Exams <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"></path></svg></a>
+          <button onClick="{{ goSubject }}" style="height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 12px; border: 0; font-size: 15px; font-weight: 700; cursor: pointer; background: {{ navLibBg }};" style-hover="background: #DCE5FF;">Library <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"></path></svg></button>
+        </div>
+        <div style="flex: 1 1 260px; max-width: 440px; margin-right: auto; height: 44px; display: flex; align-items: center; gap: 11px; border: 1.5px solid #DDE3F3; border-radius: 14px; background: #F3F5FA; padding: 0 14px; color: #4A5170; font-size: 14.5px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <span style="flex: 1;">Search</span>
+          <kbd style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; border: 1px solid #DDE3F3; border-radius: 6px; padding: 2px 6px; background: #FFFFFF;">Ctrl K</kbd>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <a href="Finna Community.dc.html" aria-label="Community" title="Community" style="width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #0E1330;" style-hover="background: #F3F5FA;">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          </a>
+          <a href="#" aria-label="Inbox, 3 unread" title="Inbox" style="position: relative; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #0E1330; font-size: 19px;" style-hover="background: #F3F5FA;">✉<span style="position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: #C0301E; color: #FFFFFF; font-size: 10px; font-weight: 800; display: grid; place-items: center;">3</span></a>
+          <a href="Finna Profile.dc.html" aria-label="Profile" style="width: 38px; height: 38px; border-radius: 999px; background: #0E1330; color: #FFFFFF; display: grid; place-items: center; font-size: 13px; font-weight: 800; margin-left: 4px;">LH</a>
+        </div>
+      </div>
+    </header>
+  </sc-if>
+
+  <sc-if value="{{ isExam }}" hint-placeholder-val="{{ true }}">
+    <div style="background: #FFFFFF; border-bottom: 1px solid #DDE3F3;">
+      <div style="max-width: 1280px; margin: 0 auto; padding: 22px 24px 0; display: flex; flex-direction: column; gap: 16px;">
+        <a href="Finna Home Simplified.dc.html" style="align-self: flex-start; font-size: 14px; font-weight: 700;">← All exams</a>
+        <div style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap;">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; min-width: 64px; text-align: center; padding: 16px 0; border-radius: 14px; background: {{ ex.bg }}; color: {{ ex.ink }};">{{ ex.stamp }}</span>
+          <div style="flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 4px;">
+            <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">{{ ex.cat }}</span>
+            <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1;">{{ ex.title }}</h1>
+            <span style="font-size: 14px; color: #4A5170;">{{ ex.shareLead }} <button onClick="{{ goShared }}" style="border: 0; background: none; padding: 0; font-size: 14px; font-weight: 700; color: #1A3FBF; cursor: pointer;">{{ ex.shareLink }}</button></span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <sc-if value="{{ isMain }}" hint-placeholder-val="{{ false }}">
+              <span title="Your main exam sets the defaults for Home, search and practice." style="height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 12px; background: #DCE5FF; color: #1A3FBF; font-size: 14px; font-weight: 800;">● Main exam</span>
+            </sc-if>
+            <sc-if value="{{ canMakeMain }}" hint-placeholder-val="{{ false }}">
+              <button onClick="{{ makeMain }}" style="height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: none; color: #1A3FBF; font-size: 14px; font-weight: 700; cursor: pointer;">Make it my main exam</button>
+            </sc-if>
+            <button onClick="{{ toggleSave }}" style="height: 44px; padding: 0 18px; border-radius: 12px; border: 1.5px solid {{ saveBorder }}; background: {{ saveBg }}; color: {{ saveInk }}; font-size: 14.5px; font-weight: 700; cursor: pointer;">{{ saveLabel }}</button>
+          </div>
+        </div>
+        <sc-if value="{{ showSuggest }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: #F3F5FA; font-size: 14.5px;">
+            <span style="flex: 1; min-width: 240px;">{{ suggestText }}</span>
+            <button onClick="{{ saveSibling }}" style="height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: #1F4BE0; color: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer;">{{ suggestCta }}</button>
+            <button onClick="{{ dismissSuggest }}" style="height: 36px; padding: 0 10px; border: 0; background: none; color: #4A5170; font-size: 14px; font-weight: 700; cursor: pointer;">Not now</button>
+          </div>
+        </sc-if>
+        <nav role="tablist" style="display: flex; gap: 4px; overflow-x: auto; margin-bottom: -1px;">
+          <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+            <button role="tab" aria-selected="{{ t.active }}" onClick="{{ t.go }}" style="padding: 12px 16px; border: 0; border-bottom: 2.5px solid {{ t.line }}; background: none; font-size: 15px; font-weight: 700; color: {{ t.ink }}; cursor: pointer; white-space: nowrap;" style-hover="color: #0E1330;">{{ t.label }}</button>
+          </sc-for>
+        </nav>
+      </div>
+    </div>
+
+    <div style="max-width: 1280px; margin: 0 auto; padding: 28px 24px 80px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start;">
+      <main style="flex: 999 1 500px; min-width: 0;">
+        <sc-if value="{{ tabOverview }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 28px;">
+            <sc-if value="{{ hasProgress }}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px;">
+                <span style="flex: 1; min-width: 200px; display: flex; flex-direction: column;"><span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #1A3FBF;">Continue</span><span style="font-size: 16px; font-weight: 700;">{{ progressLine }}</span></span>
+                <button onClick="{{ goPractice }}" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: #1F4BE0; color: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: pointer;">Keep practising →</button>
+              </div>
+            </sc-if>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+              <sc-for list="{{ facts }}" as="f" hint-placeholder-count="4">
+                <div style="padding: 18px 22px; border-left: {{ f.border }}; display: flex; flex-direction: column; gap: 2px;">
+                  <span style="font-size: 22px; font-weight: 800; letter-spacing: -.01em;">{{ f.v }}</span>
+                  <span style="font-size: 13px; color: #4A5170;">{{ f.l }}</span>
+                </div>
+              </sc-for>
+            </div>
+            <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">
+              <sc-for list="{{ paperCards }}" as="p" hint-placeholder-count="2">
+                <div style="display: flex; flex-direction: column; gap: 8px; padding: 22px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px;">
+                  <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: {{ p.kickerInk }};">{{ p.kicker }}</span>
+                  <h3 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.01em;">{{ p.h }}</h3>
+                  <p style="margin: 0; font-size: 15px; color: #4A5170; text-wrap: pretty;">{{ p.text }}</p>
+                  <sc-if value="{{ p.hasGate }}" hint-placeholder-val="{{ false }}">
+                    <div style="position: relative; height: 10px; border-radius: 99px; background: #E9EDF9; margin-top: 8px;">
+                      <span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{ gatePct }}; border-radius: 99px; background: {{ gateColor }}; transition: width .4s;"></span>
+                      <span style="position: absolute; left: 33%; top: -4px; bottom: -4px; width: 2px; background: #0E1330;"></span>
+                    </div>
+                    <span style="font-size: 13px; color: #4A5170;">{{ gateLine }}</span>
+                  </sc-if>
+                  <button onClick="{{ p.go }}" style="align-self: flex-start; margin-top: 4px; border: 0; background: none; padding: 0; font-size: 14px; font-weight: 700; color: #1A3FBF; cursor: pointer;">{{ p.cta }} →</button>
+                </div>
+              </sc-for>
+            </section>
+            <section id="shared" style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <h2 style="margin: 0; font-size: 22px; font-weight: 700;">Related exams</h2>
+                <p style="margin: 0; font-size: 14.5px; color: #4A5170;">{{ ex.relatedNote }}</p>
+              </div>
+              <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+                <sc-for list="{{ siblings }}" as="s" hint-placeholder-count="3">
+                  <div style="display: flex; align-items: center; gap: 16px; padding: 16px 22px; border-top: {{ s.border }}; flex-wrap: wrap;">
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; min-width: 40px; text-align: center; padding: 6px 0; border-radius: 8px; background: {{ s.bg }}; color: {{ s.ink }};">{{ s.stamp }}</span>
+                    <span style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px;">
+                      <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"><span style="font-size: 16px; font-weight: 700;">{{ s.name }}</span><span style="padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: {{ s.relBg }}; color: {{ s.relInk }};">{{ s.rel }}</span></span>
+                      <span style="font-size: 13.5px; color: #4A5170;">{{ s.note }}</span>
+                    </span>
+                    <button onClick="{{ s.toggle }}" style="height: 36px; padding: 0 14px; border-radius: 10px; border: 1.5px solid {{ s.saveBorder }}; background: {{ s.saveBg }}; color: {{ s.saveInk }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ s.saveLabel }}</button>
+                  </div>
+                </sc-for>
+              </div>
+            </section>
+            <section style="display: flex; flex-direction: column; gap: 12px;">
+              <h2 style="margin: 0; font-size: 22px; font-weight: 700;">{{ ex.sectionsTitle }}</h2>
+              <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+                <sc-for list="{{ sections }}" as="s" hint-placeholder-count="6">
+                  <button onClick="{{ s.practise }}" style="width: 100%; display: grid; grid-template-columns: 60px minmax(0, 1fr) minmax(80px, 1.2fr) 84px; align-items: center; gap: 16px; padding: 14px 22px; border: 0; border-top: {{ s.border }}; background: #FFFFFF; text-align: left; cursor: {{ s.cursor }};" style-hover="background: {{ s.hover }};">
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4A5170;">{{ s.code }}</span>
+                    <span style="display: flex; flex-direction: column; min-width: 0;"><span style="font-size: 15.5px; font-weight: 700;">{{ s.name }}</span><span style="font-size: 13px; color: #4A5170;">{{ s.detail }}</span></span>
+                    <span style="height: 8px; border-radius: 99px; background: #E9EDF9; overflow: hidden; display: block;"><span style="display: block; height: 100%; width: {{ s.pct }}; background: {{ s.color }};"></span></span>
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; text-align: right;">{{ s.metric }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </section>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ tabSyllabus }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div style="display: flex; gap: 4px; padding: 4px; background: #E9EDF9; border-radius: 12px;">
+                <sc-for list="{{ paperTabs }}" as="p" hint-placeholder-count="2">
+                  <button onClick="{{ p.go }}" style="padding: 8px 14px; border-radius: 9px; border: 0; background: {{ p.bg }}; box-shadow: {{ p.shadow }}; font-size: 13.5px; font-weight: 800; cursor: pointer;">{{ p.label }}</button>
+                </sc-for>
+              </div>
+              <span style="font-size: 14.5px; color: #4A5170;">{{ revisedCount }} of {{ topicTotal }} topics revised</span>
+            </div>
+            <sc-for list="{{ paperSections }}" as="s" hint-placeholder-count="4">
+              <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;">
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4A5170;">{{ s.code }}</span>
+                  <h3 style="margin: 0; font-size: 18.5px; font-weight: 700; flex: 1;">{{ s.name }}</h3>
+                  <span style="font-size: 13px; color: #4A5170;">{{ s.detail }}</span>
+                </div>
+                <div style="display: flex; flex-direction: column;">
+                  <sc-for list="{{ s.topics }}" as="t" hint-placeholder-count="4">
+                    <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #EEF1F8;">
+                      <button onClick="{{ t.toggle }}" aria-pressed="{{ t.done }}" aria-label="Mark revised" style="width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid {{ t.boxBorder }}; background: {{ t.boxBg }}; color: #FFFFFF; font-size: 13px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0;">{{ t.tick }}</button>
+                      <span style="flex: 1; font-size: 15px; color: {{ t.ink }};">{{ t.name }}</span>
+                      <sc-if value="{{ s.practisable }}" hint-placeholder-val="{{ true }}">
+                        <button onClick="{{ t.practise }}" style="border: 0; background: none; font-size: 14px; font-weight: 700; color: #1A3FBF; cursor: pointer;">Practise →</button>
+                      </sc-if>
+                    </div>
+                  </sc-for>
+                </div>
+              </section>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ tabPapers }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+              <sc-for list="{{ paperFilters }}" as="f" hint-placeholder-count="3">
+                <button onClick="{{ f.go }}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ f.border }}; background: {{ f.bg }}; color: {{ f.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ f.label }}</button>
+              </sc-for>
+              <sc-if value="{{ hasSharedPapers }}" hint-placeholder-val="{{ false }}">
+                <span style="width: 1px; height: 24px; background: #DDE3F3; margin: 0 6px;"></span>
+                <button onClick="{{ toggleShared }}" aria-pressed="{{ includeShared }}" style="height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ sharedBorder }}; background: {{ sharedBg }}; font-size: 14px; font-weight: 700; cursor: pointer;"><span style="width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid {{ sharedBorder }}; background: {{ sharedBox }}; color: #FFFFFF; font-size: 11px; display: grid; place-items: center;">{{ sharedTick }}</span>{{ sharedLabel }}</button>
+              </sc-if>
+            </div>
+            <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+              <sc-for list="{{ papers }}" as="p" hint-placeholder-count="6">
+                <div style="display: flex; align-items: center; gap: 16px; padding: 16px 22px; border-top: {{ p.border }}; flex-wrap: wrap;">
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; width: 48px;">{{ p.year }}</span>
+                  <span style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px;">
+                    <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"><span style="font-size: 16px; font-weight: 700;">{{ p.title }}</span><sc-if value="{{ p.shared }}" hint-placeholder-val="{{ false }}"><span style="padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #FEF3C7; color: #92400E;">{{ p.from }}</span></sc-if></span>
+                    <span style="font-size: 13px; color: #4A5170;">{{ p.detail }}</span>
+                  </span>
+                  <button onClick="{{ p.read }}" style="height: 38px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #DDE3F3; background: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer;" style-hover="border-color: #1F4BE0;">Read &amp; answer</button>
+                  <button onClick="{{ p.mock }}" style="height: 38px; padding: 0 12px; border-radius: 10px; border: 0; background: none; color: #1A3FBF; font-size: 14px; font-weight: 700; cursor: pointer;">Take as mock</button>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ tabPractice }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                <label style="flex: 1 1 260px; height: 42px; display: flex; align-items: center; gap: 10px; border: 1.5px solid #DDE3F3; border-radius: 12px; background: #F3F5FA; padding: 0 12px;">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#4A5170" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                  <input value="{{ pq }}" onChange="{{ onPq }}" placeholder="Search question text" style="flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 15px;"></input>
+                </label>
+                <div role="group" aria-label="Question type" style="display: flex; gap: 3px; padding: 3px; background: #E9EDF9; border-radius: 11px;">
+                  <sc-for list="{{ poolSeg }}" as="o" hint-placeholder-count="3">
+                    <button onClick="{{ o.go }}" style="padding: 7px 12px; border-radius: 8px; border: 0; background: {{ o.bg }}; box-shadow: {{ o.shadow }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ o.label }}</button>
+                  </sc-for>
+                </div>
+                <div role="group" aria-label="Order" style="display: flex; gap: 3px; padding: 3px; background: #E9EDF9; border-radius: 11px;">
+                  <sc-for list="{{ orderSeg }}" as="o" hint-placeholder-count="2">
+                    <button onClick="{{ o.go }}" style="padding: 7px 12px; border-radius: 8px; border: 0; background: {{ o.bg }}; box-shadow: {{ o.shadow }}; font-size: 13.5px; font-weight: 700; cursor: pointer;">{{ o.label }}</button>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                <span style="font-size: 14px; font-weight: 800; margin-right: 6px;">{{ resultCount }}</span>
+                <sc-for list="{{ activeChips }}" as="c" hint-placeholder-count="2">
+                  <button onClick="{{ c.remove }}" style="height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 999px; border: 0; background: #DCE5FF; color: #1A3FBF; font-size: 13px; font-weight: 700; cursor: pointer;">{{ c.label }} <span aria-hidden="true">×</span></button>
+                </sc-for>
+                <sc-if value="{{ hasActive }}" hint-placeholder-val="{{ false }}">
+                  <button onClick="{{ clearAll }}" style="height: 30px; padding: 0 8px; border: 0; background: none; color: #1A3FBF; font-size: 13px; font-weight: 700; cursor: pointer;">Clear all</button>
+                </sc-if>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start;">
+              <aside style="position: sticky; top: 92px; max-height: calc(100vh - 110px); overflow: auto; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 18px;">
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Paper</span>
+                  <div style="display: flex; gap: 3px; padding: 3px; background: #E9EDF9; border-radius: 11px;">
+                    <sc-for list="{{ paperTabs }}" as="p" hint-placeholder-count="2">
+                      <button onClick="{{ p.go }}" style="flex: 1; padding: 7px 4px; border-radius: 8px; border: 0; background: {{ p.bg }}; box-shadow: {{ p.shadow }}; font-size: 13px; font-weight: 800; cursor: pointer;">{{ p.short }}</button>
+                    </sc-for>
+                  </div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                  <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170; padding-bottom: 6px;">Section</span>
+                  <sc-for list="{{ secChecks }}" as="c" hint-placeholder-count="4">
+                    <button onClick="{{ c.toggle }}" style="display: flex; align-items: center; gap: 10px; padding: 6px 4px; border: 0; background: none; text-align: left; cursor: pointer; font-size: 14px;">
+                      <span style="width: 18px; height: 18px; flex-shrink: 0; border-radius: 5px; border: 1.5px solid {{ c.box }}; background: {{ c.fill }}; color: #FFFFFF; font-size: 11px; display: grid; place-items: center;">{{ c.tick }}</span>
+                      <span style="flex: 1; font-weight: 600;">{{ c.label }}</span>
+                      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4A5170;">{{ c.count }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+                <sc-if value="{{ showTopics }}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Topic</span>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                      <sc-for list="{{ topicChips }}" as="c" hint-placeholder-count="4">
+                        <button onClick="{{ c.toggle }}" style="height: 30px; padding: 0 10px; border-radius: 999px; border: 1.5px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.ink }}; font-size: 12.5px; font-weight: 700; cursor: pointer;">{{ c.label }} · {{ c.count }}</button>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                  <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170; padding-bottom: 6px;">Your status</span>
+                  <sc-for list="{{ statusRadios }}" as="c" hint-placeholder-count="4">
+                    <button onClick="{{ c.go }}" style="display: flex; align-items: center; gap: 10px; padding: 6px 4px; border: 0; background: none; text-align: left; cursor: pointer; font-size: 14px; font-weight: 600;">
+                      <span style="width: 18px; height: 18px; flex-shrink: 0; border-radius: 99px; border: 1.5px solid {{ c.box }}; display: grid; place-items: center;"><span style="width: 8px; height: 8px; border-radius: 99px; background: {{ c.dot }};"></span></span>{{ c.label }}
+                    </button>
+                  </sc-for>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Exam year</span>
+                  <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                    <sc-for list="{{ yearChips }}" as="c" hint-placeholder-count="4">
+                      <button onClick="{{ c.toggle }}" style="height: 30px; padding: 0 10px; border-radius: 999px; border: 1.5px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.ink }}; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; cursor: pointer;">{{ c.label }}</button>
+                    </sc-for>
+                  </div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                  <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170; padding-bottom: 6px;">Answer key</span>
+                  <sc-for list="{{ keyChecks }}" as="c" hint-placeholder-count="3">
+                    <button onClick="{{ c.toggle }}" style="display: flex; align-items: center; gap: 10px; padding: 6px 4px; border: 0; background: none; text-align: left; cursor: pointer; font-size: 14px;">
+                      <span style="width: 18px; height: 18px; flex-shrink: 0; border-radius: 5px; border: 1.5px solid {{ c.box }}; background: {{ c.fill }}; color: #FFFFFF; font-size: 11px; display: grid; place-items: center;">{{ c.tick }}</span>
+                      <span style="flex: 1; display: flex; flex-direction: column;"><span style="font-weight: 600;">{{ c.label }}</span><span style="font-size: 12px; color: #4A5170;">{{ c.help }}</span></span>
+                    </button>
+                  </sc-for>
+                </div>
+                <button onClick="{{ toggleRepeat }}" role="switch" aria-checked="{{ repeatOn }}" style="display: flex; align-items: center; gap: 10px; padding: 4px; border: 0; background: none; cursor: pointer; text-align: left;">
+                  <span style="width: 36px; height: 22px; flex-shrink: 0; border-radius: 99px; padding: 3px; box-sizing: border-box; background: {{ repeatTrack }}; display: flex; justify-content: {{ repeatJustify }};"><span style="width: 16px; height: 16px; border-radius: 99px; background: #FFFFFF;"></span></span>
+                  <span style="font-size: 14px; font-weight: 600;">Asked more than once</span>
+                </button>
+              </aside>
+              <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0;">
+                <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                  <h2 style="margin: 0; font-size: 22px; font-weight: 700;">{{ practiceTitle }}</h2>
+                  <span style="font-size: 14px; color: #4A5170;">{{ practiceProgress }}</span>
+                </div>
+                <sc-for list="{{ practiceList }}" as="item" hint-placeholder-count="3">
+                  <dc-import name="QuestionCard" q="{{ item.q }}" num="{{ item.num }}" mode="practice" picked="{{ item.picked }}" on-pick="{{ item.onPick }}" hint-size="100%,300px"></dc-import>
+                </sc-for>
+                <sc-if value="{{ practiceEmpty }}" hint-placeholder-val="{{ false }}">
+                  <div style="padding: 40px 0; text-align: center; color: #4A5170; display: flex; flex-direction: column; gap: 8px; align-items: center;"><span>{{ emptyText }}</span><button onClick="{{ clearAll }}" style="border: 0; background: none; color: #1A3FBF; font-weight: 700; cursor: pointer;">Clear filters</button></div>
+                </sc-if>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ tabMocks }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 24px;">
+            <p style="margin: 0; font-size: 15px; color: #4A5170; text-wrap: pretty;">{{ ex.mockIntro }}</p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+              <sc-for list="{{ mocks }}" as="m" hint-placeholder-count="4">
+                <div style="display: flex; flex-direction: column; gap: 8px; padding: 20px 22px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px;">
+                  <span style="font-size: 18.5px; font-weight: 700;">{{ m.t }}</span>
+                  <span style="font-size: 14px; color: #4A5170; flex: 1;">{{ m.d }}</span>
+                  <button onClick="{{ m.start }}" style="align-self: flex-start; min-height: 42px; margin-top: 6px; padding: 0 16px; border-radius: 12px; border: 0; background: {{ m.bg }}; color: {{ m.ink }}; font-size: 14.5px; font-weight: 700; cursor: pointer;">Start →</button>
+                </div>
+              </sc-for>
+            </div>
+            <sc-if value="{{ hasAttempt }}" hint-placeholder-val="{{ false }}">
+              <section style="display: flex; flex-direction: column; gap: 10px;">
+                <h2 style="margin: 0; font-size: 18.5px; font-weight: 700;">Your attempts</h2>
+                <button onClick="{{ goResults }}" style="display: flex; align-items: center; gap: 16px; padding: 16px 22px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 16px; cursor: pointer; text-align: left;" style-hover="border-color: #1F4BE0;">
+                  <span style="flex: 1; font-size: 16px; font-weight: 700;">{{ mockTitle }}</span>
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px;">{{ scoreText }}</span>
+                  <span style="font-weight: 700; color: #1A3FBF;">Review →</span>
+                </button>
+              </section>
+            </sc-if>
+          </div>
+        </sc-if>
+      </main>
+
+      <sc-if value="{{ showRail }}" hint-placeholder-val="{{ true }}">
+      <aside style="flex: 1 1 280px; max-width: 360px; position: sticky; top: 92px; display: flex; flex-direction: column; gap: 16px;">
+        <section onMouseEnter="{{ pauseRail }}" onMouseLeave="{{ resumeRail }}" style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+          <div style="overflow: hidden;">
+            <div style="display: flex; transform: translateX({{ railShift }}); transition: transform .6s cubic-bezier(.22,1,.36,1);">
+              <sc-for list="{{ rail }}" as="r" hint-placeholder-count="1">
+                <a href="#" style="flex: 0 0 100%; display: flex; flex-direction: column; color: #0E1330;">
+                  <div style="aspect-ratio: 16 / 10; background: #E9EDF9 url('{{ r.img }}') center / cover no-repeat;"></div>
+                  <div style="padding: 16px 18px 6px; display: flex; flex-direction: column; gap: 4px;">
+                    <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: {{ r.tone }};">{{ r.kicker }}</span>
+                    <span style="font-size: 18px; font-weight: 800; line-height: 1.25; letter-spacing: -.01em;">{{ r.title }}</span>
+                    <span style="font-size: 14px; color: #4A5170; line-height: 1.45;">{{ r.line }}</span>
+                    <span style="font-size: 14px; font-weight: 700; color: #1A3FBF; margin-top: 4px;">Open {{ r.kicker }} →</span>
+                  </div>
+                </a>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px; padding: 10px 18px 16px;">
+            <sc-for list="{{ railDots }}" as="d" hint-placeholder-count="6">
+              <button onClick="{{ d.go }}" aria-label="{{ d.label }}" style="width: {{ d.w }}; height: 6px; border-radius: 99px; border: 0; padding: 0; background: {{ d.bg }}; cursor: pointer; transition: width .3s, background .3s;"></button>
+            </sc-for>
+            <span style="flex: 1;"></span>
+            <button onClick="{{ railPrev }}" aria-label="Previous" style="width: 30px; height: 30px; border-radius: 999px; border: 1px solid #DDE3F3; background: #FFFFFF; cursor: pointer; font-size: 14px;">‹</button>
+            <button onClick="{{ railNext }}" aria-label="Next" style="width: 30px; height: 30px; border-radius: 999px; border: 1px solid #DDE3F3; background: #FFFFFF; cursor: pointer; font-size: 14px;">›</button>
+          </div>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+          <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Your {{ ex.stamp }} progress</span>
+          <sc-for list="{{ progressRows }}" as="r" hint-placeholder-count="3">
+            <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px;"><span style="color: #4A5170;">{{ r.l }}</span><span style="font-weight: 700;">{{ r.v }}</span></div>
+          </sc-for>
+        </section>
+      </aside>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isSubject }}" hint-placeholder-val="{{ false }}">
+    <main style="max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; display: flex; flex-direction: column; gap: 22px;">
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Library · Subjects</span>
+        <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.02em;">{{ subject }}</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+        <sc-for list="{{ subjectChips }}" as="c" hint-placeholder-count="5">
+          <button onClick="{{ c.go }}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ c.label }}</button>
+        </sc-for>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); gap: 28px; align-items: start;">
+        <aside style="position: sticky; top: 92px; display: flex; flex-direction: column; gap: 22px;">
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170; padding: 0 10px 6px;">Topics</span>
+            <sc-for list="{{ topicFilters }}" as="f" hint-placeholder-count="5">
+              <button onClick="{{ f.go }}" style="display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 0; background: {{ f.bg }}; color: {{ f.ink }}; font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer;" style-hover="background: #E9EDF9;"><span>{{ f.label }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4A5170;">{{ f.count }}</span></button>
+            </sc-for>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170; padding: 0 10px 6px;">Asked in</span>
+            <sc-for list="{{ examFilters }}" as="f" hint-placeholder-count="5">
+              <button onClick="{{ f.go }}" style="padding: 8px 10px; border-radius: 10px; border: 0; background: {{ f.bg }}; color: {{ f.ink }}; font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer;" style-hover="background: #E9EDF9;">{{ f.label }}</button>
+            </sc-for>
+          </div>
+        </aside>
+        <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0;">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px;">
+            <h2 style="margin: 0; font-size: 22px; font-weight: 700;">{{ subjectTitle }}</h2>
+            <span style="font-size: 14px; color: #4A5170;">{{ subjectCount }}</span>
+          </div>
+          <sc-for list="{{ subjectList }}" as="item" hint-placeholder-count="3">
+            <dc-import name="QuestionCard" q="{{ item.q }}" num="{{ item.num }}" mode="practice" picked="{{ item.picked }}" on-pick="{{ item.onPick }}" hint-size="100%,300px"></dc-import>
+          </sc-for>
+          <sc-if value="{{ subjectEmpty }}" hint-placeholder-val="{{ false }}">
+            <p style="margin: 0; padding: 40px 0; text-align: center; color: #4A5170;">No questions on this topic in that exam yet.</p>
+          </sc-if>
+        </div>
+      </div>
+    </main>
+  </sc-if>
+
+  <sc-if value="{{ isPaper }}" hint-placeholder-val="{{ false }}">
+    <main style="max-width: 860px; margin: 0 auto; padding: 28px 24px 80px; display: flex; flex-direction: column; gap: 18px;">
+      <button onClick="{{ backPapers }}" style="align-self: flex-start; border: 0; background: none; padding: 0; color: #1A3FBF; font-size: 14px; font-weight: 700; cursor: pointer;">← {{ ex.stamp }} past papers</button>
+      <div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">{{ paperEyebrow }}</span>
+          <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.02em;">{{ paperTitle }}</h1>
+        </div>
+        <a href="#" style="height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 10px; border: 1.5px solid #DDE3F3; background: #FFFFFF; font-size: 14px; font-weight: 700; color: #0E1330;">Original PDF ↗</a>
+        <button onClick="{{ startPaperMock }}" style="height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: #1F4BE0; color: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer;">Take as timed mock</button>
+      </div>
+      <div style="position: sticky; top: 65px; z-index: 5; background: #F3F5FA; padding: 10px 0; display: flex; align-items: center; gap: 14px;">
+        <span style="flex: 1; height: 6px; border-radius: 99px; background: #E9EDF9; overflow: hidden; display: block;"><span style="display: block; height: 100%; width: {{ paperPct }}; background: #1F4BE0;"></span></span>
+        <span style="font-size: 14px; color: #4A5170; white-space: nowrap;">{{ paperProgress }}</span>
+      </div>
+      <sc-for list="{{ paperList }}" as="item" hint-placeholder-count="3">
+        <dc-import name="QuestionCard" q="{{ item.q }}" num="{{ item.num }}" mode="practice" picked="{{ item.picked }}" on-pick="{{ item.onPick }}" hint-size="100%,300px"></dc-import>
+      </sc-for>
+    </main>
+  </sc-if>
+
+  <sc-if value="{{ isMock }}" hint-placeholder-val="{{ false }}">
+    <header style="position: sticky; top: 0; z-index: 50; background: #0E1330; color: #FFFFFF;">
+      <div style="max-width: 1120px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 18px;">
+        <span style="font-size: 22px; font-weight: 800; letter-spacing: -.035em;">Finna<i style="color: #FFC83D; font-style: normal;">.</i></span>
+        <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ mockTitle }}</span>
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 18px; letter-spacing: .04em; padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.1);">{{ timer }}</span>
+        <button onClick="{{ submitMock }}" style="height: 40px; padding: 0 18px; border-radius: 12px; border: 0; background: #FFC83D; color: #0E1330; font-size: 14.5px; font-weight: 800; cursor: pointer;">Submit</button>
+      </div>
+    </header>
+    <main style="max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; align-items: start;">
+      <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0;">
+        <sc-for list="{{ mockList }}" as="item" hint-placeholder-count="3">
+          <div id="{{ item.anchor }}">
+            <dc-import name="QuestionCard" q="{{ item.q }}" num="{{ item.num }}" mode="mock" picked="{{ item.picked }}" on-pick="{{ item.onPick }}" marked="{{ item.marked }}" on-mark="{{ item.onMark }}" hint-size="100%,300px"></dc-import>
+          </div>
+        </sc-for>
+      </div>
+      <aside style="position: sticky; top: 92px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px;">
+        <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">Questions</span>
+        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;">
+          <sc-for list="{{ palette }}" as="p" hint-placeholder-count="10">
+            <button onClick="{{ p.go }}" style="height: 38px; border-radius: 9px; border: 1.5px solid {{ p.border }}; background: {{ p.bg }}; color: {{ p.ink }}; font-family: 'IBM Plex Mono', monospace; font-size: 13px; cursor: pointer;">{{ p.n }}</button>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4A5170;">
+          <span style="display: flex; align-items: center; gap: 8px;"><span style="width: 12px; height: 12px; border-radius: 3px; background: #1F4BE0;"></span>Answered · {{ mockAnswered }}</span>
+          <span style="display: flex; align-items: center; gap: 8px;"><span style="width: 12px; height: 12px; border-radius: 3px; background: #FEF3C7; border: 1.5px solid #B45309;"></span>Marked · {{ mockMarked }}</span>
+          <span style="display: flex; align-items: center; gap: 8px;"><span style="width: 12px; height: 12px; border-radius: 3px; background: #FFFFFF; border: 1.5px solid #DDE3F3;"></span>Not answered · {{ mockBlank }}</span>
+        </div>
+        <button onClick="{{ submitMock }}" style="min-height: 44px; border-radius: 12px; border: 0; background: #1F4BE0; color: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: pointer;">Submit mock</button>
+      </aside>
+    </main>
+  </sc-if>
+
+  <sc-if value="{{ isResults }}" hint-placeholder-val="{{ false }}">
+    <main style="max-width: 860px; margin: 0 auto; padding: 28px 24px 80px; display: flex; flex-direction: column; gap: 22px;">
+      <button onClick="{{ backMocks }}" style="align-self: flex-start; border: 0; background: none; padding: 0; color: #1A3FBF; font-size: 14px; font-weight: 700; cursor: pointer;">← {{ ex.stamp }} mocks</button>
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 20px;">
+        <div style="display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
+            <span style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: #4A5170;">{{ mockTitle }} · result</span>
+            <span style="font-size: 44px; font-weight: 800; letter-spacing: -.025em; line-height: 1.05;">{{ scoreText }}</span>
+          </div>
+          <button onClick="{{ retake }}" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1.5px solid #DDE3F3; background: #FFFFFF; font-size: 14.5px; font-weight: 700; cursor: pointer;">Retake</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #DDE3F3; padding-top: 16px;">
+          <sc-for list="{{ resultStats }}" as="r" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 22px; font-weight: 800; color: {{ r.ink }};">{{ r.v }}</span>
+              <span style="font-size: 13px; color: #4A5170;">{{ r.l }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+      <sc-if value="{{ showGate }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 22px; border-radius: 16px; background: {{ gateBg }}; border: 1.5px solid {{ gateBorder }};">
+          <span style="font-size: 18.5px; font-weight: 800; color: {{ gateInk }};">{{ gateTitle }}</span>
+          <span style="font-size: 14.5px; color: #0E1330;">{{ gateText }}</span>
+        </div>
+      </sc-if>
+      <section style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 20px; overflow: hidden;">
+        <sc-for list="{{ resultSections }}" as="s" hint-placeholder-count="5">
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, 1.4fr) 70px; align-items: center; gap: 16px; padding: 14px 22px; border-top: {{ s.border }};">
+            <span style="font-size: 15px; font-weight: 700;">{{ s.name }}</span>
+            <span style="height: 8px; border-radius: 99px; background: #E9EDF9; overflow: hidden; display: block;"><span style="display: block; height: 100%; width: {{ s.pct }}; background: #0F7A57;"></span></span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; text-align: right;">{{ s.text }}</span>
+          </div>
+        </sc-for>
+      </section>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 700;">Review answers</h2>
+        <div style="display: flex; gap: 6px;">
+          <sc-for list="{{ reviewFilters }}" as="f" hint-placeholder-count="3">
+            <button onClick="{{ f.go }}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid {{ f.border }}; background: {{ f.bg }}; color: {{ f.ink }}; font-size: 14px; font-weight: 700; cursor: pointer;">{{ f.label }}</button>
+          </sc-for>
+        </div>
+      </div>
+      <sc-for list="{{ reviewList }}" as="item" hint-placeholder-count="3">
+        <dc-import name="QuestionCard" q="{{ item.q }}" num="{{ item.num }}" mode="review" picked="{{ item.picked }}" hint-size="100%,340px"></dc-import>
+      </sc-for>
+      <sc-if value="{{ reviewEmpty }}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 0; padding: 32px 0; text-align: center; color: #4A5170;">Nothing to show for this filter.</p>
+      </sc-if>
+    </main>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;exam&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;udc&quot;, &quot;prelims&quot;], &quot;default&quot;: &quot;udc&quot;, &quot;tsType&quot;: &quot;string&quot;}, &quot;startScreen&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;overview&quot;, &quot;syllabus&quot;, &quot;papers&quot;, &quot;practice&quot;, &quot;mocks&quot;, &quot;subject&quot;, &quot;paper&quot;, &quot;mock&quot;, &quot;results&quot;], &quot;default&quot;: &quot;overview&quot;, &quot;tsType&quot;: &quot;string&quot;}}">
+const Q = [
+  { exam: 'udc', id: 'q1', sec: 'gk', topic: 'Mizoram GK', stem: 'Mizoram became the 23rd state of India in which year?', options: ['1972', '1986', '1987', '1989'], answer: 2, explain: 'Mizoram became a Union Territory in 1972 and a full state on 20 February 1987, after the Mizo Peace Accord of 1986.', source: 'UDC 2021 · Paper I', asked: 3, exams: ['UDC', 'LDC', 'Assistant'] },
+  { exam: 'udc', id: 'q2', sec: 'gk', topic: 'Indian polity', stem: 'Which article of the Constitution of India guarantees the Right to Constitutional Remedies?', options: ['Article 19', 'Article 21', 'Article 32', 'Article 44'], answer: 2, explain: 'Article 32 lets a person move the Supreme Court directly to enforce fundamental rights.', source: 'UDC 2019 · Paper I', asked: 2, exams: ['UDC', 'MCS Prelims'] },
+  { exam: 'udc', id: 'q13', sec: 'gk', topic: 'Indian geography', stem: 'The Tropic of Cancer passes through which of these states?', options: ['Kerala', 'Mizoram', 'Punjab', 'Tamil Nadu'], answer: 1, explain: 'The Tropic of Cancer crosses eight states, including Mizoram. The other three lie wholly south or north of it.', source: 'Assistant 2021 · Paper I', asked: 2, exams: ['LDC', 'UDC', 'Assistant'] },
+  { exam: 'udc', id: 'q3', sec: 'english', topic: 'Vocabulary', stem: 'Choose the word closest in meaning to BENEVOLENT.', options: ['Kind', 'Cruel', 'Lazy', 'Proud'], answer: 0, explain: 'Benevolent means well-meaning and kindly.', source: 'UDC 2023 · Paper I', asked: 1, exams: ['UDC', 'LDC'] },
+  { exam: 'udc', id: 'q4', sec: 'english', topic: 'Grammar', stem: 'Fill in the blank: He has been living here ___ 2015.', options: ['for', 'since', 'from', 'by'], answer: 1, explain: 'Use "since" with a point in time and "for" with a length of time.', source: 'UDC 2021 · Paper I', asked: 2, exams: ['UDC', 'Assistant'] },
+  { exam: 'udc', id: 'q5', sec: 'computer', topic: 'Keyboard shortcuts', stem: 'Which shortcut undoes the last action in MS Word?', options: ['Ctrl + Y', 'Ctrl + Z', 'Ctrl + U', 'Ctrl + X'], answer: 1, explain: 'Ctrl + Z undoes, Ctrl + Y redoes, Ctrl + U underlines and Ctrl + X cuts.', source: 'UDC 2023 · Paper II', asked: 4, exams: ['UDC', 'LDC', 'Assistant'] },
+  { exam: 'udc', id: 'q6', sec: 'computer', topic: 'Hardware', stem: 'One kilobyte (KB) is equal to', options: ['1000 bits', '1024 bytes', '1024 bits', '1000 megabytes'], answer: 1, explain: 'In binary units, 1 KB = 1024 bytes.', source: 'Assistant 2023 · Paper II', asked: 3, exams: ['LDC', 'UDC', 'Assistant'] },
+  { exam: 'udc', id: 'q7', sec: 'arithmetic', topic: 'Profit & loss', stem: 'An article bought for ₹400 is sold for ₹460. What is the profit per cent?', options: ['12%', '15%', '16%', '18%'], answer: 1, explain: 'Profit = ₹60. Profit % = 60 ÷ 400 × 100 = 15%.', source: 'UDC 2019 · Paper II', asked: 1, exams: ['UDC'] },
+  { exam: 'udc', id: 'q8', sec: 'arithmetic', topic: 'Time & work', stem: 'A can finish a job in 12 days and B in 6 days. Working together, how many days will they take?', options: ['3', '4', '6', '9'], answer: 1, explain: 'Together they do 1/12 + 1/6 = 1/4 of the job per day, so 4 days.', source: 'UDC 2021 · Paper II', asked: 2, exams: ['UDC', 'Assistant'] },
+  { exam: 'udc', id: 'q9', sec: 'reasoning', topic: 'Number series', stem: 'Find the next number: 2, 6, 12, 20, 30, ?', options: ['36', '40', '42', '44'], answer: 2, explain: 'The gaps are 4, 6, 8, 10, so the next gap is 12: 30 + 12 = 42.', source: 'UDC 2023 · Paper II', asked: 2, exams: ['UDC', 'LDC'] },
+  { exam: 'udc', id: 'q10', sec: 'reasoning', topic: 'Coding-decoding', stem: 'If CAT is written as DBU, how is DOG written?', options: ['EPH', 'EPI', 'DPH', 'FQI'], answer: 0, explain: 'Each letter moves one place forward: D→E, O→P, G→H.', source: 'UDC 2019 · Paper II', asked: 1, exams: ['UDC', 'MCS Prelims'] },
+  { exam: 'udc', id: 'q12', sec: 'reasoning', topic: 'Analogy', stem: 'Pen : Write :: Knife : ?', options: ['Sharp', 'Cut', 'Steel', 'Kitchen'], answer: 1, explain: 'The pair links a tool to what it is used for.', source: 'UDC 2021 · Paper II', asked: 2, exams: ['UDC', 'LDC'] },
+  { exam: 'prelims', id: 'g1', sec: 'history', topic: 'National movement', stem: 'Who presided over the Lahore session of the Indian National Congress in 1929, where Purna Swaraj was declared the goal?', options: ['Mahatma Gandhi', 'Jawaharlal Nehru', 'Subhas Chandra Bose', 'Motilal Nehru'], answer: 1, explain: 'Jawaharlal Nehru presided at Lahore in December 1929; the Purna Swaraj resolution followed, and 26 January 1930 was observed as Independence Day.', source: 'Prelims 2022 · Paper I', asked: 2, exams: ['MCS Prelims', 'UDC'] },
+  { exam: 'prelims', id: 'g8', sec: 'history', topic: 'Medieval India', stem: 'The Battle of Plassey was fought in', options: ['1757', '1761', '1764', '1857'], answer: 0, explain: 'Plassey (1757) gave the East India Company control of Bengal. Buxar followed in 1764.', source: 'Prelims 2020 · Paper I', asked: 3, exams: ['MCS Prelims', 'LDC', 'UDC'] },
+  { exam: 'prelims', id: 'g2', sec: 'polity', topic: 'Sixth Schedule', stem: 'The Sixth Schedule of the Constitution provides for the administration of tribal areas in which states?', options: ['Assam, Meghalaya, Tripura and Mizoram', 'Nagaland, Manipur, Sikkim and Mizoram', 'Arunachal Pradesh, Assam, Tripura and Manipur', 'Meghalaya, Nagaland, Tripura and Sikkim'], answer: 0, explain: 'The Sixth Schedule covers tribal areas of Assam, Meghalaya, Tripura and Mizoram, through autonomous district councils.', source: 'Prelims 2024 · Paper I', asked: 4, exams: ['MCS Prelims', 'UDC'] },
+  { exam: 'prelims', id: 'g3', sec: 'polity', topic: 'Parliament & state legislature', stem: 'How many members can the President nominate to the Rajya Sabha?', options: ['2', '10', '12', '14'], answer: 2, explain: 'Article 80 allows 12 nominated members with special knowledge of literature, science, art or social service.', source: 'Prelims 2022 · Paper I', asked: 2, exams: ['MCS Prelims', 'Assistant'] },
+  { exam: 'prelims', id: 'g4', sec: 'geography', topic: 'Drainage', stem: 'Which is the longest river of peninsular India?', options: ['Krishna', 'Narmada', 'Godavari', 'Kaveri'], answer: 2, explain: 'The Godavari, about 1,465 km long, is often called the Dakshin Ganga.', source: 'Prelims 2020 · Paper I', asked: 2, exams: ['MCS Prelims', 'LDC'] },
+  { exam: 'prelims', id: 'g5', sec: 'science', topic: 'Chemistry', stem: "Which gas makes up the largest share of Earth's atmosphere?", options: ['Oxygen', 'Nitrogen', 'Argon', 'Carbon dioxide'], answer: 1, explain: 'Nitrogen is about 78% of dry air; oxygen is about 21%.', source: 'Prelims 2024 · Paper I', asked: 1, exams: ['MCS Prelims', 'UDC', 'LDC'] },
+  { exam: 'prelims', id: 'g6', sec: 'mizoram', topic: 'Geography of Mizoram', stem: 'Which is the highest peak in Mizoram?', options: ['Phawngpui', 'Saramati', 'Dapha Bum', 'Japfu'], answer: 0, explain: 'Phawngpui (Blue Mountain) in Lawngtlai district is the highest peak in Mizoram. Saramati and Japfu are in Nagaland.', source: 'Prelims 2022 · Paper I', asked: 3, exams: ['MCS Prelims', 'UDC', 'LDC'] },
+  { exam: 'prelims', id: 'g7', sec: 'mizoram', topic: 'Mizo history', stem: 'Chapchar Kut is celebrated to mark', options: ['the harvest of rice', 'the completion of clearing jhum land', 'the Mizo new year', 'the end of the monsoon'], answer: 1, explain: 'Chapchar Kut is a spring festival held after the jungle has been cleared for jhum cultivation.', source: 'Prelims 2020 · Paper I', asked: 2, exams: ['MCS Prelims', 'Assistant'] },
+  { exam: 'prelims', id: 'c1', sec: 'comprehension', topic: 'Inference', passage: 'Jhum cultivation clears a patch of forest, farms it for a year or two, and then leaves it to recover. When the recovery period was ten years or more, the forest grew back and the soil kept its fertility. As the population rose, the cycle shortened to three or four years, and yields fell.', stem: 'Which of the following can be inferred from the passage?', options: ['Jhum cultivation always damages the soil', 'A longer recovery period helps keep the soil fertile', 'Population growth has ended jhum cultivation', 'Yields rise when the cycle is shortened'], answer: 1, explain: 'The passage links a long recovery period with fertile soil and a shorter one with falling yields. The other options overstate or reverse it.', source: 'Prelims 2024 · Paper II', asked: 1, exams: ['MCS Prelims'] },
+  { exam: 'prelims', id: 'c2', sec: 'reasoning', topic: 'Blood relations', stem: "Pointing to a man, Rita says, \"He is the son of my mother's only brother.\" How is the man related to Rita?", options: ['Brother', 'Cousin', 'Nephew', 'Uncle'], answer: 1, explain: "Her mother's brother is her maternal uncle; his son is her cousin.", source: 'Prelims 2022 · Paper II', asked: 2, exams: ['MCS Prelims', 'UDC'] },
+  { exam: 'prelims', id: 'c3', sec: 'reasoning', topic: 'Syllogisms', stem: 'Statements: All pens are books. All books are bags. Conclusions: I. All pens are bags. II. Some bags are pens.', options: ['Only I follows', 'Only II follows', 'Both I and II follow', 'Neither follows'], answer: 2, explain: 'Pens sit inside books, which sit inside bags, so all pens are bags. That also means some bags are pens.', source: 'Prelims 2020 · Paper II', asked: 2, exams: ['MCS Prelims'] },
+  { exam: 'prelims', id: 'c8', sec: 'reasoning', topic: 'Seating arrangement', stem: 'In a row of 20 students, Tom is 7th from the left. What is his position from the right?', options: ['12th', '13th', '14th', '15th'], answer: 2, explain: 'Position from right = 20 − 7 + 1 = 14.', source: 'Prelims 2024 · Paper II', asked: 1, exams: ['MCS Prelims', 'LDC'] },
+  { exam: 'prelims', id: 'c4', sec: 'numeracy', topic: 'Percentages', stem: 'A number increased by 20% becomes 90. What is the number?', options: ['70', '72', '75', '78'], answer: 2, explain: '1.2 × n = 90, so n = 75.', source: 'Prelims 2022 · Paper II', asked: 1, exams: ['MCS Prelims', 'UDC'] },
+  { exam: 'prelims', id: 'c5', sec: 'numeracy', topic: 'Ratio', stem: 'Boys and girls in a class are in the ratio 3 : 2. If there are 18 boys, how many students are there?', options: ['27', '30', '36', '45'], answer: 1, explain: '3 parts = 18, so 1 part = 6 and 5 parts = 30.', source: 'Prelims 2020 · Paper II', asked: 2, exams: ['MCS Prelims', 'LDC'] },
+  { exam: 'prelims', id: 'c6', sec: 'di', topic: 'Number & letter series', stem: 'Find the next letter: A, C, F, J, O, ?', options: ['S', 'T', 'U', 'V'], answer: 2, explain: 'The gaps grow by one each time (2, 3, 4, 5), so O + 6 = U.', source: 'Prelims 2024 · Paper II', asked: 1, exams: ['MCS Prelims', 'UDC'] },
+  { exam: 'prelims', id: 'c7', sec: 'english', topic: 'Vocabulary', stem: 'Choose the word opposite in meaning to TRANSPARENT.', options: ['Clear', 'Opaque', 'Bright', 'Thin'], answer: 1, explain: 'Opaque means light cannot pass through.', source: 'Prelims 2022 · Paper II', asked: 2, exams: ['MCS Prelims', 'LDC'] },
+];
+Q.forEach((q, i) => { q.year = Number((q.source.match(/\d{4}/) || [2020])[0]); q.key = i % 5 === 3 ? 'verified' : i % 7 === 5 ? 'suggested' : 'official'; });
+const STAMPS = {
+  udc: { stamp: 'UDC', bg: '#E0F2FE', ink: '#0369A1', name: 'Upper Division Clerk' },
+  assistant: { stamp: 'AST', bg: '#F1EAFF', ink: '#5B21B6', name: 'Assistant' },
+  ldc: { stamp: 'LDC', bg: '#DCE5FF', ink: '#1A3FBF', name: 'Lower Division Clerk' },
+  gbng: { stamp: 'GB', bg: '#E0F2FE', ink: '#0369A1', name: 'Group B Non-Gazetted' },
+  prelims: { stamp: 'MCS', bg: '#DCE5FF', ink: '#1A3FBF', name: 'MCS Combined Prelims' },
+  main: { stamp: 'MCS', bg: '#DCE5FF', ink: '#1A3FBF', name: 'MCS Main' },
+};
+const REL = {
+  same: ['Same syllabus', '#D5F2E5', '#0F7A57'], overlap: ['Overlapping subjects', '#FEF3C7', '#92400E'],
+  umbrella: ['Group it belongs to', '#F1EAFF', '#5B21B6'], next: ['Next stage', '#DCE5FF', '#1A3FBF'],
+};
+const RAIL = {
+  chronicle: { img: 'images/chronicle.webp', kicker: 'Chronicle', tone: '#9D174D', title: 'Dates that keep coming back', line: 'A timeline of events and important days asked in MPSC papers.' },
+  atlas: { img: 'images/atlas.webp', kicker: 'Atlas', tone: '#0F7A57', title: 'See the places behind the questions', line: 'Maps for rivers, peaks, borders and districts.' },
+  brief: { img: 'images/calendar.webp', kicker: 'Daily brief', tone: '#B45309', title: "Today's current affairs in five minutes", line: 'Short Mizoram and national updates.' },
+  calendar: { img: 'images/calendar.webp', kicker: 'Exam calendar', tone: '#1A3FBF', title: 'Never miss a notification', line: 'Dates, deadlines and admit cards in one place.' },
+  revise: { img: 'images/guides.webp', kicker: 'Revise', tone: '#5B21B6', title: 'Questions you got wrong come back', line: 'Spaced review of your mistakes and saved questions.' },
+  stats: { img: 'images/stats.webp', kicker: 'Stats', tone: '#0369A1', title: "India's ranks, kept up to date", line: 'Indicators and indices refresh from official sources; the Economic Survey by chapter.' },
+  garden: { img: 'images/guides.webp', kicker: 'Finna Garden', tone: '#0F7A57', title: 'Watch your sections grow', line: 'Each section is a plant. Revise to keep it from wilting.' },
+  games: { img: 'images/games.webp', kicker: 'Finna Quest', tone: '#C0301E', title: 'Practise inside a game', line: 'A 16-bit RPG built on real questions.' },
+};
+const EXAMS = {
+  udc: {
+    ...STAMPS.udc, title: 'Upper Division Clerk', cat: 'MPSC · Clerical & Office',
+    shareLead: 'Same syllabus as', shareLink: 'Assistant',
+    relatedNote: 'Linked, not copied: a shared question counts once, wherever you answer it.',
+    sectionsTitle: 'Marks by section', metric: 'marks',
+    facts: [['2 papers', 'Paper I and Paper II'], ['3 hours', 'for each paper'], ['400 marks', '350 objective, 50 written'], ['+2 / −⅔', 'per MCQ; blanks score 0']],
+    papersInfo: { I: { kicker: 'Paper I · 200 marks', h: 'General Knowledge and English', text: '50 GK and 25 English MCQs, plus written English: précis, essay and comprehension.' }, II: { kicker: 'Paper II · 200 marks', h: 'Computer, Arithmetic, Reasoning', text: '35 computer, 30 arithmetic and 35 reasoning MCQs.' } },
+    paperShort: { I: 'Paper I', II: 'Paper II' },
+    sections: [
+      { id: 'gk', paper: 'I', code: 'P1·A', name: 'General Knowledge', detail: '50 MCQs', val: 100, color: '#0369A1', topics: ['Mizoram GK', 'Current affairs', 'Indian geography', 'Indian polity', 'History', 'General science'] },
+      { id: 'english', paper: 'I', code: 'P1·B', name: 'General English', detail: '25 MCQs', val: 50, color: '#1F4BE0', topics: ['Grammar', 'Vocabulary', 'Comprehension'] },
+      { id: 'written', paper: 'I', code: 'P1·W', name: 'Written English', detail: 'Précis 10, essay 20, comprehension 20', val: 50, color: '#5B21B6', topics: ['Précis', 'Essay', 'Comprehension'], written: true },
+      { id: 'computer', paper: 'II', code: 'P2·A', name: 'Basic Computer Knowledge', detail: '35 MCQs', val: 70, color: '#7C3AED', topics: ['MS Office', 'Keyboard shortcuts', 'Hardware', 'Networking & internet', 'Operating systems'] },
+      { id: 'arithmetic', paper: 'II', code: 'P2·B', name: 'Simple Arithmetic', detail: '30 MCQs', val: 60, color: '#B45309', topics: ['Percentages', 'Ratio', 'Profit & loss', 'Time & work', 'Mensuration'] },
+      { id: 'reasoning', paper: 'II', code: 'P2·C', name: 'General Intelligence & Reasoning', detail: '35 MCQs', val: 70, color: '#0F7A57', topics: ['Number series', 'Coding-decoding', 'Direction sense', 'Analogy', 'Analytical reasoning'] },
+    ],
+    papers: [2023, 2021, 2019].flatMap((y) => [{ year: y, paper: 'I', title: 'Paper I', detail: 'General Knowledge · English · Written' }, { year: y, paper: 'II', title: 'Paper II', detail: 'Computer · Arithmetic · Reasoning' }]),
+    sharedPapers: [2023, 2021].flatMap((y) => [{ year: y, paper: 'I', title: 'Paper I', detail: 'General Knowledge · English · Written', from: 'Assistant ' + y }, { year: y, paper: 'II', title: 'Paper II', detail: 'Computer · Arithmetic · Reasoning', from: 'Assistant ' + y }]),
+    sharedLabel: 'Include Assistant papers',
+    siblings: [{ id: 'assistant', rel: 'same', note: 'Same 2026 combined syllabus and papers. Saving both keeps one study plan.' }, { id: 'ldc', rel: 'overlap', note: 'Shares English, GK and arithmetic, but has its own syllabus and marks.' }, { id: 'gbng', rel: 'umbrella', note: 'UDC is one of its posts. Common English and GK practice lives there too.' }],
+    sameId: 'assistant', marking: { I: 2, II: 2 }, mockSecs: 10 * 60, gate: null,
+    mockIntro: 'Timed and scored like the real exam: +2 for a right answer, −⅔ for a wrong one, 0 for a blank.',
+    fullMocks: [['Full Paper I', '75 MCQs · 3 hours · written part not scored'], ['Full Paper II', '100 MCQs · 3 hours']],
+    rail: ['brief', 'garden', 'chronicle', 'atlas', 'stats', 'calendar'],
+  },
+  prelims: {
+    ...STAMPS.prelims, title: 'MCS Combined Prelims', cat: 'MPSC · Civil Services & Forest',
+    shareLead: 'Qualify here to sit', shareLink: 'MCS Main',
+    relatedNote: 'Questions overlap with other exams; they are linked, not copied.',
+    sectionsTitle: 'Questions in the bank', metric: 'Qs',
+    facts: [['2 hours', 'for each paper'], ['200 + 200', 'marks; only Paper I counts for rank'], ['66 / 200', 'needed in Paper II to qualify'], ['−⅓', "of a question's marks for a wrong answer"]],
+    papersInfo: { I: { kicker: 'Paper I · General Studies', h: 'Decides your rank', text: '100 questions in 2 hours, 200 marks. Every mark here counts toward the merit list.' }, II: { kicker: 'Paper II · Aptitude (CSAT)', h: 'Pass mark only: 66 of 200', text: '80 questions in 2 hours. Score 33% to qualify; it does not add to your rank.' } },
+    paperShort: { I: 'Paper I · GS', II: 'CSAT' },
+    sections: [
+      { id: 'history', paper: 'I', code: 'GS·1', name: 'Indian History & Culture', detail: 'Ancient, medieval, national movement, art', val: 219, color: '#B45309', topics: ['Ancient India', 'Medieval India', 'National movement', 'Art & culture'] },
+      { id: 'polity', paper: 'I', code: 'GS·2', name: 'Polity & Constitution', detail: 'Articles, amendments, Parliament, Sixth Schedule', val: 217, color: '#1F4BE0', topics: ['Constitution & articles', 'Amendments', 'Parliament & state legislature', 'Sixth Schedule', 'Constitutional bodies'] },
+      { id: 'geography', paper: 'I', code: 'GS·3', name: 'Geography & Environment', detail: 'Physical, drainage, monsoon, biodiversity', val: 217, color: '#0F7A57', topics: ['Physical geography', 'Drainage', 'Monsoon & climate', 'Environment & biodiversity'] },
+      { id: 'science', paper: 'I', code: 'GS·4', name: 'Science & Technology', detail: 'Physics, chemistry, biology, space', val: 221, color: '#0369A1', topics: ['Physics', 'Chemistry', 'Biology', 'Space & technology'] },
+      { id: 'ca', paper: 'I', code: 'GS·5', name: 'Current Affairs & Schemes', detail: 'National and state developments', val: 220, color: '#9D174D', topics: ['National affairs', 'Mizoram affairs', 'Government schemes'] },
+      { id: 'mizoram', paper: 'I', code: 'GS·6', name: 'Mizoram GK & Heritage', detail: 'History, literature, geography, institutions', val: 211, color: '#5B21B6', topics: ['Mizo history', 'Mizo literature', 'Geography of Mizoram', 'State institutions'] },
+      { id: 'reasoning', paper: 'II', code: 'CSAT·1', name: 'Logical & Analytical Reasoning', detail: 'Syllogisms, blood relations, seating, puzzles', val: 368, color: '#1F4BE0', topics: ['Syllogisms', 'Blood relations', 'Seating arrangement', 'Analytical puzzles'] },
+      { id: 'comprehension', paper: 'II', code: 'CSAT·2', name: 'Reading Comprehension', detail: 'Inference, assumptions, main idea', val: 231, color: '#0369A1', topics: ['Inference', 'Assumptions', 'Main idea'] },
+      { id: 'numeracy', paper: 'II', code: 'CSAT·3', name: 'Basic Numeracy', detail: 'Class X percentages, ratios, numbers', val: 203, color: '#B45309', topics: ['Percentages', 'Ratio', 'Number system'] },
+      { id: 'di', paper: 'II', code: 'CSAT·4', name: 'Data Interpretation & Series', detail: 'Tables, charts, number and letter series', val: 63, color: '#0F7A57', topics: ['Tables & charts', 'Number & letter series'] },
+      { id: 'english', paper: 'II', code: 'CSAT·5', name: 'English Usage', detail: 'Vocabulary and communication', val: 74, color: '#5B21B6', topics: ['Vocabulary', 'Communication'] },
+    ],
+    papers: [2024, 2022, 2020].flatMap((y) => [{ year: y, paper: 'I', title: 'Paper I · General Studies', detail: '100 questions · 2 hours · counts for rank' }, { year: y, paper: 'II', title: 'Paper II · Aptitude (CSAT)', detail: '80 questions · 2 hours · qualifying' }]),
+    sharedPapers: [], sharedLabel: '',
+    siblings: [{ id: 'main', rel: 'next', note: 'The written Main exam follows for those who qualify in Prelims.' }, { id: 'udc', rel: 'overlap', note: 'Its General Knowledge paper overlaps with GS history, polity and Mizoram questions.' }],
+    sameId: null, marking: { I: 2, II: 2.5 }, mockSecs: 10 * 60, gate: { paper: 'II', pct: 0.33 },
+    mockIntro: "Timed and scored like the real exam: a wrong answer loses a third of the question's marks; blanks score 0. Paper II also shows whether you clear the 66/200 pass mark.",
+    fullMocks: [['Full Paper I', '100 questions · 2 hours'], ['Full Paper II (CSAT)', '80 questions · 2 hours']],
+    rail: ['chronicle', 'stats', 'atlas', 'brief', 'garden', 'calendar'],
+  },
+};
+const chip = (a) => ({ bg: a ? '#0E1330' : '#FFFFFF', ink: a ? '#FFFFFF' : '#0E1330', border: a ? '#0E1330' : '#DDE3F3' });
+const side = (a) => ({ bg: a ? '#DCE5FF' : 'transparent', ink: a ? '#1A3FBF' : '#0E1330' });
+const pad = (n) => String(n).padStart(2, '0');
+const r2 = (n) => Math.round(n * 100) / 100;
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    let screen = props.startScreen ?? 'overview', exam = props.exam ?? 'udc';
+    try { const p = new URLSearchParams(location.search); screen = p.get('screen') || p.get('tab') || screen; exam = p.get('exam') || exam; } catch {}
+    if (!EXAMS[exam]) exam = 'udc';
+    this.state = { exam, screen, ans: {}, revised: {}, saved: { udc: true }, main: 'udc', suggest: false, paperP: 'I', secF: 'all', statF: 'all',
+      paperF: 'all', includeShared: false, paperKey: null, subject: null, topicF: 'all', examF: 'All exams',
+      pf: { q: '', pool: 'all', order: 'paper', secs: [], topics: [], status: 'all', years: [], keys: [], repeat: false }, mockKind: 'I', mockStart: null, mockEnd: null, lastScore: null, marked: {}, reviewF: 'all', gateLast: null, railIdx: 0, railHold: false };
+  }
+  componentDidMount() {
+    this.tick = setInterval(() => { if (this.state.screen === 'mock') this.forceUpdate(); }, 1000);
+    this.railTimer = setInterval(() => { if (!this.state.railHold) this.setState((s) => ({ railIdx: (s.railIdx + 1) % 6 })); }, 5000);
+  }
+  componentWillUnmount() { clearInterval(this.tick); clearInterval(this.railTimer); }
+  componentDidUpdate(prev) {
+    if (prev.exam !== this.props.exam && this.props.exam && EXAMS[this.props.exam]) this.setState({ exam: this.props.exam, paperP: 'I', secF: 'all', subject: null, paperKey: null, includeShared: false });
+    if (prev.startScreen !== this.props.startScreen && this.props.startScreen) this.go(this.props.startScreen);
+  }
+  go = (screen) => { this.setState({ screen }); window.scrollTo({ top: 0 }); };
+  pick = (ns, id, i) => this.setState((s) => { const ans = { ...s.ans }; const k = ns + ':' + id; if (i === null) delete ans[k]; else ans[k] = i; return { ans }; });
+  items(ns, list) { return list.map((q, i) => ({ q, num: pad(i + 1), picked: this.state.ans[ns + ':' + q.id] ?? null, onPick: (x) => this.pick(ns, q.id, x) })); }
+  startMock = (kind) => {
+    this.setState((s) => { const ans = {}; Object.keys(s.ans).forEach((k) => { if (!k.startsWith('mock:')) ans[k] = s.ans[k]; }); return { ans, marked: {}, mockKind: kind, mockStart: Date.now(), mockEnd: null }; });
+    this.go('mock');
+  };
+  saveToggle(id) {
+    this.setState((st) => { const sv = { ...st.saved, [id]: !st.saved[id] }; let main = st.main;
+      if (main && !sv[main]) main = Object.keys(sv).find((k) => sv[k]) || null; if (!main && sv[id]) main = id; return { saved: sv, main }; });
+  }
+  renderVals() {
+    const s = this.state, scr = s.screen, ex = EXAMS[s.exam];
+    const pOf = Object.fromEntries(ex.sections.map((x) => [x.id, x.paper]));
+    const EQ = Q.filter((q) => q.exam === s.exam);
+    const isExam = ['overview', 'syllabus', 'papers', 'practice', 'mocks'].includes(scr);
+
+    const mockQs = EQ.filter((q) => pOf[q.sec] === s.mockKind);
+    const mark = ex.marking[s.mockKind];
+    let right = 0, wrong = 0, blank = 0; const bySec = {};
+    mockQs.forEach((q) => { const p = s.ans['mock:' + q.id]; bySec[q.sec] = bySec[q.sec] || { r: 0, n: 0 }; bySec[q.sec].n++;
+      if (p === undefined) blank++; else if (p === q.answer) { right++; bySec[q.sec].r++; } else wrong++; });
+    const pts = r2(right * mark - wrong * mark / 3), max = mockQs.length * mark, pct = max ? pts / max : 0;
+    const elapsed = s.mockStart ? Math.floor(((s.mockEnd || Date.now()) - s.mockStart) / 1000) : 0;
+    const left = Math.max(0, ex.mockSecs - elapsed);
+    const mockTitle = ex.stamp + ' ' + ex.paperShort[s.mockKind] + ' quick mock · ' + mockQs.length + ' questions';
+    const isGateMock = !!ex.gate && ex.gate.paper === s.mockKind;
+
+    const F = s.pf;
+    const inPaper = EQ.filter((q) => pOf[q.sec] === s.paperP);
+    const stat = (q) => { const p = s.ans['practice:' + q.id]; return p === undefined ? 'unseen' : p === q.answer ? 'right' : 'wrong'; };
+    const passes = (q, skip) => {
+      if (skip !== 'pool' && F.pool === 'written') return false;
+      if (skip !== 'sec' && F.secs.length && !F.secs.includes(q.sec)) return false;
+      if (skip !== 'topic' && F.topics.length && !F.topics.includes(q.topic)) return false;
+      if (skip !== 'status' && F.status !== 'all') { const st = stat(q); if (F.status === 'unseen' && st !== 'unseen') return false; if (F.status === 'wrong' && st !== 'wrong') return false; if (F.status === 'answered' && st === 'unseen') return false; }
+      if (skip !== 'year' && F.years.length && !F.years.includes(q.year)) return false;
+      if (skip !== 'key' && F.keys.length && !F.keys.includes(q.key)) return false;
+      if (skip !== 'rep' && F.repeat && !(q.asked > 1)) return false;
+      if (skip !== 'q' && F.q.trim() && !(q.stem + ' ' + (q.passage || '') + ' ' + q.options.join(' ')).toLowerCase().includes(F.q.trim().toLowerCase())) return false;
+      return true; };
+    const practicePool = inPaper;
+    let practiceFiltered = inPaper.filter((q) => passes(q));
+    if (F.order === 'mixed') practiceFiltered = [...practiceFiltered].sort((x, y) => (x.id.charCodeAt(x.id.length - 1) * 7 % 11) - (y.id.charCodeAt(y.id.length - 1) * 7 % 11));
+    const setF = (patch) => this.setState((st) => ({ pf: { ...st.pf, ...patch } }));
+    const togg = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+    const KEYS = [['official', 'Official key', 'From the MPSC answer key'], ['verified', 'Verified', 'Checked by reviewers'], ['suggested', 'Suggested', 'Answer not yet confirmed']];
+    const STATUS = [['all', 'All'], ['unseen', 'Not answered'], ['wrong', 'Got wrong'], ['answered', 'Answered']];
+    const secsHere = ex.sections.filter((x) => x.paper === s.paperP && !x.written);
+    const topicsHere = [...new Set(inPaper.filter((q) => F.secs.includes(q.sec)).map((q) => q.topic))];
+    const yearsHere = [...new Set(EQ.map((q) => q.year))].sort((x, y) => y - x);
+    const chipsActive = []
+      .concat(F.q.trim() ? [{ label: '"' + F.q.trim() + '"', remove: () => setF({ q: '' }) }] : [])
+      .concat(F.pool === 'written' ? [{ label: 'Written', remove: () => setF({ pool: 'all' }) }] : F.pool === 'mcq' ? [{ label: 'MCQ only', remove: () => setF({ pool: 'all' }) }] : [])
+      .concat(F.secs.map((id) => ({ label: ex.sections.find((x) => x.id === id).name, remove: () => setF({ secs: F.secs.filter((x) => x !== id), topics: [] }) })))
+      .concat(F.topics.map((t) => ({ label: t, remove: () => setF({ topics: F.topics.filter((x) => x !== t) }) })))
+      .concat(F.status !== 'all' ? [{ label: STATUS.find((x) => x[0] === F.status)[1], remove: () => setF({ status: 'all' }) }] : [])
+      .concat(F.years.map((y) => ({ label: String(y), remove: () => setF({ years: F.years.filter((x) => x !== y) }) })))
+      .concat(F.keys.map((k) => ({ label: KEYS.find((x) => x[0] === k)[1], remove: () => setF({ keys: F.keys.filter((x) => x !== k) }) })))
+      .concat(F.repeat ? [{ label: 'Asked more than once', remove: () => setF({ repeat: false }) }] : []);
+    const allPractice = EQ.filter((q) => s.ans['practice:' + q.id] !== undefined);
+    const allRight = allPractice.filter((q) => s.ans['practice:' + q.id] === q.answer).length;
+    const pAnswered = practicePool.filter((q) => s.ans['practice:' + q.id] !== undefined);
+    const pRight = pAnswered.filter((q) => s.ans['practice:' + q.id] === q.answer).length;
+
+    const subjSecs = ex.sections.filter((x) => EQ.some((q) => q.sec === x.id));
+    const subjId = s.subject && subjSecs.some((x) => x.id === s.subject) ? s.subject : subjSecs[0].id;
+    const subjPool = EQ.filter((q) => q.sec === subjId && (s.examF === 'All exams' || q.exams.includes(s.examF)));
+    const subjTopics = [...new Set(EQ.filter((q) => q.sec === subjId).map((q) => q.topic))];
+    const subjList = subjPool.filter((q) => s.topicF === 'all' || q.topic === s.topicF);
+
+    const allPapers = ex.papers.map((p) => ({ ...p, from: '' })).concat(s.includeShared ? ex.sharedPapers : []);
+    const visiblePapers = allPapers.filter((p) => s.paperF === 'all' || p.paper === s.paperF).sort((a, b) => b.year - a.year || (a.paper > b.paper ? 1 : -1) || (a.from ? 1 : -1));
+    const paper = s.paperKey || allPapers[0];
+    const paperQs = EQ.filter((q) => pOf[q.sec] === paper.paper);
+    const paperDone = paperQs.filter((q) => s.ans['paper:' + q.id] !== undefined);
+    const paperRight = paperDone.filter((q) => s.ans['paper:' + q.id] === q.answer).length;
+
+    const mockAnswered = mockQs.filter((q) => s.ans['mock:' + q.id] !== undefined).length;
+    const mockMarked = mockQs.filter((q) => s.marked[q.id]).length;
+    const reviewList = mockQs.map((q, i) => ({ q, num: pad(i + 1), picked: s.ans['mock:' + q.id] ?? null })).filter((it) => {
+      if (s.reviewF === 'wrong') return it.picked !== null && it.picked !== it.q.answer; if (s.reviewF === 'blank') return it.picked === null; return true; });
+
+    const topicTotal = ex.sections.reduce((n, x) => n + x.topics.length, 0);
+    const revisedCount = Object.keys(s.revised).filter((k) => s.revised[k] && k.startsWith(s.exam + ':')).length;
+    const maxVal = Math.max(...ex.sections.map((x) => x.val));
+    const saved = !!s.saved[s.exam], isMain = s.main === s.exam;
+    const gl = s.gateLast && s.gateLast.exam === s.exam ? s.gateLast : null;
+    const passed = ex.gate ? pct >= ex.gate.pct : false;
+    const sameName = ex.sameId ? STAMPS[ex.sameId].name : '';
+    const railItems = ex.rail.map((k) => RAIL[k]);
+    const secMap = (x, i) => {
+      const k = s.exam + ':' + x.id;
+      return { ...x, border: i ? '1px solid #DDE3F3' : '0', pct: Math.round(x.val / maxVal * 100) + '%', metric: x.val + ' ' + ex.metric,
+        practisable: !x.written, cursor: x.written ? 'default' : 'pointer', hover: x.written ? '#FFFFFF' : '#F7F9FF',
+        practise: () => { if (x.written) return; this.setState((st) => ({ paperP: x.paper, secF: x.id, pf: { ...st.pf, secs: [x.id], topics: [], status: 'all' } })); this.go('practice'); },
+        topics: x.topics.map((t) => { const tk = k + ':' + t; const done = !!s.revised[tk]; return {
+          name: t, done, tick: done ? '✓' : '', boxBg: done ? '#0F7A57' : '#FFFFFF', boxBorder: done ? '#0F7A57' : '#C4CEE7', ink: done ? '#4A5170' : '#0E1330',
+          toggle: () => this.setState((st) => ({ revised: { ...st.revised, [tk]: !st.revised[tk] } })),
+          practise: () => { this.setState((st) => ({ paperP: x.paper, secF: x.id, pf: { ...st.pf, secs: [x.id], topics: [], status: 'all' } })); this.go('practice'); } }; }) };
+    };
+
+    return {
+      ex, showNav: scr !== 'mock', showRail: scr !== 'practice',
+      isExam, isSubject: scr === 'subject', isPaper: scr === 'paper', isMock: scr === 'mock', isResults: scr === 'results',
+      navExamBg: isExam || scr === 'paper' || scr === 'results' ? '#DCE5FF' : 'transparent', navLibBg: scr === 'subject' ? '#DCE5FF' : 'transparent',
+      tabOverview: scr === 'overview', tabSyllabus: scr === 'syllabus', tabPapers: scr === 'papers', tabPractice: scr === 'practice', tabMocks: scr === 'mocks',
+      tabs: [['overview', 'Overview'], ['syllabus', 'Syllabus'], ['papers', 'Past papers'], ['practice', 'Practice'], ['mocks', 'Mock tests']].map(([id, label]) => ({
+        label, active: scr === id, line: scr === id ? '#1F4BE0' : 'transparent', ink: scr === id ? '#0E1330' : '#4A5170', go: () => this.go(id) })),
+
+      saveLabel: saved ? '★ Saved' : '☆ Save exam', saveBg: saved ? '#FFFFFF' : '#1F4BE0', saveInk: saved ? '#0E1330' : '#FFFFFF', saveBorder: saved ? '#DDE3F3' : '#1F4BE0',
+      toggleSave: () => { this.saveToggle(s.exam); this.setState({ suggest: !saved && !!ex.sameId && !s.saved[ex.sameId] }); },
+      isMain: saved && isMain, canMakeMain: saved && !isMain, makeMain: () => this.setState({ main: s.exam }),
+      showSuggest: s.suggest && !!ex.sameId && !s.saved[ex.sameId],
+      suggestText: sameName + ' uses the same syllabus and papers. Save it too, so both show on Home?',
+      suggestCta: 'Save ' + sameName,
+      saveSibling: () => { this.saveToggle(ex.sameId); this.setState({ suggest: false }); },
+      dismissSuggest: () => this.setState({ suggest: false }),
+      goShared: () => { this.go('overview'); setTimeout(() => { const el = document.getElementById('shared'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }, 80); },
+
+      hasProgress: allPractice.length > 0,
+      progressLine: allPractice.length + ' of ' + EQ.length + ' practice questions answered · ' + allRight + ' right',
+      goPractice: () => this.go('practice'),
+      facts: ex.facts.map(([v, l], i) => ({ v, l, border: i ? '1px solid #DDE3F3' : '0' })),
+      paperCards: ['I', 'II'].map((k) => { const g = !!ex.gate && ex.gate.paper === k; return { ...ex.papersInfo[k], kickerInk: g ? '#92400E' : '#1A3FBF', hasGate: g,
+        cta: g ? 'Check with a quick mock' : 'Practise ' + ex.paperShort[k], go: () => { if (g) this.startMock(k); else { this.setState({ paperP: k, secF: 'all', statF: 'all' }); this.go('practice'); } } }; }),
+      gatePct: gl ? Math.max(0, Math.min(100, gl.pct * 100)) + '%' : '0%',
+      gateColor: gl && gl.pct >= 0.33 ? '#0F7A57' : '#C0301E',
+      gateLine: gl ? 'Last CSAT mock: ' + gl.pts + ' / ' + gl.max + ' (' + Math.round(gl.pct * 100) + '%) · ' + (gl.pct >= 0.33 ? 'above the line' : 'below the line') : 'No CSAT mock yet. The line marks 33%.',
+      siblings: ex.siblings.map((x, i) => { const st = STAMPS[x.id], r = REL[x.rel], sv = !!s.saved[x.id]; return {
+        ...st, note: x.note, rel: r[0], relBg: r[1], relInk: r[2], border: i ? '1px solid #DDE3F3' : '0',
+        saveLabel: sv ? '★ Saved' : '☆ Save', saveBg: sv ? '#DCE5FF' : '#FFFFFF', saveInk: sv ? '#1A3FBF' : '#0E1330', saveBorder: sv ? '#DCE5FF' : '#DDE3F3',
+        toggle: () => this.saveToggle(x.id) }; }),
+      sections: ex.sections.map(secMap),
+
+      paperTabs: ['I', 'II'].map((k) => ({ label: ex.papersInfo[k].kicker, short: ex.paperShort[k], bg: s.paperP === k ? '#FFFFFF' : 'transparent', shadow: s.paperP === k ? '0 1px 3px rgba(14,19,48,.12)' : 'none',
+        go: () => this.setState((st) => ({ paperP: k, secF: 'all', pf: { ...st.pf, secs: [], topics: [] } })) })),
+      paperSections: ex.sections.filter((x) => x.paper === s.paperP).map(secMap),
+      revisedCount, topicTotal,
+
+      paperFilters: [['all', 'All'], ['I', 'Paper I'], ['II', 'Paper II']].map(([id, label]) => ({ label, ...chip(s.paperF === id), go: () => this.setState({ paperF: id }) })),
+      hasSharedPapers: ex.sharedPapers.length > 0, includeShared: s.includeShared, sharedLabel: ex.sharedLabel,
+      sharedBorder: s.includeShared ? '#0F7A57' : '#DDE3F3', sharedBg: s.includeShared ? '#D5F2E5' : '#FFFFFF', sharedBox: s.includeShared ? '#0F7A57' : '#FFFFFF', sharedTick: s.includeShared ? '✓' : '',
+      toggleShared: () => this.setState({ includeShared: !s.includeShared }),
+      papers: visiblePapers.map((p, i) => ({ ...p, shared: !!p.from, border: i ? '1px solid #DDE3F3' : '0', from: p.from ? 'From ' + p.from + ' · same syllabus' : '',
+        read: () => { this.setState({ paperKey: p }); this.go('paper'); }, mock: () => this.startMock(p.paper) })),
+
+      pq: F.q, onPq: (e) => setF({ q: e.target.value }),
+      poolSeg: [['all', 'All'], ['mcq', 'MCQ'], ['written', 'Written']].map(([id, label]) => ({ label, bg: F.pool === id ? '#FFFFFF' : 'transparent', shadow: F.pool === id ? '0 1px 3px rgba(14,19,48,.12)' : 'none', go: () => setF({ pool: id }) })),
+      orderSeg: [['paper', 'Paper order'], ['mixed', 'Mixed']].map(([id, label]) => ({ label, bg: F.order === id ? '#FFFFFF' : 'transparent', shadow: F.order === id ? '0 1px 3px rgba(14,19,48,.12)' : 'none', go: () => setF({ order: id }) })),
+      resultCount: practiceFiltered.length + ' questions', activeChips: chipsActive, hasActive: chipsActive.length > 0,
+      clearAll: () => setF({ q: '', pool: 'all', secs: [], topics: [], status: 'all', years: [], keys: [], repeat: false }),
+      secChecks: secsHere.map((x) => { const on = F.secs.includes(x.id); return { label: x.name, count: inPaper.filter((q) => q.sec === x.id && passes(q, 'sec')).length,
+        box: on ? '#1F4BE0' : '#C4CEE7', fill: on ? '#1F4BE0' : '#FFFFFF', tick: on ? '✓' : '', toggle: () => setF({ secs: togg(F.secs, x.id), topics: [] }) }; }),
+      showTopics: topicsHere.length > 0,
+      topicChips: topicsHere.map((t) => { const on = F.topics.includes(t); return { label: t, count: inPaper.filter((q) => q.topic === t && passes(q, 'topic')).length, ...chip(on), toggle: () => setF({ topics: togg(F.topics, t) }) }; }),
+      statusRadios: STATUS.map(([id, label]) => { const on = F.status === id; return { label, box: on ? '#1F4BE0' : '#C4CEE7', dot: on ? '#1F4BE0' : 'transparent', go: () => setF({ status: id }) }; }),
+      yearChips: yearsHere.map((y) => ({ label: String(y), ...chip(F.years.includes(y)), toggle: () => setF({ years: togg(F.years, y) }) })),
+      keyChecks: KEYS.map(([id, label, help]) => { const on = F.keys.includes(id); return { label, help, box: on ? '#1F4BE0' : '#C4CEE7', fill: on ? '#1F4BE0' : '#FFFFFF', tick: on ? '✓' : '', toggle: () => setF({ keys: togg(F.keys, id) }) }; }),
+      repeatOn: F.repeat, repeatTrack: F.repeat ? '#1F4BE0' : '#C4CEE7', repeatJustify: F.repeat ? 'flex-end' : 'flex-start', toggleRepeat: () => setF({ repeat: !F.repeat }),
+      emptyText: F.pool === 'written' ? 'Written questions for this exam are in Paper I Written English; none are in this practice set yet.' : 'No questions match these filters.',
+      practiceTitle: F.secs.length === 1 ? ex.sections.find((x) => x.id === F.secs[0]).name : ex.papersInfo[s.paperP].kicker,
+      practiceProgress: pAnswered.length + ' of ' + practicePool.length + ' answered · ' + pRight + ' right',
+      practiceList: this.items('practice', practiceFiltered), practiceEmpty: practiceFiltered.length === 0,
+
+      mocks: [
+        { t: ex.paperShort.I + ' quick mock', d: EQ.filter((q) => pOf[q.sec] === 'I').length + ' questions · 10 minutes', bg: '#1F4BE0', ink: '#FFFFFF', start: () => this.startMock('I') },
+        { t: ex.paperShort.II + ' quick mock', d: EQ.filter((q) => pOf[q.sec] === 'II').length + ' questions · 10 minutes' + (ex.gate ? ' · shows pass or fail' : ''), bg: ex.gate ? '#1F4BE0' : '#F3F5FA', ink: ex.gate ? '#FFFFFF' : '#0E1330', start: () => this.startMock('II') },
+        { t: ex.fullMocks[0][0], d: ex.fullMocks[0][1], bg: '#F3F5FA', ink: '#0E1330', start: () => this.startMock('I') },
+        { t: ex.fullMocks[1][0], d: ex.fullMocks[1][1], bg: '#F3F5FA', ink: '#0E1330', start: () => this.startMock('II') },
+      ],
+      hasAttempt: !!s.mockEnd, mockTitle, scoreText: pts + ' / ' + max, goResults: () => this.go('results'),
+      retake: () => this.startMock(s.mockKind), startPaperMock: () => this.startMock(paper.paper),
+
+      rail: railItems, railShift: '-' + (s.railIdx * 100) + '%',
+      railDots: railItems.map((r, i) => ({ label: r.kicker, w: i === s.railIdx ? '22px' : '6px', bg: i === s.railIdx ? '#1F4BE0' : '#C4CEE7', go: () => this.setState({ railIdx: i }) })),
+      railPrev: () => this.setState({ railIdx: (s.railIdx + 5) % 6 }), railNext: () => this.setState({ railIdx: (s.railIdx + 1) % 6 }),
+      pauseRail: () => this.setState({ railHold: true }), resumeRail: () => this.setState({ railHold: false }),
+      progressRows: [
+        { l: 'Practice answered', v: allPractice.length + ' · ' + allRight + ' right' },
+        { l: 'Topics revised', v: revisedCount + ' / ' + topicTotal },
+        { l: 'Last mock', v: s.lastScore && s.lastScore.exam === s.exam ? s.lastScore.text : '—' },
+      ],
+
+      subject: (subjSecs.find((x) => x.id === subjId) || {}).name,
+      subjectChips: subjSecs.map((x) => ({ label: x.name, ...chip(subjId === x.id), go: () => this.setState({ subject: x.id, topicF: 'all' }) })),
+      topicFilters: [['all', 'All topics']].concat(subjTopics.map((t) => [t, t])).map(([id, label]) => ({
+        label, count: id === 'all' ? subjPool.length : subjPool.filter((q) => q.topic === id).length, ...side(s.topicF === id), go: () => this.setState({ topicF: id }) })),
+      examFilters: ['All exams', 'UDC', 'LDC', 'Assistant', 'MCS Prelims'].map((e) => ({ label: e, ...side(s.examF === e), go: () => this.setState({ examF: e }) })),
+      subjectTitle: s.topicF === 'all' ? 'All topics' : s.topicF,
+      subjectCount: subjList.length + ' questions' + (s.examF === 'All exams' ? '' : ' · asked in ' + s.examF),
+      subjectList: this.items('subject', subjList), subjectEmpty: subjList.length === 0, goSubject: () => this.go('subject'),
+
+      paperEyebrow: (paper.from || ex.title) + ' · ' + paper.year, paperTitle: paper.title, paperList: this.items('paper', paperQs),
+      paperPct: Math.round(paperDone.length / Math.max(1, paperQs.length) * 100) + '%',
+      paperProgress: paperDone.length + ' / ' + paperQs.length + ' answered · ' + paperRight + ' right', backPapers: () => this.go('papers'),
+
+      timer: pad(Math.floor(left / 60)) + ':' + pad(left % 60),
+      mockList: mockQs.map((q, i) => ({ q, num: pad(i + 1), anchor: 'mq-' + (i + 1), picked: s.ans['mock:' + q.id] ?? null, marked: !!s.marked[q.id],
+        onPick: (x) => this.pick('mock', q.id, x), onMark: () => this.setState((st) => ({ marked: { ...st.marked, [q.id]: !st.marked[q.id] } })) })),
+      palette: mockQs.map((q, i) => { const a = s.ans['mock:' + q.id] !== undefined, m = !!s.marked[q.id]; return {
+        n: i + 1, bg: m ? '#FEF3C7' : a ? '#1F4BE0' : '#FFFFFF', ink: m ? '#92400E' : a ? '#FFFFFF' : '#0E1330', border: m ? '#B45309' : a ? '#1F4BE0' : '#DDE3F3',
+        go: () => { const el = document.getElementById('mq-' + (i + 1)); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); } }; }),
+      mockAnswered, mockMarked, mockBlank: mockQs.length - mockAnswered,
+      submitMock: () => { this.setState({ mockEnd: Date.now(), reviewF: 'all', lastScore: { exam: s.exam, text: pts + ' / ' + max },
+        gateLast: isGateMock ? { exam: s.exam, pts, max, pct } : s.gateLast }); this.go('results'); },
+
+      showGate: isGateMock,
+      gateTitle: passed ? '✓ Qualified' : '✕ Below the line',
+      gateText: Math.round(pct * 100) + '% against the 33% needed. In the real paper that is ' + Math.round(Math.max(0, pct) * 200) + ' of 200; you need 66.',
+      gateBg: passed ? '#D5F2E5' : '#FBDDD7', gateBorder: passed ? '#0F7A57' : '#C0301E', gateInk: passed ? '#0F7A57' : '#C0301E',
+      resultStats: [[right, 'Right', '#0F7A57'], [wrong, 'Wrong', '#C0301E'], [blank, 'Blank', '#0E1330'], [pad(Math.floor(elapsed / 60)) + ':' + pad(elapsed % 60), 'Time taken', '#0E1330']].map(([v, l, ink]) => ({ v, l, ink })),
+      resultSections: ex.sections.filter((x) => bySec[x.id]).map((x, i) => { const b = bySec[x.id]; return { name: x.name, text: b.r + ' / ' + b.n, pct: (b.r / b.n * 100) + '%', border: i ? '1px solid #DDE3F3' : '0' }; }),
+      reviewFilters: [['all', 'All'], ['wrong', 'Wrong'], ['blank', 'Blank']].map(([id, label]) => ({ label, ...chip(s.reviewF === id), go: () => this.setState({ reviewF: id }) })),
+      reviewList, reviewEmpty: reviewList.length === 0, backMocks: () => this.go('mocks'),
+    };
+  }
+}
+</script>
+</body>
+</html>

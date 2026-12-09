@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face { font-family: 'Figtree'; src: url('fonts/figtree-latin-wght.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Newsreader'; src: url('fonts/newsreader-latin-wght.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('fonts/ibm-plex-mono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+</style>
+</helmet>
+<article style="background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; font-family: 'Figtree', system-ui, sans-serif; color: #0E1330; box-shadow: 0 1px 2px rgba(14,19,48,.05);">
+  <div style="display: flex; gap: 14px; align-items: flex-start;">
+    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4A5170; padding-top: 6px; min-width: 26px;">{{ num }}</span>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px;">
+      <sc-if value="{{ hasPassage }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 14px 16px; border-radius: 12px; background: #F3F5FA; font-family: 'Newsreader', Georgia, serif; font-size: 17px; line-height: 1.55; color: #0E1330; text-wrap: pretty;">{{ q.passage }}</div>
+      </sc-if>
+      <div style="font-family: 'Newsreader', Georgia, serif; font-size: 20px; line-height: 1.48; text-wrap: pretty;">{{ q.stem }}</div>
+    </div>
+    <div style="position: relative;">
+      <button onClick="{{ toggleMenu }}" aria-label="More actions" style="width: 36px; height: 36px; border-radius: 10px; border: 0; background: {{ menuBg }}; color: #4A5170; font-size: 18px; line-height: 1; cursor: pointer;" style-hover="background: #F3F5FA;">⋯</button>
+      <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; right: 0; top: 40px; z-index: 5; width: 200px; background: #FFFFFF; border: 1px solid #DDE3F3; border-radius: 14px; box-shadow: 0 12px 32px -8px rgba(14,19,48,.18); padding: 6px; display: flex; flex-direction: column;">
+          <button onClick="{{ save }}" style="padding: 9px 12px; border-radius: 9px; border: 0; background: none; text-align: left; font-size: 14px; font-weight: 600; cursor: pointer;" style-hover="background: #F3F5FA;">{{ saveLabel }}</button>
+          <a href="#" style="padding: 9px 12px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #0E1330;" style-hover="background: #F3F5FA;">Open question page</a>
+          <a href="#" style="padding: 9px 12px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #0E1330;" style-hover="background: #F3F5FA;">Report a problem</a>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+  <div style="display: grid; gap: 8px; padding-left: 40px;">
+    <sc-for list="{{ options }}" as="o" hint-placeholder-count="4">
+      <button onClick="{{ o.pick }}" aria-pressed="{{ o.isPick }}" style="min-height: 50px; display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: 13px; border: 1.5px solid {{ o.border }}; background: {{ o.bg }}; color: {{ o.ink }}; text-align: left; font-size: 15.5px; line-height: 1.35; cursor: {{ o.cursor }};" style-hover="border-color: {{ o.hoverBorder }};">
+        <span style="width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; background: {{ o.letterBg }}; color: {{ o.letterInk }};">{{ o.letter }}</span>
+        <span style="flex: 1;">{{ o.text }}</span>
+        <sc-if value="{{ o.hasMark }}" hint-placeholder-val="{{ false }}">
+          <span style="flex-shrink: 0; padding: 2px 10px; border-radius: 999px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; background: {{ o.markBg }}; color: #FFFFFF;">{{ o.mark }}</span>
+        </sc-if>
+      </button>
+    </sc-for>
+  </div>
+  <sc-if value="{{ isMock }}" hint-placeholder-val="{{ false }}">
+    <div style="padding-left: 40px; display: flex; gap: 8px;">
+      <button onClick="{{ mark }}" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ markBorder }}; background: {{ markBg }}; color: {{ markInk }}; font-size: 13px; font-weight: 700; cursor: pointer;">{{ markLabel }}</button>
+      <sc-if value="{{ canClear }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ clear }}" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 0; background: none; color: #4A5170; font-size: 13px; font-weight: 700; cursor: pointer;">Clear answer</button>
+      </sc-if>
+    </div>
+  </sc-if>
+  <sc-if value="{{ revealed }}" hint-placeholder-val="{{ false }}">
+    <div style="margin-left: 40px; border-top: 1px solid #DDE3F3; padding-top: 14px; display: flex; flex-direction: column; gap: 12px;">
+      <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #0E1330; text-wrap: pretty;">{{ q.explain }}</p>
+      <sc-if value="{{ hasAtlas }}" hint-placeholder-val="{{ false }}">
+        <a href="#atlas" style="align-self: flex-start; font-size: 12.5px; font-weight: 600; color: #155E75; text-decoration: underline;">View on Atlas · {{ atlasTitle }}</a>
+      </sc-if>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: #4A5170;">
+        <span style="padding: 3px 10px; border-radius: 999px; background: #DCE5FF; color: #1A3FBF; font-weight: 700;">{{ q.topic }}</span>
+        <span style="color: {{ keyInk }}; font-weight: 700;">{{ keyLabel }}</span>
+        <span style="flex: 1;"></span>
+        <a href="Finna Community.dc.html" style="font-weight: 700;">Discuss</a>
+      </div>
+      <footer style="margin-top: 2px; padding-top: 11px; border-top: 1px dashed #DDE3F3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; flex: 1 1 240px;">
+          <span style="display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: #E9EDF9; border: 1px solid #DDE3F3; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #4A5170;">Source</span>
+          <span style="font-size: 12.5px; font-weight: 600; line-height: 1.35; color: #4A5170;">{{ q.source }}</span>
+          <a href="#" style="display: inline-flex; align-items: center; min-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #DDE3F3; background: #E9EDF9; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 700; color: #1A3FBF;" style-hover="border-color: #1A3FBF; background: #FFFFFF;">PDF ↗</a>
+          <sc-if value="{{ askedMany }}" hint-placeholder-val="{{ false }}">
+            <a href="#" style="display: inline-flex; align-items: center; min-height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid #DDE3F3; background: #E9EDF9; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 700; color: #1A3FBF;" style-hover="border-color: #1A3FBF; background: #FFFFFF;">{{ appearancesLabel }}</a>
+          </sc-if>
+        </div>
+        <sc-if value="{{ hasGuide }}" hint-placeholder-val="{{ false }}">
+          <a href="#guide" style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid {{ guide.border }}; background: {{ guide.bg }}; color: {{ guide.ink }}; font-size: 12px; font-weight: 700; flex-shrink: 0;" style-hover="transform: translateY(-1px);"><span aria-hidden="true">📖</span><span>{{ guide.label }}</span><span aria-hidden="true">→</span></a>
+        </sc-if>
+      </footer>
+    </div>
+  </sc-if>
+</article>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 760, &quot;height&quot;: 520}, &quot;q&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;object&quot;}, &quot;num&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;01&quot;, &quot;tsType&quot;: &quot;string&quot;}, &quot;mode&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;practice&quot;, &quot;mock&quot;, &quot;review&quot;], &quot;default&quot;: &quot;practice&quot;, &quot;tsType&quot;: &quot;string&quot;}, &quot;picked&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;number|null&quot;}, &quot;onPick&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;function&quot;}, &quot;marked&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;boolean&quot;}, &quot;onMark&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;function&quot;}}">
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+class Component extends DCLogic {
+  state = { menuOpen: false, saved: false };
+  renderVals() {
+    const p = this.props;
+    const q = p.q || { options: [] };
+    const mode = p.mode || 'practice';
+    const picked = p.picked ?? null;
+    const revealed = mode === 'review' || (mode === 'practice' && picked !== null);
+    const locked = revealed || mode === 'review';
+    const options = (q.options || []).map((text, i) => {
+      const isPick = picked === i, isAns = q.answer === i;
+      let bg = '#FFFFFF', border = '#DDE3F3', ink = '#0E1330', letterBg = '#F3F5FA', letterInk = '#4A5170', mark = '', markBg = '';
+      if (revealed) {
+        if (isAns) { bg = '#D5F2E5'; border = '#0F7A57'; letterBg = '#0F7A57'; letterInk = '#FFFFFF'; mark = isPick ? 'Correct' : 'Answer'; markBg = '#0F7A57'; }
+        else if (isPick) { bg = '#FBDDD7'; border = '#C0301E'; letterBg = '#C0301E'; letterInk = '#FFFFFF'; mark = 'Your pick'; markBg = '#C0301E'; }
+        else { ink = '#4A5170'; }
+      } else if (isPick) { bg = '#F7F9FF'; border = '#1F4BE0'; letterBg = '#1F4BE0'; letterInk = '#FFFFFF'; }
+      return { text, letter: LETTERS[i], isPick, bg, border, ink, letterBg, letterInk, mark, markBg, hasMark: !!mark,
+        hoverBorder: locked ? border : '#1F4BE0', cursor: locked ? 'default' : 'pointer',
+        pick: () => { if (!locked && p.onPick) p.onPick(i); } };
+    });
+    const marked = !!p.marked;
+    return {
+      q, num: p.num ?? '', options, revealed, isMock: mode === 'mock',
+      askedMany: (q.asked || 0) > 1, hasPassage: !!q.passage, appearancesLabel: 'All ' + (q.asked || 0) + ' appearances ↗',
+      ...(() => { const t = ((q.topic || '') + ' ' + (q.stem || '')).toLowerCase();
+        const atlas = /drainage|river/.test(t) ? 'Peninsular rivers' : /peak|mizoram geograph/.test(t) ? 'Mizoram relief' : /tropic/.test(t) ? 'Tropic of Cancer' : '';
+        const guide = /history|movement|medieval|ancient|battle|kut/.test(t) ? { label: 'Indian & Mizoram History Guide', border: 'rgba(180, 74, 42, .30)', bg: 'rgba(180, 74, 42, .08)', ink: '#8E361C' }
+          : /polity|schedule|parliament|article/.test(t) ? { label: 'Polity Guide', border: 'rgba(29, 78, 216, .28)', bg: 'rgba(29, 78, 216, .08)', ink: '#1E40AF' } : null;
+        return { hasAtlas: !!atlas, atlasTitle: atlas, hasGuide: !!guide, guide: guide || {} }; })(),
+      keyLabel: q.key === 'verified' ? '✓ Verified answer' : q.key === 'suggested' ? 'Suggested answer' : '✓ Official key', keyInk: q.key === 'suggested' ? '#92400E' : '#0F7A57',
+      menuOpen: this.state.menuOpen, menuBg: this.state.menuOpen ? '#F3F5FA' : 'transparent',
+      toggleMenu: () => this.setState((s) => ({ menuOpen: !s.menuOpen })),
+      saveLabel: this.state.saved ? '✓ Saved to vault' : 'Save to vault',
+      save: () => this.setState((s) => ({ saved: !s.saved, menuOpen: false })),
+      markLabel: marked ? '⚑ Marked for review' : '⚑ Mark for review',
+      markBorder: marked ? '#B45309' : '#DDE3F3', markBg: marked ? '#FEF3C7' : '#FFFFFF', markInk: marked ? '#92400E' : '#4A5170',
+      mark: () => p.onMark && p.onMark(),
+      canClear: mode === 'mock' && picked !== null,
+      clear: () => p.onPick && p.onPick(null),
+    };
+  }
+}
+</script>
+</body>
+</html>

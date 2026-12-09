@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<style>
+@font-face { font-family: 'Figtree'; src: url('fonts/figtree-latin-wght.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+body { margin: 0; background: #E9EDF9; font-family: 'Figtree', system-ui, sans-serif; color: #0E1330; }
+a { color: #1A3FBF; text-decoration: none; } a:hover { color: #1F4BE0; }
+</style>
+</helmet>
+<section style="padding: 56px 64px; display: flex; flex-direction: column; gap: 28px;">
+  <div style="display: flex; flex-direction: column; gap: 6px; max-width: 900px;">
+    <span style="font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #1A3FBF;">Android app</span>
+    <h1 style="margin: 0; font-size: 40px; font-weight: 800; letter-spacing: -.02em;">Finna app</h1>
+    <p style="margin: 0; font-size: 18px; color: #4A5170; line-height: 1.5;">Five tabs: Home, Exams, Library, Community, Profile. Every phone is interactive; tap through it.</p>
+  </div>
+  <div style="display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start;">
+    <sc-for list="{{ app }}" as="p" hint-placeholder-count="6">
+      <div id="{{ p.id }}" style="display: flex; flex-direction: column; gap: 12px;">
+        <span style="display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800;"><span style="padding: 3px 9px; border-radius: 8px; background: #0E1330; color: #FFFFFF; font-size: 13px;">{{ p.id }}</span>{{ p.label }}</span>
+        <x-import component-from-global-scope="AndroidDevice" from="./android-frame.jsx" hint-size="412px,892px">
+          <dc-import name="FinnaPhone" variant="app" start="{{ p.start }}" hint-size="100%,100%" style="height: 100%;"></dc-import>
+        </x-import>
+      </div>
+    </sc-for>
+  </div>
+</section>
+<section style="padding: 24px 64px 80px; display: flex; flex-direction: column; gap: 28px;">
+  <div style="display: flex; flex-direction: column; gap: 6px; max-width: 900px;">
+    <span style="font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #1A3FBF;">Mobile website</span>
+    <h1 style="margin: 0; font-size: 40px; font-weight: 800; letter-spacing: -.02em;">study.hawayu.in on a phone</h1>
+    <p style="margin: 0; font-size: 18px; color: #4A5170; line-height: 1.5;">No bottom bar. A slim header with search, community and profile; the ☰ menu holds exams and study tools.</p>
+  </div>
+  <div style="display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start;">
+    <sc-for list="{{ web }}" as="p" hint-placeholder-count="4">
+      <div id="{{ p.id }}" style="display: flex; flex-direction: column; gap: 12px;">
+        <span style="display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800;"><span style="padding: 3px 9px; border-radius: 8px; background: #1F4BE0; color: #FFFFFF; font-size: 13px;">{{ p.id }}</span>{{ p.label }}</span>
+        <x-import component-from-global-scope="AndroidDevice" from="./android-frame.jsx" hint-size="412px,892px">
+          <dc-import name="FinnaPhone" variant="web" start="{{ p.start }}" hint-size="100%,100%" style="height: 100%;"></dc-import>
+        </x-import>
+      </div>
+    </sc-for>
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      app: [['A1', 'Home', 'home'], ['A2', 'Exam · Overview', 'exam'], ['A3', 'Practice + filter sheet', 'exam:filters'], ['A4', 'Mock test', 'mock'], ['A5', 'Community', 'community'], ['A6', 'Profile', 'profile'], ['A7', 'Finna Garden', 'garden']].map(([id, label, start]) => ({ id, label, start })),
+      web: [['W1', 'Home', 'home'], ['W2', 'Exam · Practice', 'exam:practice'], ['W3', 'Mock result', 'results'], ['W4', 'Community', 'community']].map(([id, label, start]) => ({ id, label, start })),
+    };
+  }
+}
+</script>
+</body>
+</html>

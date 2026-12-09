@@ -15,75 +15,92 @@ import { reviewRequest, reviewSession } from '../lib/review'
 import { reviewDestinations, type ReviewAccess } from '../lib/reviewNavigation'
 import { useExamScope } from '../lib/examScope'
 import { focusedSession, mobileTitle } from '../lib/navigation'
-import {
-  destinationPath,
-  destinationsForSurface,
-  menuFor,
-  type Destination,
-  type NavMenu,
-} from '../lib/siteMap'
+import { destinationPath } from '../lib/siteMap'
 import { useStudyTheme } from '../lib/theme'
-import { usePreferredExam } from '../lib/preferredExam'
-import { resolveTrackedExams, shortExamLabel, useTrackedExamIds } from '../lib/trackedExams'
-import { FLAGSHIP_EXAM_IDS } from '../lib/examPresentation'
+import {
+  BOARDS,
+  boardById,
+  boardOfExam,
+  boardsWithExams,
+  chooseBoard,
+  examCard,
+  examHref,
+  groupExamCards,
+  useBoard,
+} from '../lib/examBoard'
 import { Avatar } from './ui'
-import AvatarArt, { DEFAULT_HERO_LOOK } from './AvatarArt'
 import QuickFind from './QuickFind'
 import NavIcon from './NavIcon'
 import BrowseAllowance from './BrowseAllowance'
-import VaultSafeIllustration from './VaultSafeIllustration'
-import { readLocalVault } from '../lib/vault'
 
-const NAV_ITEMS = destinationsForSurface('nav')
 const HOME_PATH = destinationPath('home')
 const INBOX_PATH = destinationPath('inbox')
 const PROFILE_PATH = destinationPath('profile')
-const CREATE_PATH = destinationPath('create')
 const INDEX_PATH = destinationPath('index')
 const EXAMS_PATH = destinationPath('exams')
 const LIBRARY_PATH = destinationPath('library')
-const MENUS: Record<string, Destination[]> = Object.fromEntries(
-  NAV_ITEMS.filter((i) => i.menu).map((i) => [i.id, menuFor(i.menu as NavMenu)]),
-)
+const PANEL_ROWS = 6
 
-type MenuTone = 'cobalt' | 'teal' | 'amber' | 'emerald' | 'violet' | 'rose'
-const MENU_CARD_META: Record<string, { tone: MenuTone; tag: string; icon: string }> = {
-  papers: { tone: 'cobalt', tag: 'Archive', icon: 'M7 3h8l4 4v14H7V3Zm7 1v4h4M10 12h6M10 16h6' },
-  calendar: { tone: 'amber', tag: 'Schedule', icon: 'M4 7h16v13H4V7Zm3-4v4m10-4v4M4 11h16' },
-  'subject-books': { tone: 'teal', tag: 'All-Exam', icon: 'M4 5h5v14H4V5Zm6 0h5v14h-5V5Zm6 1 4 13' },
-  'subject-gk-gs': { tone: 'cobalt', tag: 'Volume I', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18' },
-  'subject-english': { tone: 'teal', tag: 'Volume II', icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z' },
-  'subject-mathematics': { tone: 'amber', tag: 'Volume III', icon: 'M4 6h16M4 12h16M4 18h10M16 15l4 4m0-4-4 4' },
-  'subject-reasoning': { tone: 'violet', tag: 'Volume IV', icon: 'M9 3H5v4h4V3Zm10 0h-4v4h4V3ZM9 17H5v4h4v-4Zm6-7h4v4h-4v-4ZM9 5h6M7 7v10m8-7-6 7' },
-  'subject-mizo': { tone: 'emerald', tag: 'Volume V', icon: 'M4 19h16M6 15l6-11 6 11M8.5 11h7' },
-  'daily-brief': { tone: 'amber', tag: 'New · Daily', icon: 'M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-2 2h-2M8 9h4M8 13h4' },
-  'subject-current-affairs': { tone: 'rose', tag: 'Vol. VI · Past Qs', icon: 'M12 8v4l3 2M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0Z' },
-  vocabulary: { tone: 'violet', tag: 'Spaced', icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2ZM9 8h6M9 12h4' },
-  revise: { tone: 'teal', tag: 'Memory', icon: 'M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5' },
-  'practice-build': { tone: 'cobalt', tag: 'Custom', icon: 'M12 5v14M5 12h14' },
-  tests: { tone: 'amber', tag: 'Timed', icon: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z' },
-  quest: { tone: 'rose', tag: '16-Bit RPG', icon: 'M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6m-3 3 4 4m-1 1 2-2' },
-  blocks: { tone: 'amber', tag: 'Puzzle', icon: 'M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 3h7v4h-7v-4Z' },
-  games: { tone: 'violet', tag: 'Arcade', icon: 'M6 12h4M8 10v4m7-2h.01M18 10h.01M5 7h14a3 3 0 0 1 3 3v4a4 4 0 0 1-4 4h-2l-2-2h-4l-2 2H6a4 4 0 0 1-4-4v-4a3 3 0 0 1 3-3Z' },
-  'games-daily': { tone: 'amber', tag: 'Daily 5', icon: 'M12 3v3m0 12v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M3 12h3m12 0h3M4.9 19.1 7 17m10-10 2.1-2.1M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z' },
-  'games-cup': { tone: 'cobalt', tag: 'Weekend', icon: 'M6 4h12v4a6 6 0 0 1-12 0V4ZM6 6H3v2a3 3 0 0 0 3 3m12-5h3v2a3 3 0 0 1-3 3M12 14v5m-4 0h8' },
-  'games-duel': { tone: 'teal', tag: '1v1 Live', icon: 'M8 12h8M12 8v8M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z' },
-  'games-speed': { tone: 'violet', tag: '60s Blitz', icon: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z' },
-  'games-standings': { tone: 'emerald', tag: 'Ranks', icon: 'M5 19V11m7 8V5m7 14v-7' },
-  bank: { tone: 'emerald', tag: 'Full Bank', icon: 'M4 6h16M4 12h16M4 18h16' },
-  atlas: { tone: 'emerald', tag: 'Maps', icon: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6Zm6-2v14m6-12v14' },
-  chronicle: { tone: 'rose', tag: 'Timeline', icon: 'M12 4v16M8 8h8M6 14h12M9 19h6' },
-  stats: { tone: 'cobalt', tag: 'Rankings', icon: 'M5 19V11m7 8V5m7 14v-7' },
-  desk: { tone: 'amber', tag: 'Workspace', icon: 'M3 10h18M5 10V7h14v3M6 10v11M18 10v11M9 17h6' },
+const LIBRARY_GROUPS: { label: string; items: { t: string; d: string; to: string }[] }[] = [
+  {
+    label: 'Practice tools',
+    items: [
+      { t: 'Question bank', d: 'Every question, filter by exam and topic', to: '/bank' },
+      { t: 'Build a test', d: 'Pick subjects and length, start practising', to: '/practice/build' },
+      { t: 'Revise', d: 'Saved questions and mistakes due today', to: '/revise' },
+    ],
+  },
+  {
+    label: 'Guides',
+    items: [
+      { t: 'Exam calendar', d: 'Notifications, dates and deadlines', to: '/calendar' },
+      { t: 'Atlas', d: 'Maps for geography questions', to: '/atlas' },
+      { t: 'Chronicle', d: 'Timeline of dates and events', to: '/chronicle' },
+      { t: 'Stats', d: "India's ranks, key indicators and the Economic Survey", to: '/stats' },
+    ],
+  },
+  {
+    label: 'Community',
+    items: [
+      { t: 'Study materials', d: 'Notes and sets shared by learners', to: '/materials' },
+      { t: 'Create & contribute', d: 'Share your notes and questions', to: '/create' },
+    ],
+  },
+]
+
+const ACCOUNT_LINKS: { label: string; to: string }[] = [
+  { label: 'Profile & progress', to: PROFILE_PATH },
+  { label: 'Saved questions', to: '/vault' },
+  { label: 'Mock history', to: '/tests' },
+  { label: 'Leaderboard', to: '/board' },
+  { label: 'Study desk', to: '/desk' },
+  { label: 'Games', to: '/games' },
+  // Kept from the old account menu, which reached these in one click.
+  { label: 'Rewards & avatar', to: '/profile/rewards' },
+  { label: 'Plan & billing', to: '/billing' },
+  { label: 'Settings', to: '/account/security' },
+]
+
+const USERS_ICON =
+  'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'
+
+type MenuId = 'exams' | 'library' | 'account'
+
+function Chevron() {
+  return (
+    <svg className="fh-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 6l4 4 4-4" />
+    </svg>
+  )
 }
 
-/** Streamlined 2-row student-loop desktop header + phone bar.
- *  Row 1: Brand · Search (Ctrl K) · Streak · Vault · Create · Utilities · Account
- *  Row 2: Home · Exams ▾ · Subjects ▾ · Practice ▾ · Tools & Guides ▾ · Community ▾  |  Revise · Desk · My exams */
+/** One-row desktop header (design_handoff_finna_redesign → Global header)
+ *  and the existing compact phone bar. */
 export default function Header() {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const scope = useExamScope()
+  const board = useBoard()
   const [theme, , cycleTheme] = useStudyTheme()
   const [access, setAccess] = useState<ReviewAccess>({ grants: [], assigned: false })
   const [account, setAccount] = useState<AccountSession>({ authenticated: false })
@@ -91,82 +108,12 @@ export default function Header() {
   const [streak, setStreak] = useState<number | null>(null)
   const [exams, setExams] = useState<Collection[]>([])
   const [subjectModules, setSubjectModules] = useState<Collection[]>([])
-  const [menu, setMenu] = useState<string | null>(null)
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const [menu, setMenu] = useState<MenuId | null>(null)
   const [signingOut, setSigningOut] = useState(false)
-  const [vaultCount, setVaultCount] = useState<number>(() => readLocalVault().length)
-  const [vaultHover, setVaultHover] = useState(false)
-  const selected = usePreferredExam(exams)
-  const trackedIds = useTrackedExamIds()
-  const trackedExams = useMemo(
-    () => resolveTrackedExams(exams, trackedIds, selected),
-    [exams, trackedIds, selected],
-  )
-
-  const quickJumpExams = useMemo(() => {
-    const out: Collection[] = []
-    const seen = new Set<string>()
-    for (const e of trackedExams) {
-      if (!seen.has(e.id)) {
-        out.push(e)
-        seen.add(e.id)
-      }
-    }
-    for (const id of FLAGSHIP_EXAM_IDS) {
-      if (out.length >= 7) break
-      if (seen.has(id)) continue
-      const match = exams.find((e) => e.id === id)
-      if (match) {
-        out.push(match)
-        seen.add(match.id)
-      }
-    }
-    return out
-  }, [trackedExams, exams])
-
-  useEffect(() => {
-    const syncVault = () => setVaultCount(readLocalVault().length)
-    window.addEventListener('finna-vault-change', syncVault)
-    return () => window.removeEventListener('finna-vault-change', syncVault)
-  }, [])
 
   const shell = useRef<HTMLElement>(null)
-  const menuPanel = useRef<HTMLDivElement>(null)
-  const accountWrap = useRef<HTMLDivElement>(null)
-  const accountBtn = useRef<HTMLButtonElement>(null)
-  const triggers = useRef<Record<string, HTMLElement | null>>({})
-  const openTimer = useRef<number | null>(null)
-  const closeTimer = useRef<number | null>(null)
-
-  const cancelTimers = () => {
-    if (openTimer.current !== null) {
-      window.clearTimeout(openTimer.current)
-      openTimer.current = null
-    }
-    if (closeTimer.current !== null) {
-      window.clearTimeout(closeTimer.current)
-      closeTimer.current = null
-    }
-  }
-
-  const scheduleOpen = (id: string) => {
-    cancelTimers()
-    if (menu === id) return
-    openTimer.current = window.setTimeout(() => {
-      openTimer.current = null
-      setMenu(id)
-    }, menu ? 40 : 90)
-  }
-
-  const scheduleClose = () => {
-    cancelTimers()
-    closeTimer.current = window.setTimeout(() => {
-      closeTimer.current = null
-      setMenu(null)
-    }, 180)
-  }
-
-  useEffect(() => () => cancelTimers(), [])
+  const panel = useRef<HTMLDivElement>(null)
+  const triggers = useRef<Partial<Record<MenuId, HTMLButtonElement | null>>>({})
 
   useEffect(() => {
     let live = true
@@ -237,8 +184,6 @@ export default function Header() {
 
   useEffect(() => {
     let live = true
-    setExams([])
-    setSubjectModules([])
     listCollections()
       .then((rows) => {
         if (!live) return
@@ -251,108 +196,62 @@ export default function Header() {
     }
   }, [scope])
 
+  // Any navigation closes every menu.
   useEffect(() => {
-    cancelTimers()
     setMenu(null)
-    setAccountMenuOpen(false)
   }, [pathname, search])
 
-  useEffect(() => {
-    if (!accountMenuOpen) return
-    const onPointerDown = (e: PointerEvent) => {
-      if (!accountWrap.current?.contains(e.target as Node)) {
-        setAccountMenuOpen(false)
-      }
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        setAccountMenuOpen(false)
-        accountBtn.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [accountMenuOpen])
-
+  // Escape closes (focus returns to the trigger); a pointerdown outside the header closes.
   useEffect(() => {
     if (!menu) return
     const onPointerDown = (e: PointerEvent) => {
-      if (!shell.current?.contains(e.target as Node)) {
-        cancelTimers()
-        setMenu(null)
-      }
-    }
-    const onFocusIn = (e: FocusEvent) => {
-      if (e.target instanceof Node && !shell.current?.contains(e.target)) {
-        cancelTimers()
-        setMenu(null)
-      }
+      if (!shell.current?.contains(e.target as Node)) setMenu(null)
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        cancelTimers()
-        const prev = menu
-        setMenu(null)
-        triggers.current[prev]?.focus()
-      }
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      const prev = menu
+      setMenu(null)
+      triggers.current[prev]?.focus()
     }
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('focusin', onFocusIn)
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('focusin', onFocusIn)
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [menu])
 
-  const openMenuAndFocusFirst = (id: string) => {
-    cancelTimers()
+  const toggle = (id: MenuId) => setMenu((cur) => (cur === id ? null : id))
+  const openAndFocus = (id: MenuId) => {
     setMenu(id)
     requestAnimationFrame(() => {
-      menuPanel.current?.querySelector<HTMLAnchorElement>('a')?.focus()
+      panel.current?.querySelector<HTMLElement>('a,button:not([disabled])')?.focus()
     })
   }
-
-  const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
-    const links = Array.from(menuPanel.current?.querySelectorAll<HTMLAnchorElement>('a') || [])
-    if (!links.length) return
+  const triggerKeys = (id: MenuId) => (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      openAndFocus(id)
+    }
+  }
+  const onPanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const items = Array.from(panel.current?.querySelectorAll<HTMLElement>('a,button:not([disabled])') || [])
+    if (!items.length) return
     e.preventDefault()
-    if (e.key === 'Home') {
-      links[0]?.focus()
-      return
-    }
-    if (e.key === 'End') {
-      links[links.length - 1]?.focus()
-      return
-    }
-    const idx = links.indexOf(document.activeElement as HTMLAnchorElement)
-    const nextIdx =
-      e.key === 'ArrowDown'
-        ? (idx + 1) % links.length
-        : (idx - 1 + links.length) % links.length
-    links[nextIdx]?.focus()
+    const idx = items.indexOf(document.activeElement as HTMLElement)
+    const next = e.key === 'ArrowDown' ? (idx + 1) % items.length : (idx - 1 + items.length) % items.length
+    items[next]?.focus()
   }
-
-  const closeMenu = () => {
-    cancelTimers()
-    setMenu(null)
-    setAccountMenuOpen(false)
-  }
+  const closeMenu = () => setMenu(null)
 
   async function handleLogout() {
     if (signingOut) return
     setSigningOut(true)
     try {
       await logoutAccount()
-      setAccountMenuOpen(false)
+      setMenu(null)
       window.dispatchEvent(new Event('ism-auth-change'))
       window.location.assign('/home')
     } catch {
@@ -362,26 +261,17 @@ export default function Header() {
 
   const focused = focusedSession(pathname, search)
   const openFind = () => window.dispatchEvent(new Event('finna-open-find'))
-  const openHelp = () => window.dispatchEvent(new Event('finna-open-help'))
-
-  const active = (id: string) =>
-    id === 'home'
-      ? pathname === '/home' || pathname === '/'
-      : id === 'exams'
-        ? /^\/(exams|group-b|past-papers|calendar)(\/|$)/.test(pathname)
-        : id === 'library'
-          ? /^\/(library|subjects|english|arithmetic|mizo|vocabulary|essay)(\/|$)/.test(pathname)
-          : id === 'practice'
-            ? /^\/(practice|bank|tests|revise|vault|results)(\/|$)/.test(pathname)
-            : id === 'games'
-              ? /^\/(games|profile\/rewards)(\/|$)/.test(pathname)
-              : id === 'guides'
-                ? /^\/(guides|atlas|chronicle|stats|desk|index)(\/|$)/.test(pathname)
-                : /^\/(community|creators|materials|create)(\/|$)/.test(pathname)
-
   const staff = reviewDestinations(access)
-  const activeNavParent = menu ? NAV_ITEMS.find((i) => i.id === menu) || null : null
-  const activeMenuItems = menu ? MENUS[menu] || [] : []
+  const current = boardById(board)
+  const liveBoards = useMemo(() => boardsWithExams(exams), [exams])
+  const examGroups = useMemo(
+    () => groupExamCards(exams.filter((e) => boardOfExam(e) === board).map(examCard)),
+    [exams, board],
+  )
+  const subjects = board === 'mpsc' ? subjectModules : []
+  const onCommunity = /^\/community(\/|$)/.test(pathname)
+  const wide = !(pathname === '/home' || pathname === '/')
+  const themeLabel = theme === 'library' ? 'Library' : theme === 'night' ? 'Dark' : 'Light'
 
   return (
     <header ref={shell} data-app-header className={'finna-shell' + (focused ? ' finna-focused' : '')}>
@@ -392,7 +282,7 @@ export default function Header() {
         Skip to content
       </a>
 
-      {/* Compact Phone Header */}
+      {/* Compact phone header (phone redesign is a later surface) */}
       {!focused && (
         <div className="finna-phone-header">
           <div className="finna-phone-heading">
@@ -436,12 +326,7 @@ export default function Header() {
             <button type="button" onClick={openFind} aria-label="Quick find" aria-haspopup="dialog">
               <NavIcon name="search" />
             </button>
-            <button
-              type="button"
-              onClick={cycleTheme}
-              aria-label={`Switch theme (current: ${theme === 'library' ? 'Library' : theme === 'night' ? 'Dark' : 'Light'})`}
-              title={`Theme: ${theme === 'library' ? 'Library' : theme === 'night' ? 'Dark' : 'Light'} — click to switch`}
-            >
+            <button type="button" onClick={cycleTheme} aria-label={`Switch theme (current: ${themeLabel})`}>
               {theme === 'library' ? '❦' : theme === 'night' ? '☾' : '☀'}
             </button>
             <Link to={INBOX_PATH} aria-label={unread ? 'Inbox, ' + unread + ' unread' : 'Inbox'}>
@@ -457,129 +342,100 @@ export default function Header() {
         </div>
       )}
 
-      {/* Row 1: Brand + Search + Unified Utilities & Account (slimmer 2-row desktop header) */}
-      <div className="finna-brand-row">
-        <div className="finna-wrap finna-brand-inner">
-          <Link to={HOME_PATH} className="finna-brand" aria-label="Finna home" onClick={closeMenu}>
-            <span className="finna-brand-word">
+      <div className="finna-brand-row fh-row">
+        <div className={'fh-inner' + (wide ? ' fh-inner--wide' : '')}>
+          <Link to={HOME_PATH} className="fh-brand" aria-label="Finna home" onClick={closeMenu}>
+            <span className="fh-brand-word">
               Finna<i>.</i>
             </span>
-            <small className="finna-brand-tag">MPSC Study</small>
+            <small className="fh-brand-tag">{current.tag}</small>
           </Link>
 
           {!focused && (
-            <button
-              type="button"
-              className="finna-search-trigger"
-              onClick={() => {
-                closeMenu()
-                openFind()
-              }}
-              aria-label="Quick find"
-              aria-haspopup="dialog"
-            >
-              <NavIcon name="search" />
-              <span>Find an exam, subject, question or guide</span>
-              <kbd>Ctrl K</kbd>
-            </button>
-          )}
-
-          <div className="finna-mobile-tools">
-            {!focused && (
-              <>
-                <button type="button" onClick={openFind} aria-label="Quick find" aria-haspopup="dialog">
-                  <NavIcon name="search" />
+            <>
+              <div className="fh-menu-pair">
+                <button
+                  ref={(el) => {
+                    triggers.current.exams = el
+                  }}
+                  type="button"
+                  className={'fh-menu-btn' + (menu === 'exams' ? ' is-open' : '')}
+                  aria-haspopup="true"
+                  aria-expanded={menu === 'exams'}
+                  aria-controls={menu === 'exams' ? 'fh-panel' : undefined}
+                  onClick={() => toggle('exams')}
+                  onKeyDown={triggerKeys('exams')}
+                >
+                  Exams
+                  <Chevron />
                 </button>
                 <button
+                  ref={(el) => {
+                    triggers.current.library = el
+                  }}
                   type="button"
-                  aria-label={`Switch theme (current: ${theme === 'library' ? 'Library' : theme === 'night' ? 'Dark' : 'Light'})`}
-                  onClick={cycleTheme}
+                  className={'fh-menu-btn' + (menu === 'library' ? ' is-open' : '')}
+                  aria-haspopup="true"
+                  aria-expanded={menu === 'library'}
+                  aria-controls={menu === 'library' ? 'fh-panel' : undefined}
+                  onClick={() => toggle('library')}
+                  onKeyDown={triggerKeys('library')}
                 >
-                  {theme === 'library' ? '❦' : theme === 'night' ? '☾' : '☀'}
+                  Library
+                  <Chevron />
                 </button>
-              </>
-            )}
-          </div>
+              </div>
 
-          {!focused && (
-            <div className="finna-brand-utils">
-              {streak !== null && streak > 0 && (
-                <Link
-                  to={PROFILE_PATH}
-                  className="finna-streak-badge"
-                  onClick={closeMenu}
-                  title={`${streak}-day study streak`}
-                >
-                  ★ {streak}d
+              <button
+                type="button"
+                className="fh-search"
+                onClick={() => {
+                  closeMenu()
+                  openFind()
+                }}
+                aria-label="Search"
+                aria-haspopup="dialog"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <span>Search</span>
+                <kbd>Ctrl K</kbd>
+              </button>
+
+              {staff.length > 0 && (
+                <Link to={staff[0].to} className="fh-staff" onClick={closeMenu}>
+                  {staff[0].label}
                 </Link>
               )}
 
               <Link
-                to="/vault"
-                className="vs-header-pill"
+                to="/community"
+                className={'fh-icon-btn' + (onCommunity ? ' is-active' : '')}
+                aria-label="Community"
+                title="Community"
+                aria-current={onCommunity ? 'page' : undefined}
                 onClick={closeMenu}
-                onMouseEnter={() => setVaultHover(true)}
-                onMouseLeave={() => setVaultHover(false)}
-                aria-label="My Personal Question Vault"
               >
-                <VaultSafeIllustration
-                  size="mini"
-                  isOpen={vaultHover || pathname.startsWith('/vault')}
-                  interactive={false}
-                />
-                <span>Vault</span>
-                {vaultCount > 0 && <span className="vs-header-count">{vaultCount}</span>}
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={USERS_ICON} />
+                </svg>
               </Link>
 
-              <Link to={CREATE_PATH} className="finna-create" onClick={closeMenu}>
-                Create
-              </Link>
-
-              <div className="finna-util-group" aria-label="Utilities">
-                {account.authenticated && (
-                  <Link
-                    to={INBOX_PATH}
-                    className="finna-util-btn"
-                    onClick={closeMenu}
-                    aria-label={unread ? `Inbox, ${unread} unread` : 'Inbox'}
-                    title="Inbox"
-                  >
-                    <span aria-hidden="true">✉</span>
-                    {unread !== null && unread > 0 && (
-                      <span className="finna-util-badge">{unread > 99 ? '99+' : unread}</span>
-                    )}
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  className="finna-util-btn"
-                  onClick={cycleTheme}
-                  aria-label={`Switch theme (current: ${theme === 'library' ? 'Library' : theme === 'night' ? 'Dark' : 'Light'})`}
-                  title={`Theme: ${theme === 'library' ? 'Library' : theme === 'night' ? 'Dark' : 'Light'} — click to cycle`}
+              {account.authenticated && (
+                <Link
+                  to={INBOX_PATH}
+                  className="fh-icon-btn fh-inbox"
+                  aria-label={unread ? 'Inbox, ' + unread + ' unread' : 'Inbox'}
+                  title="Inbox"
+                  onClick={closeMenu}
                 >
-                  {theme === 'library' ? '❦' : theme === 'night' ? '☾' : '☀'}
-                </button>
-                <button
-                  type="button"
-                  className="finna-util-btn"
-                  onClick={openHelp}
-                  aria-label="Help and keyboard shortcuts"
-                  title="Help & shortcuts (?)"
-                >
-                  ?
-                </button>
-              </div>
-
-              {staff.length > 0 && (
-                <nav aria-label="Staff workspaces" className="finna-staff-links">
-                  {staff.slice(0, 2).map((link) => (
-                    <Link key={link.to} to={link.to} className="finna-staff-pill" onClick={closeMenu}>
-                      {link.label}
-                    </Link>
-                  ))}
-                </nav>
+                  <span aria-hidden="true">✉</span>
+                  {unread !== null && unread > 0 && <span className="fh-badge">{unread > 99 ? '99+' : unread}</span>}
+                </Link>
               )}
-            </div>
+            </>
           )}
 
           {focused && (
@@ -588,60 +444,31 @@ export default function Header() {
             </Link>
           )}
 
-          {account.authenticated ? (
-            <div ref={accountWrap} className="finna-account-wrap">
-              <button
-                ref={accountBtn}
-                type="button"
-                className={'finna-account finna-account--avatar' + (accountMenuOpen ? ' is-open' : '')}
-                aria-label="Account menu"
-                aria-haspopup="menu"
-                aria-expanded={accountMenuOpen}
-                onClick={() => {
-                  cancelTimers()
-                  setMenu(null)
-                  setAccountMenuOpen((open) => !open)
-                }}
-              >
-                <Avatar
-                  look={account.avatar}
-                  initials={account.email?.slice(0, 2).toUpperCase() || 'Me'}
-                />
-                <svg
-                  className="finna-account-caret"
-                  width="12"
-                  height="12"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+          {!focused &&
+            (account.authenticated ? (
+              <div className="fh-account">
+                <button
+                  ref={(el) => {
+                    triggers.current.account = el
+                  }}
+                  type="button"
+                  className={'fh-avatar-btn' + (menu === 'account' ? ' is-open' : '')}
+                  aria-label="Account menu"
+                  aria-haspopup="menu"
+                  aria-expanded={menu === 'account'}
+                  onClick={() => toggle('account')}
+                  onKeyDown={triggerKeys('account')}
                 >
-                  <path d="M4 6l4 4 4-4" />
-                </svg>
-              </button>
-
-              {accountMenuOpen && (
-                <div className="finna-account-menu" role="menu" aria-label="Account shortcuts">
-                  <div className="finna-account-head">
-                    <div className="finna-account-sprite-box" aria-hidden="true">
-                      <AvatarArt
-                        look={account.avatar || DEFAULT_HERO_LOOK}
-                        size={44}
-                        variant="sprite"
-                        pose="idle"
-                        facing="down"
-                        animate
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-bold text-ink">
-                        {account.email || 'Signed in'}
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="finna-acc-chip">
+                  <Avatar look={account.avatar} initials={account.email?.slice(0, 2).toUpperCase() || 'Me'} />
+                  <Chevron />
+                </button>
+                {menu === 'account' && (
+                  <div ref={panel} className="fh-account-menu" role="menu" aria-label="Account" onKeyDown={onPanelKeyDown}>
+                    {/* Salvaged from the old header: who is signed in, plan and streak. */}
+                    <div className="fh-account-head">
+                      <span className="fh-account-email">{account.email || 'Signed in'}</span>
+                      <span className="fh-account-chips">
+                        <span className="fh-account-chip">
                           {account.plan_status === 'active' || account.plan_code === 'pro'
                             ? '★ Pro'
                             : account.plan_status === 'trialing'
@@ -649,353 +476,118 @@ export default function Header() {
                               : 'Free'}
                         </span>
                         {streak !== null && streak > 0 && (
-                          <span className="finna-acc-chip is-streak">🔥 {streak}d</span>
+                          <span className="fh-account-chip is-streak">{'★ ' + streak + 'd streak'}</span>
                         )}
-                        {selected && (
-                          <span className="finna-acc-chip">{shortExamLabel(selected)}</span>
-                        )}
-                      </div>
+                      </span>
                     </div>
-                  </div>
-
-                  <div className="finna-account-section">
-                    <Link to={PROFILE_PATH} role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">👤</span>
-                      <span>My Profile &amp; Progress</span>
-                    </Link>
-                    <Link to="/creators" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">🔎</span>
-                      <span>Find Learners &amp; Profiles</span>
-                    </Link>
-                    <Link to="/profile/avatar" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">👾</span>
-                      <span>Edit Pixel RPG Sprite</span>
-                    </Link>
-                    <Link to="/profile/rewards" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">🏆</span>
-                      <span>Quests, XP &amp; Rewards</span>
-                    </Link>
-                    <Link to="/vault" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">🔐</span>
-                      <span>Personal Vault</span>
-                      {vaultCount > 0 && <span className="finna-acc-count">{vaultCount}</span>}
-                    </Link>
-                    <Link to="/desk" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">📚</span>
-                      <span>Study Desk &amp; Rooms</span>
-                    </Link>
-                    <Link to="/games/quest" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">⚔️</span>
-                      <span>Finna Quest RPG</span>
-                    </Link>
-                  </div>
-
-                  <div className="finna-account-section">
-                    <Link to="/creators/settings" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">🌐</span>
-                      <span>Public Profile &amp; Visibility</span>
-                    </Link>
-                    <Link to="/account/security" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">⚙️</span>
-                      <span>Account &amp; Security</span>
-                    </Link>
-                    <Link to="/billing" role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                      <span className="finna-acc-ico" aria-hidden="true">💳</span>
-                      <span>Plan &amp; Billing</span>
-                    </Link>
+                    {ACCOUNT_LINKS.map((l) => (
+                      <Link key={l.to} to={l.to} role="menuitem" className="fh-account-item" onClick={closeMenu}>
+                        {l.label}
+                      </Link>
+                    ))}
+                    <button type="button" role="menuitem" className="fh-account-item" onClick={cycleTheme}>
+                      Theme: {themeLabel}
+                    </button>
                     {staff.length > 0 && (
-                      <Link to={staff[0].to} role="menuitem" className="finna-acc-item" onClick={closeMenu}>
-                        <span className="finna-acc-ico" aria-hidden="true">🛠️</span>
-                        <span>{staff[0].label}</span>
+                      <Link to={staff[0].to} role="menuitem" className="fh-account-item" onClick={closeMenu}>
+                        {staff[0].label}
                       </Link>
                     )}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="finna-acc-item"
-                      onClick={cycleTheme}
-                    >
-                      <span className="finna-acc-ico" aria-hidden="true">{theme === 'library' ? '❦' : theme === 'night' ? '☾' : '☀'}</span>
-                      <span>Theme: {theme === 'library' ? 'Library' : theme === 'night' ? 'Dark' : 'Light'} (Cycle)</span>
-                    </button>
-                  </div>
-
-                  <div className="finna-account-footer">
+                    <div className="fh-account-sep" />
                     <button
                       type="button"
                       role="menuitem"
                       disabled={signingOut}
-                      className="finna-acc-item finna-acc-logout"
+                      className="fh-account-item fh-account-out"
                       onClick={() => void handleLogout()}
                     >
-                      <span className="finna-acc-ico" aria-hidden="true">↪</span>
-                      <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+                      {signingOut ? 'Signing out…' : 'Sign out'}
                     </button>
                   </div>
+                )}
+              </div>
+            ) : (
+              <Link to={'/login?next=' + encodeURIComponent(pathname + search)} className="fh-signin" onClick={closeMenu}>
+                Sign in
+              </Link>
+            ))}
+
+          {menu === 'exams' && (
+            <div id="fh-panel" ref={panel} className="fh-panel fh-panel--exams" role="region" aria-label="Exams" onKeyDown={onPanelKeyDown}>
+              <div className="fh-panel-boards">
+                {BOARDS.map((b) => {
+                  const disabled = !liveBoards.has(b.id)
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={disabled}
+                      aria-pressed={b.id === board}
+                      className={'fh-board-pill' + (b.id === board ? ' is-active' : '')}
+                      onClick={() => {
+                        chooseBoard(b.id)
+                        closeMenu()
+                        navigate(HOME_PATH)
+                      }}
+                    >
+                      {b.label}
+                      {disabled && <span className="fh-soon">soon</span>}
+                    </button>
+                  )
+                })}
+              </div>
+              {examGroups.map((g) => (
+                <div key={g.id} className="fh-panel-col">
+                  <span className="fh-eyebrow">{g.label}</span>
+                  {g.cards.slice(0, PANEL_ROWS).map((c) => (
+                    <Link key={c.exam.id} to={examHref(c.exam)} className="fh-exam-row" onClick={closeMenu}>
+                      <span className={'fh-stamp fh-slot-' + c.slot}>{c.short}</span>
+                      <span className="fh-exam-title">{c.exam.title}</span>
+                    </Link>
+                  ))}
+                  {g.cards.length > PANEL_ROWS && (
+                    <Link to={'/exams?exam_cat=' + g.id} className="fh-panel-more" onClick={closeMenu}>
+                      {'All ' + g.cards.length + ' →'}
+                    </Link>
+                  )}
                 </div>
-              )}
+              ))}
+              {examGroups.length === 0 && <p className="fh-panel-empty">Loading exams…</p>}
             </div>
-          ) : (
-            <Link
-              to={'/login?next=' + encodeURIComponent(pathname + search)}
-              className="finna-account"
-              onClick={closeMenu}
-            >
-              Sign in
-            </Link>
+          )}
+
+          {menu === 'library' && (
+            <div id="fh-panel" ref={panel} className="fh-panel fh-panel--library" role="region" aria-label="Library" onKeyDown={onPanelKeyDown}>
+              <div className="fh-panel-col">
+                <span className="fh-eyebrow">{'Subjects · ' + current.label}</span>
+                {subjects.map((s) => (
+                  <Link key={s.id} to={moduleHref(s)} className="fh-lib-subject" onClick={closeMenu}>
+                    {s.title}
+                  </Link>
+                ))}
+                <Link to={LIBRARY_PATH} className="fh-panel-more" onClick={closeMenu}>
+                  All subjects &amp; shelves →
+                </Link>
+              </div>
+              {LIBRARY_GROUPS.map((g) => (
+                <div key={g.label} className="fh-panel-col">
+                  <span className="fh-eyebrow">{g.label}</span>
+                  {g.items.map((i) => (
+                    <Link key={i.to} to={i.to} className="fh-lib-item" onClick={closeMenu}>
+                      <span className="fh-lib-title">{i.t}</span>
+                      <span className="fh-lib-desc">{i.d}</span>
+                    </Link>
+                  ))}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>
 
-      {/* Row 2: Student Study-Loop Primary Navigation + Revise + My Exams */}
-      {!focused && (
-        <div
-          className="finna-nav"
-          onPointerLeave={(e) => {
-            if (e.pointerType === 'mouse' && menu) scheduleClose()
-          }}
-        >
-          <div className="finna-wrap finna-nav-inner">
-            <nav aria-label="Primary navigation" className="finna-nav-list">
-              {NAV_ITEMS.map((item) => {
-                const items = MENUS[item.id] || []
-                const hasMenu = items.length > 0
-                const isOpen = menu === item.id
-                const isCurrent = active(item.id)
-                if (!hasMenu) {
-                  return (
-                    <Link
-                      key={item.id}
-                      to={item.path}
-                      className="finna-nav-link"
-                      aria-current={isCurrent ? 'page' : undefined}
-                      onPointerEnter={(e) => {
-                        if (e.pointerType === 'mouse' && menu) scheduleClose()
-                      }}
-                      onClick={closeMenu}
-                    >
-                      <span>{item.label}</span>
-                    </Link>
-                  )
-                }
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    ref={(el) => {
-                      triggers.current[item.id] = el
-                    }}
-                    className={'finna-nav-link' + (isOpen ? ' is-open' : '')}
-                    aria-current={isCurrent ? 'page' : undefined}
-                    aria-haspopup="true"
-                    aria-expanded={isOpen}
-                    aria-controls={isOpen ? 'finna-mega-menu' : undefined}
-                    onPointerEnter={(e) => {
-                      if (e.pointerType === 'mouse' && menu) scheduleOpen(item.id)
-                    }}
-                    onClick={() => {
-                      cancelTimers()
-                      setMenu((cur) => (cur === item.id ? null : item.id))
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'ArrowDown') {
-                        e.preventDefault()
-                        openMenuAndFocusFirst(item.id)
-                      }
-                    }}
-                  >
-                    <span>{item.label}</span>
-                    <svg
-                      className="finna-nav-chevron"
-                      width="13"
-                      height="13"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M4 6l4 4 4-4" />
-                    </svg>
-                  </button>
-                )
-              })}
-            </nav>
-
-            <div className="finna-quick">
-              <Link
-                to="/revise"
-                className={'finna-revise-pill' + (pathname === '/revise' ? ' is-current' : '')}
-                onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse' && menu) scheduleClose()
-                }}
-                onClick={closeMenu}
-              >
-                <span aria-hidden="true">↻</span>
-                <span>Revise</span>
-              </Link>
-
-              <Link
-                to="/desk"
-                className="finna-secondary-tool"
-                onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse' && menu) scheduleClose()
-                }}
-                onClick={closeMenu}
-              >
-                Desk
-              </Link>
-
-              <Link
-                to={
-                  trackedExams.length > 1
-                    ? '/home?view=exams'
-                    : selected
-                      ? '/exams/' + selected.id
-                      : EXAMS_PATH
-                }
-                className="finna-exam-chip"
-                onClick={closeMenu}
-              >
-                {selected
-                  ? trackedExams.length > 1
-                    ? `My exams: ${shortExamLabel(selected)} +${trackedExams.length - 1}`
-                    : 'My exam: ' + shortExamLabel(selected)
-                  : 'Choose your exam'}
-              </Link>
-            </div>
-          </div>
-
-          {menu && activeNavParent && activeMenuItems.length > 0 && (
-            <div
-              id="finna-mega-menu"
-              ref={menuPanel}
-              className="finna-menu"
-              role="region"
-              aria-label={`${activeNavParent.label} navigation`}
-              onPointerEnter={(e) => {
-                if (e.pointerType === 'mouse') cancelTimers()
-              }}
-              onKeyDown={onMenuKeyDown}
-            >
-              <div className="finna-wrap">
-                <div className="finna-menu-inner">
-                  <Link
-                    to={activeNavParent.path}
-                    className="finna-menu-featured"
-                    aria-current={pathname === activeNavParent.path ? 'page' : undefined}
-                    onClick={closeMenu}
-                  >
-                    <span className="finna-menu-feat-kicker">Start here</span>
-                    <strong className="finna-menu-feat-title">
-                      {activeNavParent.id === 'library'
-                        ? 'Subject Library'
-                        : activeNavParent.id === 'guides'
-                          ? 'All Concept Guides'
-                          : `All ${activeNavParent.label}`}
-                    </strong>
-                    <small>{activeNavParent.blurb}</small>
-                    <span className="finna-menu-feat-go">Open overview →</span>
-                  </Link>
-                  {activeMenuItems.map((d) => {
-                    const meta = MENU_CARD_META[d.id] || {
-                      tone: 'cobalt' as MenuTone,
-                      tag: 'Explore',
-                      icon: 'M5 12h14m-6-6 6 6-6 6',
-                    }
-                    return (
-                      <Link
-                        key={d.id}
-                        to={d.path}
-                        className={`finna-menu-card finna-mtone-${meta.tone}`}
-                        aria-current={pathname === d.path ? 'page' : undefined}
-                        onClick={closeMenu}
-                      >
-                        <span className="finna-menu-icon" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                            <path d={meta.icon} />
-                          </svg>
-                        </span>
-                        <div className="finna-menu-card-copy">
-                          <div className="finna-menu-card-head">
-                            <strong className="finna-menu-card-title">{d.label}</strong>
-                            <span className="finna-menu-arrow" aria-hidden="true">→</span>
-                          </div>
-                          <small>{d.blurb}</small>
-                        </div>
-                      </Link>
-                    )
-                  })}
-                </div>
-
-                {/* Live Quick-Jump strip inside the Subjects mega-menu (auto-includes future subject books) */}
-                {activeNavParent.id === 'library' && subjectModules.length > 0 && (
-                  <div className="finna-menu-exams-bar">
-                    <span className="finna-menu-exams-label">Topic-wise books</span>
-                    <div className="finna-menu-exams-pills">
-                      {subjectModules.map((s) => (
-                        <Link
-                          key={s.id}
-                          to={`${moduleHref(s)}?view=topics`}
-                          className={'finna-menu-exam-pill' + (pathname === moduleHref(s) ? ' is-tracked' : '')}
-                          onClick={closeMenu}
-                        >
-                          <span>{s.title}</span>
-                        </Link>
-                      ))}
-                    </div>
-                    <Link
-                      to="/guides"
-                      className="finna-menu-exam-pill finna-menu-exam-pill--manage"
-                      onClick={closeMenu}
-                    >
-                      Concept Guides →
-                    </Link>
-                  </div>
-                )}
-
-                {/* Live Quick-Jump strip inside the Exams mega-menu */}
-                {activeNavParent.id === 'exams' && quickJumpExams.length > 0 && (
-                  <div className="finna-menu-exams-bar">
-                    <span className="finna-menu-exams-label">Quick jump</span>
-                    <div className="finna-menu-exams-pills">
-                      {quickJumpExams.map((e) => {
-                        const isTracked = trackedExams.some((t) => t.id === e.id)
-                        return (
-                          <Link
-                            key={e.id}
-                            to={'/exams/' + e.id}
-                            className={'finna-menu-exam-pill' + (isTracked ? ' is-tracked' : '')}
-                            onClick={closeMenu}
-                          >
-                            {isTracked && <span className="finna-menu-star" aria-hidden="true">★</span>}
-                            <span>{shortExamLabel(e)}</span>
-                          </Link>
-                        )
-                      })}
-                    </div>
-                    <Link
-                      to="/home?view=exams"
-                      className="finna-menu-exam-pill finna-menu-exam-pill--manage"
-                      onClick={closeMenu}
-                    >
-                      Manage my exams →
-                    </Link>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
       {!focused && <QuickFind access={access} trigger={false} />}
       {!focused &&
-        (/^\/(?:bank|exams|library|subjects|practice|english|arithmetic|group-b|past-papers)(?:\/|$)/.test(
-          pathname,
-        ) ||
+        (/^\/(?:bank|exams|library|subjects|practice|english|arithmetic|group-b|past-papers)(?:\/|$)/.test(pathname) ||
           (scope === 'all' && /^\/desk(?:\/|$)/.test(pathname))) && <BrowseAllowance />}
     </header>
   )

@@ -1157,6 +1157,7 @@ export default function Practice() {
                   <QuestionCard
                     key={currentStepQ.id}
                     q={currentStepQ}
+                    num={stepIndex + 1}
                     onAnswered={(res) => {
                       setBatchOutcomes((old) => ({ ...old, [currentStepQ.id]: Boolean(res?.correct) }))
                     }}

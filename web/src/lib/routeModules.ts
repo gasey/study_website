@@ -1,6 +1,6 @@
 /** Shared route loaders let keyboard/pointer intent warm code, never user data. */
 export const routeModules={
-  StudyHome:()=>import('../screens/StudyHome'),CreateHub:()=>import('../screens/CreateHub'),
+  StudyHome:()=>import('../screens/FinnaHome'),CreateHub:()=>import('../screens/CreateHub'),
   GroupBStudy:()=>import('../screens/GroupBStudy'),
   Mes:()=>import('../screens/Mes'),
   Bank:()=>import('../screens/Bank'),Exams:()=>import('../screens/Exams'),ExamPage:()=>import('../screens/ExamPage'),

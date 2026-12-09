@@ -793,6 +793,7 @@ export default function Bank() {
                     </button>
                     <QuestionCard
                       q={q}
+                      num={offset + index + 1}
                       onNext={() => {
                         const next = visibleItems[index + 1]
                         if (next) {

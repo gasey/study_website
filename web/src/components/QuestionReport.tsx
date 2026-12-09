@@ -45,8 +45,8 @@ async function flushReports(){
   }
 }
 
-export default function QuestionReport({qid, paperId}: {qid:string; paperId?:string|null}) {
-  const [open,setOpen]=useState(false),[note,setNote]=useState(''),[kind,setKind]=useState('ambiguous')
+export default function QuestionReport({qid, paperId, initialOpen=false}: {qid:string; paperId?:string|null; initialOpen?:boolean}) {
+  const [open,setOpen]=useState(initialOpen),[note,setNote]=useState(''),[kind,setKind]=useState('ambiguous')
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[signIn,setSignIn]=useState(false)
   const [receipt,setReceipt]=useState<number|null>(null),[message,setMessage]=useState('')
   const [undoKey,setUndoKey]=useState<string|null>(null)
