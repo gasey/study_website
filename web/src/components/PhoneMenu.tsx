@@ -7,13 +7,14 @@ import { PRIMARY_NAV } from '../lib/navigation'
 
 /** Mobile-web ☰ sheet (design_handoff_finna_redesign → Phone navigation, W1–W4).
  *  Mobile web has no bottom bar, so this sheet also carries the destinations the
- *  old bottom bar held. Garden is left out until it exists. */
+ *  old bottom bar held. */
 
 const STUDY_TOOLS = [
   { label: 'Atlas', to: '/atlas' },
   { label: 'Chronicle', to: '/chronicle' },
   { label: 'Stats', to: '/stats' },
   { label: 'Exam calendar', to: '/calendar' },
+  { label: 'Finna Garden', to: '/garden' },
   { label: 'Daily brief', to: '/daily-brief' },
 ]
 

@@ -378,6 +378,16 @@ export const SITE_MAP: readonly Destination[] = [
     keywords: 'hdi economic survey rankings data india mizoram indicators',
   },
   {
+    id: 'garden',
+    path: '/garden',
+    label: 'Finna Garden',
+    section: 'you',
+    blurb: 'Each exam section is a plant: right answers grow it, due revision waters it.',
+    surfaces: ['index', 'quickfind'],
+    menu: 'guides',
+    keywords: 'garden plants mastery revision due wilting progress sections',
+  },
+  {
     id: 'desk',
     path: '/desk',
     label: 'Study Desk',

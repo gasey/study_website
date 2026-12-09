@@ -245,3 +245,18 @@ export function writeRevised(v: Record<string, true>) {
     /* The checklist still works for this visit. */
   }
 }
+
+/* ---------- Finna Garden ---------- */
+
+/** Exams whose sections are written out (official syllabus): each practisable
+ *  section is one plant. Other exams have no fixed section list yet. */
+export const GARDEN_EXAMS: { id: string; label: string; sections: SyllabusSection[] }[] = [
+  { id: 'udc', label: 'UDC', sections: UDC_SECTIONS.filter((s) => s.subjectId) },
+  { id: 'combined-prelims', label: 'MCS Prelims', sections: (PRELIMS_CONFIG.sections || []).filter((s) => s.subjectId) },
+]
+
+/** Exams that share UDC's syllabus open the UDC garden. */
+export function gardenExamFor(collectionId: string | null | undefined): string {
+  if (collectionId && CONFIGS[collectionId] === PRELIMS_CONFIG) return 'combined-prelims'
+  return 'udc'
+}

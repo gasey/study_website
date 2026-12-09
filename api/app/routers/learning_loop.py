@@ -30,6 +30,9 @@ class ReviewStart(BaseModel):
     through: date | None = None
     item_type: Literal['all','question','vocab'] = 'all'
     deck_id: str|None = Field(default=None,max_length=100)
+    # Finna Garden "Water": due questions of one section only. Omitted from the
+    # start fingerprint when absent so earlier request keys keep their meaning.
+    subject_ids: list[Annotated[str,Field(min_length=1,max_length=100)]]|None = Field(default=None,min_length=1,max_length=12)
 
 
 async def focus(cur,user):
@@ -43,6 +46,13 @@ async def focus(cur,user):
 async def my_mastery(user:Account):
     async with cursor() as cur:
         return await mastery.snapshot(cur,user)
+
+
+@router.get('/api/me/garden')
+async def my_garden(user:Account,subject:list[str]=Query(...,min_length=1,max_length=12)):
+    from ..services import garden
+    async with cursor() as cur:
+        return await garden.sections(cur,user,list(dict.fromkeys(subject)))
 
 
 @router.get('/api/me/review-queue')
@@ -96,6 +106,8 @@ async def start_review(body:ReviewStart,user:Account,request:Request):
     require_capability(request,'review_sessions')
     payload=body.model_dump(mode='json')
     if body.deck_id is None:payload.pop('deck_id')
+    if body.subject_ids is None:payload.pop('subject_ids')
+    if body.subject_ids and (body.deck_id or body.item_type=='vocab'):raise HTTPException(422,'A section review covers questions only')
     native=bool(getattr(request.state,'mobile_session',None))
     from ..services.curated_sessions import supports_words
     if body.deck_id and not supports_words(request):raise HTTPException(403,'Word-card sessions need the updated website')
@@ -116,7 +128,7 @@ async def start_review(body:ReviewStart,user:Account,request:Request):
         await capture_plan(cur,user)
         from ..services import curated_release
         if body.deck_id and not curated_release.enabled():curated_release.require_writes()
-        rows=await review_queue.selection(cur,user,body.size,body.focus_only,body.through,body.item_type,body.deck_id,include_curated=supports_words(request) and curated_release.enabled())
+        rows=await review_queue.selection(cur,user,body.size,body.focus_only,body.through,body.item_type,body.deck_id,include_curated=supports_words(request) and curated_release.enabled(),subjects=body.subject_ids)
         for item in rows:
             if item['curated']:item['paper_id']=None
             else:
@@ -127,7 +139,7 @@ async def start_review(body:ReviewStart,user:Account,request:Request):
         await cur.execute('''INSERT INTO practice_study_sessions(id,user_id,collection_id,kind,request_key,request_hash,
           requested_size,question_ids,paper_ids,filters) VALUES(%s,%s,NULL,'review',%s,%s,%s,%s,%s,%s) RETURNING *''',
           (uuid4().hex,user,body.request_key,fingerprint,20 if body.size>10 else 10,
-           [r['item_id'] for r in rows],[r['paper_id'] for r in rows],Jsonb({'focus_only':body.focus_only,'through':body.through.isoformat() if body.through else None,'item_type':body.item_type,'deck_id':body.deck_id,'has_curated':any(r['curated'] for r in rows)})))
+           [r['item_id'] for r in rows],[r['paper_id'] for r in rows],Jsonb({**({'subject_ids':body.subject_ids} if body.subject_ids else {}),'focus_only':body.focus_only,'through':body.through.isoformat() if body.through else None,'item_type':body.item_type,'deck_id':body.deck_id,'has_curated':any(r['curated'] for r in rows)})))
         session=await cur.fetchone()
         for i,item in enumerate(rows):
             if item['curated']:

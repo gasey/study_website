@@ -879,6 +879,15 @@ export const getFocusSubjects=()=>req<FocusSubjects>('/me/focus-subjects')
 export const saveFocusSubjects=(subject_ids:string[])=>req<FocusSubjects>('/me/focus-subjects',{method:'PATCH',body:JSON.stringify({subject_ids})})
 export const setPrimaryExam=(id:string)=>req<{primary_collection_id:string}>('/me/exam-bookmarks/'+encodeURIComponent(id)+'/primary',{method:'PUT'})
 export const startSmartReview=(request_key:string,focus_only=false,through?:string,item_type:'all'|'question'|'vocab'='all',deck_id?:string)=>req<StudySet>('/review-sessions',{method:'POST',headers:WORD_REVIEW_HEADERS,body:JSON.stringify({request_key,focus_only,through,item_type,deck_id})})
+/** Finna Garden "Water": a review session of these sections' due questions. */
+export const startSectionReview=(request_key:string,subject_ids:string[])=>req<StudySet>('/review-sessions',{method:'POST',body:JSON.stringify({request_key,subject_ids,item_type:'question'})})
+export interface GardenSection {
+  subject_id:string;label:string;mastery_pct:number;topics:number;topics_touched:number;answered:number
+  last_practised:string|null;idle_days:number|null;due:number;wilting:boolean
+  stage:'seed'|'sprout'|'growing'|'blooming'
+}
+export interface Garden {sections:GardenSection[];rule_version:string;wilt_days:number;tier_weights:Record<string,number>;basis:string}
+export const getGarden=(subjects:string[])=>req<Garden>('/me/garden?'+subjects.map((s)=>'subject='+encodeURIComponent(s)).join('&'))
 export const getCalendarLayers=(start:string,end:string)=>req<CalendarLayers>('/me/calendar-layers?'+new URLSearchParams({start,end}))
 
 export const getPaperReadiness=(collection:string,paper:string)=>req<import('./bankOrganization').PaperReadiness>('/collections/'+encodeURIComponent(collection)+'/paper-readiness?paper_id='+encodeURIComponent(paper))

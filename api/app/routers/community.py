@@ -9,8 +9,10 @@ from ..services.community_policy import helpful_count,AUTHOR_TIER,AUTHOR_PROFILE
 from ..services.study_posts import reference_visible
 from ..services import community_people,audience
 from .study_posts import router as study_router
+from .community_rooms import router as rooms_router
 router=APIRouter(prefix='/api/community',tags=['community'])
 router.include_router(study_router)
+router.include_router(rooms_router)
 
 @router.get('/feed',response_model=CommunityFeedResponse)
 async def community_feed(user_id:Annotated[str,Depends(current_user)],response:Response,
@@ -49,7 +51,7 @@ async def community_feed(user_id:Annotated[str,Depends(current_user)],response:R
           LEFT JOIN materials m ON m.id=p.material_id AND m.status='published'
           LEFT JOIN material_revisions mr ON mr.material_id=m.id AND mr.revision=m.published_revision
           LEFT JOIN users u ON u.id=p.author_id LEFT JOIN review_taxonomy t ON t.id=p.topic_tag
-          WHERE p.parent_id IS NULL AND (p.kind IN ('doubt','explanation') OR (%(study)s AND p.kind IN ('study','material-share')))
+          WHERE p.parent_id IS NULL AND p.group_id IS NULL AND (p.kind IN ('doubt','explanation') OR (%(study)s AND p.kind IN ('study','material-share')))
           AND ((q.id IS NOT NULL AND {question_scope('q',exam_scope)}) OR (p.kind IN ('study','material-share') AND COALESCE(p.source_context->'study_reference'->>'kind','')<>'question'))
           AND (%(discussion)s NOT IN ('doubts','unanswered') OR p.kind='doubt')
           AND (p.kind<>'material-share' OR (mr.material_id IS NOT NULL AND {audience.subject_sql('m.author_id',team=True)}))

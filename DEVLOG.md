@@ -1,5 +1,21 @@
 # Devlog
 
+10 December IST — **Finna Garden built on `finna-home-simplified` (not committed, not deployed). No migration.**
+
+- `/garden` → `web/src/screens/Garden.tsx`, from the Finna Garden design. `GET /api/me/garden?subject=…` (`api/app/services/garden.py`) is a read-only projection: growth from `user_topic_mastery` tiers over the section's practisable topics, last-practised from `last_verified_activity_at`, water from due `review_items`. `POST /api/review-sessions` takes optional `subject_ids` (left out of the request fingerprint when absent) so "Water" revises only those sections.
+- Entry points: ☰ Study tools, site map/QuickFind, Profile → Overview card. Not built: the "Show garden on my profile" switch (no server field, and other learners' profiles are not restyled), exam-rail slide, phone home chip.
+- Verified: `api/tests/test_garden.py` plus the learning-loop, today, vocabulary and curated suites on a disposable DB (31 pass; `test_seed_latest_wrong_only…` fails identically on untouched main). Browser: desktop, 375px and night theme with in-page fetch stubs, nothing written. The Profile card was not checked in a browser (needs a signed-in profile).
+
+10 December IST — **Own Profile rebuilt on `finna-home-simplified` (not committed, not deployed).**
+
+- `/profile` → `web/src/screens/FinnaProfile.tsx` per the Finna Profile design, on existing endpoints plus `GET /api/community/answers/mine`. Garden card, room-scoped boards, per-field visibility switches and the `/profile/:user` restyle are not built (no data/backend). Details in `docs/FINNA-HOME-SIMPLIFIED-20261210.md`.
+
+10 December IST — **Community v3 built on `finna-home-simplified` (not committed, not deployed).**
+
+- Owner chose "Full design + backend" for the Finna Community handoff: exam rooms (joining = saving the exam), open doubts/posts, accepted answers and private study groups. Migration 0155, `api/app/routers/community_rooms.py`, `web/src/screens/Community.tsx`. Details and limits in `docs/FINNA-HOME-SIMPLIFIED-20261210.md`.
+- Trap found: redefining `discussion_post_content_immutable()` from 0100 silently dropped 0102's post-edit rules (11 post-edit tests failed). Always copy the latest definition (0102).
+- 140 community tests pass on a disposable DB. Still needed before deploy: rehearse 0155 on a production dump clone, then `scripts/deploy.sh`.
+
 27 November IST — **Fonts/UI cohesion sweep across all 18 `FINNA-REDESIGN-GAPS-20261114.md` reference screens.**
 
 - Audited Navbar, Home feed, Inbox, Creator profile, the Exams suite (detail/browse/practice/progress), Library, Question bank/detail, Create hub, Profile and rewards, Games, Atlas, Study desk and Chronicle, signed in as the real account (6 tracked exams) via the owner's browser. Checked computed `font-family` on every heading/label/button against the app's 3 allowed tokens (`--font-ui` Figtree, `--font-reading` Newsreader, `--font-mono` IBM Plex Mono) and screened each screen for stale, un-migrated UI remnants.

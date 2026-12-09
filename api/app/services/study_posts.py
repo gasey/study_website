@@ -61,12 +61,13 @@ async def reference(cur,link,user):
     return {'kind':kind,'id':entity_id,'label':row['label'],'url':url,**({'access':row['access'],'format':row['format']} if kind=='material' else {})}
 
 async def visible(cur,pid,user):
-    await cur.execute('''SELECT p.id,p.kind,p.parent_id,p.body,p.topic_tag,t.label AS topic_label,p.source_context,p.author_id,p.author_id=%s AS is_author,
+    await cur.execute('''SELECT p.id,p.kind,p.parent_id,p.room_id,p.group_id,p.intent,p.accepted,p.body,p.topic_tag,t.label AS topic_label,p.source_context,p.author_id,p.author_id=%s AS is_author,
       p.needs_approval,p.content_version,p.edited_at,p.edit_locked,p.created_at,u.avatar,COALESCE(u.handle,'Learner') AS author,'''+AUTHOR_TIER+''' AS author_tier,'''+AUTHOR_PROFILE+''' AS author_profile_id,'''+helpful_count()+''' AS helpful,
       EXISTS(SELECT 1 FROM post_votes WHERE post_id=p.id AND user_id=%s) AS voted
       FROM posts p LEFT JOIN users u ON u.id=p.author_id LEFT JOIN review_taxonomy t ON t.id=p.topic_tag
       WHERE p.id=%s AND p.kind IN ('study','material-share') AND NOT p.hidden AND NOT p.before_fix AND (NOT p.needs_approval OR p.author_id=%s)
-      AND '''+audience.subject_sql('p.author_id',team=True)+''' AND NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE (b.user_id=%s AND b.blocked_id=p.author_id) OR (b.user_id=p.author_id AND b.blocked_id=%s))''',(user,user,pid,user,user,user))
+      AND (p.group_id IS NULL OR EXISTS(SELECT 1 FROM study_group_members gm WHERE gm.group_id=p.group_id AND gm.user_id=%s))
+      AND '''+audience.subject_sql('p.author_id',team=True)+''' AND NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE (b.user_id=%s AND b.blocked_id=p.author_id) OR (b.user_id=p.author_id AND b.blocked_id=%s))''',(user,user,pid,user,user,user,user))
     row=await cur.fetchone()
     if not row:raise HTTPException(404,'Study note not found')
     if row['parent_id']:

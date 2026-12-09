@@ -1,0 +1,127 @@
+/* Community v3 — "Finna Community" from design_handoff_finna_redesign. */
+.fcom { color: var(--text-primary); }
+.fcom-wrap { max-width: 1280px; margin: 0 auto; padding: 24px 24px 80px; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.fcom-nav { flex: 0 0 220px; position: sticky; top: 92px; display: flex; flex-direction: column; gap: 20px; }
+.fcom-nav-group { display: flex; flex-direction: column; gap: 2px; }
+.fcom-nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 0; background: none; color: var(--text-primary); font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer; }
+.fcom-nav-item:hover { background: var(--ism-nav-active-bg); }
+.fcom-nav-item.is-on { background: var(--text-primary); color: var(--bg-panel); }
+.fcom-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fcom-nav-add { padding: 8px 12px; border: 0; background: none; text-align: left; font-size: 14px; font-weight: 700; color: rgb(var(--ism-link-rgb)); cursor: pointer; text-decoration: none; }
+.fcom-nav-add.is-quiet { color: var(--text-secondary); font-weight: 600; }
+.fcom-nav-row { display: flex; flex-direction: column; }
+.fcom-kicker { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: var(--text-secondary); padding: 0 12px 6px; }
+.fcom-main .fcom-kicker, .fcom-rail .fcom-kicker, .fcom-group .fcom-kicker { padding: 0; }
+.fcom-kicker.is-gold { color: #F2C14E; }
+.fcom-stamp { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10px; min-width: 34px; text-align: center; padding: 3px 4px; border-radius: 6px; flex: none; }
+.fcom-stamp.is-lg { font-size: 11px; min-width: 40px; padding: 6px 4px; border-radius: 8px; }
+.fcom-faces { display: flex; flex: none; }
+.fcom-faces i { width: 18px; height: 18px; margin-right: -6px; border-radius: 99px; border: 2px solid var(--bg-app); }
+.fcom-muted { font-size: 13.5px; color: var(--text-secondary); line-height: 1.5; margin: 0; }
+.fcom-pad { padding: 0 12px; }
+
+.fcom-main { flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.fcom-heading { display: flex; flex-direction: column; gap: 4px; }
+.fcom-heading h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+.fcom-card { background: var(--bg-panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+.fcom-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fcom-pill { height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg-panel); color: var(--text-primary); font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.fcom-pill.is-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.fcom-pill.is-on { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg-panel); }
+.fcom-pill.is-accept { border-color: rgb(var(--ism-practice-rgb)); color: rgb(var(--ism-practice-rgb)); }
+.fcom-pill:disabled { opacity: .55; cursor: default; }
+.fcom-btn { height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: rgb(var(--ism-link-rgb)); color: #fff; font-size: 14.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.fcom-btn.is-sm { height: 34px; padding: 0 14px; font-size: 13.5px; }
+.fcom-btn.is-gold { background: #F2C14E; color: #0E1330; }
+.fcom-btn:disabled { opacity: .5; cursor: default; }
+.fcom-text-btn { border: 0; background: none; color: var(--text-secondary); font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 4px 6px; }
+.fcom-text-btn.is-light { color: rgba(255,255,255,.75); }
+.fcom-link { font-size: 14px; font-weight: 700; color: rgb(var(--ism-link-rgb)); text-decoration: none; }
+.fcom-error { color: #B42318; font-size: 13.5px; margin: 0; }
+.fcom-empty { padding: 28px 18px; text-align: center; color: var(--text-secondary); border: 1.5px dashed var(--line); border-radius: 18px; margin: 0; }
+.fcom-skel { height: 140px; border-radius: 18px; background: linear-gradient(90deg, var(--bg-panel), var(--ism-nav-active-bg), var(--bg-panel)); background-size: 200% 100%; animation: fcom-shimmer 1.4s infinite; }
+.fcom-skel.is-dark { background: #0E1330; animation: none; }
+@keyframes fcom-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .fcom-skel { animation: none; } }
+.fcom-signin { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-weight: 600; }
+
+.fcom-composer { display: flex; flex-direction: column; gap: 12px; }
+.fcom-composer-top, .fcom-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fcom-composer textarea, .fcom-report textarea, .fcom-mini-form input, .fcom-group-edit input { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 15px; background: var(--bg-app); color: var(--text-primary); resize: vertical; }
+.fcom-composer select, .fcom-report select { font: inherit; font-size: 13.5px; font-weight: 700; border: 1px solid var(--line); border-radius: 8px; padding: 2px 6px; background: var(--bg-panel); color: var(--text-primary); }
+
+.fcom-post { display: flex; flex-direction: column; gap: 12px; }
+.fcom-post-head { display: flex; align-items: center; gap: 10px; }
+.fcom-post-head > .fcom-author { flex: 1; min-width: 0; }
+.fcom-author { display: flex; align-items: center; gap: 10px; }
+.fcom-author a { color: inherit; text-decoration: none; }
+.fcom-author a:hover { text-decoration: underline; }
+.fcom-author-text { display: flex; flex-direction: column; min-width: 0; font-size: 14.5px; }
+.fcom-author-text .fcom-muted { font-size: 12.5px; }
+.fcom-avatar { width: 36px; height: 36px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 999px; }
+.fcom-avatar.is-sm { width: 28px; height: 28px; }
+.fcom-tag { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding: 4px 9px; border-radius: 999px; background: var(--ism-nav-active-bg); color: var(--text-secondary); }
+.fcom-tag.is-doubt { background: var(--subj-4-bg, #FDE8D8); color: var(--subj-4-ink, #8A3A0B); }
+.fcom-post-body { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; color: inherit; display: flex; flex-direction: column; gap: 6px; font: inherit; }
+.fcom-post-body strong { font-size: 17px; line-height: 1.35; }
+.fcom-post-body span { font-size: 15px; line-height: 1.55; white-space: pre-line; }
+.fcom-post-full h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.01em; }
+.fcom-post-full p, .fcom-answer-body { margin: 0; font-size: 15.5px; line-height: 1.6; white-space: pre-line; }
+.fcom-q { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--bg-app); border: 1px solid var(--line); }
+.fcom-q-mark { width: 28px; height: 28px; flex: none; border-radius: 8px; background: var(--text-primary); color: var(--bg-panel); display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.fcom-q-stem { flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fcom-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fcom-answered { font-size: 13px; font-weight: 800; color: rgb(var(--ism-practice-rgb)); }
+
+.fcom-thread { display: flex; flex-direction: column; gap: 14px; }
+.fcom-back { align-self: flex-start; border: 0; background: none; font-size: 14px; font-weight: 700; color: rgb(var(--ism-link-rgb)); cursor: pointer; padding: 0; }
+.fcom-count { margin: 8px 0 0; font-size: 18px; }
+.fcom-answer { display: flex; flex-direction: column; gap: 10px; }
+.fcom-answer.is-accepted { border: 2px solid rgb(var(--ism-practice-rgb)); }
+.fcom-composer.is-answer { margin-top: 4px; }
+.fcom-report { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.fcom-mini-form { display: flex; flex-direction: column; gap: 8px; padding: 4px 12px; }
+.fcom-mini-form input { padding: 8px 10px; font-size: 14px; }
+
+.fcom-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.fcom-room { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.fcom-room-head { display: flex; align-items: center; gap: 10px; }
+.fcom-room-name { border: 0; background: none; padding: 0; font: inherit; font-size: 15.5px; font-weight: 800; color: inherit; cursor: pointer; text-align: left; }
+
+.fcom-group { background: #0E1330; color: #fff; border-radius: 22px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.fcom-group-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fcom-group-meta { font-size: 13px; color: rgba(255,255,255,.7); }
+.fcom-group-score { font-size: 32px; font-weight: 800; letter-spacing: -.02em; }
+.fcom-group-score span { font-size: 15px; font-weight: 600; color: rgba(255,255,255,.75); letter-spacing: 0; }
+.fcom-group-bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+.fcom-group-bar span { display: block; height: 100%; background: #F2C14E; border-radius: 99px; }
+.fcom-group-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.fcom-member { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+.fcom-member a { color: #fff; }
+.fcom-member small { display: block; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.65); }
+.fcom-group-next { margin: 0; font-size: 14px; color: rgba(255,255,255,.85); }
+.fcom-group-next code { font-family: 'IBM Plex Mono', ui-monospace, monospace; background: rgba(255,255,255,.12); padding: 2px 8px; border-radius: 6px; letter-spacing: .08em; }
+.fcom-group-note { margin: 0; font-size: 12.5px; color: rgba(255,255,255,.6); }
+.fcom-group-edit { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.fcom-group-edit label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: rgba(255,255,255,.75); flex: 1 1 180px; }
+.fcom-group-edit input { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.2); padding: 8px 10px; font-size: 14px; }
+
+.fcom-rail { flex: 1 1 260px; max-width: 320px; position: sticky; top: 92px; display: flex; flex-direction: column; gap: 16px; }
+.fcom-rail-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.fcom-rail-link { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; color: inherit; font: inherit; }
+.fcom-rail-link strong { font-size: 14.5px; line-height: 1.35; }
+.fcom-rail-link .fcom-muted { font-size: 12.5px; }
+
+@media (max-width: 1080px) {
+  .fcom-rail { position: static; max-width: none; flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .fcom-wrap { padding: 16px 14px 64px; gap: 18px; }
+  .fcom-nav { position: static; flex: 1 1 100%; flex-direction: row; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .fcom-nav-group { flex-direction: row; gap: 6px; flex: none; }
+  .fcom-nav-group .fcom-kicker, .fcom-nav .fcom-muted, .fcom-nav-row .is-quiet, .fcom-nav > .fcom-nav-add.is-quiet { display: none; }
+  .fcom-nav-item, .fcom-nav-add { white-space: nowrap; border: 1.5px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13.5px; }
+  .fcom-nav-label { overflow: visible; }
+  .fcom-heading h1 { font-size: 24px; }
+  .fcom-group-score { font-size: 26px; }
+}

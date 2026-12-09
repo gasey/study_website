@@ -153,12 +153,14 @@ def selection_sql():
       AND '''+ACCESS
 
 
-async def selection(cur,user,size,focused=False,through=None,item_type='all',deck=None,include_curated=True):
+async def selection(cur,user,size,focused=False,through=None,item_type='all',deck=None,include_curated=True,subjects=None):
     await cur.execute('WITH items AS ('+selection_sql()+''') SELECT * FROM items
       WHERE due_on<=COALESCE(%(through)s::date,(now() AT TIME ZONE 'Asia/Kolkata')::date)
       AND (NOT %(focused)s OR focused) AND (%(kind)s='all' OR item_type=%(kind)s)
-      AND (%(deck)s::text IS NULL OR deck_id=%(deck)s) ORDER BY due_on,item_id LIMIT %(limit)s''',
-      {'user':user,'include_curated':include_curated,'focused':focused,'through':through,'kind':item_type,'deck':deck,'limit':size})
+      AND (%(deck)s::text IS NULL OR deck_id=%(deck)s)
+      AND (%(subjects)s::text[] IS NULL OR (subject_id=ANY(%(subjects)s) AND item_type='question'))
+      ORDER BY due_on,item_id LIMIT %(limit)s''',
+      {'user':user,'include_curated':include_curated,'focused':focused,'through':through,'kind':item_type,'deck':deck,'limit':size,'subjects':subjects})
     return await cur.fetchall()
 
 

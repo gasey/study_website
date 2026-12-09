@@ -39,6 +39,7 @@ const Results = lazy(routeModules.Results)
 const QuestionDetail = lazy(routeModules.QuestionDetail)
 const StudyDesk = lazy(() => import('./screens/StudyDesk'))
 const Feed = lazy(routeModules.Feed)
+const Community = lazy(routeModules.Community)
 const StudyHome = lazy(routeModules.StudyHome)
 const CreateHub = lazy(routeModules.CreateHub)
 const Library = lazy(routeModules.Library)
@@ -58,6 +59,7 @@ const QuestGame = lazy(() => import('./screens/QuestGame'))
 const BlockBlastGame = lazy(() => import('./screens/BlockBlastGame'))
 const TopicTrail = lazy(() => import('./screens/TopicTrail'))
 const Stats = lazy(() => import('./screens/Stats'))
+const Garden = lazy(routeModules.Garden)
 const DailyBrief = lazy(() => import('./screens/DailyBrief'))
 const GlobalSearch = lazy(() => import('./screens/GlobalSearch'))
 const ExamCalendar = lazy(() => import('./screens/ExamCalendar'))
@@ -153,7 +155,8 @@ function StudioRoute() {
 
 function CommunityRoute() {
   const { sub } = useParams()
-  if (!sub) return <Feed />
+  if (!sub) return <Community />
+  if (sub === 'feed') return <Feed />
   if (sub === 'questions') return <CommunityQuestions />
   if (sub === 'contributors') return <ContributorBoard />
   return <NotFound />
@@ -391,6 +394,7 @@ export default function App() {
                     leaving a live API and a shipping mobile section unreachable
                     from the web. Restored until the demotion is actually built. */}
                 <Route path="/stats/*" element={<Stats />} />
+                <Route path="/garden" element={<Garden />} />
                 <Route path="/daily-brief" element={<DailyBrief />} />
                 <Route path="/calendar" element={<CalendarRoute />} />
                 <Route path="/desk/:deskId?" element={<StudyDesk />} />

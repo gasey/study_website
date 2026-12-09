@@ -116,9 +116,8 @@ screens are unchanged from the current site.
    bottom bar, top app bar) has a design (A1–A7) but no app codebase in this repo.
    The mock runner and results were not restyled: they already follow the design's
    layout, and checking a restyle needs a real started mock (a production write).
-3. Profile (own/public, leaderboard inside, settings).
-4. Community (rooms, doubts, groups). This conflicts with the FINNAPLAN Part IX
-   "build no community features" decision and needs backend tables.
+3. Profile: **own profile built** (see below); other learners keep `/creators/:id`.
+4. Community: **built, not deployed** (see below).
 5. Finna Garden (`/garden`). It needs per-section mastery, last-practised and due data.
 
 ## Mobile-web navigation (W1–W4)
@@ -133,3 +132,123 @@ the old bottom bar held); Study tools (Atlas, Chronicle, Stats, Exam calendar, D
 brief); theme and All pages. `BottomBar` is no longer rendered (the file stays because
 `scripts/check-v14-surface.cjs` reads it); its body padding rule falls away with it.
 Garden is left out of the sheet until it exists. Styles: `web/src/styles/finna-phone.css`.
+
+## Community v3 (rooms, open doubts, study groups) — not deployed
+
+**Owner decision, 10 December 2026.** Asked to "build community", the owner chose
+*Full design + backend* over a web-only restyle. That supersedes the FINNAPLAN
+Part IX "build no community features" line for this scope, and accepts three
+changes it implies: questionless posts, open posting without the 3-day / 50-answer
+gate or pre-review, and joinable rooms and private study groups.
+
+- **Migration 0155** (`api/migrations/0155_community_rooms_and_study_groups.sql`):
+  `study_groups`, `study_group_members` (one owner, invite code `[A-Z2-9]{8}`), and
+  `posts.room_id / group_id / intent`. Room and group threads are `kind='study'`
+  rows, so helpful votes, reports, withdrawal and the moderation queue are the
+  existing ones. The immutable-anchor trigger is redefined **from 0102** (the
+  post-edit version) with the three new columns added. An earlier draft copied
+  0100's version and silently dropped post-edit rules; `test_post_edits.py` caught it.
+- **API** (`api/app/routers/community_rooms.py`, mounted under `/api/community`):
+  `GET /rooms`, `GET|POST /threads`, `GET /threads/{id}`, `POST /threads/{id}/answers`,
+  `POST /threads/{id}/accept`, `GET|POST /groups`, `GET /groups/{id}`,
+  `POST /groups/{id}/settings`, `POST /groups/join`, `POST /groups/{id}/leave`.
+  - Posting: any registered, unsanctioned account. Daily limits and sanctions
+    still apply (`posting_guard`). Accounts that are `repeat_flagged` or `pending`
+    still wait for approval.
+  - Joining a room *is* saving the exam (`user_exam_bookmarks`); no new table.
+  - Groups are members-only everywhere: thread list, thread detail, the old
+    `/study-posts/{id}` route (via `services/study_posts.visible`) and the public
+    feed (`routers/community.py` excludes `group_id`). Members see each other's
+    weekly answered count (attempts since IST Monday); this is stated in the panel.
+  - Owner leaving archives the group. Limits: 5 owned groups, 30 members.
+  - A doubt that attaches a question keeps the existing answer gate: readers who
+    have not answered it see the question but not the discussion.
+  - Not wired: reply notifications. The other session's uncommitted
+    `services/reply_notifications.py` lives only in the main checkout, so
+    `routers/study_posts.py`, `discussions.py` and `moderation.py` were not touched.
+- **Web** (`web/src/screens/Community.tsx`, `styles/finna-community.css`): three
+  columns per `Finna Community.dc.html` (nav · feed · rail), composer (doubt/post,
+  paste a `/bank/…` link to attach a question), sort chips, thread view with the
+  accepted answer first, Browse rooms, the dark group goal panel with invite code.
+  `/community` now shows this screen; the old mixed feed moved to
+  `/community/feed`, and old `?compose=`, `?study=`, `?post=` and `?tab=` links
+  are forwarded there.
+- **Verified:** 6 new tests plus the 134 existing community/discussion/study-post/
+  post-edit tests pass on a disposable database (140 passed), run against the main
+  checkout's API with these files overlaid, because committed main's API does not
+  import (`english_role_source`). Web: list, thread, group panel, rooms, legacy
+  redirects and 375 px width checked with in-page fetch stubs; no request was written
+  to production. **Not checked:** the signed-in composer and answer form in a
+  browser (production has no such endpoints yet), and the migration on a
+  production dump clone, which is still required before deploy.
+
+## Profile (own profile) — not deployed
+
+`/profile` now renders `web/src/screens/FinnaProfile.tsx` (`styles/finna-profile.css`),
+per `Finna Profile.dc.html`: header band (avatar, name, @handle · main exam · joined,
+followers / following / accepted answers), the **You | Public view** switch, and
+the tabs Overview · Progress · Mock history · Saved questions · Posts & answers ·
+Leaderboard · Settings. `?tab=` and `?as=public` are in the URL; the old
+`#mastery` and `#account-tools-title` links map to Progress and Settings.
+
+Built only on existing data, plus one read endpoint (`GET /api/community/answers/mine`,
+your room/group answers and your accepted-answer total; tested). Where the design
+asks for something the backend does not have, the screen says less, not more:
+
+- **Overview:** My exams (make main / remove, same calls as the exam page),
+  Streak & XP from `/rewards/me`, This week from the last 7 IST days of
+  `progress.daily_activity`, mocks submitted and answers given. **Finna Garden card
+  left out:** the Garden is not built and has no data.
+- **Progress:** per-section accuracy from `/me/progress?collection_id=`, plus the
+  existing `MasteryMap`. The design's per-section *weak topic* has no source, so
+  the lowest-accuracy section is marked "Weakest" instead.
+- **Mock history:** `listMocks`; the "Above/Below 66/200" tag shows only for
+  Combined Prelims CSAT (Paper II), where that qualifying mark applies.
+- **Saved questions:** the vault's saved items, Remove, "Revise all saved →".
+- **Posts & answers:** Community v3 threads and answers only. Question-page
+  discussions stay in the old feed (linked).
+- **Leaderboard:** the existing weekly XP board (`/rewards/leaderboard?contract=2`)
+  with your row highlighted and the existing "show me on the board" switch. The
+  design's per-room and people-I-follow scopes need new board queries: not built.
+- **Settings:** name, public-profile switch (existing `creator_profiles.public`),
+  review-digest email, account links, sign out, and the old page's identity,
+  referral and account tools. The design's three separate visibility switches
+  (exams / posts / progress) need new columns: not built; the screen states that
+  progress is never shown to others.
+- **Public view** previews your posts and saved exams and warns when the profile is
+  private. Other learners' profiles are still the existing `/creators/:id` page;
+  the design's `/profile/:user` restyle and Message button are not built.
+- The previous `screens/Profile.tsx` is no longer routed but kept, because
+  another session has uncommitted work in the main checkout.
+
+**Verified:** every tab, the public view and 375 px width with in-page fetch stubs
+for a signed-in account; no request was written to production. Not checked with a
+real signed-in session.
+
+## Finna Garden — not deployed
+
+`/garden` (`web/src/screens/Garden.tsx`, `web/src/styles/finna-garden.css`). Sections come from
+`GARDEN_EXAMS` in `web/src/lib/examModule.ts`: the practisable sections of UDC and MCS Prelims
+(written sections have no subject id). Other exams have no fixed section list, so no garden yet;
+`gardenExamFor()` opens Prelims for Prelims, UDC for everything else.
+
+Data (`GET /api/me/garden`, `api/app/services/garden.py`, rule `garden-v1`, nothing stored):
+
+- **Mastery %** = Σ tier weight over the section's topics ÷ number of practisable topics
+  (approved classification + scorable question). Weights: exploring .15, practicing .4,
+  proficient .75, mastered 1; unstarted topics 0. Tiers are `mastery.tier`, so only
+  verified-key answers count. This formula is mine, not the design's. Change the weights in
+  one place if the owner wants growth faster or slower.
+- **Stage**: seed < 25 ≤ sprout < 50 ≤ growing < 80 ≤ blooming; blooming also needs nothing
+  due and not wilting ("revised on time"), else it shows growing.
+- **Wilting**: ≥ 7 IST days since the section's last verified answer. Growth is kept.
+- **Water**: due `review_items` (questions only, no word cards) per subject via
+  `review_queue.selection_sql()`. "Water · n" / "Water everything" start a normal Smart
+  Review session with `subject_ids`; sessions cap at 20.
+- Subjects are shared across exams (UDC and Prelims both use `gk-gs`, `english`,
+  `mathematics`), so one plant shows the same growth in both gardens. That matches
+  "linked, not copied".
+
+Guests get a create-account card (the endpoint is account-only). Left out: the profile
+visibility switch, the exam-rail carousel slide, the phone home chip, and plant illustrations
+(the design's bar plants are used, as its README allows).
