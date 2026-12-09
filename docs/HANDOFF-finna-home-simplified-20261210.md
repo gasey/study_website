@@ -12,7 +12,8 @@ Start here in the next chat. Full detail, decisions and limits are in
   - `4b1096cdb` Home, one-row header, question card
   - `d1fd13fd3` Exam module v2
   - `056b1b308` Mobile-web navigation
-- **Uncommitted** (owner has not said "commit" yet):
+- `76708afff` Community v3, own Profile and Finna Garden (owner said "Commit all three",
+  10 Dec 2026):
   - Community v3: `api/migrations/0155_community_rooms_and_study_groups.sql`,
     `api/app/routers/community_rooms.py` (mounted in `routers/community.py`),
     `api/app/services/study_posts.py` (group membership in `visible()`),
@@ -39,8 +40,7 @@ Start here in the next chat. Full detail, decisions and limits are in
 
 ## Next steps, in order
 
-1. **Commit** Community + Profile when the owner says so (end message with
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
+1. ~~Commit~~ Done: `76708afff` (Community, Profile, Garden). Nothing is pushed.
 2. **Before any deploy:** rehearse migration 0155 on a disposable clone of a production
    dump (CLAUDE.md rule). Production schema is past 0154 per the other session's
    migrations 0145–0148 (uncommitted in the main checkout) — confirm the live latest
@@ -49,7 +49,7 @@ Start here in the next chat. Full detail, decisions and limits are in
    verify study.hawayu.in and family.hawayu.in.
 4. Then test signed-in flows on production with the owner (posting, answering, accept,
    group create/join, profile settings) — not possible before deploy.
-5. Finna Garden is **built, uncommitted** (`/garden`, `api/app/services/garden.py`,
+5. Finna Garden is **committed, not deployed** (`/garden`, `api/app/services/garden.py`,
    `api/tests/test_garden.py`, `subject_ids` on review start; no migration). See the record doc.
    Remaining handoff surfaces: exam-module leftovers (practice filter rail, mock runner
    and results restyle), `/profile/:user` restyle for other learners, room-scoped
