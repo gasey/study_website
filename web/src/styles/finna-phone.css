@@ -1,0 +1,34 @@
+/* Mobile-web navigation (design_handoff_finna_redesign → Phone navigation W1–W4).
+   Slim header (logo 23px, search, community, inbox, avatar, ☰) and the ☰ bottom
+   sheet. Mobile web has no bottom bar. Loaded after finna-mobile.css. */
+@media (max-width: 639px) {
+  .finna-phone-header.fph { justify-content: flex-start; gap: 2px; min-height: 56px; padding: 6px 8px 6px 12px; background: var(--bg-panel); }
+  .fph-back { display: grid; place-items: center; width: 32px; height: 44px; border: 0; background: none; color: var(--text-primary); font-size: 26px; line-height: 1; cursor: pointer; margin-left: -6px; }
+  .fph-logo { font-size: 23px; font-weight: 800; letter-spacing: -.035em; line-height: 1; color: var(--text-primary); margin-right: auto; }
+  .fph-logo i { font-style: normal; color: rgb(var(--ism-practice-rgb)); }
+  .finna-phone-header .fph-actions { display: flex; align-items: center; gap: 0; }
+  .finna-phone-header .fph-actions > a, .finna-phone-header .fph-actions > button { min-width: 40px; height: 44px; border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
+  .finna-phone-header .fph-actions > a[aria-current="page"] { background: var(--ism-nav-active-bg); color: rgb(var(--ism-link-rgb)); }
+  .fph-avatar > * { width: 32px; height: 32px; }
+  .finna-phone-header .fph-actions > .fph-signin { min-width: 0; height: 34px; padding: 0 10px; margin: 0 2px; border-radius: 10px; background: var(--text-primary); color: var(--bg-panel); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; }
+}
+
+/* The sheet itself (rendered in a portal; only opened from the phone header). */
+.fpm { position: fixed; inset: 0; z-index: 90; background: rgba(14, 19, 48, .45); display: flex; align-items: flex-end; animation: fpm-fade .18s ease-out; }
+.fpm-sheet { width: 100%; max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--bg-panel); color: var(--text-primary); border-radius: 22px 22px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 18px; animation: fpm-rise .22s cubic-bezier(.22, 1, .36, 1); }
+.fpm-sheet::-webkit-scrollbar { display: none; }
+.fpm-grabber { align-self: center; width: 40px; height: 4px; border-radius: 99px; background: var(--line); }
+.fpm-sheet section { display: flex; flex-direction: column; gap: 4px; }
+.fpm-sheet h2 { margin: 0 0 4px; font-size: 11.5px; font-weight: 800; letter-spacing: .085em; text-transform: uppercase; color: var(--text-secondary); }
+.fpm-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px; border-top: 1px solid var(--line); color: var(--text-primary); font-size: 15.5px; font-weight: 700; }
+.fpm-row:first-of-type { border-top: 0; }
+.fpm-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpm-label.is-link { color: rgb(var(--ism-link-rgb)); }
+.fpm-stamp { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; min-width: 44px; text-align: center; padding: 6px 4px; border-radius: 8px; font-weight: 600; }
+.fpm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fpm-chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg-panel); color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.fpm-foot { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fpm-close { margin-left: auto; min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--text-primary); color: var(--bg-panel); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+@keyframes fpm-fade { from { opacity: 0; } }
+@keyframes fpm-rise { from { transform: translateY(24px); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .fpm, .fpm-sheet { animation: none; } }

@@ -112,8 +112,24 @@ screens are unchanged from the current site.
 
 1. Exam module v2 leftovers: the handoff's own practice filter rail with the new
    QuestionCard, and the redesigned mock runner and results screens.
-2. Phone navigation (5-tab app bar, ☰ sheet on mobile web).
+2. Phone navigation: **mobile web done** (see below). The Android-app variant (5-tab
+   bottom bar, top app bar) has a design (A1–A7) but no app codebase in this repo.
+   The mock runner and results were not restyled: they already follow the design's
+   layout, and checking a restyle needs a real started mock (a production write).
 3. Profile (own/public, leaderboard inside, settings).
 4. Community (rooms, doubts, groups). This conflicts with the FINNAPLAN Part IX
    "build no community features" decision and needs backend tables.
 5. Finna Garden (`/garden`). It needs per-section mastery, last-practised and due data.
+
+## Mobile-web navigation (W1–W4)
+
+Below 640px the header is the design's slim row: back "‹" (off Home), the 23px
+"Finna." logo, search (QuickFind), Community, Inbox (signed in, with badge), avatar
+(or Sign in) and ☰. The page title stays as screen-reader text.
+`web/src/components/PhoneMenu.tsx` is the ☰ bottom sheet (portal, scrim, grabber,
+max 82% height, Escape/scrim/route change close it, focus returns to ☰):
+Your exams (tracked, else UDC and MCS Prelims) + All exams; Study (the destinations
+the old bottom bar held); Study tools (Atlas, Chronicle, Stats, Exam calendar, Daily
+brief); theme and All pages. `BottomBar` is no longer rendered (the file stays because
+`scripts/check-v14-surface.cjs` reads it); its body padding rule falls away with it.
+Garden is left out of the sheet until it exists. Styles: `web/src/styles/finna-phone.css`.

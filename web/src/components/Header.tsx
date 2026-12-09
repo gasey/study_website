@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   getAccountSession,
@@ -32,11 +32,12 @@ import { Avatar } from './ui'
 import QuickFind from './QuickFind'
 import NavIcon from './NavIcon'
 import BrowseAllowance from './BrowseAllowance'
+import PhoneMenu from './PhoneMenu'
+import { useTrackedExamIds } from '../lib/trackedExams'
 
 const HOME_PATH = destinationPath('home')
 const INBOX_PATH = destinationPath('inbox')
 const PROFILE_PATH = destinationPath('profile')
-const INDEX_PATH = destinationPath('index')
 const EXAMS_PATH = destinationPath('exams')
 const LIBRARY_PATH = destinationPath('library')
 const PANEL_ROWS = 6
@@ -110,6 +111,9 @@ export default function Header() {
   const [subjectModules, setSubjectModules] = useState<Collection[]>([])
   const [menu, setMenu] = useState<MenuId | null>(null)
   const [signingOut, setSigningOut] = useState(false)
+  const [phoneMenu, setPhoneMenu] = useState(false)
+  const closePhoneMenu = useCallback(() => setPhoneMenu(false), [])
+  const trackedIds = useTrackedExamIds()
 
   const shell = useRef<HTMLElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -199,6 +203,7 @@ export default function Header() {
   // Any navigation closes every menu.
   useEffect(() => {
     setMenu(null)
+    setPhoneMenu(false)
   }, [pathname, search])
 
   // Escape closes (focus returns to the trigger); a pointerdown outside the header closes.
@@ -282,63 +287,82 @@ export default function Header() {
         Skip to content
       </a>
 
-      {/* Compact phone header (phone redesign is a later surface) */}
+      {/* Mobile-web header (Dec 2026 handoff, Phone navigation W1–W4): logo, search,
+          community, inbox, avatar and ☰. There is no bottom bar on mobile web. */}
       {!focused && (
-        <div className="finna-phone-header">
-          <div className="finna-phone-heading">
-            {pathname !== HOME_PATH && (
-              <button
-                type="button"
-                onClick={() => {
-                  const canStepBack =
-                    typeof window !== 'undefined' &&
-                    window.history.state &&
-                    typeof window.history.state.idx === 'number' &&
-                    window.history.state.idx > 0
-                  if (canStepBack) {
-                    navigate(-1)
-                    return
-                  }
-                  navigate(
-                    /^\/(bank|exams)\//.test(pathname)
-                      ? EXAMS_PATH
-                      : pathname.startsWith('/library/') || pathname.startsWith('/subjects/')
-                        ? LIBRARY_PATH
-                        : pathname.startsWith('/games/')
-                          ? '/games'
-                          : HOME_PATH,
-                  )
-                }}
-                aria-label="Go back"
-                className="finna-phone-back"
-              >
-                ‹
-              </button>
-            )}
-            <h1>{mobileTitle(pathname)}</h1>
-          </div>
-          <nav aria-label="Phone quick actions">
-            {pathname === HOME_PATH && streak !== null && streak > 0 && (
-              <Link to={PROFILE_PATH} className="finna-phone-streak">
-                ★ {streak}d
-              </Link>
-            )}
-            <button type="button" onClick={openFind} aria-label="Quick find" aria-haspopup="dialog">
+        <div className="finna-phone-header fph">
+          {pathname !== HOME_PATH && pathname !== '/' && (
+            <button
+              type="button"
+              onClick={() => {
+                const canStepBack =
+                  typeof window !== 'undefined' &&
+                  window.history.state &&
+                  typeof window.history.state.idx === 'number' &&
+                  window.history.state.idx > 0
+                if (canStepBack) {
+                  navigate(-1)
+                  return
+                }
+                navigate(
+                  /^\/(bank|exams)\//.test(pathname)
+                    ? EXAMS_PATH
+                    : pathname.startsWith('/library/') || pathname.startsWith('/subjects/')
+                      ? LIBRARY_PATH
+                      : pathname.startsWith('/games/')
+                        ? '/games'
+                        : HOME_PATH,
+                )
+              }}
+              aria-label="Go back"
+              className="fph-back"
+            >
+              ‹
+            </button>
+          )}
+          <Link to={HOME_PATH} className="fph-logo" aria-label="Finna home">
+            Finna<i>.</i>
+          </Link>
+          <span className="sr-only">{mobileTitle(pathname)}</span>
+          <nav aria-label="Phone quick actions" className="fph-actions">
+            <button type="button" onClick={openFind} aria-label="Search" aria-haspopup="dialog">
               <NavIcon name="search" />
             </button>
-            <button type="button" onClick={cycleTheme} aria-label={`Switch theme (current: ${themeLabel})`}>
-              {theme === 'library' ? '❦' : theme === 'night' ? '☾' : '☀'}
+            <Link to="/community" aria-label="Community" aria-current={onCommunity ? 'page' : undefined}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={USERS_ICON} />
+              </svg>
+            </Link>
+            {account.authenticated && (
+              <Link to={INBOX_PATH} aria-label={unread ? 'Inbox, ' + unread + ' unread' : 'Inbox'}>
+                <span aria-hidden="true">✉</span>
+                {unread !== null && unread > 0 && <span className="finna-phone-unread">{unread > 99 ? '99+' : unread}</span>}
+              </Link>
+            )}
+            {account.authenticated ? (
+              <Link to={PROFILE_PATH} aria-label="Profile" className="fph-avatar">
+                <Avatar look={account.avatar} initials={account.email?.slice(0, 2).toUpperCase() || 'Me'} />
+              </Link>
+            ) : (
+              <Link to={'/login?next=' + encodeURIComponent(pathname + search)} className="fph-signin">
+                Sign in
+              </Link>
+            )}
+            <button type="button" onClick={() => setPhoneMenu(true)} aria-label="Menu" aria-haspopup="dialog" aria-expanded={phoneMenu}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
             </button>
-            <Link to={INBOX_PATH} aria-label={unread ? 'Inbox, ' + unread + ' unread' : 'Inbox'}>
-              <span aria-hidden="true">✉</span>
-              {unread !== null && unread > 0 && (
-                <span className="finna-phone-unread">{unread > 99 ? '99+' : unread}</span>
-              )}
-            </Link>
-            <Link to={INDEX_PATH} aria-label="All pages and appearance">
-              <NavIcon name="more" />
-            </Link>
           </nav>
+          <PhoneMenu
+            open={phoneMenu}
+            onClose={closePhoneMenu}
+            exams={exams}
+            trackedIds={trackedIds}
+            themeLabel={themeLabel}
+            onCycleTheme={cycleTheme}
+            signedIn={account.authenticated}
+          />
         </div>
       )}
 

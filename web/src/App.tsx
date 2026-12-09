@@ -10,7 +10,6 @@ import { routeModules, warmRoute } from './lib/routeModules'
 import { RouteNavigation, RouteErrorBoundary, WorkspaceLoading } from './components/RouteWorkspace'
 import { useExamScope, syncExamScope } from './lib/examScope'
 import { hydrateDesk } from './lib/desk'
-import BottomBar from './components/BottomBar'
 import Footer from './components/Footer'
 import Header from './components/Header'
 import RouteBackBar from './components/RouteBackBar'
@@ -443,7 +442,7 @@ export default function App() {
       {!hideChrome && <MaterialReadingPanel />}
       {!hideChrome && <HelpDrawer />}
       {!hideChrome && <Footer />}
-      {!hideChrome && <BottomBar />}
+      {/* Mobile web has no bottom bar (Dec 2026 handoff); the header ☰ sheet carries its links. */}
     </div>
   )
 }
