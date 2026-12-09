@@ -1,0 +1,247 @@
+import type { CollectionDetail, CollectionPaper, ExamStudyTopics } from './api'
+
+/** Per-exam configuration for the exam module (design_handoff_finna_redesign →
+ *  "Finna Exam Module v2"). Only UDC / Assistant (2026 combined syllabus) and
+ *  MCS Prelims carry hand-written facts; they come from UdcSubjects.tsx (checked
+ *  against the official 2026 syllabus) and PrelimsCommandHub.tsx. Every other
+ *  exam gets facts derived from its real collection data. */
+
+export type ExamTab = 'overview' | 'syllabus' | 'papers' | 'practice' | 'mocks'
+
+export const EXAM_TABS: { id: ExamTab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'syllabus', label: 'Syllabus' },
+  { id: 'papers', label: 'Past papers' },
+  { id: 'practice', label: 'Practice' },
+  { id: 'mocks', label: 'Mock tests' },
+]
+
+/** `?view=` keeps the old page's links working (`topics`, `browse`, `progress`). */
+export function tabFromView(view: string | null): ExamTab {
+  if (view === 'syllabus' || view === 'topics') return 'syllabus'
+  if (view === 'papers') return 'papers'
+  if (view === 'practice' || view === 'browse') return 'practice'
+  if (view === 'mocks') return 'mocks'
+  return 'overview'
+}
+
+export interface Fact { v: string; l: string }
+export interface PaperCardCfg { kicker: string; h: string; text: string; paper: 'I' | 'II'; gate?: boolean }
+export interface SyllabusSection {
+  code: string
+  name: string
+  detail: string
+  paper: 'I' | 'II'
+  /** study-topics subject id; absent for written sections (not practisable). */
+  subjectId?: string
+  /** Topic titles for sections that are not in the topic map (written work). */
+  staticTopics?: string[]
+  marks?: number
+}
+export interface ExamConfig {
+  facts: Fact[]
+  paperCards: PaperCardCfg[]
+  sections?: SyllabusSection[]
+  mockIntro: string
+  marking?: { right: number; wrong: number }
+  gate?: { paper: 'II'; pct: number; of: number }
+}
+
+const UDC_SECTIONS: SyllabusSection[] = [
+  { code: 'I·GK', name: 'General Knowledge', detail: '50 MCQs · 100 marks', paper: 'I', subjectId: 'gk-gs', marks: 100 },
+  { code: 'I·EN', name: 'General English', detail: '25 MCQs · 50 marks', paper: 'I', subjectId: 'english', marks: 50 },
+  { code: 'I·WR', name: 'Written English', detail: 'Précis 10 · essay 20 · comprehension 20', paper: 'I', staticTopics: ['Précis', 'Essay', 'Comprehension'], marks: 50 },
+  { code: 'II·CS', name: 'Basic Computer Knowledge', detail: '35 MCQs · 70 marks', paper: 'II', subjectId: 'computer-science', marks: 70 },
+  { code: 'II·AR', name: 'Simple Arithmetic', detail: '30 MCQs · 60 marks', paper: 'II', subjectId: 'mathematics', marks: 60 },
+  { code: 'II·RE', name: 'General Intelligence & Reasoning', detail: '35 MCQs · 70 marks', paper: 'II', subjectId: 'reasoning-and-aptitude', marks: 70 },
+]
+
+const UDC_CONFIG: ExamConfig = {
+  facts: [
+    { v: '2 papers', l: 'Paper I and Paper II' },
+    { v: '3 hours', l: 'for each paper' },
+    { v: '400 marks', l: '350 objective, 50 written' },
+    { v: '+2 / −⅔', l: 'per MCQ; blanks score 0' },
+  ],
+  paperCards: [
+    { kicker: 'Paper I', h: 'General Knowledge and English', text: '50 GK and 25 English MCQs, plus written English: précis, essay and comprehension.', paper: 'I' },
+    { kicker: 'Paper II', h: 'Computer, Arithmetic, Reasoning', text: '35 computer, 30 arithmetic and 35 reasoning MCQs.', paper: 'II' },
+  ],
+  sections: UDC_SECTIONS,
+  mockIntro: 'Timed and scored like the real exam: +2 for a right answer, −⅔ for a wrong one, 0 for a blank.',
+  marking: { right: 2, wrong: 2 / 3 },
+}
+
+const PRELIMS_CONFIG: ExamConfig = {
+  facts: [
+    { v: '2 hours', l: 'for each paper' },
+    { v: '200 + 200', l: 'marks; only Paper I counts for rank' },
+    { v: '66 / 200', l: 'needed in Paper II to qualify' },
+    { v: '−⅓', l: "of a question's marks for a wrong answer" },
+  ],
+  paperCards: [
+    { kicker: 'Paper I · General Studies', h: 'Decides your rank', text: '100 questions in 2 hours, 200 marks. Every mark here counts toward the merit list.', paper: 'I' },
+    { kicker: 'Paper II · Aptitude (CSAT)', h: 'Pass mark only: 66 of 200', text: '80 questions in 2 hours. Score 33% to qualify; it does not add to your rank.', paper: 'II', gate: true },
+  ],
+  sections: [
+    { code: 'I·GS', name: 'General Studies', detail: 'History, polity, geography, economy, current affairs', paper: 'I', subjectId: 'gk-gs' },
+    { code: 'I·SC', name: 'Science', detail: 'Physics, chemistry, biology', paper: 'I', subjectId: 'science' },
+    { code: 'II·RE', name: 'Reasoning & aptitude', detail: 'Verbal, non-verbal, data interpretation, series', paper: 'II', subjectId: 'reasoning-and-aptitude' },
+    { code: 'II·EN', name: 'English & comprehension', detail: 'Passages and vocabulary', paper: 'II', subjectId: 'english' },
+    { code: 'II·NU', name: 'Basic numeracy', detail: 'Class X arithmetic', paper: 'II', subjectId: 'mathematics' },
+  ],
+  mockIntro: "Timed and scored like the real exam: a wrong answer loses a third of the question's marks; blanks score 0. Paper II also shows whether you clear the 66/200 pass mark.",
+  gate: { paper: 'II', pct: 0.33, of: 200 },
+}
+
+const CONFIGS: Record<string, ExamConfig> = {
+  udc: UDC_CONFIG,
+  assistant: UDC_CONFIG,
+  'assistant-udc-combined': UDC_CONFIG,
+  'combined-prelims': PRELIMS_CONFIG,
+}
+
+/** Exams without a written config: facts come from the collection itself. */
+export function examConfig(c: CollectionDetail): ExamConfig {
+  const known = CONFIGS[c.id]
+  if (known) return known
+  const years = c.paper_list.map((p) => p.year).filter((y): y is number => typeof y === 'number')
+  const span = years.length ? (Math.min(...years) === Math.max(...years) ? String(years[0]) : Math.min(...years) + '–' + Math.max(...years)) : '—'
+  const numbers = Array.from(new Set(c.paper_list.map((p) => p.paper_number).filter(Boolean)))
+  return {
+    facts: [
+      { v: String(c.paper_list.length), l: c.paper_list.length === 1 ? 'past paper' : 'past papers' },
+      { v: span, l: 'years covered' },
+      { v: c.questions.toLocaleString('en-IN'), l: 'questions' },
+      { v: c.scorable.toLocaleString('en-IN'), l: 'with a checked answer' },
+    ],
+    paperCards: numbers.length >= 2
+      ? (numbers.slice(0, 2) as string[]).map((n) => ({ kicker: 'Paper ' + n, h: 'Paper ' + n, text: 'Past papers and practice for Paper ' + n + '.', paper: (n === 'II' ? 'II' : 'I') as 'I' | 'II' }))
+      : [],
+    mockIntro: "Timed practice with this exam's past questions. Each paper keeps the marking rule printed on it.",
+  }
+}
+
+/* ---------- Related exams ---------- */
+
+export type Relation = 'same' | 'overlap' | 'umbrella' | 'next'
+export interface Sibling { id: string; rel: Relation; note: string }
+
+export const RELATION_LABEL: Record<Relation, string> = {
+  same: 'Same syllabus',
+  overlap: 'Overlapping subjects',
+  umbrella: 'Group it belongs to',
+  next: 'Next stage',
+}
+
+const RELATIONS: Record<string, { lead?: [string, string]; siblings: Sibling[] }> = {
+  udc: {
+    lead: ['Same syllabus as', 'assistant'],
+    siblings: [
+      { id: 'assistant', rel: 'same', note: 'Same 2026 combined syllabus and papers. Saving both keeps one study plan.' },
+      { id: 'ldc', rel: 'overlap', note: 'Shares English, GK and arithmetic, but has its own syllabus and marks.' },
+      { id: 'group-b-non-gazetted', rel: 'umbrella', note: 'UDC is one of its posts. Common English and GK practice lives there too.' },
+    ],
+  },
+  assistant: {
+    lead: ['Same syllabus as', 'udc'],
+    siblings: [
+      { id: 'udc', rel: 'same', note: 'Same 2026 combined syllabus and papers. Saving both keeps one study plan.' },
+      { id: 'ldc', rel: 'overlap', note: 'Shares English, GK and arithmetic, but has its own syllabus and marks.' },
+      { id: 'group-b-non-gazetted', rel: 'umbrella', note: 'Assistant is one of its posts. Common English and GK practice lives there too.' },
+    ],
+  },
+  ldc: {
+    siblings: [
+      { id: 'udc', rel: 'overlap', note: 'Shares English, GK and arithmetic at a higher level.' },
+      { id: 'group-b-non-gazetted', rel: 'umbrella', note: 'Common English and GK practice for Non-Gazetted posts.' },
+    ],
+  },
+  'combined-prelims': {
+    lead: ['Qualify here to sit', 'mcs-main'],
+    siblings: [
+      { id: 'mcs-main', rel: 'next', note: 'The written main examination for candidates who clear Prelims.' },
+      { id: 'udc', rel: 'overlap', note: 'Shares general studies, English and arithmetic questions.' },
+    ],
+  },
+  'mcs-main': {
+    siblings: [{ id: 'combined-prelims', rel: 'next', note: 'The preliminary stage you clear first.' }],
+  },
+}
+
+export function examRelations(id: string) {
+  return RELATIONS[id] || { siblings: [] as Sibling[] }
+}
+
+export const RELATED_NOTE = 'Linked, not copied: a shared question counts once, wherever you answer it.'
+
+/* ---------- Papers ---------- */
+
+export function paperTitle(p: CollectionPaper, examId: string): { title: string; detail: string } {
+  const n = p.paper_number
+  if (examId === 'combined-prelims') {
+    return n === 'II'
+      ? { title: 'Paper II · Aptitude (CSAT)', detail: (p.questions || 80) + ' questions · 2 hours · qualifying' }
+      : { title: 'Paper I · General Studies', detail: (p.questions || 100) + ' questions · 2 hours · counts for rank' }
+  }
+  const base = (p.paper_label || p.title).replace(/\s*·\s*\d{4}\s*$/, '')
+  const short = base.length > 90 ? base.slice(0, 88) + '…' : base
+  const parts = [p.questions + ' questions']
+  if (p.duration_minutes) parts.push(Math.round(p.duration_minutes / 6) / 10 + ' hours')
+  if (p.descriptive) parts.push(p.descriptive + ' written')
+  const named = /^paper[\s-]*(?:[IVX]+|\d)\b/i.test(short)
+  return { title: (n && !named ? 'Paper ' + n + ' · ' : '') + short, detail: parts.join(' · ') }
+}
+
+/* ---------- Syllabus topics ---------- */
+
+export interface ResolvedSection extends SyllabusSection {
+  topics: { id: string; title: string; questions: number }[]
+  questions: number
+}
+
+export function resolveSections(cfg: ExamConfig, topics: ExamStudyTopics | null): ResolvedSection[] {
+  const subjects = topics?.subjects || []
+  if (cfg.sections) {
+    return cfg.sections.map((s) => {
+      const subj = s.subjectId ? subjects.find((x) => x.id === s.subjectId) : undefined
+      return {
+        ...s,
+        questions: subj?.questions || 0,
+        topics: subj
+          ? subj.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions }))
+          : (s.staticTopics || []).map((t) => ({ id: 'static:' + t, title: t, questions: 0 })),
+      }
+    })
+  }
+  // Generic exams: one section per subject that has more than a stray question.
+  return subjects
+    .filter((s) => s.questions >= 5)
+    .map((s, i) => ({
+      code: String(i + 1).padStart(2, '0'),
+      name: s.title,
+      detail: s.questions.toLocaleString('en-IN') + ' questions in past papers',
+      paper: 'I' as const,
+      subjectId: s.id,
+      questions: s.questions,
+      topics: s.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions })),
+    }))
+}
+
+/* ---------- Personal revision checklist (device-local) ---------- */
+
+const REVISED_KEY = 'finna_revised_topics_v1'
+export function readRevised(): Record<string, true> {
+  try {
+    return JSON.parse(localStorage.getItem(REVISED_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+export function writeRevised(v: Record<string, true>) {
+  try {
+    localStorage.setItem(REVISED_KEY, JSON.stringify(v))
+  } catch {
+    /* The checklist still works for this visit. */
+  }
+}

@@ -283,7 +283,9 @@ export default function RouteBackBar() {
     }
   }, [firstSegment])
 
-  if (HIDDEN_ROOTS.has(firstSegment) || focusedSession(pathname, search)) {
+  // The exam module (Dec 2026) carries its own "← All exams" link.
+  const examLanding = /^\/exams\/[^/]+\/?$/.test(pathname)
+  if (HIDDEN_ROOTS.has(firstSegment) || focusedSession(pathname, search) || examLanding) {
     return null
   }
 

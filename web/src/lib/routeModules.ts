@@ -3,7 +3,7 @@ export const routeModules={
   StudyHome:()=>import('../screens/FinnaHome'),CreateHub:()=>import('../screens/CreateHub'),
   GroupBStudy:()=>import('../screens/GroupBStudy'),
   Mes:()=>import('../screens/Mes'),
-  Bank:()=>import('../screens/Bank'),Exams:()=>import('../screens/Exams'),ExamPage:()=>import('../screens/ExamPage'),
+  Bank:()=>import('../screens/Bank'),Exams:()=>import('../screens/Exams'),ExamPage:()=>import('../screens/ExamPage'),ExamModule:()=>import('../screens/ExamModule'),
   Revise:()=>import('../screens/Revise'),MockRunner:()=>import('../screens/MockRunner'),Results:()=>import('../screens/Results'),
   Scoring:()=>import('../screens/Scoring'),QuestionDetail:()=>import('../screens/QuestionDetail'),
   Feed:()=>import('../screens/Feed'),Moderation:()=>import('../screens/Moderation'),English:()=>import('../screens/English'),
@@ -26,7 +26,7 @@ export function routeModule(path:string):keyof typeof routeModules|null {
   if(/^\/exams\/[^/]+\/mock$/.test(path))return 'MockRunner'
   if(/^\/exams\/[^/]+\/paper(?:\/|$)/.test(path))return 'PaperViewer'
   if(/^\/results\/[^/]+$/.test(path))return 'Results'
-  if(/^\/exams\/[^/]+$/.test(path))return 'ExamPage'
+  if(/^\/exams\/[^/]+$/.test(path))return 'ExamModule'
   if(/^\/library\/topics\/[^/]+$/.test(path))return 'LibraryShelf'
   if(/^\/library\/subjects\//.test(path))return 'LibrarySubject'
   const routes:Record<string,keyof typeof routeModules>={'/group-b':'GroupBStudy','/bank':'Bank','/exams':'Exams','/library':'Library','/english':'English','/mizo':'Mizo','/essay':'Essay','/arithmetic':'Arithmetic','/feed':'StudyHome','/community':'Feed','/create':'CreateHub','/desk':'StudyDesk','/profile':'Profile','/games':'Games','/revise':'Revise','/search':'GlobalSearch','/login':'AccountForm','/join':'AccountForm','/plans':'Plans','/billing':'Billing','/mistakes':'Revise','/revision':'Revise','/vocabulary':'Revise','/scoring':'Scoring'}

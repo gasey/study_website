@@ -75,9 +75,43 @@ step mode. `QuestionReport` gained `initialOpen`.
 Not verified: the after-answer state. Answering or revealing through the dev
 proxy writes to production (attempts and answer views), so it was not exercised.
 
+## Exam module v2 (landed after the Home commit)
+
+`/exams/:id` now renders `web/src/screens/ExamModule.tsx` for every exam; subject
+routes (`/subjects/...`) keep the older `ExamPage`. Config and helpers are in
+`web/src/lib/examModule.ts`; styles in `web/src/styles/finna-exam.css`.
+
+- Header: "← All exams", 64px stamp, category eyebrow, relationship line (titles fetched
+  from the real collections), Save exam / ★ Saved, Make it my main exam / ● Main exam
+  (`saveExamBookmark`, `removeExamBookmark`, `setPrimaryExam`), and the same-syllabus
+  suggestion strip (Not now is remembered on the device). The global RouteBackBar is
+  hidden on exam landing pages only; paper and mock pages keep it.
+- Tabs follow `?view=`; old values (`topics`, `browse`, `progress`) still map to a tab.
+- Overview: facts strip, paper cards, CSAT pass-mark bar (filled only from a real
+  submitted Paper II mock), related exams with Save, and the syllabus sections as a
+  shelf of the Library's `ConceptBook` hardcovers (owner asked to keep the book design).
+- Facts: UDC/Assistant from the official 2026 syllabus already quoted in `UdcSubjects.tsx`;
+  Prelims from `PrelimsCommandHub.tsx`. Other exams get facts derived from their own
+  collection (paper count, years, questions, checked answers); nothing is invented.
+- Syllabus: topic checklist from the live study-topic map. Ticks are a device-local
+  revision checklist (`finna_revised_topics_v1`), not server progress.
+- Past papers: booklet series grouped (`groupSourceBooklets`), year chips, "Include
+  Assistant papers" merges the sibling's papers not already in this exam, tagged with their source.
+- Practice: reuses the existing `ModuleQuestionBrowser` and its filter rail. That keeps
+  the URL filters, facets and answer flow, but not the handoff's new left filter rail or the new QuestionCard.
+- Mock tests: section quick mocks (20 Qs, 20 min) and the latest full paper per paper
+  number, all through the existing MockRunner; "Your attempts" links to `/results/:id`.
+- Right rail: Explore carousel (5s, pauses on hover/focus and hidden tabs, still under
+  reduced motion) and a progress card (answered, topics revised, last mock).
+
+Not verified: anything signed in (save/main exam, attempts, progress), because those
+need a real session and must not write synthetic data. The mock runner and results
+screens are unchanged from the current site.
+
 ## Still to build (from the same handoff)
 
-1. Exam module v2 (5 tabs, save vs main exam, practice filter, mock runner, results).
+1. Exam module v2 leftovers: the handoff's own practice filter rail with the new
+   QuestionCard, and the redesigned mock runner and results screens.
 2. Phone navigation (5-tab app bar, ☰ sheet on mobile web).
 3. Profile (own/public, leaderboard inside, settings).
 4. Community (rooms, doubts, groups). This conflicts with the FINNAPLAN Part IX

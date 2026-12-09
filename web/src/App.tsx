@@ -29,6 +29,7 @@ const AccountHub = lazy(() => import('./screens/AccountHub'))
 const PolicyPages = lazy(() => import('./screens/PolicyPages'))
 const Bank = lazy(routeModules.Bank)
 const ExamPage = lazy(() => import('./screens/ExamPage'))
+const ExamModule = lazy(() => import('./screens/ExamModule'))
 const Exams = lazy(routeModules.Exams)
 const Papers = lazy(() => import('./screens/Papers'))
 const Chronicle = lazy(() => import('./screens/Chronicle'))
@@ -239,7 +240,8 @@ function ExamSubRoute({ subject = false }: { subject?: boolean }) {
   }
   if (sub === 'paper') return <PaperViewer />
   if (sub === 'mock') return <MockRunner />
-  if (!sub) return <ExamPage isSubjectRoute={subject} />
+  // Exams use the Dec 2026 exam module; subject routes keep the older page.
+  if (!sub) return subject ? <ExamPage isSubjectRoute /> : <ExamModule />
   return <NotFound />
 }
 
