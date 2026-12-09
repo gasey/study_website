@@ -41,12 +41,10 @@ Start here in the next chat. Full detail, decisions and limits are in
 ## Next steps, in order
 
 1. ~~Commit~~ Done: `76708afff` (Community, Profile, Garden). Nothing is pushed.
-2. ~~Rehearse 0155~~ Done 10 Dec on a production clone: applies cleanly (details in the
-   record doc). **Do not run `scripts/migrate.sh` as-is**: production recorded 0152–0154
-   with a `.sql` suffix, so it would re-run them, and it would also apply 0149/0150 (another
-   session's, never applied on production). Apply 0155 alone and insert its ledger row
-   (`0155_community_rooms_and_study_groups`, `sha256sum | cut -c1-16`), or settle the
-   ledger with the owner first.
+2. ~~Rehearse 0155~~ ~~Apply 0155~~ **Applied to production 09 Dec 23:05 UTC**, alone, after a
+   backup (`/srv/study/backups/mpsc-before-0155-20261209T230359Z.dump`). Ledger row recorded.
+   The ledger still has 0152–0154 under `.sql` names and lacks 0149/0150, so
+   `scripts/migrate.sh` still must not be run as-is; `deploy.sh` does not run it.
 3. Deploy (API + web) with `scripts/deploy.sh` after approval; never build on Oracle;
    verify study.hawayu.in and family.hawayu.in.
 4. Then test signed-in flows on production with the owner (posting, answering, accept,

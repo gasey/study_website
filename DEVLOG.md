@@ -1,5 +1,12 @@
 # Devlog
 
+10 December IST (09 Dec 23:05 UTC) — **Migration 0155 applied to production on its own (owner: "Apply 0155 alone"). No code deployed.**
+
+- Backup first: `/srv/study/backups/mpsc-before-0155-20261209T230359Z.dump` (538 MB, root-only, 2,741 TOC entries; `posts`, `attempts`, `users`, `review_items`, `schema_migrations` data present, checked as root).
+- Preflight: copied file's sha256 prefix = committed file's (`4af6bef0ba352c78`); no 0155 ledger row; neither new table existed. Applied with `psql -v ON_ERROR_STOP=1` (exit 0) and recorded `0155_community_rooms_and_study_groups` / `4af6bef0ba352c78` in `schema_migrations` (152 rows). 0149/0150 and the `.sql`-named 0152–0154 rows were left alone.
+- Verified: both tables, the 3 `posts` columns, 2 CHECKs, 4 indexes, `mpsc` grants on both tables and the sequence, trigger has the new anchors and keeps 0102's edit rules; `posts` still 0 rows. study.hawayu.in `/` and `/api/health` 200, family.hawayu.in 307 → `/lus` (normal), `ism-api` active with no errors after the apply.
+- Safe with the live API: it never sets the new columns, and every new CHECK passes when they are NULL. `/api/community/threads` is 404 until the API from this branch is deployed.
+
 10 December IST — **Migration 0155 rehearsed on a production clone; Garden fixed from what the rehearsal showed.**
 
 - Clone: `pg_dump mpsc | psql mpsc_rehearsal_0155` on the Oracle host (210 s, 151 ledger rows), dropped afterwards; `mpsc` untouched (still 151 rows, latest 0154).
