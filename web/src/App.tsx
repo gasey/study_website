@@ -53,6 +53,7 @@ const Contribute = lazy(() => import('./screens/Contribute'))
 const Inbox = lazy(() => import('./screens/Inbox'))
 const CommunityQuestions = lazy(() => import('./screens/CommunityQuestions'))
 const Profile = lazy(routeModules.Profile)
+const LearnerProfile = lazy(() => import('./screens/LearnerProfile'))
 const Games = lazy(() => import('./screens/Games'))
 const GamePlayer = lazy(() => import('./screens/Games').then((m) => ({ default: m.GamePlayer })))
 const QuestGame = lazy(() => import('./screens/QuestGame'))
@@ -167,7 +168,8 @@ function ProfileRoute() {
   if (!section) return <Profile />
   if (section === 'avatar') return <AvatarEditor />
   if (section === 'rewards') return <Rewards />
-  return <NotFound />
+  // Any other segment is a learner id: someone else's profile.
+  return <LearnerProfile />
 }
 
 function CreateRoute() {

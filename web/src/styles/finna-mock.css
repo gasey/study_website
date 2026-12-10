@@ -1,0 +1,47 @@
+/* Mock runner and results in the Finna look (design_handoff_finna_redesign →
+   Finna Exam Module v2, isMock / isResults). Markup and behaviour are the
+   existing MockRunner / MockResultView; this only restyles them. */
+
+/* Runner */
+.fmock-bar { background: #0E1330; }
+.fmock-mark { font-size: 22px; font-weight: 800; letter-spacing: -.035em; color: #fff; }
+.fmock-mark i { color: #FFC83D; font-style: normal; }
+.fmock-clock { border-inline: 0; padding: 6px 12px; border-radius: 10px; background: rgba(255, 255, 255, .1); font-size: 18px; letter-spacing: .04em; }
+.fmock-clock .exam-clock-label { color: #C4CEE7; }
+.fmock-clock.is-low { background: rgba(255, 120, 100, .22); color: #FFD9D2; }
+.fmock-submit { height: 40px; padding: 0 18px; border-radius: 12px; border: 0; background: #FFC83D; color: #0E1330; font-size: 14.5px; font-weight: 800; cursor: pointer; }
+.fmock-sheet { border-radius: 18px; border-color: var(--line, #DDE3F3); }
+.fmock-map { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+.fmock-map .fmock-cell { height: 38px; min-height: 38px; border-radius: 9px; border: 1.5px solid var(--line, #DDE3F3); background: var(--bg-panel, #fff); color: var(--text-secondary); font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; cursor: pointer; display: grid; place-items: center; }
+.fmock-map .fmock-cell.is-ans { background: #1F4BE0; border-color: #1F4BE0; color: #fff; }
+.fmock-map .fmock-cell.is-mark { background: #FEF3C7; border-color: #B45309; color: #7A3E06; }
+.fmock-map .fmock-cell.is-cur { outline: 2px solid #FFC83D; outline-offset: 2px; font-weight: 700; }
+.fmock-legend { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; font-size: 13px; color: var(--text-secondary); }
+.fmock-legend span { display: flex; align-items: center; gap: 8px; }
+.fmock-legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--bg-panel, #fff); border: 1.5px solid var(--line, #DDE3F3); }
+.fmock-legend i.is-ans { background: #1F4BE0; border-color: #1F4BE0; }
+.fmock-legend i.is-mark { background: #FEF3C7; border-color: #B45309; }
+.fmock-sheet-submit { width: 100%; min-height: 44px; margin-top: 14px; border-radius: 12px; border: 0; background: #1F4BE0; color: #fff; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+
+/* Results */
+.fmock-result { max-width: 860px; }
+.fmock-back { display: inline-flex; min-height: 44px; align-items: center; color: rgb(var(--ism-link-rgb)); font-size: 14px; font-weight: 700; text-decoration: none; }
+.fmock-hero { background: var(--bg-panel, #fff); border: 1px solid var(--line, #DDE3F3); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 4px; }
+.fmock-kicker { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .085em; color: var(--text-secondary); }
+.fmock-score { margin: 0; font-size: clamp(32px, 5vw, 44px); font-weight: 800; letter-spacing: -.025em; line-height: 1.05; }
+.fmock-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line, #DDE3F3); margin-top: 16px; padding-top: 16px; }
+.fmock-stats span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-secondary); }
+.fmock-stats b { font-size: 22px; font-weight: 800; color: var(--text-primary); }
+.fmock-stats b.is-right { color: #0F7A57; }
+.fmock-stats b.is-wrong { color: #C0301E; }
+.fmock-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.fmock-metric { border-radius: 14px; background: var(--bg-app, #F3F5FA); padding: 10px 12px; }
+.fmock-h2 { margin: 28px 0 0; font-size: 22px; font-weight: 700; }
+.fmock-pills { display: flex; flex-wrap: wrap; gap: 6px; align-self: center; }
+.fmock-pill { height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line, #DDE3F3); background: var(--bg-panel, #fff); color: var(--text-primary); font-size: 14px; font-weight: 700; cursor: pointer; }
+.fmock-pill.is-on { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg-panel, #fff); }
+.fmock-review-card { border-radius: 18px; border: 1px solid var(--line, #DDE3F3); background: var(--bg-panel, #fff); padding: 20px 22px; }
+@media (max-width: 640px) {
+  .fmock-stats, .fmock-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
+  .fmock-mark { display: none; }
+}

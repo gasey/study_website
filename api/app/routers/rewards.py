@@ -171,7 +171,8 @@ async def purchase_streak_shield(request:Request,user:Account):
 @router.get('/rewards/leaderboard')
 async def board(request:Request,period:Literal['week','month','all']='week',
                 cohort:Literal['all','arts-comfort','science-bridge','balanced-core','commerce-core']='all',
-                offset:int=Query(0,ge=0,le=10000),contract:int=Query(1,ge=1,le=2)):
+                offset:int=Query(0,ge=0,le=10000),contract:int=Query(1,ge=1,le=2),
+                room:str|None=Query(None,max_length=100),scope:Literal['league','following']='league'):
     from ..services.account_identity import account_session
     from ..services.weekly_boards import xp,retired
     if period!='week' or cohort!='all':
@@ -181,8 +182,14 @@ async def board(request:Request,period:Literal['week','month','all']='week',
     mobile=getattr(request.state,'mobile_session',None)
     account=mobile or await account_session(request)
     user=account['user_id'] if account else None
+    if (room or scope=='following') and contract!=2:raise HTTPException(422,'Room and following boards need contract=2')
+    if room and scope=='following':raise HTTPException(422,'Choose a room or the people you follow, not both')
+    if scope=='following' and not user:raise HTTPException(401,'Sign in to see the people you follow')
     async with cursor() as cur:
-        return await xp(cur,user)
+        if room:
+            await cur.execute("SELECT 1 FROM collections WHERE id=%s AND kind='exam' AND visibility='public'",(room,))
+            if not await cur.fetchone():raise HTTPException(404,'Exam room not found')
+        return await xp(cur,user,room=room,following=scope=='following')
 
 @router.post('/rewards/redeem')
 async def redeem(body:Redeem,request:Request,user:Account,idempotency_key:Annotated[str,Header(min_length=16,max_length=100)]):

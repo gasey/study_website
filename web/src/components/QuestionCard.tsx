@@ -27,7 +27,9 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
  *  earlier card, which docs/DESIGN-FIDELITY.md describes. Pre-answer warnings
  *  (disputed key, source defects, written-only) are kept because they change how
  *  the question should be read. */
-export default function QuestionCard({ q, num, onAnswered, onNext }: { q: Question; num?: number; onAnswered?: (result?: AnswerResult) => void; onNext?:()=>void }) {
+/** `submit` lets a caller record the answer with its own context (exam, paper,
+ *  section). Without it the answer is recorded as plain practice. */
+export default function QuestionCard({ q, num, onAnswered, onNext, submit }: { q: Question; num?: number; onAnswered?: (result?: AnswerResult) => void; onNext?:()=>void; submit?: (index: number) => Promise<AnswerResult> }) {
   const [picked, setPicked] = useState<number | null>(null)
   const [result, setResult] = useState<AnswerResult | null>(null)
   const [busy, setBusy] = useState(false)
@@ -48,7 +50,7 @@ export default function QuestionCard({ q, num, onAnswered, onNext }: { q: Questi
     setPicked(i)
     setBusy(true)
     try {
-      const res = await submitAnswer(q.id, i)
+      const res = submit ? await submit(i) : await submitAnswer(q.id, i)
       setResult(res)
       void savePracticePosition(q.id).catch(()=>{})
       onAnswered?.(res)

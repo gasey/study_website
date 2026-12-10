@@ -1,3 +1,4 @@
+import '../styles/finna-mock.css'
 import {prepareMock,type MockReady} from '../lib/mockReady'
 import {getSharedTest,mockResumePath} from '../lib/sharedTests'
 import {AnswerOptions,AnswerLayoutControl} from '../components/AnswerLayout'
@@ -206,11 +207,12 @@ export default function MockRunner() {
   return (
     <div className="exam-session">
       {/* Sticky dark bar, markup line 579. */}
-      <div className="exam-session-bar sticky top-0 z-40 bg-ink text-paper">
+      <div className="exam-session-bar fmock-bar sticky top-0 z-40 text-paper">
         <div className="mx-auto flex max-w-shell flex-wrap items-center gap-x-5 gap-y-2.5 px-6 py-2.5">
           <Link to={backTo} className="text-sm font-medium text-[#D9D0BF]">
             ← Exit
           </Link>
+          <span className="fmock-mark" aria-hidden="true">Finna<i>.</i></span>
           <div className="min-w-0 flex-[1_1_280px]">
             <div className="font-display text-md font-medium">{paperTitle}</div>
             <div className="font-mono text-xs text-[#BDB3A0]">
@@ -218,7 +220,7 @@ export default function MockRunner() {
             </div>
           </div>
           <div
-            className={`exam-clock font-mono text-lg font-medium tracking-[0.02em] ${low ? 'text-mypick-soft' : ''}`}
+            className={`exam-clock fmock-clock font-mono text-lg font-medium tracking-[0.02em] ${low ? 'is-low' : ''}`}
             aria-live="off"
           >
             <span className="exam-clock-label">Time remaining</span>{mmss(left)}
@@ -226,7 +228,7 @@ export default function MockRunner() {
           <button
             onClick={send}
             disabled={busy}
-            className="rounded-pill bg-paper px-[18px] py-[9px] text-sm font-semibold text-ink disabled:opacity-50"
+            className="fmock-submit disabled:opacity-50"
           >
             {busy ? 'Submitting…' : 'Submit paper'}
           </button>
@@ -318,7 +320,7 @@ export default function MockRunner() {
           </div>
         </section>
 
-        <aside className="exam-answer-sheet min-w-0 max-w-[380px] flex-[1_1_300px]" aria-label="Answer sheet">
+        <aside className="exam-answer-sheet fmock-sheet min-w-0 max-w-[380px] flex-[1_1_300px]" aria-label="Answer sheet">
           <div className="answer-sheet-title">Your answer sheet</div>
           <p className="answer-sheet-hint">Select a number to revisit a question.</p>
           <progress className="exam-completion" aria-label="Questions answered" value={answered} max={mock.questions.length}/>
@@ -326,47 +328,31 @@ export default function MockRunner() {
             <span>Progress</span>
             <span>{answered} answered · {nMarked} to revisit</span>
           </div>
-          <div className="exam-question-map mt-3.5 grid grid-cols-6 gap-[5px] sm:grid-cols-10">
+          <div className="exam-question-map fmock-map">
             {mock.questions.map((mq, i) => {
               const isAns = picks[mq.id] !== undefined
               const isMark = !!marked[mq.id]
               const cur = i === at
-              const cls = isMark
-                ? 'bg-[#DCE5EE] text-prov'
-                : isAns
-                  ? 'bg-ink text-paper'
-                  : 'bg-transparent text-secondary'
-              const border = cur
-                ? 'border-mypick'
-                : isMark
-                  ? 'border-prov'
-                  : isAns
-                    ? 'border-ink'
-                    : 'border-[#CFC5B2]'
+              const cls = 'fmock-cell' + (isMark ? ' is-mark' : isAns ? ' is-ans' : '') + (cur ? ' is-cur' : '')
               return (
                 <button
                   key={mq.id}
                   aria-label={`Question ${i + 1}, ${isAns ? 'answered' : 'unanswered'}${isMark ? ', marked to revisit in this test' : ''}`}
                   aria-current={cur ? 'step' : undefined}
                   onClick={() => { setAt(i); persistAnswer(mq.id,picks[mq.id]??null,!!marked[mq.id],i) }}
-                  className={`flex aspect-square items-center justify-center rounded-[4px] border font-mono text-xs ${cls} ${border}`}
+                  className={cls}
                 >
                   {i + 1}
                 </button>
               )
             })}
           </div>
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-secondary">
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-[3px] bg-ink" />Answered
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-[3px] bg-[#DCE5EE]" />To revisit
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-[3px] border border-[#CFC5B2]" />Unanswered
-            </span>
+          <div className="fmock-legend">
+            <span><i className="is-ans" />Answered · {answered}</span>
+            <span><i className="is-mark" />Marked · {mock.questions.filter((mq) => marked[mq.id]).length}</span>
+            <span><i />Not answered · {mock.questions.length - answered}</span>
           </div>
+          <button type="button" onClick={send} disabled={busy} className="fmock-sheet-submit disabled:opacity-50">{busy ? 'Submitting…' : 'Submit paper'}</button>
         </aside>
       </main>
     </div>

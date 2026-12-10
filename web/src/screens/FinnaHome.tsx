@@ -3,6 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import {
   currentMock,
   getExamBookmarks,
+  getGarden,
   getExamProgress,
   getProgressSummary,
   isLaterExamCollection,
@@ -13,6 +14,7 @@ import {
   type ExamProgressSummary,
   type MockSession,
 } from '../lib/api'
+import { GARDEN_EXAMS, gardenExamFor } from '../lib/examModule'
 import { calendarRead, indiaToday, type CalendarEvent } from '../lib/calendar'
 import OfflineBanner from '../components/OfflineBanner'
 import { accountContext } from '../lib/accountContext'
@@ -75,6 +77,7 @@ export default function FinnaHome() {
   const [mock, setMock] = useState<MockSession | null>(null)
   const [resume, setResume] = useState<ContinueRow | null>(null)
   const [streak, setStreak] = useState<number | null>(null)
+  const [garden, setGarden] = useState<{ exam: string; wilting: number; due: number } | null>(null)
   const [rewards, setRewards] = useState<Rewards | null>(null)
   const [brief, setBrief] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -119,6 +122,15 @@ export default function FinnaHome() {
           .catch(() => {})
         void getProgressSummary()
           .then((p) => live && setStreak(p.current_streak))
+          .catch(() => {})
+        // Finna Garden chip: the main exam's garden, read-only (/me/garden).
+        void getExamBookmarks()
+          .then((saved) => {
+            const exam = GARDEN_EXAMS.find((e) => e.id === gardenExamFor(saved.primary_collection_id)) || GARDEN_EXAMS[0]
+            return getGarden(exam.sections.map((x) => x.gardenId)).then((g) => {
+              if (live) setGarden({ exam: exam.id, wilting: g.sections.filter((x) => x.wilting).length, due: g.sections.reduce((n, x) => n + x.due, 0) })
+            })
+          })
           .catch(() => {})
         void reviewRequest<Rewards>('/rewards/me')
           .then((r) => live && setRewards(r))
@@ -231,7 +243,7 @@ export default function FinnaHome() {
             <span className="fhome-eyebrow fhome-eyebrow--link">Continue where you left off</span>
             <span className="fhome-continue-title">{continueRow.title}</span>
           </div>
-          {(streak !== null && streak > 0) || rewards ? (
+          {(streak !== null && streak > 0) || rewards || garden ? (
             <div className="fhome-continue-meta">
               {streak !== null && streak > 0 && <span className="fhome-streak">{'★ ' + streak + 'd streak'}</span>}
               {rewards && (
@@ -243,6 +255,11 @@ export default function FinnaHome() {
                     </span>
                   )}
                 </span>
+              )}
+              {garden && (
+                <Link to={'/garden?exam=' + garden.exam} className="fhome-garden">
+                  {'Garden' + (garden.wilting ? ` · ${garden.wilting} wilting` : garden.due ? ` · ${garden.due} to water` : '')}
+                </Link>
               )}
             </div>
           ) : null}

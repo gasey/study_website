@@ -887,6 +887,21 @@ export interface GardenSection {
   stage:'seed'|'sprout'|'growing'|'blooming'
 }
 export interface Garden {sections:GardenSection[];rule_version:string;wilt_days:number;tier_weights:Record<string,number>;basis:string}
+/** Per-field public-profile switches (migration 0156). Omitted fields keep their value. */
+export interface ProfileVisibility {show_exams:boolean;show_posts:boolean;show_progress:boolean;show_garden:boolean}
+export const saveProfileVisibility=(change:Partial<ProfileVisibility>)=>req<ProfileVisibility>('/creators/visibility',{method:'PATCH',body:JSON.stringify(change)})
+/** A learner's public profile (GET /creators/:id), as the viewer may see it. */
+export const getLearnerCard=(id:string)=>req<LearnerCard>('/creators/'+encodeURIComponent(id))
+export interface LearnerCard {
+  id:string;handle:string;avatar:import('./avatar').AvatarLook|null;bio:string|null;public:boolean;is_self:boolean
+  following:boolean;followers:number;level:number;scholar_title:string
+  community:{display_tier:string;helpful_count:number;accepted_answers:number}
+  target_exams:{id:string;title:string;is_primary:boolean}[]
+  visibility:ProfileVisibility
+  public_progress:{subject_id:string;label:string;answered:number;accuracy:number|null}[]|null
+  garden:{exam:string;plants:{label:string;stage:GardenSection['stage'];wilting:boolean}[]}|null
+  activity:{posts_count:number|null;answers_count:number|null;doubts_count:number|null}
+}
 export const getGarden=(subjects:string[])=>req<Garden>('/me/garden?'+subjects.map((s)=>'subject='+encodeURIComponent(s)).join('&'))
 export const getCalendarLayers=(start:string,end:string)=>req<CalendarLayers>('/me/calendar-layers?'+new URLSearchParams({start,end}))
 

@@ -46,25 +46,39 @@ BLOCKS="""NOT EXISTS(SELECT 1 FROM creator_blocks cb WHERE
  (cb.user_id=%(viewer)s AND cb.blocked_id=u.id) OR (cb.user_id=u.id AND cb.blocked_id=%(viewer)s))"""
 
 
-async def xp(cur,user,*,as_of=None):
+async def xp(cur,user,*,as_of=None,room=None,following=False):
+    """Weekly XP standings. Default: the viewer's league division.
+
+    room=<exam collection>: learners who saved that exam (an exam room) and
+    show their exams publicly. following=True: people the viewer follows.
+    Both skip league bounds and keep the board opt-in, block and audience rules.
+    """
     clock=await window(cur,as_of)
-    params={'viewer':user,'start':clock['start_at'],'end':clock['end_at'],'as_of':clock['as_of']}
+    params={'viewer':user,'start':clock['start_at'],'end':clock['end_at'],'as_of':clock['as_of'],'room':room}
     await cur.execute('''SELECT COALESCE(sum(xp),0)::int AS xp FROM reward_ledger
       WHERE user_id=%(viewer)s AND created_at>=%(start)s AND created_at<%(end)s AND created_at<=%(as_of)s''',params)
     own=(await cur.fetchone())['xp'];league=league_division(own)
-    params|={'floor':league['floor_xp'],'ceiling':league['next_division_xp']}
+    scoped=bool(room or following)
+    params|={'floor':0 if scoped else league['floor_xp'],'ceiling':None if scoped else league['next_division_xp']}
+    member=''
+    if room:
+        member=''' AND EXISTS(SELECT 1 FROM user_exam_bookmarks b WHERE b.user_id=u.id AND b.collection_id=%(room)s)
+      AND (u.id=%(viewer)s OR COALESCE((SELECT cp.show_exams FROM creator_profiles cp WHERE cp.user_id=u.id),true))'''
+    elif following:
+        member=''' AND (u.id=%(viewer)s OR EXISTS(SELECT 1 FROM creator_follows f WHERE f.follower_id=%(viewer)s AND f.creator_id=u.id))'''
     scores='''SELECT l.user_id,u.handle,COALESCE(p.board_public,false) AS public,sum(l.xp)::int AS score
       FROM reward_ledger l JOIN users u ON u.id=l.user_id AND u.email IS NOT NULL
       LEFT JOIN reward_profiles p ON p.user_id=u.id
       WHERE (p.board_public OR u.id=%(viewer)s) AND l.created_at>=%(start)s AND l.created_at<%(end)s AND l.created_at<=%(as_of)s
-      AND '''+BLOCKS+''' AND '''+audience.eligible_sql('u.id')+''' GROUP BY l.user_id,u.handle,p.board_public
+      AND '''+BLOCKS+''' AND '''+audience.eligible_sql('u.id')+member+''' GROUP BY l.user_id,u.handle,p.board_public
       HAVING sum(l.xp)>0 AND sum(l.xp)>=%(floor)s AND (%(ceiling)s::int IS NULL OR sum(l.xp)<%(ceiling)s)'''
     result=await project(cur,scores,params,user,clock)
     # Preserve the established XP field name for existing board readers.
     for key in ('items','top','nearby'):
         for row in result[key]:row['xp']=row.pop('score')
     if result['placement']:result['placement']['xp']=result['placement'].pop('score')
-    return result|{'league':{'name':league['name'],'floor_xp':league['floor_xp'],'next_xp':league['next_division_xp']}}
+    scope={'kind':'room','room':room} if room else {'kind':'following'} if following else {'kind':'league'}
+    return result|{'scope':scope,'league':{'name':league['name'],'floor_xp':league['floor_xp'],'next_xp':league['next_division_xp']}}
 
 
 async def games(cur,user,mode,*,as_of=None):

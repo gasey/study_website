@@ -43,7 +43,7 @@ import ConceptBook from '../components/ConceptBook'
 import OfflineBanner from '../components/OfflineBanner'
 import { accountContext } from '../lib/accountContext'
 
-const ModuleQuestionBrowser = lazy(() => import('./ModuleStudy').then((m) => ({ default: m.ModuleQuestionBrowser })))
+const ExamPractice = lazy(() => import('./ExamPractice'))
 
 /** Exam module v2 (design_handoff_finna_redesign → "Finna Exam Module v2").
  *  One page per exam: header, five tabs and a right rail. Practice reuses the
@@ -51,6 +51,7 @@ const ModuleQuestionBrowser = lazy(() => import('./ModuleStudy').then((m) => ({ 
 
 const RAIL = [
   { to: '/daily-brief', img: '/images/discover/calendar.webp', kicker: 'Daily brief', tone: '#B45309', title: "Today's current affairs in five minutes", line: 'Short Mizoram and national updates.' },
+  { to: '/garden', img: '/images/discover/guides.webp', kicker: 'Finna Garden', tone: '#0F7A57', title: 'Watch your sections grow', line: 'Each section is a plant. Revise to keep it from wilting.' },
   { to: '/chronicle', img: '/images/discover/chronicle.webp', kicker: 'Chronicle', tone: '#9D174D', title: 'Dates that keep coming back', line: 'A timeline of events and important days asked in MPSC papers.' },
   { to: '/atlas', img: '/images/discover/atlas.webp', kicker: 'Atlas', tone: '#0F7A57', title: 'See the places behind the questions', line: 'Maps for rivers, peaks, borders and districts.' },
   { to: '/stats', img: '/images/discover/stats.webp', kicker: 'Stats', tone: '#0369A1', title: "India's ranks, kept up to date", line: 'Indicators and indices from official sources.' },
@@ -308,15 +309,7 @@ export default function ExamModule() {
           {tab === 'papers' && <Papers c={c} sameId={sameSibling?.id} sameTitle={sameSibling ? siblingTitles[sameSibling.id] : undefined} />}
           {tab === 'practice' && (
             <Suspense fallback={<div className="fexam-skel" style={{ height: 300 }} />}>
-              <ModuleQuestionBrowser
-                key={id + ':practice'}
-                collectionTitle={c.title}
-                collectionId={c.id}
-                papers={c.paper_list}
-                sections={c.section_list}
-                initialSectionPath={params.get('section') || ''}
-                initialPool="practice"
-              />
+              <ExamPractice key={id + ':practice'} collectionId={c.id} sections={c.section_list} title={card.short} />
             </Suspense>
           )}
           {tab === 'mocks' && <Mocks c={c} intro={cfg.mockIntro} mocks={mocks} signedIn={!!signedIn} />}

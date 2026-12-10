@@ -110,13 +110,14 @@ screens are unchanged from the current site.
 
 ## Still to build (from the same handoff)
 
-1. Exam module v2 leftovers: the handoff's own practice filter rail with the new
-   QuestionCard, and the redesigned mock runner and results screens.
+1. Exam module v2 leftovers: **built 10 Dec (second pass)**: `ExamPractice.tsx` rail with
+   the new QuestionCard, mock runner/results restyled (see DEVLOG for deviations).
 2. Phone navigation: **mobile web done** (see below). The Android-app variant (5-tab
    bottom bar, top app bar) has a design (A1–A7) but no app codebase in this repo.
    The mock runner and results were not restyled: they already follow the design's
    layout, and checking a restyle needs a real started mock (a production write).
-3. Profile: **own profile built** (see below); other learners keep `/creators/:id`.
+3. Profile: **own profile built** (see below); other learners now open `/profile/:user`
+   (`LearnerProfile.tsx`), with per-field visibility switches (migration 0156).
 4. Community: **built, not deployed** (see below).
 5. Finna Garden (`/garden`). It needs per-section mastery, last-practised and due data.
 

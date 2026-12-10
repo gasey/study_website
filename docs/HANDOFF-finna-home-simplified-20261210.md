@@ -82,11 +82,12 @@ This session never touches the main checkout itself.
    in `scripts/` (deploy.sh `--delete` trap).
 3. Test signed-in flows on production with the owner (posting, answering, accept, group
    create/join, profile settings, Garden "Water"). Not possible before deploy.
-4. Remaining handoff surfaces: exam-module leftovers (practice filter rail with the new
-   QuestionCard, mock runner and results restyle), `/profile/:user` restyle for other
-   learners, room-scoped leaderboards, per-field profile visibility switches (including
-   "Show garden on my profile"), Garden's exam-rail slide and phone home chip. The Android
-   app has a design (A1–A7) but no codebase in this repo.
+4. Uncommitted on this branch (10 Dec, second pass): privacy fix for group posts on
+   public profiles, migration **0156** (profile visibility switches), room/following
+   leaderboards, `/profile/:user`, exam practice rail, mock restyle, Garden slide and
+   Home chip. See DEVLOG. 0156 still needs a production-clone rehearsal and the owner's
+   approval before it is applied; apply it **before** deploying the API that reads it.
+   The Android app has a design (A1–A7) but no codebase in this repo.
 
 ## Traps
 

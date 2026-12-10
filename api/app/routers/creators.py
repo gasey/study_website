@@ -25,6 +25,17 @@ class Settings(Strict):
         if any(ord(c)<32 and c not in '\n\t' for c in v):raise ValueError('Unsupported control characters')
         return v.strip()
 class Toggle(Strict):enabled:bool
+class Visibility(Strict):
+    show_exams:bool|None=None
+    show_posts:bool|None=None
+    show_progress:bool|None=None
+    show_garden:bool|None=None
+VIS_FIELDS=('show_exams','show_posts','show_progress','show_garden')
+VIS_DEFAULTS={'show_exams':True,'show_posts':True,'show_progress':False,'show_garden':False}
+VIS_SQL=','.join(f'COALESCE(cp.{k},{str(v).lower()}) AS {k}' for k,v in VIS_DEFAULTS.items())
+async def visibility(cur,uid):
+    await cur.execute('SELECT '+VIS_SQL+' FROM users u LEFT JOIN creator_profiles cp ON cp.user_id=u.id WHERE u.id=%s',(uid,))
+    return dict(await cur.fetchone() or VIS_DEFAULTS)
 class Report(Strict):
     reason:Literal['spam','harassment','impersonation','other']
     note:str=Field(min_length=10,max_length=2000)
@@ -47,7 +58,7 @@ async def target(cur,uid,viewer,public=True):
 @router.get('/creators/settings')
 async def settings(user:Account):
     async with cursor() as cur:
-        await cur.execute("SELECT COALESCE(cp.public,false) AS public,COALESCE(cp.bio,'') AS bio,COALESCE(cp.bio_version,0) AS bio_version,COALESCE(cp.bio_needs_approval,false) AS bio_needs_approval,COALESCE(cp.bio_hidden,false) AS bio_hidden,u.id,u.handle FROM users u LEFT JOIN creator_profiles cp ON cp.user_id=u.id WHERE u.id=%s",(user,));row=await cur.fetchone()
+        await cur.execute("SELECT COALESCE(cp.public,false) AS public,COALESCE(cp.bio,'') AS bio,COALESCE(cp.bio_version,0) AS bio_version,COALESCE(cp.bio_needs_approval,false) AS bio_needs_approval,COALESCE(cp.bio_hidden,false) AS bio_hidden,u.id,u.handle,"+VIS_SQL+" FROM users u LEFT JOIN creator_profiles cp ON cp.user_id=u.id WHERE u.id=%s",(user,));row=await cur.fetchone()
         await cur.execute('SELECT u.id,u.handle,COALESCE(cp.public,false) AS public FROM creator_follows f JOIN users u ON u.id=f.creator_id LEFT JOIN creator_profiles cp ON cp.user_id=u.id WHERE f.follower_id=%s ORDER BY f.created_at DESC LIMIT 2001',(user,));following=await cur.fetchall()
         await cur.execute('SELECT u.id,u.handle FROM creator_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.user_id=%s ORDER BY b.created_at DESC LIMIT 2001',(user,));blocked=await cur.fetchall()
     return {**row,'following':following,'blocked':blocked}
@@ -65,6 +76,20 @@ async def save_settings(body:Settings,request:Request,user:Account):
         await cur.execute('UPDATE users SET identity_version=identity_version+1 WHERE id=%s',(user,))
         await event(cur,user,'profile_settings',user,{'public':body.public})
     return {'saved':True}
+@router.patch('/creators/visibility')
+async def save_visibility(body:Visibility,request:Request,user:Account):
+    """Per-field public-profile switches. Omitted fields keep their value."""
+    await write_guard(request,user)
+    change={k:v for k,v in body.model_dump().items() if v is not None}
+    if not change:raise HTTPException(422,'Choose a setting to change')
+    async with cursor() as cur:
+        await graph_lock(cur)
+        await cur.execute('INSERT INTO creator_profiles(user_id) VALUES(%s) ON CONFLICT(user_id) DO NOTHING',(user,))
+        sets=','.join(f'{k}=%({k})s' for k in change)
+        await cur.execute('UPDATE creator_profiles SET '+sets+',updated_at=clock_timestamp() WHERE user_id=%(user)s',change|{'user':user})
+        await cur.execute('UPDATE users SET identity_version=identity_version+1 WHERE id=%s',(user,))
+        await event(cur,user,'profile_visibility',user,change)
+        return await visibility(cur,user)
 @router.get('/creators')
 async def directory(user:User,q:str=Query('',max_length=100),sort:Literal['discover','alpha']='discover',seed:str=Query('',max_length=64),offset:int=Query(0,ge=0,le=100000),limit:int=Query(12,ge=1,le=50)):
     async with cursor() as cur:
@@ -80,9 +105,9 @@ async def directory(user:User,q:str=Query('',max_length=100),sort:Literal['disco
                   (SELECT count(*)::int FROM materials m WHERE m.author_id=u.id AND m.status='published' AND m.published_revision IS NOT NULL) AS materials,
                   GREATEST(1, floor(sqrt(GREATEST(0, COALESCE((SELECT sum(rl.xp) FROM reward_ledger rl WHERE rl.user_id=u.id), 0)) / 40.0)))::int AS level,
                   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'title',c.title,'is_primary',b.is_primary) ORDER BY b.is_primary DESC,b.created_at DESC)
-                    FROM (SELECT collection_id,is_primary,created_at FROM user_exam_bookmarks WHERE user_id=u.id ORDER BY is_primary DESC,created_at DESC LIMIT 3) b
+                    FROM (SELECT collection_id,is_primary,created_at FROM user_exam_bookmarks WHERE user_id=u.id AND COALESCE(cp.show_exams,true) ORDER BY is_primary DESC,created_at DESC LIMIT 3) b
                     JOIN collections c ON c.id=b.collection_id AND c.kind='exam' AND c.visibility='public'),'[]'::jsonb) AS target_exams,
-                  EXISTS(SELECT 1 FROM user_exam_bookmarks b JOIN viewer_exams ve ON ve.collection_id=b.collection_id WHERE b.user_id=u.id) AS same_exam,
+                  EXISTS(SELECT 1 FROM user_exam_bookmarks b JOIN viewer_exams ve ON ve.collection_id=b.collection_id WHERE b.user_id=u.id AND COALESCE(cp.show_exams,true)) AS same_exam,
                   (COALESCE(rp.board_public,false) AND EXISTS(SELECT 1 FROM reward_ledger rl WHERE rl.user_id=u.id AND rl.created_at>=now()-interval '7 days' AND rl.xp>0)) AS active_week
                 FROM creator_profiles cp JOIN users u ON u.id=cp.user_id
                 LEFT JOIN reward_profiles rp ON rp.user_id=u.id
@@ -104,7 +129,7 @@ async def directory(user:User,q:str=Query('',max_length=100),sort:Literal['disco
                 (SELECT count(*)::int FROM materials m WHERE m.author_id=u.id AND m.status='published' AND m.published_revision IS NOT NULL) AS materials,
                 GREATEST(1, floor(sqrt(GREATEST(0, COALESCE((SELECT sum(rl.xp) FROM reward_ledger rl WHERE rl.user_id=u.id), 0)) / 40.0)))::int AS level,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'title',c.title,'is_primary',b.is_primary) ORDER BY b.is_primary DESC,b.created_at DESC)
-                  FROM (SELECT collection_id,is_primary,created_at FROM user_exam_bookmarks WHERE user_id=u.id ORDER BY is_primary DESC,created_at DESC LIMIT 3) b
+                  FROM (SELECT collection_id,is_primary,created_at FROM user_exam_bookmarks WHERE user_id=u.id AND COALESCE(cp.show_exams,true) ORDER BY is_primary DESC,created_at DESC LIMIT 3) b
                   JOIN collections c ON c.id=b.collection_id AND c.kind='exam' AND c.visibility='public'),'[]'::jsonb) AS target_exams
                 FROM creator_profiles cp JOIN users u ON u.id=cp.user_id WHERE """+where+' ORDER BY u.handle,u.id LIMIT %s OFFSET %s',(*args,limit,offset));rows=await cur.fetchall()
     return {'items':rows,'total':total,'sort':sort}
@@ -128,9 +153,9 @@ async def discover_spotlight(user:User,seed:str=Query('',max_length=64),exam_id:
               COALESCE((SELECT sum(rl.xp)::int FROM reward_ledger rl WHERE rl.user_id=u.id AND rl.created_at>=%s AND rl.created_at<%s AND rl.created_at<=%s),0) AS raw_weekly_xp,
               COALESCE(rp.board_public,false) AS board_public,
               COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'title',c.title,'is_primary',b.is_primary) ORDER BY b.is_primary DESC,b.created_at DESC)
-                FROM (SELECT collection_id,is_primary,created_at FROM user_exam_bookmarks WHERE user_id=u.id ORDER BY is_primary DESC,created_at DESC LIMIT 3) b
+                FROM (SELECT collection_id,is_primary,created_at FROM user_exam_bookmarks WHERE user_id=u.id AND COALESCE(cp.show_exams,true) ORDER BY is_primary DESC,created_at DESC LIMIT 3) b
                 JOIN collections c ON c.id=b.collection_id AND c.kind='exam' AND c.visibility='public'),'[]'::jsonb) AS target_exams,
-              (SELECT c.title FROM user_exam_bookmarks b JOIN viewer_exams ve ON ve.collection_id=b.collection_id JOIN collections c ON c.id=b.collection_id WHERE b.user_id=u.id ORDER BY b.is_primary DESC LIMIT 1) AS shared_exam_title
+              (SELECT c.title FROM user_exam_bookmarks b JOIN viewer_exams ve ON ve.collection_id=b.collection_id JOIN collections c ON c.id=b.collection_id WHERE b.user_id=u.id AND COALESCE(cp.show_exams,true) ORDER BY b.is_primary DESC LIMIT 1) AS shared_exam_title
             FROM creator_profiles cp JOIN users u ON u.id=cp.user_id
             LEFT JOIN reward_profiles rp ON rp.user_id=u.id
             WHERE cp.public AND u.email IS NOT NULL AND u.id IS DISTINCT FROM %s
@@ -217,6 +242,26 @@ async def profile(uid:str,user:User,offset:int=Query(0,ge=0,le=100000)):
             WHERE b.user_id=%s AND c.kind='exam' AND c.visibility='public'
             ORDER BY b.is_primary DESC,b.created_at DESC LIMIT 6""",(uid,))
         row['target_exams']=await cur.fetchall()
+        vis=await visibility(cur,uid);own=uid==user
+        row['visibility']=vis if own else {k:vis[k] for k in VIS_FIELDS}
+        if not own and not vis['show_exams']:row['target_exams']=[]
+        # Opt-in extras: per-section accuracy (verified-key answers only) and
+        # Garden plant stages for the main exam (stages only, never scores).
+        row['public_progress']=None
+        if own or vis['show_progress']:
+            await cur.execute('''SELECT m.subject_id,COALESCE(t.label,m.subject_id) AS label,
+                sum(m.distinct_attempted)::int AS answered,
+                round(100.0*sum(m.distinct_correct_latest)/NULLIF(sum(m.distinct_attempted),0))::int AS accuracy
+              FROM user_topic_mastery m LEFT JOIN review_taxonomy t ON t.id=m.subject_id
+              WHERE m.user_id=%s GROUP BY m.subject_id,t.label ORDER BY answered DESC,label LIMIT 8''',(uid,))
+            row['public_progress']=await cur.fetchall()
+        row['garden']=None
+        if own or vis['show_garden']:
+            from ..services import garden
+            primary=next((e['id'] for e in row['target_exams'] if e['is_primary']),None) if own or vis['show_exams'] else None
+            exam=garden.exam_for(primary)
+            plots=(await garden.sections(cur,uid,garden.EXAM_SECTIONS[exam]))['sections']
+            row['garden']={'exam':exam,'plants':[{'label':p['label'],'stage':p['stage'],'wilting':p['wilting']} for p in plots]}
         await cur.execute('SELECT COALESCE(board_public,false) AS board_public,district,COALESCE(current_streak_days,0)::int AS streak_days FROM reward_profiles WHERE user_id=%s',(uid,))
         rp=await cur.fetchone()
         board_public=bool(rp['board_public']) if rp else False
@@ -270,7 +315,7 @@ async def profile(uid:str,user:User,offset:int=Query(0,ge=0,le=100000)):
                 UNION
                 SELECT canonical_question_id AS qid FROM personal_vault_items WHERE user_id=%s AND canonical_question_id IS NOT NULL
             ) sq) AS saved_questions,
-            (SELECT count(*)::int FROM posts WHERE author_id=%s AND kind IN ('study','material-share') AND parent_id IS NULL AND NOT hidden AND NOT before_fix AND NOT needs_approval) AS posts_count,
+            (SELECT count(*)::int FROM posts WHERE author_id=%s AND kind IN ('study','material-share') AND parent_id IS NULL AND group_id IS NULL AND NOT hidden AND NOT before_fix AND NOT needs_approval) AS posts_count,
             (SELECT count(*)::int FROM posts WHERE author_id=%s AND kind='doubt' AND canonical_id IS NOT NULL AND NOT hidden AND NOT before_fix AND NOT needs_approval) AS doubts_count,
             (SELECT count(*)::int FROM posts WHERE author_id=%s AND kind IN ('explanation','reply') AND canonical_id IS NOT NULL AND NOT hidden AND NOT before_fix AND NOT needs_approval) AS answers_count,
             (SELECT count(*)::int FROM personal_vault_shares WHERE owner_id=%s) AS shared_packs_count,
@@ -279,6 +324,8 @@ async def profile(uid:str,user:User,offset:int=Query(0,ge=0,le=100000)):
         act=dict(await cur.fetchone())
         if not show_scores:
             act['questions_correct']=None
+        if not own and not vis['show_posts']:
+            for k in ('posts_count','doubts_count','answers_count'):act[k]=None
         row['activity']=act
         # Honor the existing contribution attribution consent independently.
         await cur.execute("SELECT c.id,c.title,c.kind,c.canonical_id,c.updated_at FROM bank_contributions c JOIN users u ON u.id=c.author_id WHERE c.author_id=%s AND c.state='published' AND u.contribution_public AND NOT EXISTS(SELECT 1 FROM mock_sessions ms WHERE ms.user_id=%s AND ms.submitted_at IS NULL AND c.canonical_id=ANY(ms.question_ids)) ORDER BY c.updated_at DESC,c.id LIMIT 13 OFFSET %s",(uid,user,offset));contributions=await cur.fetchall()
@@ -304,7 +351,7 @@ VIEWER_UNLOCKED_Q = """(
 async def creator_activity(
     uid: str,
     user: User,
-    tab: Literal['posts', 'doubts', 'saved', 'answered'] = Query('posts'),
+    tab: Literal['posts', 'doubts', 'answers', 'saved', 'answered'] = Query('posts'),
     offset: int = Query(0, ge=0, le=100000),
     limit: int = Query(12, ge=1, le=30),
 ):
@@ -316,6 +363,8 @@ async def creator_activity(
         rp = await cur.fetchone()
         show_scores = bool(rp and rp['board_public']) or uid == user
         params = {'uid': uid, 'viewer': user, 'user': user, 'limit': limit + 1, 'offset': offset, 'scope': 'all'}
+        if tab in ('posts', 'doubts', 'answers') and uid != user and not (await visibility(cur, uid))['show_posts']:
+            return {'items': [], 'has_more': False, 'hidden': True}
 
         if tab == 'posts':
             sql = f"""SELECT p.id, p.kind, p.body, p.topic_tag, t.label AS topic_label,
@@ -329,10 +378,32 @@ async def creator_activity(
                 WHERE p.author_id=%(uid)s
                   AND p.kind IN ('study','material-share')
                   AND p.parent_id IS NULL
+                  -- Private study-group posts never appear on a public profile.
+                  AND p.group_id IS NULL
                   AND NOT p.hidden AND NOT p.before_fix
                   AND (NOT p.needs_approval OR p.author_id=%(viewer)s)
                   AND {reference_visible()}
                   AND (q.id IS NULL OR (q.status IN ('live','held') AND {ACTIVE_EXAM_GUARD}))
+                ORDER BY p.created_at DESC, p.id DESC
+                LIMIT %(limit)s OFFSET %(offset)s"""
+            await cur.execute(sql, params)
+            rows = await cur.fetchall()
+            return {'tab': tab, 'items': rows[:limit], 'has_more': len(rows) > limit}
+
+        if tab == 'answers':
+            # Community v3 answers in exam rooms. Study-group threads are
+            # private, so answers there never appear on a profile.
+            sql = f"""SELECT p.id, p.body, p.accepted, p.created_at, {helpful_count()} AS helpful,
+                    t.id AS thread_id, left(split_part(t.body, E'\\n', 1), 140) AS thread_title,
+                    t.intent, c.id AS room_id, c.title AS room_title
+                FROM posts p JOIN posts t ON t.id=p.parent_id
+                JOIN collections c ON c.id=t.room_id AND c.visibility='public'
+                WHERE p.author_id=%(uid)s AND p.kind='study' AND t.kind='study'
+                  AND t.group_id IS NULL AND t.room_id IS NOT NULL
+                  AND NOT p.hidden AND NOT p.before_fix AND (NOT p.needs_approval OR p.author_id=%(viewer)s)
+                  AND NOT t.hidden AND NOT t.before_fix AND NOT t.needs_approval
+                  AND NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE (b.user_id=%(viewer)s AND b.blocked_id=t.author_id)
+                    OR (b.user_id=t.author_id AND b.blocked_id=%(viewer)s))
                 ORDER BY p.created_at DESC, p.id DESC
                 LIMIT %(limit)s OFFSET %(offset)s"""
             await cur.execute(sql, params)

@@ -209,3 +209,6 @@ html[data-theme="night"] .fhome-card--mine:hover { background:var(--bg-panel-ele
   .qc-indent, .qc .qc-options { margin-left:0; padding-left:0; }
   .qc-num { min-width:20px; }
 }
+.fhome-garden { height:32px; display:inline-flex; align-items:center; padding:0 12px; border-radius:999px; border:1px solid #BFE3CF; background:#EAF6EF; color:#0F7A57; font-size:12.5px; font-weight:800; text-decoration:none; white-space:nowrap; }
+.fhome-garden:hover { border-color:#0F7A57; color:#0F7A57; }
+html[data-theme="night"] .fhome-garden { background:rgba(63,191,140,.12); border-color:rgba(63,191,140,.4); color:#3FBF8C; }

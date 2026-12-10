@@ -153,3 +153,17 @@
 html[data-theme="night"] .fpro-card.fpro-garden { background: rgba(63,191,140,.1); border-color: rgba(63,191,140,.35); color: var(--text-primary); }
 html[data-theme="night"] .fpro-garden .fpro-muted { color: var(--text-secondary); }
 html[data-theme="night"] .fpro-kicker.is-leaf { color: #3FBF8C; }
+
+/* Someone else's profile (/profile/:user) and the shared public tabs. */
+.fpro-actions { display: flex; gap: 8px; align-items: center; }
+.fpro-btn.is-soft { background: var(--ism-nav-active-bg); color: rgb(var(--ism-link-rgb)); }
+.fpro-btn.is-ghost { background: var(--bg-panel); color: var(--text-primary); border: 1.5px solid var(--line); padding: 0 14px; }
+.fpro-act { display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; }
+.fpro-act:hover { border-color: rgb(var(--ism-link-rgb)); color: inherit; }
+.fpro-act-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); }
+.fpro-act-body { font-size: 15px; line-height: 1.5; }
+.fpro-accepted { color: #0F7A57; font-size: 12.5px; }
+.fpro-garden.is-static { cursor: default; }
+.fpro-garden-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.fpro-garden-row > span:last-child { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: #0F7A57; }
+.fpro-pad { padding: 12px 22px; margin: 0; }

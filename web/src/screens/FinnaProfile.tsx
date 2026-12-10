@@ -17,6 +17,9 @@ import {
   type MockSummary,
   type PrivateProfile,
   type Progress,
+  saveProfileVisibility,
+  type LearnerCard,
+  type ProfileVisibility,
 } from '../lib/api'
 import type { AvatarLook } from '../lib/avatar'
 import { reviewRequest } from '../lib/review'
@@ -25,6 +28,7 @@ import { GARDEN_EXAMS, gardenExamFor } from '../lib/examModule'
 import { removeLocalTrackedExam, setLocalTrackedExams } from '../lib/trackedExams'
 import { useVaultState, removeBankQuestionFromVault, deleteVaultItem } from '../lib/vault'
 import { UserAvatar } from '../components/AvatarArt'
+import { PublicTabs } from './LearnerProfile'
 import { Avatar } from '../components/ui'
 import AccountTools from '../components/AccountTools'
 import ReviewDigestPreference from '../components/ReviewDigestPreference'
@@ -57,15 +61,16 @@ interface Wallet {
   current_streak_days: number
   public: boolean
 }
-interface CreatorSettings { id: string; handle: string; public: boolean; bio: string; bio_version: number; following: unknown[] }
-interface PublicCard {
-  followers: number
-  bio: string | null
-  public: boolean
-  target_exams: { id: string; title: string; is_primary: boolean }[]
-}
+interface CreatorSettings extends ProfileVisibility { id: string; handle: string; public: boolean; bio: string; bio_version: number; following: unknown[] }
+const VIS_ROWS: [keyof ProfileVisibility, string, string][] = [
+  ['show_exams', 'Show my exams', 'Others see which exam rooms you are in, and you appear on room leaderboards.'],
+  ['show_posts', 'Show my posts & answers', 'Your public room posts and answers appear on your profile.'],
+  ['show_progress', 'Show my progress', 'Section accuracy on checked answers. Off by default.'],
+  ['show_garden', 'Show garden on my profile', 'Others see plant stages only, not scores.'],
+]
+type PublicCard = LearnerCard
 interface StandRow { handle: string; rank: number; xp?: number; avatar?: AvatarLook | null; user_id?: string | null; profile_public?: boolean }
-interface Board { top?: StandRow[]; items?: StandRow[]; nearby?: StandRow[]; placement?: { rank: number; xp?: number; public: boolean } | null; league?: { name: string } }
+interface Board { scope?: { kind: string; room?: string }; top?: StandRow[]; items?: StandRow[]; nearby?: StandRow[]; placement?: { rank: number; xp?: number; public: boolean } | null; league?: { name: string } }
 interface MyThread { id: number; intent: string; body: string | null; room_title: string | null; group_name: string | null; created_at: string; helpful: number; answers?: number; answered?: boolean; needs_approval: boolean }
 interface MyAnswer { id: number; body: string; accepted: boolean; created_at: string; thread_id: number; thread_title: string; room_title: string | null; group_name: string | null; helpful: number; needs_approval: boolean }
 
@@ -515,9 +520,24 @@ function BoardTab({ wallet, onChanged }: { wallet: Wallet | null; onChanged: () 
   const [board, setBoard] = useState<Board | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const mine = useMyExams()
+  // Scopes from the design: one board per exam room, people you follow, and
+  // the existing league division.
+  const [scope, setScope] = useState<string | null>(null)
+  const scopes: [string, string][] = [
+    ...mine.exams.map((e) => ['room:' + e.id, examCard(e).short + ' room'] as [string, string]),
+    ['following', 'People I follow'],
+    ['league', 'My league'],
+  ]
+  const current = scope ?? (mine.main ? 'room:' + mine.main : mine.exams[0] ? 'room:' + mine.exams[0].id : 'league')
   useEffect(() => {
-    reviewRequest<Board>('/rewards/leaderboard?contract=2').then(setBoard).catch((e) => setError((e as Error).message))
-  }, [wallet?.public])
+    let live = true
+    setBoard(null)
+    setError('')
+    const q = current.startsWith('room:') ? '&room=' + encodeURIComponent(current.slice(5)) : current === 'following' ? '&scope=following' : ''
+    reviewRequest<Board>('/rewards/leaderboard?contract=2' + q).then((b) => live && setBoard(b)).catch((e) => live && setError((e as Error).message))
+    return () => { live = false }
+  }, [wallet?.public, current])
   const rows = [...(board?.top || board?.items || [])]
   for (const n of board?.nearby || []) if (!rows.some((r) => r.rank === n.rank)) rows.push(n)
   const me = board?.placement?.rank
@@ -537,7 +557,14 @@ function BoardTab({ wallet, onChanged }: { wallet: Wallet | null; onChanged: () 
   return (
     <>
       <div className="fpro-row-between">
-        <p className="fpro-muted">XP this week · resets Monday{board?.league ? ' · ' + board.league.name + ' league' : ''}</p>
+        <div className="fpro-stack is-tight">
+          <div className="fpro-chips" role="group" aria-label="Leaderboard">
+            {scopes.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={current === id} className={'fpro-pill' + (current === id ? ' is-on' : '')} onClick={() => setScope(id)}>{label}</button>
+            ))}
+          </div>
+          <p className="fpro-muted">XP this week · resets Monday{current === 'league' && board?.league ? ' · ' + board.league.name + ' league' : ''}</p>
+        </div>
         {wallet && (
           <label className="fpro-switch-row is-inline">
             <span>Show me on the board</span>
@@ -549,7 +576,7 @@ function BoardTab({ wallet, onChanged }: { wallet: Wallet | null; onChanged: () 
       {!board && !error ? (
         <div className="fpro-skel" />
       ) : !rows.length ? (
-        <p className="fpro-empty">No public scores this week yet.</p>
+        <p className="fpro-empty">{current === 'following' ? 'Nobody you follow has public XP this week.' : 'No public scores this week yet.'}</p>
       ) : (
         <section className="fpro-card is-table">
           {rows.sort((a, b) => a.rank - b.rank).map((r) => (
@@ -557,7 +584,7 @@ function BoardTab({ wallet, onChanged }: { wallet: Wallet | null; onChanged: () 
               <span className={'fpro-rank-n' + (r.rank <= 3 ? ' is-top' : '')}>{r.rank}</span>
               <span className="fpro-rank-av"><Avatar look={r.avatar || null} initials={r.handle.slice(0, 2).toUpperCase()} /></span>
               <span className="fpro-strong fpro-grow">
-                {r.profile_public && r.user_id ? <Link to={'/creators/' + encodeURIComponent(r.user_id)}>{r.handle}</Link> : r.handle}
+                {r.profile_public && r.user_id ? <Link to={'/profile/' + encodeURIComponent(r.user_id)}>{r.handle}</Link> : r.handle}
                 {r.rank === me ? ' (you)' : ''}
               </span>
               <span className="fpro-mono">{(r.xp ?? 0).toLocaleString('en-IN')} XP</span>
@@ -611,6 +638,19 @@ function SettingsTab({ profile, creator, onSaved, onCreator, signOut }: { profil
     }
   }
 
+  async function setVisible(key: keyof ProfileVisibility, on: boolean) {
+    setBusy(true)
+    setError('')
+    try {
+      await saveProfileVisibility({ [key]: on })
+      onCreator()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="fpro-settings">
       <section className="fpro-card">
@@ -636,7 +676,13 @@ function SettingsTab({ profile, creator, onSaved, onCreator, signOut }: { profil
             </span>
             <Switch on={!!creator?.public} disabled={!creator || busy} onChange={(v) => void setPublic(v)} label="Public profile" />
           </div>
-          <p className="fpro-muted is-sm">Progress and accuracy are never shown to others. Leaderboard visibility is set on the Leaderboard tab.</p>
+          {VIS_ROWS.map(([key, title, hint]) => (
+            <div key={key} className={'fpro-switch-row' + (creator?.public ? '' : ' is-off')}>
+              <span><b>{title}</b><small>{hint}</small></span>
+              <Switch on={!!creator?.[key]} disabled={!creator || busy || !creator.public} onChange={(v) => void setVisible(key, v)} label={title} />
+            </div>
+          ))}
+          <p className="fpro-muted is-sm">Leaderboard visibility is set on the Leaderboard tab. Study-group posts are never shown on any profile.</p>
         </section>
       )}
 
@@ -679,11 +725,20 @@ function SettingsTab({ profile, creator, onSaved, onCreator, signOut }: { profil
 
 /* ---------------- Public view ---------------- */
 
+/** The API shows an owner everything on their own profile; the preview
+ *  applies the switches the way the API does for everyone else. */
+function asOthersSee(card: PublicCard): PublicCard {
+  const v = card.visibility
+  return {
+    ...card,
+    is_self: false,
+    target_exams: v.show_exams ? card.target_exams : [],
+    public_progress: v.show_progress ? card.public_progress : null,
+    garden: v.show_garden ? card.garden : null,
+  }
+}
+
 function PublicView({ card, creator }: { card: PublicCard | null; creator: CreatorSettings | null }) {
-  const [threads, setThreads] = useState<MyThread[] | null>(null)
-  useEffect(() => {
-    reviewRequest<{ items: MyThread[] }>('/community/threads?scope=mine&limit=10').then((r) => setThreads(r.items)).catch(() => setThreads([]))
-  }, [])
   if (!card || !creator) return <div className="fpro-skel" />
   return (
     <>
@@ -692,28 +747,8 @@ function PublicView({ card, creator }: { card: PublicCard | null; creator: Creat
           <span>Your profile is private, so other learners cannot open it. Turn it on in Settings to show this page.</span>
         </div>
       )}
-      <div className="fpro-grid">
-        <section className="fpro-card fpro-stack">
-          <h2>Posts &amp; answers</h2>
-          {!threads ? <div className="fpro-skel is-sm" /> : !threads.length ? <p className="fpro-muted">No posts yet.</p> : threads.map((t) => (
-            <Link key={t.id} to={'/community?thread=' + t.id} className="fpro-mini-post">
-              <span className="fpro-tag">{t.intent === 'doubt' ? 'Doubt' : 'Post'}</span>
-              <span>{(t.body || '').split('\n')[0].slice(0, 100)}</span>
-            </Link>
-          ))}
-          <span className="fpro-muted is-sm">Study-group posts are never shown here.</span>
-        </section>
-        <section className="fpro-card fpro-stack">
-          <h2>Exams</h2>
-          {!card.target_exams.length ? <p className="fpro-muted">No saved exams.</p> : card.target_exams.map((e) => (
-            <Link key={e.id} to={'/community?room=' + encodeURIComponent(e.id)} className="fpro-exam">
-              <span className="fpro-exam-name">{e.title}</span>
-              {e.is_primary && <span className="fpro-main-tag">● Main exam</span>}
-            </Link>
-          ))}
-        </section>
-      </div>
-      <Link to={'/creators/' + encodeURIComponent(creator.id)} className="fpro-link">Open your full public page →</Link>
+      <p className="fpro-muted is-sm">Shown as other learners see it, following your Public profile switches in Settings. Study-group posts are never shown.</p>
+      <PublicTabs card={asOthersSee(card)} />
     </>
   )
 }

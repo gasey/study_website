@@ -8,7 +8,8 @@ VISIBLE_STATS="""
    SELECT child.id,child.author_id,child.accepted,child.kind,child.canonical_id,
      COALESCE(parent.source_context,child.source_context) AS source_context
    FROM posts child LEFT JOIN posts parent ON parent.id=child.parent_id
-   WHERE child.author_id=ANY(%(authors)s) AND __AUTHOR_VISIBLE__ AND NOT child.hidden AND NOT child.needs_approval AND NOT child.before_fix
+   WHERE child.author_id=ANY(%(authors)s) AND __AUTHOR_VISIBLE__ AND child.group_id IS NULL
+   AND (parent.id IS NULL OR parent.group_id IS NULL) AND NOT child.hidden AND NOT child.needs_approval AND NOT child.before_fix
    AND NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE
      (b.user_id=%(user)s AND b.blocked_id=child.author_id) OR (b.user_id=child.author_id AND b.blocked_id=%(user)s))
    AND (child.parent_id IS NULL OR (parent.id IS NOT NULL AND __PARENT_VISIBLE__ AND NOT parent.hidden AND NOT parent.needs_approval

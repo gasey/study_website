@@ -1,3 +1,4 @@
+import '../styles/finna-mock.css'
 import { learnerExplanation } from '../lib/answerStatus'
 import { subjectChipClass } from '../lib/subjectChips'
 import TestShare from './TestShare'
@@ -550,49 +551,49 @@ export default function MockResultView({
   const maxMarks = result.score_breakdown?.maximum ?? result.total * (result.marks_correct ?? 1)
 
   return (
-    <div className="exam-result mx-auto max-w-shell px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
-      <Link to={backTo} className="text-sm text-secondary">
+    <div className="exam-result fmock-result mx-auto max-w-shell px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
+      <Link to={backTo} className="fmock-back">
         {backLabel}
       </Link>
 
-      <div className="mt-3 rounded-xl bg-practice-soft p-5 sm:p-6">
-        <div className="font-mono text-xs uppercase tracking-[0.1em] text-practice-dark">
-          Mock test result
+      <div className="fmock-hero">
+        <div className="fmock-kicker">
+          {result.learning_test_title || 'Mock test'} · result
         </div>
-        <h1 className="mt-2 font-display text-[clamp(30px,4.6vw,48px)] font-medium -tracking-[0.02em]">
+        <h1 className="fmock-score">
           {result.score} / {maxMarks} {result.score === 1 ? 'mark' : 'marks'} · {pct}%
         </h1>
-        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-secondary">
-          <span>{result.n_correct} correct</span>
-          <span>{result.n_wrong} wrong</span>
-          <span>{result.n_skipped} skipped</span>
-          <span>{mmss(result.elapsed_seconds)} taken</span>
+        <div className="fmock-stats">
+          <span><b className="is-right">{result.n_correct}</b>Right</span>
+          <span><b className="is-wrong">{result.n_wrong}</b>Wrong</span>
+          <span><b>{result.n_skipped}</b>Skipped</span>
+          <span><b>{mmss(result.elapsed_seconds)}</b>Time taken</span>
         </div>
 
         {/* Analytics Breakdown Strip */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-xl border border-hairline bg-card/85 px-3 py-2.5">
+        <div className="fmock-metrics">
+          <div className="fmock-metric">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
               Accuracy
             </div>
             <div className="mt-0.5 font-mono text-lg font-bold text-ink">{accuracyPct}%</div>
             <div className="text-[11px] text-secondary">of {attempted} attempted</div>
           </div>
-          <div className="rounded-xl border border-hairline bg-card/85 px-3 py-2.5">
+          <div className="fmock-metric">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
               Attempt Rate
             </div>
             <div className="mt-0.5 font-mono text-lg font-bold text-ink">{attemptPct}%</div>
             <div className="text-[11px] text-secondary">{result.n_skipped} skipped</div>
           </div>
-          <div className="rounded-xl border border-hairline bg-card/85 px-3 py-2.5">
+          <div className="fmock-metric">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
               Avg Pace
             </div>
             <div className="mt-0.5 font-mono text-lg font-bold text-ink">{avgSecPerQ}s</div>
             <div className="text-[11px] text-secondary">per question</div>
           </div>
-          <div className="rounded-xl border border-hairline bg-card/85 px-3 py-2.5">
+          <div className="fmock-metric">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
               To Recover
             </div>
@@ -679,7 +680,7 @@ export default function MockResultView({
         <AdjustedMockResults mockId={result.id} />
       </Suspense>
 
-      <h2 className="mt-8 font-display text-xl font-medium">Topic performance</h2>
+      <h2 className="fmock-h2">Topic performance</h2>
       <p className="mt-2 text-sm text-secondary">
         Based on this saved attempt and its original grading. Click any topic to filter the review below.
       </p>
@@ -723,28 +724,19 @@ export default function MockResultView({
           })}
       </div>
 
-      <h2 className="mt-8 font-display text-xl font-medium">Review</h2>
+      <h2 className="fmock-h2">Review answers</h2>
       <div className="my-3 flex flex-wrap items-end gap-3">
-        <label className="text-sm font-semibold">
-          Outcome{' '}
-          <select
-            className="ml-1 min-h-11 rounded-lg border border-hairline bg-card p-2 text-sm font-normal"
-            value={outcome}
-            onChange={(e) => setOutcome(e.target.value)}
-          >
-            {[
-              ['all', 'All'],
-              ['missed', 'Wrong & skipped'],
-              ['wrong', 'Wrong'],
-              ['skipped', 'Skipped'],
-              ['correct', 'Correct'],
-            ].map(([val, lbl]) => (
-              <option key={val} value={val}>
-                {lbl}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="fmock-pills" role="group" aria-label="Outcome">
+          {[
+            ['all', 'All'],
+            ['missed', 'Wrong & skipped'],
+            ['wrong', 'Wrong'],
+            ['skipped', 'Skipped'],
+            ['correct', 'Correct'],
+          ].map(([val, lbl]) => (
+            <button key={val} type="button" aria-pressed={outcome === val} className={'fmock-pill' + (outcome === val ? ' is-on' : '')} onClick={() => setOutcome(val)}>{lbl}</button>
+          ))}
+        </div>
         <label className="text-sm font-semibold">
           Topic{' '}
           <select
@@ -784,7 +776,7 @@ export default function MockResultView({
         {visible.map((r) => (
           <div
             key={r.question_id}
-            className="rounded-[14px] border border-hairline bg-card p-5 shadow-[0_1px_2px_rgba(29,27,24,.05)]"
+            className="fmock-review-card"
           >
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-[0.06em]">
               <span className="text-muted">Q{r.position + 1}</span>
