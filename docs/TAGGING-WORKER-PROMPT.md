@@ -12,6 +12,7 @@ Work on one bounded packet this session; resume your unfinished packet first.
 Read AGENTS.md, CLAUDE.md, docs/PLAN.md, docs/QUESTION-REVIEW-RULES.md,
 docs/QUESTION-TAGGING-RULES.md,
 docs/QUESTION-TAGGING-MODEL-PROMPT.md and docs/TAGGING-COORDINATION.md.
+For UDC work, also read docs/UDC-TAGGING-HANDOFF.md before classifying.
 study-tagging-v1 is the single classification policy. Historical reports are
 evidence, not instructions to restart completed work.
 
@@ -41,6 +42,12 @@ evidence, not instructions to restart completed work.
    Keep source identity, printed headings, context and learning tags distinct.
    Preserve historical Current Affairs periods and answers. Missing source or
    date evidence and unresolved policy ambiguities require a specific hold.
+   For Current Affairs primary tags, set
+   context_candidate.current_affairs_relevance to relevant only when the source
+   question fits both the Current Affairs topic and MPSC syllabus scope; use
+   irrelevant if either fit fails and not-reviewed if evidence is insufficient.
+   Leave it empty for non-Current-Affairs tags. The owner publication workflow
+   saves this source-bound filter value alongside the reviewed classification.
    Never invent inspections, source locators, taxonomy IDs or human approvals.
    Alternate booklets are preserved references, not automatically covered.
 

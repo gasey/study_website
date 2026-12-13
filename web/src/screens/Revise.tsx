@@ -204,7 +204,7 @@ export default function Revise() {
             >
               ← Your full queue
             </Link>
-            <UdcStudySessions papers={[]} review />
+            <UdcStudySessions papers={[]} collectionId={null} review />
           </>
         ) : vocabulary ? (
           <div className="mt-5">

@@ -1,5 +1,5 @@
 import {ReadRequestCache} from './requestCache'
-import {adminReadCanCoalesce} from './adminReviewFlow'
+import {adminReadCanCoalesce,adminReadTtl} from './adminReviewFlow'
 import {accountContext,accountGeneration,checkSessionRejected} from './accountContext'
 import { deviceId } from './device'
 
@@ -14,7 +14,8 @@ export interface Proposal {reverts_publication?:string|null;kind:ReviewKind;cano
 export interface Contribution { id:string;title:string;kind:ReviewKind;state:string;revision:number;lock_version:number;subject_id:string;canonical_id?:string|null;appearance_id?:string|null;created_at:string;updated_at:string;author?:string }
 export interface ContributionDetail extends Contribution {admin_decision?:{batch_id?:string;mode:string;reason:string;created_at:string}|null;viewer_id:string;required_reviews:number;author_id:string;is_author:boolean;permissions:string[];current:{payload:Proposal;baseline:BankSnapshot|Record<string,never>;baseline_hash:string};decisions:{id:number;reviewer_id:string;decision:string;rationale:string;revision:number;created_at:string}[];events:{id:number;action:string;actor_id:string;detail:Record<string,unknown>;created_at:string}[];appeals:{id:number;state:string;reason:string}[];publications:{id:string;state:string;error:string|null}[]}
 export interface ReviewPage {items:Contribution[];next_cursor:string|null}
-const pendingReads=new ReadRequestCache(32)
+const pendingReads=new ReadRequestCache(96)
+export function clearAdminReadCache(){pendingReads.clear()}
 let current:Promise<ReviewSession>|null=null
 export function reviewSession(force=false):Promise<ReviewSession> { if(force)current=null;return current??(current=reviewRequest<ReviewSession>('/review/session')) }
 window.addEventListener('ism-auth-change',()=>{current=null;pendingReads.clear()})
@@ -46,7 +47,7 @@ export async function reviewRequest<T>(path:string,body?:unknown,key?:string,sou
  if(epoch!==accountGeneration())throw new Error('Your account changed. Please reload.')
  return data
  }
- return body===undefined&&adminReadCanCoalesce(path)?pendingReads.read(epoch+':'+path,load):load()
+ return body===undefined&&adminReadCanCoalesce(path)?pendingReads.read(epoch+':'+path,load,adminReadTtl(path)):load()
 }
 export const kindLabel=(kind:string)=>({answer:'Answer correction',transcription:'Text, options & figures',explanation:'Explanation',taxonomy:'Subject & topic tags',source_reference:'Source locator',new_question:'New MCQ',defect:'Question defect',duplicate:'Duplicate report',source_request:'Request a paper'}[kind]||kind)
 export const stateLabel=(state:string)=>state.replace(/_/g,' ')

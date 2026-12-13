@@ -8,6 +8,7 @@ from ..db import cursor
 from ..services import audience
 from ..deps import current_user,require_account
 from ..services import study_posts as notes
+from ..services.reply_notifications import notify_reply
 from ..services.community_policy import policy,posting_guard,account_lock,helpful_count
 from .materials import write_guard
 from .discussions import Report,Toggle,event
@@ -159,4 +160,5 @@ async def reply(pid:int,body:Reply,request:Request,user:Account,idempotency_key:
           VALUES('study',%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id''',(pid,user,body.body,Jsonb(anchor['source_context']),anchor['topic_tag'],state['needs_approval'],idempotency_key,digest))
         rid=(await cur.fetchone())['id']
         await event(cur,None,user,'study_reply_created',rid,{'parent_id':pid,'needs_approval':state['needs_approval']})
+        if not state['needs_approval']:await notify_reply(cur,rid)
     return {'id':rid,'needs_approval':state['needs_approval'],'replayed':False}

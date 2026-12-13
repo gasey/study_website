@@ -124,8 +124,33 @@ def prepare(bank,publications,input_sha,root,registered_final_keys=None,*,comput
         if original.get('type')!='mcq':
             if original.get('type')!='descriptive' or p['kind'] not in ('transcription','source_reference','taxonomy'):
                 raise ValueError('Written questions accept source locators and context only')
-            if p['kind']!='taxonomy' and set(p['patch'])-{'question','direction','questionMarkup','passage','page','qnum'}:
-                raise ValueError('Written source repairs cannot change options, answers or provenance')
+            written_fields={'question','direction','questionMarkup','passage','page','qnum'}
+            patch_fields=set(p['patch'])
+            descriptive_image_clear=(
+                p['kind']=='transcription'
+                and patch_fields=={'hasDiagram','figureImage'}
+                and p['patch']=={'hasDiagram':False,'figureImage':None}
+                and original.get('hasDiagram') is True
+                and str(original.get('figureImage') or '').startswith('images/page-renders/')
+                and any(
+                    e.get('kind')=='paper'
+                    and e.get('document_id')
+                    and e.get('sha256')
+                    and type(e.get('page')) is int
+                    and e['page']==original.get('page')
+                    and any(
+                        d.get('id')==e['document_id']
+                        and d.get('kind')=='paper'
+                        and d.get('paper_id')==original.get('paperId')
+                        and d.get('sha256')==e['sha256']
+                        for d in m.get('documents',[])
+                    )
+                    for e in p.get('evidence',[])
+                )
+            )
+            if (p['kind']!='taxonomy' and patch_fields-written_fields
+                    and not descriptive_image_clear):
+                raise ValueError('Written source repairs cannot change options, answers or provenance; image-only clears require exact registered-paper evidence')
         for doc in m['documents']:
             path=(root/doc['source_file']).resolve()
             if not path.is_relative_to(root)or not path.is_file()or sha(path)!=doc['sha256']:raise ValueError('Registered source changed')

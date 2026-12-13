@@ -109,6 +109,8 @@ export function noticeLink(n: Notice): { url: string; label: string } | null {
         "#discussion",
       label: "Open discussion",
     };
+  if (n.discussion_post_id)
+    return {url:'/community?study='+encodeURIComponent(String(n.discussion_post_id)),label:'Open study note'};
   if (n.contribution_id)
     return {
       url: "/contributions/" + encodeURIComponent(n.contribution_id),

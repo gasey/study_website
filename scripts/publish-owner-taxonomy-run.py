@@ -18,10 +18,13 @@ from app.services import bank_review as review
 from app.services.review_identity import Actor,require_role
 from app.services.admin_bank_edits import decide
 from app.services.editorial_access import source_version
+from app.services import bank_organization as organization
 from app.services.taxonomy_review_progress import record as record_progress
 from app.services.taxonomy_review_progress import existing_records
+from app.routers.exam_inventory import event as record_bank_event
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 def save(path,data):
     path=Path(path);fd,tmp=tempfile.mkstemp(dir=path.parent,prefix='.taxonomy-')
@@ -100,11 +103,48 @@ def context_blocker(item):
     primary=item.get('primary')or{};context=item['candidate'].get('context_candidate')or{}
     paths=[primary,*(item.get('related')or[])]
     ca=any(p.get('topic_id')=='general-studies/current-affairs'for p in paths)
+    relevance=context.get('current_affairs_relevance','')
+    if ca and primary.get('topic_id')=='general-studies/current-affairs' and relevance not in ('relevant','irrelevant','not-reviewed'):
+        return 'Current Affairs relevance is not classified'
     changing=context.get('time_behavior')in('dated-event','changes-over-time','dynamic')
     if ca or changing:
         if not context.get('reference_period') or context.get('reference_basis')not in ('printed','exam-date','reviewed-source'):
             return ('Current Affairs' if ca else 'Changing-fact')+' review lacks a supported historical reference period/basis'
     return None
+
+async def persist_current_affairs_relevance(cur,owner,item):
+    context=item['candidate'].get('context_candidate')or{}
+    relevance=context.get('current_affairs_relevance','')
+    if not relevance:return
+    primary=item.get('primary')or{}
+    if primary.get('topic_id')!='general-studies/current-affairs':
+        raise ValueError('Current Affairs relevance requires the Current Affairs primary path')
+    if relevance not in ('relevant','irrelevant','not-reviewed'):
+        raise ValueError('Invalid Current Affairs relevance value')
+    qid=item['candidate']['canonical_id'];aid=item['candidate']['appearance_id']
+    version=await source_version(cur,qid,aid,True)
+    signature=await organization.source_signature(cur,qid,aid)
+    await cur.execute('SELECT * FROM bank_question_contexts WHERE question_id=%s FOR UPDATE',(qid,));old=await cur.fetchone()
+    current=bool(old and old['appearance_id']==aid and old['source_signature']==signature)
+    payload=dict(old['payload'])if current else {}
+    previous=old.get('current_affairs_relevance') if current else None
+    legacy_value=payload.pop('current_affairs_relevance',None)
+    if not current:
+        for field in ('region','region_detail','language','time_behavior','reference_period','reference_basis','source_url','checked_on','review_due','broad_subject_intentional'):
+            value=context.get(field)
+            if value not in (None,''):payload[field]=value
+    if current and previous==relevance and legacy_value is None:return
+    await cur.execute('''INSERT INTO bank_question_contexts(question_id,appearance_id,source_version,source_signature,payload,current_affairs_relevance,actor_id)
+      VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(question_id) DO UPDATE SET appearance_id=excluded.appearance_id,
+      source_version=excluded.source_version,source_signature=excluded.source_signature,payload=excluded.payload,
+      current_affairs_relevance=excluded.current_affairs_relevance,actor_id=excluded.actor_id,
+      version=bank_question_contexts.version+1,updated_at=now() RETURNING version''',
+      (qid,aid,version,signature,Jsonb(payload),relevance,owner))
+    await cur.fetchone()
+    await record_bank_event(cur,Actor(owner,'',False,False),'current_affairs_relevance_saved',qid,
+      ({'payload':old['payload'],'current_affairs_relevance':previous} if current else None),
+      {'payload':payload,'current_affairs_relevance':relevance},
+      'Source-bound Current Affairs relevance recorded with the taxonomy review.')
 
 async def inspect(cur,owner,item):
     row=item['candidate'];qid=row['canonical_id'];aid=row['appearance_id']
@@ -235,7 +275,11 @@ async def record(directory,chunk=None):
                     current=await review.snapshot(cur,target['canonical_id'],item['candidate']['appearance_id'])
                     if digest(expected)!=digest(current):
                         await record_progress(cur,owner,run,item,'blocked','Source changed after publication; recheck required',target['contribution_id'],known_records=known)
-                    else:await record_progress(cur,owner,run,item,'published',contribution_id=target['contribution_id'],known_records=known)
+                    else:
+                        try:await persist_current_affairs_relevance(cur,owner,item)
+                        except Exception as exc:
+                            await record_progress(cur,owner,run,item,'blocked','Current Affairs relevance was not saved: '+str(exc),target['contribution_id'],known_records=known)
+                        else:await record_progress(cur,owner,run,item,'published',contribution_id=target['contribution_id'],known_records=known)
             else:
                 pre=json.loads((directory/'preflight.json').read_text())
                 for result in pre['results']:
@@ -245,6 +289,7 @@ async def record(directory,chunk=None):
                         try:
                             _,_,same=await inspect(cur,owner,item)
                             if not same:raise ValueError('Saved keep is no longer unchanged')
+                            await persist_current_affairs_relevance(cur,owner,item)
                         except Exception as exc:
                             await record_progress(cur,owner,run,item,'blocked',str(getattr(exc,'detail',str(exc))),known_records=known);continue
                     await record_progress(cur,owner,run,item,result['status'],result.get('reason',''),known_records=known)

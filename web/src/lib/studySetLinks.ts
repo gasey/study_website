@@ -12,8 +12,8 @@ export function udcPracticeLink(previous:URLSearchParams,mode:'continuous'|'sets
   return '/exams/udc?'+next+'#exam-question-browser'
 }
 
-export function studySetLink(id:string) {
-  return '/exams/udc?'+new URLSearchParams({view:'practice',session:id})+'#exam-question-browser'
+export function studySetLink(id:string,collectionId='udc') {
+  return '/exams/'+encodeURIComponent(collectionId)+'?'+new URLSearchParams({view:'practice',session:id})+'#exam-question-browser'
 }
 export function studySetFilters(params:URLSearchParams):StudySetFilters {
   const f:StudySetFilters={pool:params.get('pool')==='scorable'?'scorable':'practice'}
@@ -29,7 +29,7 @@ export function studySetFilters(params:URLSearchParams):StudySetFilters {
   f.offset=Math.floor(Math.max(0,Math.min(100000,Number(params.get('offset'))||0)))
   return f
 }
-export function nextStudySetLink(filters:StudySetFilters,total:number) {
+export function nextStudySetLink(filters:StudySetFilters,total:number,collectionId='udc') {
   const params=new URLSearchParams({view:'practice',practice_mode:'sets',order:filters.order||'repeated'})
   for(const [key,url] of [['subject_id','subject_id'],['topic_id','topic_id'],['subtopic_id','subtopic_id'],['paper_id','paper'],['section_path','section'],['q','q'],['study_status','status'],['pool','pool'],['answer_status','answer_status'],['order','order'],['seed','seed']] as const) {
     const value=filters[key];if(value)params.set(url,value)
@@ -38,5 +38,5 @@ export function nextStudySetLink(filters:StudySetFilters,total:number) {
   // the same offset, rather than skipping the next unseen/corrected question.
   const offset=filters.review_session_id?0:(filters.offset||0)+(['wrong','unseen'].includes(filters.study_status||'')?0:total)
   if(offset)params.set('offset',String(offset))
-  return '/exams/udc?'+params+'#exam-question-browser'
+  return '/exams/'+encodeURIComponent(collectionId)+'?'+params+'#exam-question-browser'
 }

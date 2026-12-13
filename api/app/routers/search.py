@@ -96,4 +96,15 @@ async def search(
                     + eid
                 )
             groups.append({"category": name, "total": total, "items": items})
+        if offset == 0:
+            total_hits = sum(g["total"] for g in groups)
+            try:
+                await cur.execute("SAVEPOINT log_search_event")
+                await cur.execute(
+                    "INSERT INTO search_query_events(query_text, result_count, surface) VALUES (%s, %s, 'web')",
+                    (q[:200], total_hits),
+                )
+                await cur.execute("RELEASE SAVEPOINT log_search_event")
+            except Exception:
+                await cur.execute("ROLLBACK TO SAVEPOINT log_search_event")
     return {"query": q, "category": category, "offset": offset, "groups": groups}

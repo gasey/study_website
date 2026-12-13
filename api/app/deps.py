@@ -47,14 +47,33 @@ async def browse_user(request: Request, response: Response, x_device_id: DeviceI
     return await current_user(request, response, x_device_id)
 
 
-async def admin_actor(authorization: Annotated[str | None, Header()] = None) -> str:
-    """Require the separately provisioned owner token for moderation routes."""
+async def admin_actor(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+) -> str:
+    """Authorize moderation routes via either the legacy owner bearer token
+    or an authenticated owner web session (with CSRF, Origin, and staff MFA checks).
+    """
     from .config import settings
 
-    expected = settings.admin_token
-    if not expected:
+    if authorization:
+        expected = settings.admin_token
+        if not expected:
+            raise HTTPException(503, "moderation admin is not configured")
+        scheme, _, supplied = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, expected):
+            raise HTTPException(401, "valid admin bearer token required", headers={"WWW-Authenticate": "Bearer"})
+        return "admin:site-owner"
+
+    # Blueprint Phase 0-1: allow signed-in owner sessions without pasting a separate token.
+    if request.cookies.get("ism_session"):
+        from .services.review_identity import identity, require_role
+
+        actor = await identity(request)
+        async with cursor() as cur:
+            await require_role(cur, actor.id, roles=("owner",), lock=False)
+        return f"owner:{actor.id}"
+
+    if not settings.admin_token:
         raise HTTPException(503, "moderation admin is not configured")
-    scheme, _, supplied = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(supplied, expected):
-        raise HTTPException(401, "valid admin bearer token required", headers={"WWW-Authenticate": "Bearer"})
-    return "admin:site-owner"
+    raise HTTPException(401, "valid admin bearer token or owner session required", headers={"WWW-Authenticate": "Bearer"})

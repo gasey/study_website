@@ -61,6 +61,15 @@ def test_answer_status_sql_matches_v_bank_answer_status_across_all_branches(data
         mismatches = conn.execute(sql).fetchall()
         assert mismatches == [], f'answer_status drift detected: {mismatches[:10]}'
 
+        # Verify trigger-maintained bank_answer_status_cache has zero drift vs v_bank_answer_status.
+        cache_mismatches = conn.execute(
+            """SELECT v.id, v.answer_status AS view_status, c.answer_status AS cache_status
+                 FROM v_bank_answer_status v
+                 FULL OUTER JOIN bank_answer_status_cache c ON c.id = v.id
+                WHERE v.answer_status IS DISTINCT FROM c.answer_status"""
+        ).fetchall()
+        assert cache_mismatches == [], f'bank_answer_status_cache drift detected: {cache_mismatches[:10]}'
+
         # Also verify every expected status bucket was exercised.
         buckets = {
             row[0]

@@ -7,6 +7,18 @@ export function nextReviewTarget<T extends {id:string}>(items:T[],total:number,o
  return null
 }
 export function adminReadCanCoalesce(path:string){
- return path.startsWith('/admin/bank/')||path==='/review/taxonomy'||path==='/review/session'
+ return path.startsWith('/admin/bank/')
+  || path.startsWith('/admin/cc/')
+  || path==='/admin/ops'
+  || path.startsWith('/admin/leaderboard-picker/')
+  || path.startsWith('/guides/admin')
+  || path==='/review/taxonomy'
+  || path==='/review/session'
 }
-export const ADMIN_TAXONOMY_TABS=['edit','questions','retag','review','people','taxonomy']
+export function adminReadTtl(path:string):number{
+ if(path==='/review/taxonomy'||path==='/admin/bank/inventory/exams')return 300_000
+ if(path==='/admin/bank/summary'||path.startsWith('/admin/bank/quality')||path.startsWith('/admin/bank/intake')||path==='/admin/cc/metrics/search'||path==='/admin/ops'||path.startsWith('/admin/leaderboard-picker/upcoming')||path==='/guides/admin')return 20_000
+ if(path.startsWith('/admin/bank/questions')||path.startsWith('/admin/cc/questions/')||path==='/admin/cc/exams'||path.startsWith('/admin/bank/audit')||path.startsWith('/admin/bank/publication-history'))return 12_000
+ return 0
+}
+export const ADMIN_TAXONOMY_TABS=['edit','questions','retag','review','people','taxonomy','quality']

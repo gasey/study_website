@@ -4,8 +4,9 @@ import {Link} from 'react-router-dom'
 import type {AdminHealth} from './AdminHome'
 import {canOpenAdminTab,type AdminGrant} from '../lib/adminNavigation'
 import './bank-overview.css'
+import type {BankProgress} from './AdminBankProgress'
 export type Coverage={questions:number;live:number;held:number;written:number;missing_subject:number;missing_topic:number;missing_answer:number;missing_explanation:number;source_issue:number}
-export type Overview={totals:Coverage;exams:(Coverage&{id:string;title:string;papers:number;mapped_papers:number})[];generated_at:string;papers:number;schemes:number;mapped_papers:number;questions_with_inspections:number;published_corrections:number}
+export type Overview=BankProgress&{totals:Coverage;exams:(Coverage&{id:string;title:string;papers:number;mapped_papers:number})[];generated_at:string;papers:number;schemes:number;mapped_papers:number;questions_with_inspections:number;published_corrections:number}
 const n=(v:number)=>v.toLocaleString('en-IN')
 const admin=(tab:string,extra:Record<string,string>={})=>'/admin/bank?'+new URLSearchParams({tab,...extra})
 const review=(id:string)=>'/admin/bank?tab=editorial&'+new URLSearchParams({scope:'module:'+id})

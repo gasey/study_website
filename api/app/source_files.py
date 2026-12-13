@@ -34,10 +34,10 @@ def source_pdf_url(source_file: str | None, pdf_url: str | None = None) -> str |
 
 
 def figure_image_url(figure_image: str | None) -> str | None:
-    """Expose only content-addressed page renders from the synced bank archive."""
+    """Expose content-addressed original renders and inspected crops."""
     if not figure_image:
         return None
-    match = re.fullmatch(r"images/page-renders/([0-9a-f]{20,64}\.png)", figure_image)
+    match = re.fullmatch(r"images/(?:page-renders|crops)/([0-9a-f]{20,64}\.png)", figure_image)
     if not match:
         return None
     return "/papers/figures/" + quote(match.group(1), safe=".-_")

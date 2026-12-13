@@ -79,6 +79,6 @@ test('MCS source-backed note contents remain behind the answer reveal gate',()=>
   const shown=render({question,year,topic:'General Studies',revealed:true})
   assert.match(shown,new RegExp(update.note.slice(0,25).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')))
   assert.match(shown,sourcePath)
-  assert.match(shown,/does not verify or replace the stored answer/)
+  assert.match(shown,/does not verify or replace the exam answer or its explanation/)
  }
 })

@@ -24,6 +24,7 @@ type Row = {
   question: string
   subject_label: string | null
   topic_label: string | null
+  current_affairs_relevance: 'relevant' | 'irrelevant' | 'not-reviewed' | null
   paper_id: string
   paper_title: string
   qnum: string | null
@@ -132,6 +133,7 @@ export default function EditorialTagCleanup({
   const period = params.get('tag_period') || 'all'
   const region = params.get('tag_region') || ''
   const timeBehavior = params.get('tag_time') || 'all'
+  const currentAffairsRelevance = params.get('tag_ca_relevance') || 'all'
   const paper = tagPaperScope(params)
   const year = params.get('tag_year') || ''
   const offset = Math.max(0, Number(params.get('tag_offset')) || 0)
@@ -164,6 +166,7 @@ export default function EditorialTagCleanup({
         question: '',
         subject_label: null,
         topic_label: null,
+        current_affairs_relevance: null,
         paper_id: paper,
         paper_title: 'Selected source',
         qnum: null,
@@ -353,6 +356,7 @@ export default function EditorialTagCleanup({
       period,
       region,
       time_behavior: timeBehavior,
+      current_affairs_relevance: currentAffairsRelevance,
     })
     if (year) qs.set('year', year)
     const timer = window.setTimeout(
@@ -392,6 +396,7 @@ export default function EditorialTagCleanup({
     period,
     region,
     timeBehavior,
+    currentAffairsRelevance,
     year,
     refresh,
   ])
@@ -1160,6 +1165,24 @@ export default function EditorialTagCleanup({
                     ))}
                   </select>
                 </label>
+                <label className="grid gap-1 text-xs">
+                  Current Affairs relevance
+                  <select
+                    aria-label="Current Affairs relevance"
+                    className={INPUT}
+                    value={currentAffairsRelevance}
+                    onChange={(e) => filter('tag_ca_relevance', e.target.value)}
+                  >
+                    {[
+                      ['all', 'All relevance states'],
+                      ['relevant', 'Fits Current Affairs + MPSC'],
+                      ['irrelevant', 'Does not fit both'],
+                      ['not-reviewed', 'Not reviewed'],
+                    ].map(([v, l]) => (
+                      <option key={v} value={v}>{l}</option>
+                    ))}
+                  </select>
+                </label>
                 <div className="sm:col-span-2 lg:col-span-3">
                   <EditorialSourcePicker
                     value={paper}
@@ -1421,6 +1444,11 @@ export default function EditorialTagCleanup({
                           {q.subject_label || '⚠ No subject'}
                           {q.topic_label ? ` / ${q.topic_label}` : ''}
                         </span>
+                        {q.current_affairs_relevance && (
+                          <span className="rounded-pill border border-hairline px-2.5 py-0.5 font-mono text-[11px] font-semibold">
+                            CA: {q.current_affairs_relevance}
+                          </span>
+                        )}
                         {hint && (
                           <span className="rounded-pill border border-emerald-600/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                             {hint.badge}

@@ -12,7 +12,7 @@ export function groupBState(params:URLSearchParams){
 }
 export function groupBAreaLabel(area:GroupBStudyArea,collection:string){
  const ng=collection==='group-b-non-gazetted'
- return {common:ng?'English & GK':'English & GK/GS',english:'General English','gk-gs':ng?'General Knowledge':'General Knowledge & Studies',technical:'Technical papers'}[area]
+ return {common:ng?'English & GK':'English & GK/GS','reviewed-common':'Common subjects',english:'General English','gk-gs':ng?'General Knowledge':'General Knowledge & Studies',technical:'Technical papers'}[area]
 }
 /** Changing scope discards incompatible filters; mode changes retain the topic. */
 export function groupBNavigate(previous:URLSearchParams,key:string,value:string){
@@ -38,7 +38,7 @@ export function groupBTitle(collection:string){
  return collection==='group-b-non-gazetted'?'Group B Non-Gazetted':collection==='group-b-gazetted'?'Group B Gazetted':'Group B shared study'
 }
 export function groupBLink(collection:string,view:string='home',extra:Record<string,string>={}){
- return '/exams/group-b-gazetted?'+new URLSearchParams({...extra,collection,view})
+ return '/exams/'+encodeURIComponent(collection==='group-b'?'group-b-gazetted':collection)+'?'+new URLSearchParams({...extra,view,...(collection==='group-b'?{collection}:{})})
 }
 
 /** Group B modules now run directly inside ExamPage with Browse-first tabs and Overview intact. */

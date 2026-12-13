@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Figtree';src:url(fonts/figtree-latin-wght.woff2) format('woff2');font-weight:300 900;font-display:swap}
+@font-face{font-family:'Newsreader';src:url(fonts/newsreader-latin-wght.woff2) format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url(fonts/ibm-plex-mono-400.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url(fonts/ibm-plex-mono-500.woff2) format('woff2');font-weight:500;font-display:swap}
+html,body{margin:0;height:100%}
+body{background:#F5F0E6;color:#1C1915;font-family:'Figtree',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+a{color:#1A3FA3;text-underline-offset:3px}
+a:hover{color:#1C1915}
+button,input,textarea,select{font-family:inherit;color:inherit}
+input::placeholder,textarea::placeholder{color:#7A7265}
+:focus-visible{outline:2px solid #2557D6 !important;outline-offset:2px}
+@keyframes toastIn{from{transform:translate(-50%,12px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+</style>
+</helmet>
+<div style="display:flex;height:100vh;overflow:hidden">
+  <aside style="flex:0 0 228px;background:#1D1B18;color:#E9E1D2;display:flex;flex-direction:column;overflow-y:auto">
+    <div style="padding:18px 18px 12px">
+      <div style="font-family:'Newsreader',Georgia,serif;font-size:22px;font-weight:600;color:#F5F0E6">Finna<span style="color:#FFC83D">.</span></div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#A89F8E;margin-top:2px">Control centre</div>
+    </div>
+    <div style="padding:0 12px 8px">
+      <button onClick="{{ openPal }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;height:36px;padding:0 10px;border:1px solid #3A3631;border-radius:8px;background:#141210;color:#A89F8E;font-size:13px">
+        <span style="flex:1">Search or jump to…</span><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;padding:1px 6px;border:1px solid #3A3631;border-radius:4px">⌘K</span>
+      </button>
+    </div>
+    <nav aria-label="Primary" style="padding:4px 10px;display:flex;flex-direction:column;gap:2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="9">
+        <button onClick="{{ n.onClick }}" aria-current="{{ n.current }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;border-radius:8px;font-size:14px;font-weight:{{ n.weight }};background:{{ n.bg }};color:{{ n.color }}" style-hover="background:#2C2925">
+          <span style="width:3px;height:16px;border-radius:2px;background:{{ n.bar }}"></span>
+          <span style="flex:1">{{ n.label }}</span>
+          <sc-if value="{{ n.hasCount }}" hint-placeholder-val="{{ false }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;min-width:20px;text-align:center;padding:1px 6px;border-radius:999px;background:#3A3631;color:#F5F0E6">{{ n.count }}</span></sc-if>
+        </button>
+      </sc-for>
+    </nav>
+    <div style="padding:16px 20px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8C836F">Pinned views</div>
+    <div style="padding:0 10px;display:flex;flex-direction:column;gap:1px">
+      <sc-for list="{{ pins }}" as="p" hint-placeholder-count="4">
+        <button onClick="{{ p.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:8px;min-height:32px;align-items:center;padding:0 10px 0 23px;border-radius:8px;font-size:13px;color:#CFC6B5" style-hover="background:#2C2925"><span style="flex:1">{{ p.label }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#8C836F">{{ p.n }}</span></button>
+      </sc-for>
+    </div>
+    <div style="margin-top:auto;padding:14px 18px;border-top:1px solid #3A3631;display:flex;align-items:center;gap:10px">
+      <div style="width:30px;height:30px;border-radius:50%;background:#FFC83D;color:#1D1B18;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800">Me</div>
+      <div style="min-width:0;flex:1"><div style="font-size:13px;color:#F5F0E6;font-weight:600">Owner</div><div style="font-size:11px;color:#A89F8E">MFA active · all permissions</div></div>
+    </div>
+  </aside>
+
+  <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+    <header style="flex:0 0 auto;background:#FFFDF9;border-bottom:1px solid #E2D9C5">
+      <div style="display:flex;align-items:center;gap:12px;padding:0 20px;height:52px">
+        <div style="font-size:15px;font-weight:800">{{ title }}</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">{{ crumb }}</div>
+        <div style="flex:1"></div>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#F9EBD0;color:#7E4800">Prototype · sample records</span>
+        <button onClick="{{ openNewQ }}" style="all:unset;box-sizing:border-box;cursor:pointer;height:32px;padding:0 12px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px">+ New <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">N</span></button>
+      </div>
+      <sc-if value="{{ hasSub }}" hint-placeholder-val="{{ false }}">
+        <div role="tablist" style="display:flex;gap:2px;padding:0 14px;overflow-x:auto">
+          <sc-for list="{{ subnav }}" as="s" hint-placeholder-count="5">
+            <button role="tab" onClick="{{ s.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;white-space:nowrap;padding:9px 10px 10px;font-size:13px;font-weight:{{ s.weight }};color:{{ s.color }};box-shadow:inset 0 -2px 0 {{ s.line }}">{{ s.label }}</button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </header>
+
+    <main style="flex:1;min-height:0;overflow:auto">
+      <sc-if value="{{ is.today }}" hint-placeholder-val="{{ true }}">
+<div style="padding:24px 28px 60px;max-width:1280px">
+  <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px">
+    <div><h1 style="margin:0;font-family:'Newsreader',Georgia,serif;font-size:32px;font-weight:500;letter-spacing:-.01em">Thursday, 27 November</h1><div style="font-size:14px;color:#4A443A;margin-top:4px">{{ todaySummary }}</div></div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">All times IST · inbox ordered by learner impact</div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:20px;margin-top:20px;align-items:flex-start">
+    <section style="flex:2 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+      <sc-for list="{{ inbox }}" as="g" hint-placeholder-count="4">
+        <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;overflow:hidden">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #E2D9C5;background:#FBF7EE">
+            <span style="width:8px;height:8px;border-radius:50%;background:{{ g.dot }}"></span>
+            <span style="font-size:13px;font-weight:800">{{ g.title }}</span>
+            <span style="font-size:12px;color:#6B6356">{{ g.note }}</span>
+          </div>
+          <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="2">
+            <div style="display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid #EFE8D9">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;white-space:nowrap;background:{{ it.bg }};color:{{ it.c }}">{{ it.kind }}</span>
+              <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;text-wrap:pretty">{{ it.title }}</div><div style="font-size:12.5px;color:#4A443A;margin-top:2px">{{ it.meta }}</div></div>
+              <button onClick="{{ it.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;white-space:nowrap;padding:7px 12px;border-radius:8px;border:1px solid #D5CAB3;background:#FFFDF9;font-size:12.5px;font-weight:700" style-hover="background:#F5F0E6">{{ it.action }} →</button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </section>
+    <aside style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:16px">
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+        <div style="font-size:13px;font-weight:800">Continue where you left off</div>
+        <sc-for list="{{ recent }}" as="r" hint-placeholder-count="3">
+          <button onClick="{{ r.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:9px 0;border-bottom:1px solid #EFE8D9" style-hover="background:#FBF7EE">
+            <div style="font-size:13.5px;font-weight:600">{{ r.t }}</div><div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356;margin-top:2px">{{ r.m }}</div>
+          </button>
+        </sc-for>
+      </div>
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13px;font-weight:800">System health</span><button onClick="{{ goJobs }}" style="all:unset;cursor:pointer;font-size:12px;font-weight:700;color:#1A3FA3">Jobs →</button></div>
+        <sc-for list="{{ health }}" as="h" hint-placeholder-count="5">
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #EFE8D9;font-size:13px"><span style="width:8px;height:8px;border-radius:50%;background:{{ h.c }}"></span><span style="flex:1">{{ h.k }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#4A443A">{{ h.v }}</span></div>
+        </sc-for>
+      </div>
+      <div style="background:#FBF7EE;border:1px dashed #D5CAB3;border-radius:12px;padding:14px 16px;font-size:12.5px;line-height:1.55;color:#4A443A">
+        <b style="color:#1C1915">Shortcuts</b> · ⌘K search everything · N new question · / focus search · J / K next / previous record · ⌘S save · ⌘↵ save &amp; next · Esc close panel
+      </div>
+    </aside>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.questions }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;height:100%;min-height:600px">
+  <sc-if value="{{ showRail }}" hint-placeholder-val="{{ true }}">
+  <div style="flex:0 0 200px;border-right:1px solid #E2D9C5;background:#FBF7EE;overflow-y:auto;padding:12px 8px">
+    <div style="padding:4px 10px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6B6356">Views</div>
+    <sc-for list="{{ views }}" as="v" hint-placeholder-count="10">
+      <button onClick="{{ v.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:0 10px;border-radius:7px;font-size:13px;font-weight:{{ v.weight }};background:{{ v.bg }}" style-hover="background:#F1EADB"><span style="flex:1">{{ v.label }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">{{ v.n }}</span></button>
+    </sc-for>
+    <div style="padding:14px 10px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6B6356">Browse by</div>
+    <sc-for list="{{ browseBy }}" as="b" hint-placeholder-count="5">
+      <button onClick="{{ b.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;width:100%;min-height:30px;align-items:center;padding:0 10px;border-radius:7px;font-size:13px;color:#4A443A" style-hover="background:#F1EADB">{{ b.label }} <span style="margin-left:auto;font-size:11px">›</span></button>
+    </sc-for>
+  </div>
+  </sc-if>
+
+  <div style="flex:1 1 340px;min-width:260px;display:flex;flex-direction:column;border-right:1px solid #E2D9C5;background:#FFFDF9">
+    <div style="padding:12px 14px;border-bottom:1px solid #E2D9C5;display:flex;flex-direction:column;gap:8px">
+      <sc-if value="{{ narrowRail }}" hint-placeholder-val="{{ false }}">
+        <select value="{{ view }}" onChange="{{ onViewSelect }}" aria-label="View" style="height:32px;border:1px solid #D5CAB3;border-radius:8px;background:#FBF7EE;font-size:13px;font-weight:700;padding:0 8px">
+          <sc-for list="{{ views }}" as="v" hint-placeholder-count="10"><option value="{{ v.key }}">{{ v.label }} ({{ v.n }})</option></sc-for>
+        </select>
+      </sc-if>
+      <div style="display:flex;gap:8px">
+        <input id="qsearch" value="{{ q }}" onChange="{{ onQ }}" placeholder="Search text, options, ID, paper or source  ( / )" style="flex:1;min-width:0;height:34px;padding:0 12px;border:1px solid #D5CAB3;border-radius:8px;background:#F5F0E6;font-size:13px;outline:none">
+        <button onClick="{{ toggleFilters }}" style="all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 12px;border-radius:8px;border:1px solid #D5CAB3;font-size:12.5px;font-weight:700;background:{{ filterBtnBg }}">Filters{{ filterCount }}</button>
+      </div>
+      <sc-if value="{{ showFilters }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">
+          <sc-for list="{{ filterSelects }}" as="f" hint-placeholder-count="6">
+            <label style="display:flex;flex-direction:column;gap:3px;font-size:11px;color:#6B6356;font-weight:600">{{ f.label }}
+              <select value="{{ f.value }}" onChange="{{ f.onChange }}" style="height:30px;border:1px solid #D5CAB3;border-radius:6px;background:#FFFDF9;font-size:12.5px;padding:0 6px;color:#1C1915">
+                <sc-for list="{{ f.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+              </select>
+            </label>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ hasChips }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <sc-for list="{{ chips }}" as="c" hint-placeholder-count="2"><button onClick="{{ c.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:3px 9px;border-radius:999px;background:#E4ECFF;color:#1A3FA3;font-size:12px;font-weight:600">{{ c.label }} ×</button></sc-for>
+          <button onClick="{{ clearFilters }}" style="all:unset;cursor:pointer;font-size:12px;color:#4A443A;text-decoration:underline">Clear all</button>
+        </div>
+      </sc-if>
+    </div>
+    <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;background:#1C1915;color:#F5F0E6">
+        <span style="font-size:13px;font-weight:700">{{ selCount }} selected</span>
+        <span style="font-size:12px;color:#A89F8E">of {{ listCount }} in this view</span>
+        <div style="flex:1"></div>
+        <button onClick="{{ openBulk }}" style="all:unset;cursor:pointer;padding:5px 10px;border-radius:6px;background:#FFC83D;color:#1D1B18;font-size:12.5px;font-weight:800">Edit tags</button>
+        <button onClick="{{ bulkModule }}" style="all:unset;cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #4A453D;font-size:12.5px;font-weight:600">Add to module</button>
+        <button onClick="{{ bulkStatus }}" style="all:unset;cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid #4A453D;font-size:12.5px;font-weight:600">Change status</button>
+        <button onClick="{{ clearSel }}" style="all:unset;cursor:pointer;font-size:12.5px;color:#CFC6B5;text-decoration:underline">Clear</button>
+      </div>
+    </sc-if>
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #E2D9C5;font-size:12px;color:#4A443A">
+      <button onClick="{{ selectAll }}" aria-label="Select all in view" style="all:unset;cursor:pointer;width:16px;height:16px;border-radius:4px;border:1.5px solid #6B6356;background:{{ allBox }}"></button>
+      <span><b style="color:#1C1915">{{ listCount }}</b> {{ listNote }}</span>
+      <div style="flex:1"></div>
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:11px">Sort: recently edited ▾</span>
+    </div>
+    <div style="flex:1;overflow-y:auto">
+      <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+        <div onClick="{{ r.onOpen }}" style="display:flex;gap:10px;padding:11px 14px;border-bottom:1px solid #EFE8D9;cursor:pointer;background:{{ r.bg }};box-shadow:inset 3px 0 0 {{ r.bar }}" style-hover="background:#F5F0E6">
+          <button onClick="{{ r.onSel }}" aria-label="Select" style="all:unset;cursor:pointer;flex:0 0 16px;width:16px;height:16px;margin-top:2px;border-radius:4px;border:1.5px solid #6B6356;background:{{ r.box }}"></button>
+          <div style="flex:1;min-width:0">
+            <div style="font-family:'Newsreader',Georgia,serif;font-size:15.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ r.stem }}</div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:5px">
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">{{ r.id }} · {{ r.src }}</span>
+              <sc-if value="{{ r.hasIssue }}" hint-placeholder-val="{{ false }}"><span style="font-size:11.5px;font-weight:700;color:{{ r.issueC }}">● {{ r.issue }}</span></sc-if>
+              <sc-if value="{{ r.dirty }}" hint-placeholder-val="{{ false }}"><span style="font-size:11.5px;font-weight:700;color:#7E4800">Unsaved</span></sc-if>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+      <sc-if value="{{ emptyList }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:40px 24px;text-align:center"><div style="font-size:15px;font-weight:700">No questions match</div><div style="font-size:13px;color:#4A443A;margin-top:6px">Search covers text, options, IDs and sources across all banks you can access.</div><button onClick="{{ clearFilters }}" style="all:unset;cursor:pointer;margin-top:12px;padding:7px 12px;border-radius:8px;border:1px solid #D5CAB3;font-size:13px;font-weight:700">Clear search and filters</button></div>
+      </sc-if>
+    </div>
+  </div>
+
+  <div style="flex:1.4 1 460px;min-width:400px;display:flex;flex-direction:column;background:#F5F0E6">
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid #E2D9C5;background:#FFFDF9">
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:12.5px;font-weight:500;white-space:nowrap">{{ ed.id }}</span>
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:{{ ed.stBg }};color:{{ ed.stC }}">{{ ed.status }}</span>
+      <span style="font-size:12px;color:#4A443A">{{ ed.bank }}</span>
+      <div style="flex:1"></div>
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">{{ ed.pos }}</span>
+      <button onClick="{{ prevQ }}" aria-label="Previous (K)" style="all:unset;cursor:pointer;width:28px;height:28px;border-radius:6px;border:1px solid #D5CAB3;text-align:center;line-height:28px">‹</button>
+      <button onClick="{{ nextQ }}" aria-label="Next (J)" style="all:unset;cursor:pointer;width:28px;height:28px;border-radius:6px;border:1px solid #D5CAB3;text-align:center;line-height:28px">›</button>
+    </div>
+    <div role="tablist" style="display:flex;gap:2px;padding:0 12px;background:#FFFDF9;border-bottom:1px solid #E2D9C5">
+      <sc-for list="{{ edTabs }}" as="t" hint-placeholder-count="4"><button role="tab" onClick="{{ t.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 10px 9px;font-size:13px;font-weight:{{ t.weight }};color:{{ t.color }};box-shadow:inset 0 -2px 0 {{ t.line }}">{{ t.label }}</button></sc-for>
+      <div style="flex:1"></div>
+      <button onClick="{{ toggleSource }}" style="all:unset;cursor:pointer;align-self:center;font-size:12px;font-weight:700;color:#1A3FA3">{{ sourceToggleLabel }}</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;display:flex;gap:0">
+      <div style="flex:1;min-width:340px;padding:16px 18px 24px;display:flex;flex-direction:column;gap:14px">
+        <sc-if value="{{ ed.recover }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:#E4ECFF;color:#1A3FA3;font-size:13px"><span style="flex:1;min-width:200px"><b>Unsaved draft recovered</b> from 26 Nov, 22:40 (browser closed before saving). Explanation differs from saved v3.</span><button onClick="{{ restoreDraft }}" style="all:unset;cursor:pointer;font-weight:800">Restore draft</button><button onClick="{{ dismissDraft }}" style="all:unset;cursor:pointer;text-decoration:underline">Discard</button></div>
+        </sc-if>
+        <sc-if value="{{ ed.conflictEdit }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:10px 12px;border-radius:8px;background:#F9EBD0;color:#5B3D08;font-size:13px;line-height:1.5"><b>Changed elsewhere.</b> The tag-batch worker updated this question's topic 3 min ago (batch #218). Your text edits are kept; saving will merge them onto the new revision. <a href="#" onClick="{{ goHistory }}">Compare</a></div>
+        </sc-if>
+
+        <sc-if value="{{ tabIs.edit }}" hint-placeholder-val="{{ true }}">
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:700;color:#4A443A">Question</span>
+            <textarea value="{{ ed.stem }}" onChange="{{ onStem }}" rows="3" style="width:100%;padding:10px 12px;border:1px solid #D5CAB3;border-radius:8px;background:#FFFDF9;font-family:'Newsreader',Georgia,serif;font-size:17px;line-height:1.4;resize:vertical;outline:none"></textarea>
+          </label>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:12px;font-weight:700;color:#4A443A">Options · click a letter to mark the answer</span><span style="font-size:12px;color:#6B6356">{{ ed.typeLabel }}</span></div>
+            <sc-for list="{{ ed.opts }}" as="o" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:8px">
+                <button onClick="{{ o.pick }}" aria-label="{{ o.aria }}" style="all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 30px;height:30px;border-radius:50%;text-align:center;line-height:28px;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;border:1.5px solid {{ o.bd }};background:{{ o.bg }};color:{{ o.c }}">{{ o.l }}</button>
+                <input value="{{ o.t }}" onChange="{{ o.onT }}" style="flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid {{ o.inBd }};border-radius:8px;background:{{ o.inBg }};font-size:14px;outline:none">
+                <span style="flex:0 0 92px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:{{ o.noteC }}">{{ o.note }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="border:1px solid #E2D9C5;border-radius:10px;background:#FFFDF9;padding:12px 14px">
+            <div style="font-size:12px;font-weight:700;color:#4A443A">Answer evidence</div>
+            <sc-for list="{{ ed.evidence }}" as="e" hint-placeholder-count="3">
+              <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid #EFE8D9;font-size:13px"><span style="color:#6B6356">{{ e.k }}</span><span style="font-weight:{{ e.w }};color:{{ e.c }}">{{ e.v }}</span></div>
+            </sc-for>
+          </div>
+          <sc-if value="{{ ed.ansChanged }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1.5px solid #B86B00;border-radius:10px;background:#FFF8EA;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+              <div style="font-size:13.5px;font-weight:800;color:#5B3D08">This changes the answer learners are scored against</div>
+              <sc-for list="{{ ed.impact }}" as="im" hint-placeholder-count="3"><div style="display:flex;gap:8px;font-size:13px;line-height:1.45"><span style="color:#B86B00">●</span><span>{{ im }}</span></div></sc-for>
+              <sc-if value="{{ ed.hasLiveEvent }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:12.5px;font-weight:700">Live event:</span>
+                  <sc-for list="{{ impactOpts }}" as="io" hint-placeholder-count="2"><button onClick="{{ io.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid #1C1915;background:{{ io.bg }};color:{{ io.c }}">{{ io.label }}</button></sc-for>
+                </div>
+              </sc-if>
+              <input placeholder="Note for the change log (optional)" style="height:32px;padding:0 10px;border:1px solid #D5CAB3;border-radius:6px;background:#FFFDF9;font-size:13px;outline:none">
+            </div>
+          </sc-if>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:700;color:#4A443A">Explanation <span style="font-weight:500;color:#6B6356">· editorial, shown after answering</span></span>
+            <textarea value="{{ ed.expl }}" onChange="{{ onExpl }}" rows="4" placeholder="No explanation yet." style="width:100%;padding:10px 12px;border:1px solid #D5CAB3;border-radius:8px;background:#FFFDF9;font-size:14px;line-height:1.5;resize:vertical;outline:none"></textarea>
+          </label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+            <div style="border:1px solid #E2D9C5;border-radius:10px;background:#FFFDF9;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+              <div style="font-size:12px;font-weight:700;color:#4A443A">Classification</div>
+              <div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{ ed.clsOpts }}" as="co" hint-placeholder-count="3"><button onClick="{{ co.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid {{ co.bd }};background:{{ co.bg }};color:{{ co.c }}">{{ co.label }}</button></sc-for></div>
+              <div style="font-size:13.5px">{{ ed.clsText }}</div>
+            </div>
+            <div style="border:1px solid #E2D9C5;border-radius:10px;background:#FFFDF9;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+              <div style="font-size:12px;font-weight:700;color:#4A443A">Appears in</div>
+              <sc-for list="{{ ed.apps }}" as="a" hint-placeholder-count="2"><div style="font-size:13px;display:flex;gap:8px"><span style="flex:1">{{ a.p }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">{{ a.loc }}</span></div></sc-for>
+              <sc-if value="{{ ed.noApps }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:#4A443A">No paper appearance — self-authored. That's fine.</div></sc-if>
+              <div style="font-size:12px;color:#4A443A;border-top:1px solid #EFE8D9;padding-top:6px">Used in {{ ed.modules }} · {{ ed.bankLine }}</div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ tabIs.preview }}" hint-placeholder-val="{{ false }}">
+          <div style="max-width:560px;margin:0 auto;width:100%;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:20px;padding:20px 22px">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">{{ ed.previewSrc }}</div>
+            <div style="font-family:'Newsreader',Georgia,serif;font-size:19px;line-height:1.4;margin-top:8px">{{ ed.stem }}</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+              <sc-for list="{{ ed.opts }}" as="o" hint-placeholder-count="4"><div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid {{ o.pvBd }};background:{{ o.pvBg }};font-size:14.5px"><span style="font-family:'IBM Plex Mono',monospace;font-size:12px">{{ o.l }}</span><span style="flex:1">{{ o.t }}</span><span style="font-size:11.5px;font-weight:700;color:#185A30">{{ o.pvTag }}</span></div></sc-for>
+            </div>
+            <div style="margin-top:14px;font-size:14px;line-height:1.55;color:#4A443A">{{ ed.expl }}</div>
+            <div style="margin-top:10px;font-size:12px;color:#6B6356">{{ ed.learnerBadge }}</div>
+          </div>
+          <div style="text-align:center;font-size:12px;color:#6B6356">Preview of your unsaved draft, as a signed-in learner sees it after answering.</div>
+        </sc-if>
+
+        <sc-if value="{{ tabIs.history }}" hint-placeholder-val="{{ false }}">
+          <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:10px;padding:6px 16px">
+            <sc-for list="{{ ed.history }}" as="h" hint-placeholder-count="4">
+              <div style="display:grid;grid-template-columns:44px 12px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid #EFE8D9">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500">{{ h.v }}</span>
+                <span style="width:10px;height:10px;border-radius:50%;margin-top:4px;background:{{ h.dot }}"></span>
+                <div><div style="font-size:13.5px;font-weight:600">{{ h.what }}</div><div style="font-size:12px;color:#6B6356;margin-top:2px">{{ h.who }} · {{ h.when }}</div></div>
+                <button onClick="{{ h.onRestore }}" style="all:unset;cursor:pointer;font-size:12px;font-weight:700;color:{{ h.rc }}">{{ h.rl }}</button>
+              </div>
+            </sc-for>
+          </div>
+          <div style="font-size:12px;color:#4A443A;line-height:1.5">Restoring creates a new revision; nothing is deleted. Completed learner attempts always keep the revision they answered.</div>
+        </sc-if>
+      </div>
+      <sc-if value="{{ showSourcePane }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:0 1 280px;min-width:220px;border-left:1px solid #E2D9C5;background:#EBE3D3;padding:14px;overflow-y:auto">
+          <div style="display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:11px;color:#4A443A"><span>{{ ed.srcFile }}</span><span>{{ ed.srcPage }}</span></div>
+          <div style="margin-top:10px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.15);padding:22px 18px;font-family:'Newsreader',Georgia,serif;font-size:13.5px;line-height:1.5;color:#222">
+            <div style="text-align:center;font-weight:600;letter-spacing:.04em;font-size:11px">{{ ed.srcHeader }}</div>
+            <div style="height:1px;background:#999;margin:8px 0 12px"></div>
+            <div style="opacity:.45">{{ ed.srcPrev }}</div>
+            <div style="margin-top:10px;padding:6px;background:#FFF3C4">{{ ed.srcQ }}</div>
+            <div style="opacity:.45;margin-top:10px">{{ ed.srcNext }}</div>
+          </div>
+          <div style="margin-top:10px;font-size:12px;color:#4A443A;line-height:1.5">{{ ed.srcKey }}</div>
+          <button onClick="{{ repairLocator }}" style="all:unset;cursor:pointer;margin-top:8px;font-size:12px;font-weight:700;color:#1A3FA3">Fix page / question number</button>
+        </div>
+      </sc-if>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid #E2D9C5;background:#FFFDF9">
+      <span style="width:8px;height:8px;border-radius:50%;background:{{ ed.saveDot }}"></span>
+      <span style="font-size:12.5px;color:#4A443A">{{ ed.saveText }}</span>
+      <div style="flex:1"></div>
+      <sc-if value="{{ ed.dirty }}" hint-placeholder-val="{{ false }}"><button onClick="{{ discard }}" style="all:unset;cursor:pointer;font-size:13px;color:#4A443A;text-decoration:underline;padding:0 6px">Discard</button></sc-if>
+      <button onClick="{{ save }}" style="all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 14px;border-radius:8px;border:1px solid #1C1915;font-size:13px;font-weight:700">Save <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.6">⌘S</span></button>
+      <button onClick="{{ saveNext }}" style="all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 14px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700">Save &amp; next <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;opacity:.7">⌘↵</span></button>
+    </div>
+  </div>
+</div>
+</sc-if>
+<sc-if value="{{ is.banks }}" hint-placeholder-val="{{ false }}">
+<div style="padding:22px 28px 60px;max-width:1200px">
+  <h1 style="margin:0;font-family:'Newsreader',Georgia,serif;font-size:28px;font-weight:500">Banks</h1>
+  <p style="font-size:14px;color:#4A443A;max-width:760px;line-height:1.55;margin:6px 0 0">A bank is a container with an owner and a visibility. It holds <b>memberships</b>, not questions. A membership either <b>references</b> a canonical question (edits flow in) or holds a <b>fork</b> (an independent copy that remembers where it came from).</p>
+  <div style="margin-top:16px;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;overflow-x:auto">
+    <div style="min-width:860px">
+      <div style="display:grid;grid-template-columns:minmax(220px,2fr) 130px 120px 140px 110px 90px;gap:12px;padding:9px 16px;border-bottom:1px solid #E2D9C5;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#6B6356"><span>Bank</span><span>Owner</span><span>Visibility</span><span>Membership</span><span>Questions</span><span>Status</span></div>
+      <sc-for list="{{ banks }}" as="b" hint-placeholder-count="6">
+        <button onClick="{{ b.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(220px,2fr) 130px 120px 140px 110px 90px;gap:12px;width:100%;padding:11px 16px;border-bottom:1px solid #EFE8D9;font-size:13.5px;align-items:center;background:{{ b.bg }}" style-hover="background:#F5F0E6">
+          <span><b>{{ b.name }}</b><br><span style="font-size:12px;color:#6B6356">{{ b.desc }}</span></span><span>{{ b.owner }}</span><span>{{ b.vis }}</span><span>{{ b.mode }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px">{{ b.n }}</span><span style="font-size:12px;color:{{ b.stC }}">{{ b.st }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px">
+    <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:16px">
+      <div style="font-size:14px;font-weight:800">Reference (default)</div>
+      <p style="font-size:13px;line-height:1.55;color:#4A443A;margin:6px 0 0">The bank points at canonical question Q-31877. When you correct Q-31877, every bank, module and quiz that references it shows the correction. Attempts already taken keep the revision they answered.</p>
+    </div>
+    <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:16px">
+      <div style="font-size:14px;font-weight:800">Fork (copy with provenance)</div>
+      <p style="font-size:13px;line-height:1.55;color:#4A443A;margin:6px 0 0">A learner edits a referenced question in a personal bank → Finna creates a fork owned by them, linked by <span style="font-family:'IBM Plex Mono',monospace;font-size:12px">forked_from = Q-31877@v4</span>. Upstream corrections show as "Update available" — they choose to accept. Their edits are never overwritten.</p>
+    </div>
+    <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:16px">
+      <div style="font-size:14px;font-weight:800">Admin access to personal banks</div>
+      <p style="font-size:13px;line-height:1.55;color:#4A443A;margin:6px 0 0">Private banks are not browsable here. You see one only through a report or a support request on that account, and each opening is written to the audit log with its reason.</p>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.modules }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;min-height:100%">
+  <div style="flex:0 1 240px;min-width:190px;border-right:1px solid #E2D9C5;background:#FBF7EE;padding:12px 8px;overflow-y:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 10px 8px"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6B6356">Modules</span><button onClick="{{ newModule }}" style="all:unset;cursor:pointer;font-size:12px;font-weight:800;color:#1A3FA3">+ New</button></div>
+    <sc-for list="{{ modList }}" as="m" hint-placeholder-count="5">
+      <button onClick="{{ m.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:10px;border-radius:8px;background:{{ m.bg }}" style-hover="background:#F1EADB">
+        <div style="font-size:13.5px;font-weight:700">{{ m.name }}</div>
+        <div style="display:flex;gap:8px;margin-top:3px;font-size:11.5px;color:#4A443A"><span>{{ m.kind }}</span><span style="color:{{ m.stC }}">· {{ m.status }}</span></div>
+      </button>
+    </sc-for>
+  </div>
+  <div style="flex:1;min-width:0;padding:20px 24px 60px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <div style="flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:14px">
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5B21B6">{{ mod.kind }}</div>
+        <h1 style="margin:4px 0 0;font-family:'Newsreader',Georgia,serif;font-size:28px;font-weight:500">{{ mod.name }}</h1>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+          <sc-for list="{{ mod.maps }}" as="mp" hint-placeholder-count="2"><span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#F0E7FE;color:#5B21B6;font-weight:600">{{ mp }}</span></sc-for>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 12px;border-radius:8px;background:#F9EBD0;font-size:12.5px;color:#5B3D08"><b>{{ mod.versionLine }}</b><span>{{ mod.changeLine }}</span></div>
+      <sc-for list="{{ mod.sections }}" as="s" hint-placeholder-count="3">
+        <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #E2D9C5">
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">{{ s.n }}</span>
+            <span style="font-size:15px;font-weight:800;flex:1">{{ s.t }}</span>
+            <span style="font-size:12px;color:#4A443A">{{ s.meta }}</span>
+            <button onClick="{{ s.onAdd }}" style="all:unset;cursor:pointer;font-size:12px;font-weight:800;color:#1A3FA3">+ Add</button>
+          </div>
+          <sc-for list="{{ s.items }}" as="it" hint-placeholder-count="3">
+            <div style="display:grid;grid-template-columns:18px 96px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 14px;border-bottom:1px solid #EFE8D9">
+              <span style="color:#A89F8E;cursor:grab" aria-label="Drag to reorder">⋮⋮</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;text-align:center;background:{{ it.bg }};color:{{ it.c }}">{{ it.kind }}</span>
+              <span style="font-size:13.5px;min-width:0">{{ it.t }}</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#4A443A;white-space:nowrap">{{ it.m }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+    <aside style="flex:1 1 280px;max-width:360px;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px">
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+        <div style="font-size:13px;font-weight:800">Readiness</div>
+        <sc-for list="{{ mod.checks }}" as="c" hint-placeholder-count="4">
+          <div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #EFE8D9;font-size:13px;line-height:1.4"><span style="flex:0 0 18px;height:18px;border-radius:50%;background:{{ c.bg }};color:#FFFDF9;font-size:11px;text-align:center;line-height:18px">{{ c.m }}</span><div><b>{{ c.k }}</b><div style="color:#4A443A">{{ c.v }}</div></div></div>
+        </sc-for>
+        <div style="font-size:12px;color:#6B6356;margin-top:8px">Warnings never block publishing. You decide.</div>
+      </div>
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:13px;font-weight:800">Learners</div>
+        <div style="font-size:13px;color:#4A443A;line-height:1.5">{{ mod.learnerLine }}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button onClick="{{ openModPub }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;background:{{ mod.pubBg }};color:#F5F0E6;font-size:13px;font-weight:700">{{ mod.pubLabel }}</button>
+          <button onClick="{{ previewModule }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid #D5CAB3;font-size:13px;font-weight:700">Preview as learner</button>
+        </div>
+        <div style="display:flex;gap:12px;font-size:12px"><button onClick="{{ dupModule }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">Duplicate</button><button onClick="{{ archModule }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">Archive</button><button onClick="{{ modHistory }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">Versions</button></div>
+      </div>
+    </aside>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.content }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;min-height:100%">
+  <sc-if value="{{ showRail }}" hint-placeholder-val="{{ true }}">
+  <div style="flex:0 0 200px;border-right:1px solid #E2D9C5;background:#FBF7EE;padding:12px 8px;overflow-y:auto">
+    <div style="padding:2px 10px 8px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6B6356">Content types</div>
+    <sc-for list="{{ ctypes }}" as="t" hint-placeholder-count="10">
+      <button onClick="{{ t.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;width:100%;min-height:32px;align-items:center;padding:0 10px;border-radius:7px;font-size:13px;font-weight:{{ t.weight }};background:{{ t.bg }}" style-hover="background:#F1EADB"><span style="flex:1">{{ t.label }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">{{ t.n }}</span></button>
+    </sc-for>
+  </div>
+  </sc-if>
+  <div style="flex:0 1 280px;min-width:220px;border-right:1px solid #E2D9C5;background:#FFFDF9;overflow-y:auto">
+    <sc-if value="{{ narrowRail }}" hint-placeholder-val="{{ false }}"><div style="padding:12px 14px 0"><select value="{{ ctype }}" onChange="{{ onCtypeSelect }}" aria-label="Content type" style="width:100%;height:32px;border:1px solid #D5CAB3;border-radius:8px;background:#FBF7EE;font-size:13px;font-weight:700;padding:0 8px"><sc-for list="{{ ctypes }}" as="t" hint-placeholder-count="10"><option value="{{ t.key }}">{{ t.label }} ({{ t.n }})</option></sc-for></select></div></sc-if>
+    <div style="padding:12px 14px;border-bottom:1px solid #E2D9C5;display:flex;gap:8px"><input placeholder="Search content" style="flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid #D5CAB3;border-radius:8px;background:#F5F0E6;font-size:13px;outline:none"><button onClick="{{ newContent }}" style="all:unset;cursor:pointer;padding:0 10px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:12.5px;font-weight:700">New</button></div>
+    <sc-for list="{{ centries }}" as="e" hint-placeholder-count="8">
+      <button onClick="{{ e.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:11px 14px;border-bottom:1px solid #EFE8D9;background:{{ e.bg }};box-shadow:inset 3px 0 0 {{ e.bar }}" style-hover="background:#F5F0E6">
+        <div style="font-size:13.5px;font-weight:600">{{ e.title }}</div>
+        <div style="display:flex;gap:8px;margin-top:4px;font-size:11.5px;color:#4A443A"><span>{{ e.type }}</span><span style="color:{{ e.stC }};font-weight:700">● {{ e.status }}</span></div>
+      </button>
+    </sc-for>
+  </div>
+  <div style="flex:1;min-width:0;padding:20px 24px 60px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <div style="flex:2 1 440px;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#085E61">{{ ce.type }} · /{{ ce.slug }}</div>
+      <input value="{{ ce.title }}" style="border:0;background:transparent;font-family:'Newsreader',Georgia,serif;font-size:30px;font-weight:500;outline:none;padding:0;width:100%">
+      <sc-for list="{{ ce.blocks }}" as="b" hint-placeholder-count="4">
+        <div style="display:flex;gap:10px;align-items:flex-start" >
+          <span style="flex:0 0 76px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#6B6356;padding-top:10px">{{ b.kind }}</span>
+          <div style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;border:1px solid {{ b.bd }};background:{{ b.bg }};font-family:{{ b.font }};font-size:{{ b.size }};line-height:1.55">{{ b.t }}</div>
+        </div>
+      </sc-for>
+      <button onClick="{{ addBlock }}" style="all:unset;box-sizing:border-box;cursor:pointer;margin-left:86px;padding:8px 12px;border:1px dashed #D5CAB3;border-radius:8px;font-size:13px;color:#4A443A">+ Block: text, callout, linked questions, map, PDF, reusable block…</button>
+    </div>
+    <aside style="flex:1 1 260px;max-width:340px;display:flex;flex-direction:column;gap:12px;position:sticky;top:16px">
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:800">Publishing</span><span style="font-size:12px;font-weight:700;color:{{ ce.stC }}">● {{ ce.status }}</span></div>
+        <div style="display:flex;border:1px solid #1C1915;border-radius:999px;overflow:hidden;align-self:flex-start"><sc-for list="{{ pubModes }}" as="pm" hint-placeholder-count="2"><button onClick="{{ pm.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:5px 12px;font-size:12.5px;font-weight:700;background:{{ pm.bg }};color:{{ pm.c }}">{{ pm.label }}</button></sc-for></div>
+        <sc-if value="{{ isSchedule }}" hint-placeholder-val="{{ true }}"><div style="display:flex;gap:6px"><input value="1 Dec 2026" style="flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid #D5CAB3;border-radius:6px;font-size:13px;background:#F5F0E6"><input value="09:00 IST" style="width:92px;height:32px;padding:0 8px;border:1px solid #D5CAB3;border-radius:6px;font-size:13px;background:#F5F0E6"></div></sc-if>
+        <sc-for list="{{ ce.meta }}" as="mt" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;font-size:12.5px"><span style="color:#6B6356">{{ mt.k }}</span><span>{{ mt.v }}</span></div></sc-for>
+        <button onClick="{{ publishContent }}" style="all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:9px 14px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700">{{ pubLabel }}</button>
+        <div style="display:flex;gap:12px;font-size:12px"><button onClick="{{ previewContent }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">Preview</button><button onClick="{{ unpubContent }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">Unpublish</button><button onClick="{{ contentHistory }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">History</button></div>
+      </div>
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+        <div style="font-size:13px;font-weight:800">Connected</div>
+        <sc-for list="{{ ce.links }}" as="l" hint-placeholder-count="3"><div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #EFE8D9;font-size:12.5px"><span style="flex:0 0 70px;color:#6B6356">{{ l.k }}</span><span style="flex:1">{{ l.v }}</span></div></sc-for>
+      </div>
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+        <div style="font-size:13px;font-weight:800">Checks</div>
+        <sc-for list="{{ ce.checks }}" as="c" hint-placeholder-count="3"><div style="display:flex;gap:8px;padding:6px 0;font-size:12.5px;line-height:1.4"><span style="color:{{ c.c }}">●</span><span>{{ c.t }}</span></div></sc-for>
+      </div>
+    </aside>
+  </div>
+</div>
+</sc-if>
+<sc-if value="{{ is.community }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;min-height:100%">
+  <div style="flex:0 0 360px;border-right:1px solid #E2D9C5;background:#FFFDF9;display:flex;flex-direction:column">
+    <div style="padding:10px 12px;border-bottom:1px solid #E2D9C5;display:flex;flex-wrap:wrap;gap:6px">
+      <sc-for list="{{ repFilters }}" as="f" hint-placeholder-count="5"><button onClick="{{ f.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid {{ f.bd }};background:{{ f.bg }};color:{{ f.c }}">{{ f.label }}</button></sc-for>
+    </div>
+    <div style="flex:1;overflow-y:auto">
+      <sc-for list="{{ reps }}" as="r" hint-placeholder-count="5">
+        <button onClick="{{ r.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:11px 14px;border-bottom:1px solid #EFE8D9;background:{{ r.bg }};box-shadow:inset 3px 0 0 {{ r.bar }};opacity:{{ r.op }}" style-hover="background:#F5F0E6">
+          <div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:{{ r.sev }}"></span><span style="font-size:12px;font-weight:700">{{ r.reason }}</span><span style="font-size:12px;color:#6B6356">· {{ r.type }}</span><span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:#4A443A">{{ r.count }}</span></div>
+          <div style="font-size:13.5px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ r.excerpt }}</div>
+          <div style="font-size:11.5px;color:{{ r.stC }};margin-top:4px;font-weight:600">{{ r.state }}</div>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+  <div style="flex:1;min-width:0;padding:20px 24px 60px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <div style="flex:2 1 440px;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#86206E">{{ rp.type }}</span><span style="font-size:12px;color:#4A443A">{{ rp.where }}</span></div>
+      <sc-if value="{{ rp.scoped }}" hint-placeholder-val="{{ false }}"><div style="padding:10px 12px;border-radius:8px;background:#E4ECFF;color:#1A3FA3;font-size:12.5px;line-height:1.5"><b>Scoped view.</b> Private study desk. You see the reported message and two messages either side. Opening the full desk requires a reason and is recorded in the audit log.</div></sc-if>
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:4px 16px">
+        <sc-for list="{{ rp.thread }}" as="m" hint-placeholder-count="3">
+          <div style="padding:12px 0;border-bottom:1px solid #EFE8D9;opacity:{{ m.op }}">
+            <div style="display:flex;gap:8px;font-size:12.5px"><b>{{ m.who }}</b><span style="color:#6B6356">{{ m.when }}</span><sc-if value="{{ m.flag }}" hint-placeholder-val="{{ false }}"><span style="font-size:11px;font-weight:800;color:#99291A">REPORTED</span></sc-if></div>
+            <div style="font-size:14.5px;line-height:1.5;margin-top:4px;padding:{{ m.pad }};border-radius:6px;background:{{ m.bg }}">{{ m.t }}</div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+        <div style="font-size:13px;font-weight:800">Reports ({{ rp.count }})</div>
+        <sc-for list="{{ rp.reports }}" as="x" hint-placeholder-count="2"><div style="display:flex;gap:10px;padding:6px 0;font-size:13px;border-bottom:1px solid #EFE8D9"><span style="flex:0 0 110px;color:#6B6356">{{ x.k }}</span><span>{{ x.v }}</span></div></sc-for>
+      </div>
+      <sc-if value="{{ rp.isCorrection }}" hint-placeholder-val="{{ false }}"><div style="padding:12px 14px;border-radius:10px;border:1.5px solid #2557D6;background:#F3F6FF;font-size:13px;line-height:1.5">This report is about question content, not conduct. <button onClick="{{ openReportedQ }}" style="all:unset;cursor:pointer;font-weight:800;color:#1A3FA3;text-decoration:underline">Open Q-31877 in the question editor</button> — resolving the question closes this report automatically.</div></sc-if>
+    </div>
+    <aside style="flex:1 1 280px;max-width:360px;display:flex;flex-direction:column;gap:12px;position:sticky;top:16px">
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:13px;font-weight:800">Act</div>
+        <sc-for list="{{ repActions }}" as="a" hint-placeholder-count="5">
+          <button onClick="{{ a.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;border:1px solid {{ a.bd }};background:{{ a.bg }};color:{{ a.c }};font-size:13px;font-weight:700"><span style="flex:1">{{ a.label }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;opacity:.7">{{ a.key }}</span></button>
+        </sc-for>
+        <sc-if value="{{ rp.hasSimilar }}" hint-placeholder-val="{{ false }}"><button onClick="{{ toggleSimilar }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.4"><span style="flex:0 0 16px;height:16px;border-radius:4px;border:1.5px solid #1C1915;background:{{ similarBox }}"></span><span>Also apply to {{ rp.similar }} similar posts from this account (same link, last 24h)</span></button></sc-if>
+        <input placeholder="Note (optional — reason is recorded from the action)" style="height:32px;padding:0 10px;border:1px solid #D5CAB3;border-radius:6px;background:#F5F0E6;font-size:12.5px;outline:none">
+      </div>
+      <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+        <div style="font-size:13px;font-weight:800">Author</div>
+        <sc-for list="{{ rp.author }}" as="au" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;padding:5px 0;font-size:12.5px"><span style="color:#6B6356">{{ au.k }}</span><span style="color:{{ au.c }}">{{ au.v }}</span></div></sc-for>
+      </div>
+      <div style="font-size:12px;color:#4A443A;line-height:1.5">Moderation state is separate from publication: hiding a post doesn't unpublish it for its author, and restoring brings back exactly what was hidden.</div>
+    </aside>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.events }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-wrap:wrap;gap:20px;padding:20px 24px 60px;align-items:flex-start">
+  <div style="flex:1 1 340px;max-width:420px;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:800">Upcoming · next 7 days</span><button onClick="{{ ensurePick }}" style="all:unset;cursor:pointer;font-size:12px;font-weight:800;color:#1A3FA3">Pick missing sets</button></div>
+    <sc-for list="{{ evList }}" as="e" hint-placeholder-count="6">
+      <button onClick="{{ e.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:10px;border:1px solid {{ e.bd }};background:{{ e.bg }}">
+        <div style="flex:0 0 46px;text-align:center"><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;text-transform:uppercase;color:#6B6356">{{ e.dow }}</div><div style="font-family:'Newsreader',Georgia,serif;font-size:22px;line-height:1">{{ e.day }}</div></div>
+        <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">{{ e.name }}</div><div style="font-size:12px;color:#4A443A;margin-top:2px">{{ e.meta }}</div></div>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:{{ e.stBg }};color:{{ e.stC }}">{{ e.status }}</span>
+      </button>
+    </sc-for>
+  </div>
+  <div style="flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;justify-content:space-between">
+      <div><div style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7E4800">{{ evs.kind }}</div><h1 style="margin:4px 0 0;font-family:'Newsreader',Georgia,serif;font-size:28px;font-weight:500">{{ evs.title }}</h1><div style="font-size:13px;color:#4A443A;margin-top:4px">{{ evs.window }}</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button onClick="{{ evPreview }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid #D5CAB3;font-size:13px;font-weight:700">Preview as player</button><button onClick="{{ evPrimary }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700">{{ evs.primary }}</button></div>
+    </div>
+    <div style="padding:10px 12px;border-radius:8px;background:{{ evs.noteBg }};color:{{ evs.noteC }};font-size:13px;line-height:1.5">{{ evs.note }}</div>
+    <sc-if value="{{ evs.editable }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:12.5px;font-weight:700">Theme</span><sc-for list="{{ themes }}" as="t" hint-placeholder-count="5"><button onClick="{{ t.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid #1C1915;background:{{ t.bg }};color:{{ t.c }}">{{ t.label }}</button></sc-for><button onClick="{{ reroll }}" style="all:unset;cursor:pointer;font-size:12.5px;font-weight:700;color:#1A3FA3;margin-left:6px">Re-pick all</button></div>
+    </sc-if>
+    <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px">
+      <sc-for list="{{ evs.qs }}" as="q" hint-placeholder-count="5">
+        <div style="display:grid;grid-template-columns:28px minmax(0,1fr) 110px auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #EFE8D9">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#6B6356">{{ q.n }}</span>
+          <div style="min-width:0"><div style="font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ q.t }}</div><sc-if value="{{ q.hasWarn }}" hint-placeholder-val="{{ false }}"><div style="font-size:11.5px;font-weight:700;color:#99291A">{{ q.warn }}</div></sc-if></div>
+          <span style="font-size:12px;color:#4A443A">{{ q.pillar }}</span>
+          <button onClick="{{ q.onSwap }}" style="all:unset;cursor:{{ q.cur }};font-size:12px;font-weight:700;color:{{ q.swC }}">{{ q.swap }}</button>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">
+      <sc-for list="{{ evRules }}" as="r" hint-placeholder-count="6"><div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:10px;padding:12px 14px"><div style="font-size:12px;font-weight:800">{{ r.k }}</div><div style="font-size:13px;color:#4A443A;line-height:1.5;margin-top:4px">{{ r.v }}</div></div></sc-for>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.people }}" hint-placeholder-val="{{ false }}">
+<div style="padding:20px 24px 60px;max-width:1280px;display:flex;flex-direction:column;gap:16px">
+  <div style="display:flex;gap:8px;max-width:560px"><input value="thanpuia" placeholder="Email, handle, user ID, payment or order ID" style="flex:1;min-width:0;height:36px;padding:0 12px;border:1px solid #D5CAB3;border-radius:8px;background:#FFFDF9;font-size:13.5px;outline:none"><button style="all:unset;box-sizing:border-box;cursor:pointer;padding:0 14px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700">Find</button></div>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+    <div style="width:44px;height:44px;border-radius:50%;background:#F8E3F2;color:#86206E;display:flex;align-items:center;justify-content:center;font-weight:800">RT</div>
+    <div style="flex:1;min-width:200px"><div style="font-size:17px;font-weight:800">@thanpuia</div><div style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#4A443A">r.thanpuia@example.com · user u_7f3a91 · joined 3 Feb 2026 · adult</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:{{ acc.accessBg }};color:{{ acc.accessC }}">{{ acc.access }}</span><span style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#EFF1D1;color:#4F5606">1,240 reward points</span></div>
+  </div>
+  <div style="padding:14px 16px;border-radius:12px;border:1.5px solid {{ acc.diagBd }};background:{{ acc.diagBg }};display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+    <div style="flex:1;min-width:280px"><div style="font-size:14px;font-weight:800;color:{{ acc.diagC }}">{{ acc.diagTitle }}</div><div style="font-size:13px;line-height:1.5;margin-top:4px">{{ acc.diagBody }}</div></div>
+    <sc-if value="{{ acc.needsFix }}" hint-placeholder-val="{{ true }}"><button onClick="{{ reprocess }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:9px 14px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700">Re-process payment event</button></sc-if>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+    <div style="flex:1 1 300px;min-width:0;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13px;font-weight:800">Access timeline</span><button onClick="{{ openGrant }}" style="all:unset;cursor:pointer;font-size:12px;font-weight:800;color:#1A3FA3">Grant days</button></div>
+      <sc-for list="{{ acc.timeline }}" as="t" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid #EFE8D9"><span style="width:10px;height:10px;border-radius:50%;margin-top:4px;background:{{ t.c }}"></span><div><div style="font-size:13px;font-weight:600">{{ t.k }}</div><div style="font-size:12px;color:#4A443A">{{ t.v }}</div></div></div></sc-for>
+      <div style="font-size:11.5px;color:#6B6356;margin-top:8px">Access comes from grants. Each grant names its cause: payment, trial, reward, referral or manual.</div>
+    </div>
+    <div style="flex:2 1 460px;min-width:0;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;overflow-x:auto">
+      <div style="padding:12px 16px 6px;font-size:13px;font-weight:800">Payments · Razorpay</div>
+      <div style="min-width:560px">
+        <div style="display:grid;grid-template-columns:100px minmax(0,1fr) 70px 100px 120px 60px;gap:10px;padding:8px 16px;border-bottom:1px solid #E2D9C5;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#6B6356"><span>Date</span><span>Payment</span><span>Amount</span><span>Provider</span><span>Finna</span><span></span></div>
+        <sc-for list="{{ acc.payments }}" as="p" hint-placeholder-count="3">
+          <div style="display:grid;grid-template-columns:100px minmax(0,1fr) 70px 100px 120px 60px;gap:10px;padding:9px 16px;border-bottom:1px solid #EFE8D9;font-size:12.5px;align-items:center"><span>{{ p.d }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px">{{ p.id }}</span><span>{{ p.amt }}</span><span style="color:{{ p.pc }};font-weight:700">{{ p.prov }}</span><span style="color:{{ p.fc }};font-weight:700">{{ p.fin }}</span><button onClick="{{ p.onRefund }}" style="all:unset;cursor:pointer;font-size:12px;color:#1A3FA3;font-weight:700">{{ p.act }}</button></div>
+        </sc-for>
+      </div>
+      <div style="padding:10px 16px;font-size:11.5px;color:#6B6356">Money moves only through Razorpay. There is no "mark as paid" — fix access with a grant, fix records by re-processing the provider's event.</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
+    <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px"><div style="font-size:13px;font-weight:800">Rewards ledger</div><sc-for list="{{ acc.rewards }}" as="r" hint-placeholder-count="3"><div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #EFE8D9;font-size:12.5px"><span style="flex:1">{{ r.k }}</span><span style="font-family:'IBM Plex Mono',monospace">{{ r.v }}</span></div></sc-for></div>
+    <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px"><div style="font-size:13px;font-weight:800">Support context</div><sc-for list="{{ acc.support }}" as="r" hint-placeholder-count="3"><div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #EFE8D9;font-size:12.5px"><span style="flex:1">{{ r.k }}</span><span style="color:#4A443A">{{ r.v }}</span></div></sc-for></div>
+    <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px"><div style="font-size:13px;font-weight:800">Account actions</div><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:13px"><button onClick="{{ openGrant }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">Grant Pro days (access only)</button><button onClick="{{ setRate }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">Set price for next subscription (₹50 / ₹100)</button><button onClick="{{ restrictUser }}" style="all:unset;cursor:pointer;color:#1A3FA3;font-weight:700">Restrict posting…</button><button onClick="{{ suspendUser }}" style="all:unset;cursor:pointer;color:#99291A;font-weight:700">Suspend account…</button></div></div>
+  </div>
+</div>
+</sc-if>
+<sc-if value="{{ is.insights }}" hint-placeholder-val="{{ false }}">
+<div style="padding:20px 24px 60px;max-width:1280px">
+  <div style="font-size:13.5px;color:#4A443A;max-width:780px;line-height:1.55">Every metric states what it counts, over what window, where it comes from and what to do next. Grey cards are not collected yet — they name the event or aggregate that would make them real. Values are sample figures for layout only.</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:16px">
+    <sc-for list="{{ metrics }}" as="m" hint-placeholder-count="9">
+      <div style="background:{{ m.bg }};border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:13px;font-weight:800">{{ m.name }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:#6B6356">{{ m.win }}</span></div>
+        <div style="font-family:'Newsreader',Georgia,serif;font-size:30px;line-height:1.1;color:{{ m.vc }}">{{ m.v }}</div>
+        <div style="font-size:12.5px;color:#4A443A;line-height:1.45">{{ m.def }}</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B6356">Source: {{ m.src }}</div>
+        <div style="font-size:12.5px;font-weight:700;color:#1A3FA3;margin-top:auto">{{ m.next }}</div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.datamodel }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-wrap:wrap;gap:20px;padding:18px 24px 60px;align-items:flex-start">
+  <div style="flex:2 1 600px;min-width:0;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      <sc-for list="{{ domains }}" as="d" hint-placeholder-count="8"><button onClick="{{ d.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid {{ d.bd }};background:{{ d.bg }};color:{{ d.c }}">{{ d.label }}</button></sc-for>
+      <div style="flex:1"></div>
+      <div style="display:flex;border:1px solid #1C1915;border-radius:999px;overflow:hidden"><sc-for list="{{ modelModes }}" as="m" hint-placeholder-count="2"><button onClick="{{ m.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:5px 12px;font-size:12.5px;font-weight:700;background:{{ m.bg }};color:{{ m.c }}">{{ m.label }}</button></sc-for></div>
+    </div>
+    <div style="font-size:13.5px;color:#4A443A;line-height:1.55;max-width:820px">{{ domainIntro }}</div>
+    <div style="position:relative;height:440px;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;overflow:hidden">
+      <svg viewBox="0 0 1000 440" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
+        <sc-for list="{{ edges }}" as="e" hint-placeholder-count="6"><line x1="{{ e.x1 }}" y1="{{ e.y1 }}" x2="{{ e.x2 }}" y2="{{ e.y2 }}" stroke="{{ e.stroke }}" stroke-width="{{ e.w }}" stroke-dasharray="{{ e.dash }}" vector-effect="non-scaling-stroke"></line></sc-for>
+      </svg>
+      <sc-for list="{{ nodes }}" as="n" hint-placeholder-count="7">
+        <button onClick="{{ n.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;position:absolute;left:{{ n.left }};top:{{ n.top }};transform:translate(-50%,-50%);min-width:132px;padding:8px 12px;border-radius:10px;text-align:center;border:{{ n.border }};background:{{ n.bg }};color:{{ n.c }};box-shadow:0 1px 2px rgba(28,25,21,.08)">
+          <div style="font-size:13px;font-weight:800">{{ n.label }}</div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;margin-top:2px;opacity:.8">{{ n.sub }}</div>
+        </button>
+      </sc-for>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#4A443A"><span>━ required</span><span>┅ optional</span><span><b style="color:#185A30">●</b> exists today</span><span><b style="color:#1A3FA3">●</b> extend</span><span><b style="color:#5B21B6">●</b> new</span><span>Read-only. Changes ship as migrations, never from this screen.</span></div>
+  </div>
+  <aside style="flex:1 1 300px;max-width:400px;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;position:sticky;top:16px">
+    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:18px;font-weight:800">{{ ent.name }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:{{ ent.stBg }};color:{{ ent.stC }}">{{ ent.st }}</span></div>
+    <div style="font-size:13.5px;line-height:1.55">{{ ent.d }}</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#4A443A">Today: {{ ent.cur }}</div>
+    <div style="font-size:12px;font-weight:800;margin-top:4px">Lifecycle &amp; ownership</div>
+    <div style="font-size:13px;color:#4A443A;line-height:1.5">{{ ent.life }}</div>
+    <div style="font-size:12px;font-weight:800;margin-top:4px">Key fields</div>
+    <sc-for list="{{ ent.fields }}" as="f" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;font-size:12.5px;padding:3px 0;border-bottom:1px solid #EFE8D9"><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px">{{ f.k }}</span><span style="color:#4A443A">{{ f.v }}</span></div></sc-for>
+    <div style="font-size:12px;font-weight:800;margin-top:4px">Relationships</div>
+    <sc-for list="{{ ent.rels }}" as="r" hint-placeholder-count="3"><div style="font-size:12.5px;line-height:1.45;color:#4A443A">{{ r }}</div></sc-for>
+    <div style="font-size:12px;font-weight:800;margin-top:4px">Migration</div>
+    <div style="font-size:12.5px;color:#4A443A;line-height:1.5">{{ ent.mig }}</div>
+  </aside>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.addexam }}" hint-placeholder-val="{{ false }}">
+<div style="padding:20px 24px 60px;max-width:1080px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+  <div style="flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;gap:4px">
+      <sc-for list="{{ exSteps }}" as="s" hint-placeholder-count="5"><div style="flex:1;padding-top:8px;border-top:3px solid {{ s.c }};font-size:12px;font-weight:{{ s.w }};color:{{ s.tc }}">{{ s.n }}. {{ s.label }}</div></sc-for>
+    </div>
+    <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-family:'Newsreader',Georgia,serif;font-size:24px;font-weight:500">{{ exCur.title }}</h2>
+      <div style="font-size:13.5px;color:#4A443A;line-height:1.55">{{ exCur.desc }}</div>
+      <sc-for list="{{ exCur.fields }}" as="f" hint-placeholder-count="4"><label style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:700">{{ f.k }}</span><input value="{{ f.v }}" style="height:36px;padding:0 10px;border:1px solid #D5CAB3;border-radius:8px;background:#F5F0E6;font-size:13.5px;outline:none"></label></sc-for>
+      <sc-if value="{{ exCur.hasRows }}" hint-placeholder-val="{{ false }}">
+        <div style="border:1px solid #E2D9C5;border-radius:8px;overflow:hidden">
+          <sc-for list="{{ exCur.rows }}" as="r" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:10px;padding:8px 12px;border-bottom:1px solid #EFE8D9;font-size:13px;background:{{ r.bg }};font-weight:{{ r.w }}"><span>{{ r.a }}</span><span>{{ r.b }}</span><span>{{ r.c }}</span></div></sc-for>
+        </div>
+      </sc-if>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><sc-if value="{{ exCanBack }}" hint-placeholder-val="{{ false }}"><button onClick="{{ exBack }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid #D5CAB3;font-size:13px;font-weight:700">Back</button></sc-if><button onClick="{{ exNext }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700">{{ exNextLabel }}</button></div>
+    </div>
+  </div>
+  <aside style="flex:1 1 260px;max-width:340px;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+    <div style="font-size:13px;font-weight:800">What this creates</div>
+    <sc-for list="{{ exCreates }}" as="c" hint-placeholder-count="5"><div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #EFE8D9;font-size:12.5px"><span style="flex:1">{{ c.k }}</span><span style="font-family:'IBM Plex Mono',monospace;color:#185A30">{{ c.v }}</span></div></sc-for>
+    <div style="margin-top:10px;padding:10px;border-radius:8px;background:#DEF3E5;color:#185A30;font-size:12.5px;line-height:1.5"><b>No schema change, no deploy.</b> Exams, syllabus versions, paper patterns and scoring schemes are rows. Existing questions join through classification and paper appearances — nothing is copied.</div>
+  </aside>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.jobs }}" hint-placeholder-val="{{ false }}">
+<div style="padding:20px 24px 60px;max-width:1100px">
+  <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;overflow-x:auto"><div style="min-width:760px">
+    <div style="display:grid;grid-template-columns:minmax(200px,1.6fr) 110px 150px minmax(180px,1.4fr) 90px;gap:12px;padding:9px 16px;border-bottom:1px solid #E2D9C5;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#6B6356"><span>Job</span><span>State</span><span>Last success</span><span>Note</span><span></span></div>
+    <sc-for list="{{ jobs }}" as="j" hint-placeholder-count="8"><div style="display:grid;grid-template-columns:minmax(200px,1.6fr) 110px 150px minmax(180px,1.4fr) 90px;gap:12px;padding:10px 16px;border-bottom:1px solid #EFE8D9;font-size:13px;align-items:center"><span style="font-weight:700">{{ j.k }}</span><span style="font-size:12px;font-weight:700;color:{{ j.c }}">● {{ j.s }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px">{{ j.t }}</span><span style="color:#4A443A;font-size:12.5px">{{ j.n }}</span><button onClick="{{ j.onClick }}" style="all:unset;cursor:pointer;font-size:12px;font-weight:700;color:#1A3FA3">{{ j.a }}</button></div></sc-for>
+  </div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.audit }}" hint-placeholder-val="{{ false }}">
+<div style="padding:20px 24px 60px;max-width:900px">
+  <div style="background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:6px 18px">
+    <sc-for list="{{ audit }}" as="a" hint-placeholder-count="8"><div style="display:grid;grid-template-columns:92px 10px minmax(0,1fr);gap:12px;padding:11px 0;border-bottom:1px solid #EFE8D9"><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#6B6356">{{ a.t }}</span><span style="width:10px;height:10px;border-radius:50%;margin-top:4px;background:{{ a.c }}"></span><div><div style="font-size:13.5px"><b>{{ a.who }}</b> {{ a.what }}</div><div style="font-size:12px;color:#4A443A;margin-top:2px">{{ a.detail }}</div></div></div></sc-for>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.placeholder }}" hint-placeholder-val="{{ false }}">
+<div style="padding:28px;max-width:860px">
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6B6356">Not built in this prototype</div>
+  <h1 style="margin:6px 0 0;font-family:'Newsreader',Georgia,serif;font-size:28px;font-weight:500">{{ ph.title }}</h1>
+  <p style="font-size:14px;line-height:1.6;color:#4A443A;margin:8px 0 0">{{ ph.desc }}</p>
+  <div style="margin-top:16px;background:#FFFDF9;border:1px solid #E2D9C5;border-radius:12px;padding:14px 16px">
+    <div style="font-size:13px;font-weight:800">Replaces these current tools</div>
+    <sc-for list="{{ ph.legacy }}" as="l" hint-placeholder-count="3"><div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #EFE8D9;font-size:13px"><span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;flex:0 0 150px;color:#4A443A">{{ l.id }}</span><span>{{ l.label }}</span></div></sc-for>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ bulk }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeAll }}" style="position:fixed;inset:0;background:rgba(28,25,21,.35);z-index:40"></div>
+<div role="dialog" aria-label="Edit tags" style="position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#FFFDF9;z-index:41;display:flex;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.12)">
+  <div style="padding:16px 20px;border-bottom:1px solid #E2D9C5;display:flex;align-items:center"><div style="flex:1"><div style="font-size:16px;font-weight:800">Edit tags · {{ selCount }} questions</div><div style="font-size:12.5px;color:#4A443A">Only tags change. Answers, text and source checks are untouched.</div></div><button onClick="{{ closeAll }}" aria-label="Close" style="all:unset;cursor:pointer;font-size:20px">×</button></div>
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;flex:1">
+    <div style="display:flex;border:1px solid #1C1915;border-radius:999px;overflow:hidden;align-self:flex-start"><sc-for list="{{ bulkModes }}" as="m" hint-placeholder-count="3"><button onClick="{{ m.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:5px 12px;font-size:12.5px;font-weight:700;background:{{ m.bg }};color:{{ m.c }}">{{ m.label }}</button></sc-for></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ bulkTags }}" as="t" hint-placeholder-count="5"><button onClick="{{ t.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid {{ t.bd }};background:{{ t.bg }};color:{{ t.c }}">{{ t.label }}</button></sc-for></div>
+    <div style="font-size:12px;font-weight:800;margin-top:4px">Preview</div>
+    <div style="border:1px solid #E2D9C5;border-radius:8px">
+      <sc-for list="{{ bulkPreview }}" as="p" hint-placeholder-count="3"><div style="padding:9px 12px;border-bottom:1px solid #EFE8D9"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ p.id }} · {{ p.stem }}</div><div style="font-size:12px;margin-top:3px"><span style="color:#99291A;text-decoration:line-through">{{ p.before }}</span> <span style="color:#6B6356">→</span> <span style="color:#185A30;font-weight:700">{{ p.after }}</span></div></div></sc-for>
+    </div>
+    <div style="font-size:12.5px;color:#4A443A;line-height:1.5">{{ bulkSummary }}</div>
+  </div>
+  <div style="padding:12px 20px;border-top:1px solid #E2D9C5;display:flex;gap:8px;justify-content:flex-end"><button onClick="{{ closeAll }}" style="all:unset;cursor:pointer;padding:8px 14px;font-size:13px">Cancel</button><button onClick="{{ applyBulk }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700">Apply to {{ selCount }} questions</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasNq }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeAll }}" style="position:fixed;inset:0;background:rgba(28,25,21,.35);z-index:40"></div>
+<div role="dialog" aria-label="New question" style="position:fixed;top:0;right:0;bottom:0;width:min(600px,100%);background:#FFFDF9;z-index:41;display:flex;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.12)">
+  <div style="padding:16px 20px;border-bottom:1px solid #E2D9C5;display:flex;align-items:center"><div style="flex:1"><div style="font-size:16px;font-weight:800">New question</div><div style="font-size:12.5px;color:#4A443A">Only the question and its answer are required. No exam, paper or tag needed.</div></div><button onClick="{{ closeAll }}" aria-label="Close" style="all:unset;cursor:pointer;font-size:20px">×</button></div>
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;flex:1">
+    <div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ nqTypes }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid {{ t.bd }};background:{{ t.bg }};color:{{ t.c }}">{{ t.label }}</button></sc-for></div>
+    <textarea value="{{ nq.stem }}" onChange="{{ nqStem }}" rows="3" placeholder="Write the question" style="width:100%;padding:10px 12px;border:1px solid #D5CAB3;border-radius:8px;background:#F5F0E6;font-family:'Newsreader',Georgia,serif;font-size:17px;outline:none;resize:vertical"></textarea>
+    <sc-for list="{{ nqOpts }}" as="o" hint-placeholder-count="4"><div style="display:flex;gap:8px;align-items:center"><button onClick="{{ o.pick }}" style="all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 30px;height:30px;border-radius:50%;text-align:center;line-height:28px;font-family:'IBM Plex Mono',monospace;font-size:12px;border:1.5px solid {{ o.bd }};background:{{ o.bg }};color:{{ o.c }}">{{ o.l }}</button><input value="{{ o.t }}" onChange="{{ o.onT }}" placeholder="Option" style="flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid #D5CAB3;border-radius:8px;background:#F5F0E6;font-size:14px;outline:none"></div></sc-for>
+    <div style="font-size:12px;font-weight:800;margin-top:4px">Classification</div>
+    <sc-for list="{{ nqCls }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;border:1px solid {{ c.bd }};background:{{ c.bg }}"><span style="flex:0 0 14px;height:14px;margin-top:2px;border-radius:50%;border:1.5px solid #1C1915;background:{{ c.dot }}"></span><span><b style="font-size:13px">{{ c.label }}</b><br><span style="font-size:12px;color:#4A443A">{{ c.desc }}</span></span></button></sc-for>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700">Bank<select style="height:34px;border:1px solid #D5CAB3;border-radius:8px;background:#F5F0E6;padding:0 8px;font-size:13px"><option>Finna practice (first-party)</option><option>MPSC official papers</option><option>Arithmetic drills</option></select></label>
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700">Source<select style="height:34px;border:1px solid #D5CAB3;border-radius:8px;background:#F5F0E6;padding:0 8px;font-size:13px"><option>Self-authored</option><option>Adapted from a paper…</option><option>Licensed / imported…</option></select></label>
+    </div>
+  </div>
+  <div style="padding:12px 20px;border-top:1px solid #E2D9C5;display:flex;gap:8px;align-items:center"><span style="flex:1;font-size:12px;color:#6B6356">{{ nqHint }}</span><button onClick="{{ nqDraft }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid #1C1915;font-size:13px;font-weight:700">Save as draft</button><button onClick="{{ nqPublish }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;background:#1C1915;color:#F5F0E6;font-size:13px;font-weight:700">Create &amp; publish</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasDlg }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeAll }}" style="position:fixed;inset:0;background:rgba(28,25,21,.4);z-index:50"></div>
+<div role="dialog" aria-label="{{ dlg.title }}" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,94vw);background:#FFFDF9;border-radius:14px;z-index:51;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:20px 22px;display:flex;flex-direction:column;gap:10px">
+  <div style="font-size:17px;font-weight:800">{{ dlg.title }}</div>
+  <div style="font-size:13.5px;color:#4A443A;line-height:1.55">{{ dlg.body }}</div>
+  <sc-for list="{{ dlg.rows }}" as="r" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid #EFE8D9;font-size:13px"><span style="color:#6B6356">{{ r.k }}</span><span style="font-weight:600">{{ r.v }}</span></div></sc-for>
+  <div style="font-size:12px;color:#6B6356">{{ dlg.foot }}</div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px"><button onClick="{{ closeAll }}" style="all:unset;cursor:pointer;padding:8px 14px;font-size:13px">Cancel</button><button onClick="{{ dlg.onOk }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:8px;background:{{ dlg.okBg }};color:#FFFDF9;font-size:13px;font-weight:700">{{ dlg.ok }}</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ pal }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeAll }}" style="position:fixed;inset:0;background:rgba(28,25,21,.4);z-index:60"></div>
+<div role="dialog" aria-label="Command search" style="position:fixed;left:50%;top:12vh;transform:translateX(-50%);width:min(640px,94vw);background:#FFFDF9;border-radius:14px;z-index:61;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden">
+  <input id="palq" value="{{ palQ }}" onChange="{{ onPalQ }}" placeholder="Search questions, people, payments, content — or type a command" style="width:100%;height:52px;padding:0 18px;border:0;border-bottom:1px solid #E2D9C5;font-size:15px;outline:none;background:#FFFDF9">
+  <div style="max-height:56vh;overflow-y:auto;padding:6px 0">
+    <sc-for list="{{ palGroups }}" as="g" hint-placeholder-count="3">
+      <div style="padding:8px 18px 4px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6B6356">{{ g.t }}</div>
+      <sc-for list="{{ g.items }}" as="i" hint-placeholder-count="3"><button onClick="{{ i.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;width:100%;padding:8px 18px;font-size:13.5px" style-hover="background:#F5F0E6"><span style="flex:1">{{ i.label }}</span><span style="font-size:12px;color:#6B6356">{{ i.hint }}</span></button></sc-for>
+    </sc-for>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:14px;padding:11px 16px;border-radius:10px;background:#1C1915;color:#F5F0E6;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:toastIn .18s ease-out;max-width:90vw">
+  <span>{{ toast.text }}</span>
+  <sc-if value="{{ toast.hasUndo }}" hint-placeholder-val="{{ false }}"><button onClick="{{ undo }}" style="all:unset;cursor:pointer;font-weight:800;color:#FFC83D">Undo</button></sc-if>
+</div>
+</sc-if>
+    </main>
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;startScreen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;today&quot;,&quot;questions&quot;,&quot;learning&quot;,&quot;content&quot;,&quot;community&quot;,&quot;events&quot;,&quot;people&quot;,&quot;insights&quot;,&quot;system&quot;],&quot;default&quot;:&quot;today&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  state = {screen:(this.props&&this.props.startScreen)||'today',sub:{},pal:false,palQ:'',toast:null,view:'all',q:'',f:{subj:'',status:'',bank:''},showFilters:false,cur:'Q-31877',tab:'edit',drafts:{},over:{},savedAt:{},sel:{},bulk:false,bulkTag:'Mizoram › Geography',bulkMode:'add',nq:null,impact:'keep',showSource:false,recover:true,w:(typeof window!=='undefined'?window.innerWidth:1440),extra:[],
+    mod:'m1',modPub:{},ctype:'all',centry:'c1',cpub:'schedule',cdone:{},rep:'r1',repDone:{},repFilter:'open',similar:true,ev:'d28',evSwap:{},evTheme:'balanced',evDone:{},reprocessed:false,granted:0,dlg:null,dm:'questions',model:'proposed',ent:'Question',exStep:0,exDone:false};
+
+  static L=['A','B','C','D','E'];
+  static NAV=[['today','Today'],['questions','Questions'],['learning','Modules & exams'],['content','Content'],['community','Community'],['events','Events'],['people','People & billing'],['insights','Insights'],['system','System']];
+  static SUB={questions:['All questions','Banks','Papers & sources','Imports','Taxonomy'],learning:['Modules','Exams & syllabus','Collections & tests'],content:['Library','Media','Placements','Link check'],community:['Reports','Appeals','First-party posts','Limits & filters'],events:['Schedule','Templates','Results','Games'],people:['Accounts','Payments','Plans & rewards','Privacy requests','Staff access'],insights:['All','Quality','Learning','Events','Community','Revenue','Operations'],system:['Data model','Add an exam','Jobs','Audit log']};
+  static PH={
+    'questions:Papers & sources':['Papers & sources','Every registered paper and PDF with its identity (body, exam, year, booklet series), extraction coverage and answer-key pages. Opening a paper lists its questions in the same question workspace, already filtered.',[['exams','Papers & exams'],['pdf-library','PDF Library'],['organization','Modules & schemes · paper identity']]],
+    'questions:Imports':['Imports','One pipeline for a new PDF: upload → text extraction → parse into questions → check against the printed paper → publish. AI solver drafts appear as suggestions with their provenance, never as answers.',[['intake','Paper pipeline'],['workbench','Paper workbench'],['mcq-solver','MCQ solver drafts'],['modules','Module comparisons']]],
+    'questions:Taxonomy':['Taxonomy','Browse and edit subjects, topics and subtopics. Renames and merges preview how many questions, modules and Atlas bindings move.',[['taxonomy','Taxonomy reference'],['retag','Learning tags']]],
+    'learning:Exams & syllabus':['Exams & syllabus','Exams, syllabus versions, paper patterns and scoring schemes. Use System → Add an exam to see the creation flow.',[['exams','Papers & exams'],['organization','Modules & schemes']]],
+    'learning:Collections & tests':['Collections & tests','Curated practice sets and timed tests become module kinds, so they share one builder, one publish flow and one version history. Learner-made tests stay learner-owned.',[['learning','Learning collections'],['discovery','Practice discovery']]],
+    'content:Media':['Media','Images, diagrams, PDFs and downloads with usage ("used in 4 guides, 12 questions"), licence and alt text. Deleting an in-use file is blocked; replacing keeps links.',[['pdf-library','PDF Library (downloads only)']]],
+    'content:Placements':['Placements','Homepage sections, announcement bar, featured content and discovery pools. Each placement has an audience, a run window and a preview.',[['rewards','Site notice (inside Rewards & accounts)'],['discovery','Practice discovery']]],
+    'content:Link check':['Link check','Nightly crawl of published content: broken internal links, links to unpublished items, expired notices still linked, and external links returning errors.',[['—','New']]],
+    'community:Appeals':['Appeals','Appeals against hidden content or restrictions, with the original action, the reason and the author\'s message side by side. Uphold or reverse in one step.',[['moderation','Community moderation · Appeals tab']]],
+    'community:First-party posts':['First-party posts','Posts and announcements from Finna: draft, preview, schedule, pin, choose audience (all, exam followers, new users).',[['—','New']]],
+    'community:Limits & filters':['Limits & filters','Posting rate limits, new-account holds, link and keyword filters, and who is currently limited. Automated detection only flags; you decide.',[['moderation','Community moderation · New users tab'],['ops','Operations · economy watch']]],
+    'events:Templates':['Templates','Reusable quiz definitions: Daily Five, Weekly Cup, and future one-off events. A template holds length, timing, scoring, eligibility, rewards and the selection rule (theme).',[['leaderboard-picker','Leaderboard picker · themes']]],
+    'events:Results':['Results','Completed events with entries, score distribution, per-question accuracy and the frozen leaderboard snapshot. Score corrections create a new snapshot; the old one stays visible.',[['—','New']]],
+    'events:Games':['Games','Settings for Quest, Blocks, Duel, Gauntlet, Speed, Party and Topic Trail — question pools and XP rules. Game behaviour itself is application code.',[['topic-trail','Topic Trail admin']]],
+    'people:Payments':['Payments','All Razorpay payments, refunds and webhook events with a reconciliation view: payments whose access is missing, and access with no payment or grant behind it.',[['rewards','Rewards & accounts · billing']]],
+    'people:Plans & rewards':['Plans & rewards','Prices (₹100 standard, ₹50 offer), bulk rates, reward offers and their point costs, launch gates, referral rules. Changes are versioned and apply to new purchases only.',[['rewards','Rewards & accounts']]],
+    'people:Privacy requests':['Privacy requests','Data export, correction and deletion requests with due dates, age-category records and the action taken.',[['privacy','Privacy requests']]],
+    'people:Staff access':['Staff access','Roles and subject grants for future helpers. With one owner this stays quiet, but grants, MFA and session lists live here.',[['people','People & permissions']]]
+  };
+  static QS=[
+    {id:'Q-31877',stem:'Mizoram became the 23rd State of the Indian Union on',opts:['30 June 1986','20 February 1987','21 January 1972','20 February 1986'],ans:3,key:3,subj:'Polity',topic:'States & UTs',cls:'classified',src:'UDC/LDC 2021 · Q33',apps:[['MPSC UDC/LDC 2021 · General Studies','Q33 · p.6'],['MPSC CCE Prelims 2019 · Paper I','Q14 · p.3']],status:'Published',issue:'Answer conflict · 3 reports',issueFlag:'conflict',tone:'bad',expl:'The State of Mizoram Act, 1986 came into force on 20 February 1987, making Mizoram the 23rd State.',edited:'2 days ago',attempts:1204,modules:3,bank:'MPSC official papers',live:'Daily Five · Thu 27 Nov is live with 312 entries',flags:['conflict','reported'],type:'Single answer'},
+    {id:'Q-31902',stem:'Which river forms a part of the international boundary between Mizoram and Myanmar?',opts:['Tlawng','Tiau','Tuirial','Khawthlangtuipui'],ans:1,key:1,subj:'Geography',topic:'Mizoram',cls:'classified',src:'LDC 2019 · Q41',apps:[['MPSC LDC 2019 · General Studies','Q41 · p.8']],status:'Published',issue:'Missing explanation',issueFlag:'noexpl',tone:'warn',expl:'',edited:'3 weeks ago',attempts:880,modules:2,bank:'MPSC official papers',flags:[],type:'Single answer'},
+    {id:'Q-40211',stem:'Dampa Tiger Reserve is located in which district of Mizoram?',opts:['Mamit','Lunglei','Champhai','Kolasib'],ans:0,key:0,subj:'Geography',topic:'Mizoram',cls:'classified',src:'UDC/LDC 2016 · Q19',apps:[['MPSC UDC/LDC 2016 · General Studies','Q19 · p.4']],status:'Published',issue:'Possible duplicate of Q-52310',issueFlag:'dupe',tone:'warn',expl:'Dampa Tiger Reserve lies in Mamit district, in western Mizoram.',edited:'Yesterday',attempts:2310,modules:4,bank:'MPSC official papers',flags:['dupe','recent'],type:'Single answer',recover:true},
+    {id:'Q-52310',stem:'In which district is the Dampa Tiger Reserve situated?',opts:['Lunglei','Mamit','Serchhip','Kolasib'],ans:1,key:1,subj:'Geography',topic:'Mizoram',cls:'classified',src:'CCE Prelims 2022 · Q77',apps:[['MPSC CCE Prelims 2022 · Paper I','Q77 · p.15']],status:'Published',issue:'Possible duplicate of Q-40211',issueFlag:'dupe',tone:'warn',expl:'',edited:'1 month ago',attempts:640,modules:2,bank:'MPSC official papers',flags:['dupe'],type:'Single answer'},
+    {id:'Q-44018',stem:'The words "Socialist" and "Secular" were added to the Preamble of the Constitution of India by which amendment?',opts:['24th Amendment','42nd Amendment','44th Amendment','52nd Amendment'],ans:1,key:1,subj:'Polity',topic:'Preamble',cls:'classified',src:'CCE Prelims 2020 · Q8',apps:[['MPSC CCE Prelims 2020 · Paper I','Q8 · p.2']],status:'Published',issue:'',expl:'The Constitution (Forty-second Amendment) Act, 1976 inserted "Socialist", "Secular" and "Integrity".',edited:'Today',attempts:3120,modules:5,bank:'MPSC official papers',flags:['recent'],type:'Single answer',conflictEdit:true},
+    {id:'Q-60012',stem:'If 12 workers complete a job in 18 days, how many days will 9 workers take to complete the same job at the same rate?',opts:['20','22','24','27'],ans:2,key:-1,subj:'Arithmetic',topic:'Time & work',cls:'classified',src:'Self-authored',apps:[],status:'Draft',issue:'Draft',issueFlag:'unpub',tone:'idle',expl:'12 × 18 = 216 worker-days; 216 ÷ 9 = 24 days.',edited:'Today',attempts:0,modules:0,bank:'Finna practice (first-party)',flags:['recent'],type:'Single answer'},
+    {id:'Q-60013',stem:'Choose the word closest in meaning to CANDID.',opts:['Frank','Secretive','Careless','Hostile'],ans:0,key:-1,subj:'',topic:'',cls:'intentional',src:'Self-authored',apps:[],status:'Published',issue:'',expl:'"Candid" means truthful and straightforward; "frank" is the closest synonym.',edited:'5 days ago',attempts:410,modules:1,bank:'Vocabulary drills (first-party)',flags:[],type:'Single answer'},
+    {id:'Q-38820',stem:'Which is the highest peak in Mizoram?',opts:['Phawngpui','Lengteng','Reiek','Hmuifang'],ans:0,key:0,subj:'',topic:'',cls:'awaiting',src:'Stenographer 2018 · Q12',apps:[['MPSC Stenographer 2018 · General Studies','Q12 · p.3']],status:'Published',issue:'Awaiting classification',issueFlag:'awaiting',tone:'info',expl:'Phawngpui (Blue Mountain) is the highest peak in Mizoram.',edited:'4 days ago',attempts:95,modules:0,bank:'MPSC official papers',flags:[],type:'Single answer'},
+    {id:'Q-41507',stem:'Fundamental Duties were incorporated in the Constitution of India on the recommendation of the',opts:['Sarkaria Commission','Swaran Singh Committee','Balwant Rai Mehta Committee','Kothari Commission'],ans:1,key:1,subj:'Polity',topic:'Fundamental Duties',cls:'classified',src:'UDC/LDC 2018 · Q27',apps:[['MPSC UDC/LDC 2018 · General Studies','Q27 · p.5']],status:'Published',issue:'1 report · explanation unclear',issueFlag:'reported',tone:'warn',expl:'Added by the 42nd Amendment in 1976.',edited:'2 weeks ago',attempts:1730,modules:3,bank:'MPSC official papers',flags:['reported'],type:'Single answer'},
+    {id:'Q-38904',stem:'Chapchar Kut is traditionally celebrated in which month?',opts:['January','March','June','November'],ans:-1,key:-1,subj:'Culture',topic:'Mizoram festivals',cls:'classified',src:'UDC/LDC 2016 · Q58',apps:[['MPSC UDC/LDC 2016 · General Studies','Q58 · p.11']],status:'Published',issue:'Missing answer · key page unreadable',issueFlag:'noanswer',tone:'bad',expl:'',edited:'2 months ago',attempts:0,modules:2,bank:'MPSC official papers',flags:[],type:'Single answer'},
+    {id:'Q-45120',stem:'Which gas makes up the largest share of the Earth\'s atmosphere by volume?',opts:['Oxygen','Carbon dioxide','Nitrogen','Argon'],ans:2,key:-1,subj:'Science',topic:'Atmosphere',cls:'classified',src:'Finna practice',apps:[],status:'Held',issue:'Held',issueFlag:'unpub',tone:'idle',expl:'Nitrogen is about 78% of dry air by volume.',edited:'1 week ago',attempts:0,modules:0,bank:'Finna practice (first-party)',flags:[],type:'Single answer'},
+    {id:'Q-47733',stem:'India\'s "Look East Policy" was upgraded to the "Act East Policy" in',opts:['2010','2012','2014','2016'],ans:2,key:2,subj:'International relations',topic:'Foreign policy',cls:'classified',src:'CCE Prelims 2021 · Q61',apps:[['MPSC CCE Prelims 2021 · Paper I','Q61 · p.12']],status:'Published',issue:'',expl:'The upgrade was announced in November 2014.',edited:'Today',attempts:990,modules:2,bank:'MPSC official papers',flags:['recent'],type:'Single answer'}
+  ];
+  static VIEWS=[['all','All questions'],['recent','Recently edited'],['awaiting','Awaiting classification'],['intentional','Intentionally unclassified'],['reported','Reported'],['conflict','Answer conflicts'],['noanswer','Missing answer'],['noexpl','Missing explanation'],['unpub','Unpublished'],['dupe','Possible duplicates']];
+  static BANKS=[
+    ['MPSC official papers','Questions from registered MPSC papers','Finna','Public','Reference','~ 81,000','Live'],
+    ['Finna practice (first-party)','Self-authored practice, no exam required','Finna','Public','Reference','214','Live'],
+    ['Vocabulary drills (first-party)','Word and usage questions','Finna','Public','Reference','1,380','Live'],
+    ['Community questions','Learner-submitted, moderated','Contributors','Public','Reference','Not verified','Partial'],
+    ['Personal banks','Each learner\'s own saved and authored questions','Each learner','Private','Reference + forks','Not browsable','Proposed'],
+    ['Shared study-desk banks','Banks shared inside a study desk','Desk owner','Desk members','Reference + forks','Not browsable','Proposed']
+  ];
+  static MODS=[
+    {id:'m1',name:'UDC / LDC 2026 · General Studies',kind:'Exam preparation',status:'Live v6 · draft v7',maps:['Exam: UDC/LDC 2026','Syllabus v2','Difficulty: mixed'],ver:'Draft v7 · Live v6',change:'3 changes since v6 · 34 new questions matched by rules',learners:'1,840 learners in progress. On publish they keep their progress and see new items as "New since you started". Completed mocks keep the version they took.',
+      sections:[{t:'Polity',meta:'432 questions · 2 guides',items:[['Rule','Subject = Polity · appeared in UDC/LDC papers 2012–2024','412 Qs'],['Pinned','Must-practise repeats (asked 3+ times)','20 Qs'],['Guide','Fundamental Rights, explained','Published']]},
+        {t:'Mizoram general knowledge',meta:'618 questions · 1 Atlas chapter',items:[['Rule','Topic = Mizoram (geography, history, culture)','604 Qs'],['Atlas','Mizoram districts','Published'],['Note','Festivals at a glance','Draft']]},
+        {t:'Full-length mocks',meta:'2 timed papers',items:[['Mock','UDC/LDC 2023 paper · 100 Qs · original order','Timed'],['Mock','UDC/LDC 2021 paper · 100 Qs · original order','Timed']]}],
+      checks:[['ok','Syllabus coverage','18 of 22 syllabus topics have 20+ questions'],['warn','Explanations','37 questions have no explanation'],['bad','Open reports','Q-31877 has an answer conflict'],['ok','Linked content','All guides and Atlas chapters published']]},
+    {id:'m2',name:'Mizoram geography essentials',kind:'General learning',status:'Draft',maps:['No exam · general','Difficulty: introductory'],ver:'Draft v1 · never published',change:'New module',learners:'Not published yet. Nobody sees it until you publish.',
+      sections:[{t:'Rivers and hills',meta:'86 questions',items:[['Rule','Topic = Mizoram › Geography · rivers, peaks','74 Qs'],['Pinned','Hand-picked starters','12 Qs'],['Guide','Mizoram rivers and drainage','Draft']]},{t:'Districts',meta:'1 Atlas chapter',items:[['Atlas','Mizoram districts','Published'],['Rule','Topic = Mizoram › Districts','58 Qs']]}],
+      checks:[['ok','Questions','144 published questions'],['warn','Linked content','Guide "Mizoram rivers and drainage" is a draft'],['ok','Prerequisites','None set']]},
+    {id:'m3',name:'Arithmetic foundations',kind:'Subject practice',status:'Live v2',maps:['No exam · general','Difficulty: graded'],ver:'Live v2',change:'No unpublished changes',learners:'412 learners in progress.',sections:[{t:'Time and work',meta:'64 questions',items:[['Rule','Subject = Arithmetic · topic = Time & work','64 Qs'],['Lesson','Worker-days method','Published']]}],checks:[['ok','Questions','All have answers and explanations']]},
+    {id:'m4',name:'MCS Prelims 2026 · Paper I',kind:'Exam preparation',status:'Live v3',maps:['Exam: MCS Prelims 2026','Syllabus v1'],ver:'Live v3',change:'No unpublished changes',learners:'690 learners in progress.',sections:[{t:'Current affairs 2026',meta:'Dated facts',items:[['Rule','Current affairs · dated Jan–Nov 2026','221 Qs']]}],checks:[['ok','Syllabus coverage','All topics covered']]},
+    {id:'m5',name:'Group B Non-Gazetted',kind:'Exam preparation · source-paper composition',status:'Live v9',maps:['Exam: Group B NG','Source papers: 48'],ver:'Live v9',change:'No unpublished changes',learners:'Learner counts not loaded in prototype.',sections:[{t:'Source papers',meta:'48 papers',items:[['Papers','Imported library snapshot (explicit, not automatic)','48 papers']]}],checks:[['ok','Source composition','Preview shows 0 additions / 0 removals']]}
+  ];
+  static CTYPES=[['all','All content'],['Guide','Guides'],['Lesson','Lessons & notes'],['Current affairs','Current affairs'],['Exam page','Exam pages & calendar'],['Notice','Notices & banners'],['Atlas','Atlas chapters'],['Trail','Topic Trail'],['Vocabulary','Vocabulary'],['Help','Help, FAQ & policy']];
+  static CE=[
+    {id:'c1',title:'Mizoram rivers and drainage',type:'Guide',status:'Draft',slug:'guides/mizoram-rivers',blocks:[['Intro','Mizoram\'s rivers run mostly north–south between parallel hill ranges. This guide covers the main rivers, where they flow, and which ones form state and international boundaries.'],['Heading','Rivers that form boundaries'],['Callout','Exam pattern: boundary rivers have appeared in at least 6 MPSC papers since 2012.'],['Questions','Linked questions · 8 (live from the bank — edits there appear here)'],['Map','Atlas: Mizoram districts · rivers layer']],meta:[['Audience','Everyone'],['Expires','No expiry'],['Template','Concept guide']],links:[['Module','Mizoram geography essentials'],['Questions','Q-31902 and 7 more'],['Atlas','Mizoram districts']],checks:[['ok','All internal links resolve'],['warn','Linked Atlas layer has an unpublished edit'],['ok','Alt text present on 2 of 2 images']]},
+    {id:'c2',title:'Mizoram Budget 2026–27: key figures',type:'Current affairs',status:'Scheduled · 1 Dec',slug:'current-affairs/mizoram-budget-2026-27',blocks:[['Intro','Summary of the State budget presented in the Assembly.'],['Facts','Dated facts · each with a source and date'],['Questions','Related past questions · 3']],meta:[['Audience','Followers of MPSC exams'],['Expires','Review on 1 Mar 2027'],['Template','Dated update']],links:[['Module','MCS Prelims 2026 · Paper I'],['Calendar','—']],checks:[['ok','Every fact has a source'],['ok','Review date set']]},
+    {id:'c3',title:'UDC/LDC 2026 applications close 20 November',type:'Notice',status:'Expired · still pinned',slug:'notices/udc-ldc-2026',blocks:[['Banner','UDC / LDC 2026 applications close 20 November. Check the calendar.']],meta:[['Audience','Followers of UDC/LDC'],['Ran','10 Nov – 20 Nov'],['Placement','Announcement bar']],links:[['Calendar','UDC/LDC 2026 notification']],checks:[['bad','Ended 7 days ago but still linked from the exam page'],['ok','Calendar entry exists']]},
+    {id:'c4',title:'Mizoram districts',type:'Atlas',status:'Published · edit pending',slug:'atlas/mizoram-districts',blocks:[['Map','11 districts · boundaries dated 2019'],['Layer','Rivers (draft edit)']],meta:[['Audience','Everyone'],['Source','Census boundaries · reuse terms recorded']],links:[['Topics','Geography › Mizoram'],['Guides','2']],checks:[['warn','Topic bindings need recheck after content change']]},
+    {id:'c5',title:'Polity: the Union executive',type:'Trail',status:'Published',slug:'trail/polity-union-executive',blocks:[['Route','9 nodes · President → Council of Ministers → Attorney General']],meta:[['Audience','Everyone']],links:[['Questions','Rule-based · 140']],checks:[['ok','All nodes have questions']]},
+    {id:'c6',title:'Weekly words · set 47',type:'Vocabulary',status:'Published',slug:'vocabulary/set-47',blocks:[['Cards','12 word cards']],meta:[['Audience','Everyone']],links:[['Questions','12 usage questions']],checks:[['ok','No issues']]},
+    {id:'c7',title:'How answer status works',type:'Help',status:'Published',slug:'help/answer-status',blocks:[['Text','Official key, verified solution, under review — what each label means.']],meta:[['Audience','Everyone']],links:[],checks:[['ok','No issues']]},
+    {id:'c8',title:'UDC / LDC exam page',type:'Exam page',status:'Published',slug:'exams/udc-ldc',blocks:[['Overview','Pattern, eligibility, syllabus v2'],['Dates','From calendar'],['Modules','UDC / LDC 2026 · General Studies']],meta:[['Audience','Everyone']],links:[['Exam','UDC/LDC'],['Module','UDC / LDC 2026 · GS']],checks:[['bad','Links to an expired notice']]},
+    {id:'c9',title:'Festivals at a glance',type:'Lesson',status:'Draft',slug:'notes/festivals',blocks:[['Text','Chapchar Kut, Mim Kut, Pawl Kut — timing and significance.']],meta:[['Audience','Everyone']],links:[['Module','UDC / LDC 2026 · GS']],checks:[['ok','No issues']]}
+  ];
+  static REPS=[
+    {id:'r1',type:'Study post',reason:'Spam',sev:'#C43C29',count:'6 reports',where:'Community › Study posts',excerpt:'FREE PDF of ALL MPSC papers 2010–2026 with answers!! Join our Telegram group now, link in bio',thread:[['@study_mz_free','2 h ago','FREE PDF of ALL MPSC papers 2010–2026 with answers!! Join our Telegram group now, link in bio',true]],reports:[['Spam','5 reports'],['Scam / unsafe link','1 report'],['First report','2 h ago']],author:[['Account age','2 days','#99291A'],['Posts','5 · 4 contain the same link','#99291A'],['Rate limit','Hit twice today (posting)','#7E4800'],['Prior actions','None','#1C1915']],similar:4},
+    {id:'r2',type:'Question discussion',reason:'Wrong information',sev:'#B86B00',count:'2 reports',where:'Q-31877 · discussion',excerpt:'The key says D but the State Act came into force in 1987, so the answer should be B.',thread:[['@lalrina_k','Yesterday','Is the answer really D? My book says 1987.',false],['@mapuii','Yesterday','The key says D but the State Act came into force in 1987, so the answer should be B.',true],['@lalrina_k','Yesterday','Thank you!',false]],reports:[['Incorrect information','2 reports'],['Note','"Reply contradicts the official key"']],author:[['Account age','1 year','#1C1915'],['Reputation','Contributor · 640','#185A30'],['Prior actions','None','#1C1915']],correction:true},
+    {id:'r3',type:'Profile bio',reason:'Offensive language',sev:'#B86B00',count:'1 report',where:'Profile @zt_9',excerpt:'Bio contains an abusive slur directed at another community.',thread:[['@zt_9','Bio','[Bio text withheld in prototype — contains a slur]',true]],reports:[['Hate or harassment','1 report']],author:[['Account age','8 months','#1C1915'],['Prior actions','1 warning (March)','#7E4800']]},
+    {id:'r4',type:'Study desk message',reason:'Harassment',sev:'#C43C29',count:'1 report',where:'Private desk "UDC night batch" · 6 members',excerpt:'Repeated insulting messages to one member after a mock result.',thread:[['@member_a','21:02','Scores are out, I got 61.',false],['@member_b','21:04','61?? you are wasting everyone\'s time here',true],['@member_a','21:05','Please stop.',false]],reports:[['Harassment','1 report from @member_a']],author:[['Account age','5 months','#1C1915'],['Prior actions','None','#1C1915']],scoped:true},
+    {id:'r5',type:'Shared note',reason:'Copyright',sev:'#6B6356',count:'1 report',where:'Materials › Shared notes',excerpt:'Scanned pages from a commercial guidebook, 40 pages.',thread:[['@note_share','3 days ago','Polity notes (scanned) — 40 pages',true]],reports:[['Copyright','1 report']],author:[['Account age','2 years','#1C1915'],['Prior actions','None','#1C1915']]}
+  ];
+  static EVS=[
+    {id:'d27',kind:'Daily Five',dow:'Thu',day:'27',status:'Live',locked:true,entries:312,window:'Thu 27 Nov · 00:00 – 23:59 IST · 5 questions'},
+    {id:'d28',kind:'Daily Five',dow:'Fri',day:'28',status:'Scheduled',locked:false,entries:0,window:'Fri 28 Nov · 00:00 – 23:59 IST · 5 questions'},
+    {id:'c48',kind:'Weekly Cup',dow:'Sat',day:'29',status:'Scheduled',locked:false,entries:0,window:'Week 48 · Sat 29 – Sun 30 Nov IST · 25 questions',cup:true},
+    {id:'d29',kind:'Daily Five',dow:'Sat',day:'29',status:'Scheduled',locked:false,entries:0,window:'Sat 29 Nov · 00:00 – 23:59 IST · 5 questions'},
+    {id:'d30',kind:'Daily Five',dow:'Sun',day:'30',status:'Not picked',locked:false,entries:0,window:'Sun 30 Nov · 00:00 – 23:59 IST · 5 questions',empty:true},
+    {id:'d01',kind:'Daily Five',dow:'Mon',day:'1',status:'Not picked',locked:false,entries:0,window:'Mon 1 Dec · 00:00 – 23:59 IST · 5 questions',empty:true}
+  ];
+  static POOL=[['Mizoram became the 23rd State of the Indian Union on','GK','Answer conflict open (Q-31877)'],['Choose the word closest in meaning to CANDID.','English',''],['If 12 workers complete a job in 18 days, how many days will 9 workers take?','Maths',''],['Which key combination copies selected text in most word processors?','Computer',''],['Dampa Tiger Reserve is located in which district of Mizoram?','GK',''],['Fundamental Duties were incorporated on the recommendation of the','GK','1 open report (Q-41507)'],['Choose the correctly spelt word.','English',''],['A sum doubles in 8 years at simple interest. The rate is','Maths',''],['Which river forms part of the Mizoram–Myanmar boundary?','GK','']];
+  static ALT=[['Which is the highest peak in Mizoram?','GK'],['Choose the antonym of ABUNDANT.','English'],['What is 15% of 240?','Maths'],['Which device converts digital signals for a telephone line?','Computer']];
+  static METRICS=[
+    ['Quality','Questions without an answer','312','Now','Canonical published questions with no current answer record. They are hidden from scored practice.','bank · answer records','Open view: Missing answer'],
+    ['Quality','Open question reports','14','Now','Learner reports not yet resolved, grouped by question.','reports','Open view: Reported'],
+    ['Quality','Possibly ambiguous questions','23','Last 90 days','≥ 40 answers and the most-picked wrong option beats the keyed one. Fewer than 40 answers → not shown.','attempt answers (aggregated nightly)','Review in Questions'],
+    ['Learning','Search with no results','Not collected','—','Searches returning zero results, by term.','Needs event: search.performed {query, results}','Add search logging (Phase 1)'],
+    ['Learning','Module completion','38%','Started in last 60 days','Learners who answered ≥ 80% of a module\'s items, of those who started it. Modules with < 30 starters show "too few".','module progress','Compare modules'],
+    ['Learning','Activation','Not collected','—','New accounts that answer 20 questions in their first 7 days.','Needs event: account.created + attempts by day','Add cohort job (Phase 3)'],
+    ['Events','Daily Five participation','312 today','Today · IST','Accounts with a submitted entry for today\'s set.','leaderboard entries','Open today\'s set'],
+    ['Events','Weekly Cup completion','—','Last cup','Entries that answered all 25, of entries started.','cup entries','Open Results'],
+    ['Community','Moderation backlog','9 open · 2 > 48h','Now','Open report groups and how many are older than 48 hours (from moderation pulse).','moderation queue','Open Community'],
+    ['Revenue','Payments not reflected in access','1','Last 30 days','Captured Razorpay payments with no matching access grant.','payments × access grants','Open reconciliation'],
+    ['Revenue','Webhook events · 24h','Not loaded','24 h','Count from the operations probe; shows "checkout disabled" when payments are off.','ops probe','Open Payments'],
+    ['Revenue','Refunds and disputes','Not collected','—','Refunds by reason and disputes opened.','Needs webhook: refund.*, dispute.* stored','Store refund events (Phase 3)'],
+    ['Operations','Failed background jobs','1','Last 24 h','Jobs whose last cycle failed or whose receipt is stale.','worker and timer receipts','Open Jobs'],
+    ['Operations','Restore rehearsal','34 days ago','Monthly','Days since the last successful paired-backup restore. Attention at 40.','ops snapshot','Schedule rehearsal'],
+    ['Quality','Content past review date','6','Now','Published content whose review-by date has passed (current affairs, notices).','content entries','Open Content']
+  ];
+  static DOMAINS={
+    questions:{label:'Questions & sources',intro:'A question has one stable identity. Its wording lives in revisions; its answer lives in answer records with evidence. Where it was printed is an appearance on a paper — a question can have many, or none.',
+      nodes:[['Question',500,60,'ext','canonical question'],['QuestionRevision',200,190,'new',null],['AnswerRecord',800,190,'ext','answer decision'],['Appearance',500,220,'ex','source appearance'],['Paper',330,370,'ex','registered paper'],['SourceDocument',110,370,'ex','PDF document'],['AnswerKey',700,370,'ext','key page reference'],['Media',830,60,'new',null]],
+      edges:[['Question','QuestionRevision',1],['Question','AnswerRecord',1],['Question','Appearance',0],['Appearance','Paper',1],['Paper','SourceDocument',0],['AnswerRecord','AnswerKey',0],['QuestionRevision','Media',0]]},
+    exams:{label:'Exams & syllabus',intro:'An exam is data, not code. It has versioned syllabi and scoring schemes; papers belong to an exam sitting. Questions join an exam through classification and appearances, never by being copied.',
+      nodes:[['Exam',500,60,'ext','exam inventory'],['SyllabusVersion',220,170,'new',null],['ScoringScheme',780,170,'ext','scheme revision'],['Classification',500,200,'new',null],['SyllabusNode',220,340,'new',null],['TaxonomyNode',500,340,'ex','taxonomy node'],['Paper',780,340,'ex','registered paper']],
+      edges:[['Exam','SyllabusVersion',1],['Exam','ScoringScheme',1],['Exam','Paper',0],['Paper','ScoringScheme',0],['SyllabusVersion','SyllabusNode',1],['SyllabusNode','TaxonomyNode',0],['Classification','TaxonomyNode',1]]},
+    banks:{label:'Banks & modules',intro:'Banks own memberships. Modules are versioned, published arrangements of questions and content — by rule or by hand. Collections and timed tests become module kinds.',
+      nodes:[['Bank',160,80,'ext','bank'],['BankMembership',160,260,'new',null],['Question',480,260,'ext','canonical question'],['ContentEntry',380,90,'ext','guides / materials'],['Module',820,80,'ext','collection / module'],['ModuleVersion',820,230,'ext','published configuration'],['ModuleSection',720,380,'new',null],['ModuleItem',440,390,'new',null]],
+      edges:[['Bank','BankMembership',1],['BankMembership','Question',1],['Module','ModuleVersion',1],['ModuleVersion','ModuleSection',1],['ModuleSection','ModuleItem',1],['ModuleItem','Question',0],['ModuleItem','ContentEntry',0]]},
+    content:{label:'Content',intro:'One content entry model with typed bodies (guide, lesson, current affairs, notice, Atlas chapter, trail…). Every entry has drafts, published revisions, schedule and expiry.',
+      nodes:[['ContentEntry',500,70,'ext','separate tables per type'],['ContentRevision',250,200,'ext','draft / publication'],['Block',250,360,'new',null],['Media',500,360,'ext','uploads / PDF library'],['Placement',780,200,'new',null],['LinkRef',780,360,'new',null]],
+      edges:[['ContentEntry','ContentRevision',1],['ContentRevision','Block',1],['Block','Media',0],['ContentEntry','Placement',0],['ContentRevision','LinkRef',0]]},
+    community:{label:'Community',intro:'Posts carry publication state; moderation is a separate record of actions with reasons, reversible and appealable. Reports group by target so six reports are one decision.',
+      nodes:[['User',740,70,'ex','account'],['Post',300,80,'ex','study post / discussion'],['Reply',110,230,'ex','reply'],['Report',500,230,'ex','report'],['ReportGroup',500,380,'new',null],['ModerationAction',800,230,'ex','moderation action'],['Appeal',800,380,'ex','appeal']],
+      edges:[['Post','User',1],['Post','Reply',1],['Report','Post',0],['Report','ReportGroup',1],['ModerationAction','Report',0],['Appeal','ModerationAction',1]]},
+    events:{label:'Quizzes & events',intro:'A template defines the rules; an event instance is one dated run. When an event opens, its questions and scoring are frozen into snapshots so later edits never rewrite results.',
+      nodes:[['QuizTemplate',180,80,'new',null],['SelectionRule',180,270,'ext','picker theme'],['EventInstance',500,80,'ext','Daily / Cup set'],['EventQuestion',500,270,'ext','picked question'],['Attempt',820,80,'ex','entry'],['AttemptAnswer',820,270,'ext','answers'],['LeaderboardSnapshot',660,390,'new',null]],
+      edges:[['QuizTemplate','EventInstance',1],['QuizTemplate','SelectionRule',0],['EventInstance','EventQuestion',1],['EventInstance','Attempt',1],['Attempt','AttemptAnswer',1],['AttemptAnswer','EventQuestion',1],['EventInstance','LeaderboardSnapshot',0]]},
+    money:{label:'Accounts & money',intro:'Money and access are different records. Payments mirror Razorpay; access is granted by payments, trials, rewards, referrals or you — each grant names its cause.',
+      nodes:[['User',500,60,'ex','account'],['Plan',150,70,'ext','price rate'],['Subscription',220,200,'ex','subscription'],['Payment',220,360,'ex','payment'],['WebhookEvent',500,370,'ext','webhook receipts'],['AccessGrant',780,200,'ex','granted access'],['RewardLedger',780,360,'ex','reward receipts']],
+      edges:[['User','Subscription',0],['Subscription','Plan',1],['Subscription','Payment',1],['Payment','WebhookEvent',0],['User','AccessGrant',0],['AccessGrant','Payment',0],['User','RewardLedger',0]]},
+    system:{label:'System',intro:'Background work and history: jobs with cycle receipts, the audit log, saved views and drafts.',
+      nodes:[['Job',200,100,'ext','workers & timers'],['JobRun',200,320,'ext','cycle receipts'],['AuditEvent',500,210,'ex','audit'],['SavedView',800,100,'ext','cleanup saved views'],['Draft',800,320,'new',null]],
+      edges:[['Job','JobRun',1],['AuditEvent','JobRun',0],['Draft','AuditEvent',0]]}
+  };
+  static ENT={
+    Question:['The stable identity of a question. Never deleted; merged duplicates redirect to the survivor. IDs from today are kept.','Owned by a bank owner (Finna, a learner, a desk). States: draft → published → held / archived. Moderation state is separate.',[['id','Existing canonical ID, unchanged'],['owner_id','Who controls edits'],['author_id','Who wrote it (may differ)'],['current_revision_id','Latest published wording'],['status','draft · published · held · archived'],['classification_state','classified · awaiting · intentional'],['merged_into','Set when merged']],['Has many QuestionRevisions (required, ≥1)','Has many AnswerRecords','Has 0..n Appearances on papers','Referenced by BankMemberships, ModuleItems, EventQuestions'],'Add classification_state and owner/author columns; backfill owner = Finna for official papers.'],
+    QuestionRevision:['An immutable snapshot of wording, options, explanation and media. Edits create a new revision.','Created on every save. Never edited. Restore = copy an old revision forward.',[['question_id','Parent'],['n','v1, v2…'],['stem, options[]','Rich text incl. formula'],['explanation','Editorial'],['passage_id','Optional shared passage'],['created_by, reason','Optional reason']],['Belongs to one Question','Attempts point at the revision they answered'],'New table. Backfill v1 from current content; publication history rows become revisions where they exist.'],
+    AnswerRecord:['What learners are scored against, with its basis: official key, editorial correction, verified solution, unsolved.','Append-only. Latest active record is current. The official key stays even when overridden.',[['question_id','Parent'],['answer','Index / indices / rubric'],['basis','official · correction · verified · unsolved'],['evidence','Key page, source link, note'],['supersedes_id','Previous record']],['Belongs to Question','Optionally cites an AnswerKey page'],'Exists as final admin decisions (migration 0073). Extend with basis enum and supersedes chain.'],
+    Appearance:['One printing of a question in a paper: paper, question number, page.','Created by import. Locator repairs are revisions of the appearance, not the question.',[['question_id','Canonical question'],['paper_id','Paper'],['qnum, page','Printed locator'],['section','Booklet / section']],['Belongs to Question and Paper'],'Exists. Keep IDs; add unique (paper_id, qnum).'],
+    Paper:['A printed paper of an exam sitting, with its PDF and answer key.','Registered on import; identity edited in place.',[['exam_id','Exam'],['year, series','Identity'],['document_id','PDF']],['Has many Appearances','Belongs to Exam (optional for non-exam sources)'],'Exists. Add exam_id FK where missing.'],
+    Exam:['An exam programme such as UDC/LDC or MCS Prelims.','Created by the owner as data. Versioned syllabi; archived when discontinued.',[['code','Stable short code'],['body','Conducting body'],['status','draft · active · archived']],['Has SyllabusVersions, ScoringSchemes, Papers'],'Exists as exam inventory. Promote to a table if it is config today.'],
+    SyllabusVersion:['A dated version of an exam\'s syllabus. Modules map to a version, not to "the" syllabus.','Draft → active → superseded. Old versions stay for history.',[['exam_id','Exam'],['label','e.g. "2026 notification"'],['effective_from','Date']],['Has many SyllabusNodes'],'New.'],
+    Classification:['An assignment of a question to a taxonomy node, with source (you, import, suggestion).','Can be added, removed, replaced. Suggestions stay pending until accepted.',[['question_id',''],['node_id',''],['source','manual · import · suggestion'],['confidence','For suggestions only']],['Links Question to TaxonomyNode'],'Today tags live on the question. Move to a join table; keep tag batches as the write path.'],
+    Bank:['A container with an owner and visibility.','Created by Finna or learners. Public / shared / private.',[['owner_id',''],['visibility','public · desk · private'],['kind','official · first-party · community · personal']],['Has many BankMemberships'],'Exists for the official and community banks; personal and shared banks are new.'],
+    BankMembership:['Puts a question in a bank, either by reference or as a fork.','Reference follows upstream edits. Fork owns its own revisions and remembers forked_from.',[['bank_id',''],['question_id',''],['mode','reference · fork'],['forked_from','question@revision']],['Belongs to Bank and Question'],'New. Backfill as reference memberships.'],
+    Module:['A learner-facing arrangement of questions and content: exam prep, subject practice, collection, timed test.','Draft → published versions → archived. Duplicate creates a new module.',[['kind','exam · subject · general · collection · test'],['owner_id',''],['exam_id, syllabus_version_id','Optional']],['Has ModuleVersions'],'Collections and modules exist separately today; unify behind kind.'],
+    ModuleVersion:['An immutable published configuration of a module.','Learners progress against a version; new versions add "new since you started".',[['module_id',''],['n',''],['published_at, reason','']],['Has ModuleSections'],'Exists as published configuration (migration 0075). Generalise.'],
+    ModuleItem:['One item in a section: a pinned question, a rule, a content entry or a mock.','Ordered by position. Rules are evaluated at publish and frozen into the version.',[['type','question · rule · content · mock'],['ref_id or rule','']],['Points at Question or ContentEntry'],'New.'],
+    ContentEntry:['Any authored page: guide, lesson, current affairs, notice, Atlas chapter, trail, vocabulary, help.','Draft → scheduled → published → expired / archived. Each type has a body schema.',[['type',''],['slug','Stable URL'],['audience',''],['review_by, expires_at','']],['Has ContentRevisions','Referenced by ModuleItems, Placements'],'Several tables today (guides, Atlas chapters, materials, calendar). Keep them; add a shared entry index first.'],
+    EventInstance:['One dated run of a template, e.g. Daily Five for 28 Nov.','Draft → scheduled → live (locks on first entry) → closed → archived.',[['template_id',''],['opens_at, closes_at','UTC, shown in IST'],['locked','true once entries exist']],['Has EventQuestions, Attempts, Snapshots'],'Exists as picked sets. Add template link and snapshots.'],
+    EventQuestion:['A question in an event, frozen at the revision and answer used.','Frozen at open. Voiding marks it excluded and triggers a rescore.',[['position',''],['question_id, revision_id',''],['answer_record_id','Answer used for scoring'],['voided','']],['Belongs to EventInstance'],'Exists as picked positions. Add revision and answer pins.'],
+    LeaderboardSnapshot:['The ranked results at close, and after any correction.','Immutable. A rescore creates a new snapshot and marks the old one superseded.',[['event_id',''],['reason','close · rescore'],['rows','rank, user, score, time']],['Belongs to EventInstance'],'New.'],
+    Payment:['A mirror of a Razorpay payment. Never edited by hand.','Created and updated only by verified provider events.',[['provider_id','pay_…'],['amount, currency',''],['status','created · captured · refunded · failed']],['Belongs to Subscription','Has WebhookEvents'],'Exists.'],
+    WebhookEvent:['Every provider event received, verified or not, with processing result.','Stored first, processed idempotently, re-processable.',[['event_id','Provider ID (unique)'],['signature_ok',''],['processed_at, error','']],['Belongs to Payment'],'Partially exists (24h count). Store payloads and results.'],
+    AccessGrant:['A period of Pro access with its cause.','Append-only. Access = union of active grants.',[['user_id',''],['starts_at, ends_at',''],['cause','payment · trial · reward · referral · manual'],['cause_ref','Payment or ledger ID']],['Optional link to Payment or RewardLedger'],'Exists as granted access. Add cause.'],
+    AuditEvent:['Who did what, when, to which record, and why (if given).','Append-only.',[['actor',''],['action',''],['target',''],['reason','Optional for routine edits']],['Points at any record'],'Exists.']
+  };
+  static JOBS=[['Publication worker','Healthy','Today 10:14','Applies saved corrections to all reusing modules','Open'],['Tag batch worker','Healthy','Today 09:52','Batch #218 applied to 20 questions','Open'],['Leaderboard pre-picker','Healthy','Today 00:05','Ensures Daily Five and Weekly Cup sets 3 days ahead','Run now'],['PDF text extraction','Healthy','Yesterday 18:30','2 drafts processed','Open'],['Current affairs automation','Failed','25 Nov 06:00','Brief fetch failed 3 times (source timeout)','Retry'],['Payment webhooks','Attention','Today 08:40','1 event failed signature check (25 Nov)','Inspect'],['Nightly backup','Healthy','Today 02:00','Checksum verified','Open'],['Restore rehearsal','Healthy','34 days ago','Attention at 40 days','Schedule'],['Search index refresh','Proposed','—','Rebuilds question and content search after bulk changes','—']];
+  static AUDIT=[['10:14','#248046','You','saved Q-44018 v6','Explanation edited · no reason needed for routine edits'],['09:52','#2557D6','Tag worker','applied batch #218','20 questions · Polity › Fundamental Duties'],['09:30','#86206E','You','hid study post #8812 as spam','+3 similar posts · reason: spam (from action)'],['Yesterday','#B86B00','You','published module UDC / LDC 2026 · GS v6','Reason: added 2023 paper'],['Yesterday','#C43C29','You','granted 7 Pro days to @lalbiak','Cause: manual · support request'],['25 Nov','#6B6356','System','webhook event failed signature check','evt_… for @thanpuia']];
+  componentDidMount(){
+    this.onKey=(e)=>{
+      const s=this.state,meta=e.metaKey||e.ctrlKey,tag=((e.target&&e.target.tagName)||'').toLowerCase(),typing=tag==='input'||tag==='textarea'||tag==='select',k=(e.key||'').toLowerCase();
+      if(meta&&k==='k'){e.preventDefault();this.setState({pal:!s.pal,palQ:''},()=>{const el=document.getElementById('palq');if(el)el.focus()});return}
+      if(e.key==='Escape'){this.closeAll();return}
+      if(s.screen==='questions'&&this.sub()==='All questions'){
+        if(meta&&k==='s'){e.preventDefault();this.save(false);return}
+        if(meta&&e.key==='Enter'){e.preventDefault();this.save(true);return}
+      }
+      if(typing||meta||s.pal||s.dlg||s.nq||s.bulk)return;
+      if(k==='n'){e.preventDefault();this.openNewQ();return}
+      if(s.screen==='questions'){
+        if(e.key==='/'){e.preventDefault();const el=document.getElementById('qsearch');if(el)el.focus()}
+        if(k==='j')this.step(1);if(k==='k')this.step(-1);if(k==='x')this.toggleSel(s.cur);
+      }
+      if(s.screen==='community'){const m={d:'dismiss',h:'hide',s:'spam',l:'lock',r:'restrict'}[k];if(m)this.act(m)}
+    };
+    window.addEventListener('keydown',this.onKey);
+    this.onResize=()=>this.setState({w:window.innerWidth});
+    window.addEventListener('resize',this.onResize);
+  }
+  componentWillUnmount(){window.removeEventListener('keydown',this.onKey);window.removeEventListener('resize',this.onResize);clearTimeout(this.tt)}
+  sub(){const s=this.state,subs=Component.SUB[s.screen];return subs?(s.sub[s.screen]||subs[0]):null}
+  go(screen,sub,extra){this.setState(st=>({screen,sub:sub?{...st.sub,[screen]:sub}:st.sub,pal:false,...(extra||{})}))}
+  toast(text,undo){clearTimeout(this.tt);this.undoFn=undo||null;this.setState({toast:{text,hasUndo:!!undo}});this.tt=setTimeout(()=>this.setState({toast:null}),6000)}
+  closeAll=()=>this.setState({pal:false,bulk:false,nq:null,dlg:null});
+  openNewQ=()=>this.setState({nq:{type:'Single answer',stem:'',opts:['','','',''],ans:-1,cls:'intentional'},pal:false});
+  all(){const s=this.state;return [...s.extra,...Component.QS].map(q=>({...q,...(s.over[q.id]||{})}))}
+  flags(q){const s=this.state,o=s.over[q.id]||{},f=new Set((q.flags||[]).filter(x=>['conflict','reported','dupe','recent'].includes(x)));if(o.resolved){f.delete('conflict');f.delete('reported')}if(s.savedAt[q.id])f.add('recent');if(q.ans<0)f.add('noanswer');if(!q.expl)f.add('noexpl');if(q.status!=='Published')f.add('unpub');if(q.cls==='awaiting')f.add('awaiting');if(q.cls==='intentional')f.add('intentional');return f}
+  list(){const s=this.state,t=s.q.trim().toLowerCase();return this.all().filter(q=>{const f=this.flags(q);if(s.view!=='all'&&!f.has(s.view))return false;if(t&&!(q.stem+' '+q.opts.join(' ')+' '+q.id+' '+q.src+' '+q.apps.map(a=>a[0]).join(' ')).toLowerCase().includes(t))return false;if(s.f.subj&&q.subj!==s.f.subj)return false;if(s.f.status&&q.status!==s.f.status)return false;if(s.f.bank&&q.bank!==s.f.bank)return false;return true})}
+  step(d){const l=this.list();if(!l.length)return;const i=l.findIndex(q=>q.id===this.state.cur);const n=l[Math.min(l.length-1,Math.max(0,i<0?0:i+d))];this.setState({cur:n.id,tab:'edit'})}
+  toggleSel(id){this.setState(s=>{const sel={...s.sel};if(sel[id])delete sel[id];else sel[id]=true;return {sel}})}
+  setDraft(k,v){const id=this.state.cur;this.setState(s=>({drafts:{...s.drafts,[id]:{...(s.drafts[id]||{}),[k]:v}}}))}
+  isDirty(id){const d=this.state.drafts[id];if(!d)return false;const q=this.all().find(x=>x.id===id);return !!q&&Object.keys(d).some(k=>JSON.stringify(d[k])!==JSON.stringify(q[k]))}
+  save(next){
+    const s=this.state,id=s.cur,q=this.all().find(x=>x.id===id);if(!q)return;
+    const l=this.list(),i=l.findIndex(x=>x.id===id),nxt=next?(l[i+1]||l[i-1]||null):null;
+    if(!this.isDirty(id)){if(nxt)this.setState({cur:nxt.id,tab:'edit'});else this.toast('No changes to save');return}
+    const d=s.drafts[id],ansCh=d.ans!==undefined&&d.ans!==q.ans,L=Component.L;
+    const resolved=(q.flags||[]).some(f=>f==='conflict'||f==='reported')&&(ansCh||d.expl!==undefined);
+    const nv={...(s.over[id]||{}),...d};if(resolved)nv.resolved=true;
+    const drafts={...s.drafts};delete drafts[id];
+    const prev={over:s.over,drafts:s.drafts,savedAt:s.savedAt,cur:id};
+    this.setState({over:{...s.over,[id]:nv},drafts,savedAt:{...s.savedAt,[id]:'just now'},...(nxt?{cur:nxt.id,tab:'edit'}:{})});
+    let msg='Saved '+id;if(ansCh)msg+=' · answer now '+L[d.ans]+(q.key>=0&&d.ans!==q.key?' (correction; official key kept in history)':'');if(resolved)msg+=' · 3 reports closed';if(ansCh&&q.live)msg+=s.impact==='rescore'?' · live event rescoring':' · live event left as scored';
+    this.toast(msg,()=>this.setState(prev));
+  }
+  act(kind){
+    const s=this.state,r=s.rep;if(s.repDone[r])return;
+    const labels={dismiss:'Report dismissed',hide:'Content hidden',spam:'Removed as spam',lock:'Discussion locked',restrict:'Posting restricted for 7 days'};
+    const rp=Component.REPS.find(x=>x.id===r);let msg=labels[kind];if(kind==='spam'&&rp.similar&&s.similar)msg+=' (+'+rp.similar+' similar posts)';
+    const prev=s.repDone,nx=Component.REPS.find(x=>x.id!==r&&!prev[x.id]);
+    this.setState({repDone:{...prev,[r]:kind},rep:nx?nx.id:r});this.toast(msg+(nx?' · showing next report':''),()=>this.setState({repDone:prev,rep:r}));
+  }
+  evQs(id){const s=this.state;const base={d27:[0,1,2,3,4],d28:[4,6,7,3,8],d29:[8,1,2,3,5],c48:[0,1,2,3,4,5,6,7,8],d30:[],d01:[]}[id]||[];return s.evDone[id]&&!base.length?[5,1,7,3,4]:base}
+
+  renderVals(){
+    const s=this.state,C=Component,L=C.L,sub=this.sub();
+    const tone={ok:['#DEF3E5','#185A30'],warn:['#F9EBD0','#7E4800'],bad:['#FBE3DE','#99291A'],info:['#E4ECFF','#1A3FA3'],idle:['#EBE3D3','#4A443A'],violet:['#F0E7FE','#5B21B6']};
+    const stTone=st=>st==='Published'||st==='Live'?tone.ok:st==='Draft'||st==='Held'?tone.idle:tone.warn;
+    const all=this.all(),lst=this.list();
+    const counts={};C.VIEWS.forEach(([k])=>{counts[k]=k==='all'?all.length:all.filter(q=>this.flags(q).has(k)).length});
+    const navCounts={today:7,community:C.REPS.filter(r=>!s.repDone[r.id]).length,people:s.reprocessed?1:2,system:1};
+    const nav=C.NAV.map(([k,label])=>{const on=s.screen===k;const n=navCounts[k];return {label,current:on?'page':'false',weight:on?800:500,bg:on?'#2C2925':'transparent',color:on?'#FFFDF9':'#CFC6B5',bar:on?'#FFC83D':'transparent',hasCount:!!n,count:n||'',onClick:()=>this.go(k)}});
+    const pins=[['Reported questions',counts.reported,()=>this.go('questions','All questions',{view:'reported'})],['Missing explanation',counts.noexpl,()=>this.go('questions','All questions',{view:'noexpl'})],['UDC/LDC module · draft v7','',()=>this.go('learning','Modules',{mod:'m1'})],['Weekly Cup · W48','',()=>this.go('events','Schedule',{ev:'c48'})]].map(([label,n,onClick])=>({label,n,onClick}));
+    const subs=C.SUB[s.screen]||[];
+    const subnav=subs.map(x=>{const on=x===sub;return {label:x,weight:on?800:500,color:on?'#1C1915':'#4A443A',line:on?'#1C1915':'transparent',onClick:()=>this.go(s.screen,x)}});
+    const titles={today:'Today',questions:'Questions',learning:'Modules & exams',content:'Content',community:'Community',events:'Events',people:'People & billing',insights:'Insights',system:'System'};
+    const phKey=s.screen+':'+sub,phD=C.PH[phKey];
+    const is={today:s.screen==='today',questions:s.screen==='questions'&&sub==='All questions',banks:s.screen==='questions'&&sub==='Banks',modules:s.screen==='learning'&&sub==='Modules',content:s.screen==='content'&&sub==='Library',community:s.screen==='community'&&sub==='Reports',events:s.screen==='events'&&sub==='Schedule',people:s.screen==='people'&&sub==='Accounts',insights:s.screen==='insights',datamodel:s.screen==='system'&&sub==='Data model',addexam:s.screen==='system'&&sub==='Add an exam',jobs:s.screen==='system'&&sub==='Jobs',audit:s.screen==='system'&&sub==='Audit log',placeholder:!!phD};
+    const ph=phD?{title:phD[0],desc:phD[1],legacy:phD[2].map(([id,label])=>({id:id==='—'?'—':'tab='+id,label}))}:{title:'',desc:'',legacy:[]};
+
+    // Today
+    const it=(kind,t,title,meta,action,onClick)=>({kind,bg:tone[t][0],c:tone[t][1],title,meta,action,onClick});
+    const inbox=[
+      {title:'Affects learners now',dot:'#C43C29',note:'2 items',items:[
+        it('Answer conflict','bad','Q-31877: printed key (D) disagrees with the explanation — and it is in today\'s live Daily Five','3 learner reports · 312 Daily Five entries · 1,204 practice attempts','Fix question',()=>this.go('questions','All questions',{cur:'Q-31877',view:'all',q:'',tab:'edit'})),
+        it('Billing','bad','@thanpuia paid ₹100 on 25 Nov but has no Pro access','Razorpay captured the payment · our webhook handler rejected the event','Investigate',()=>this.go('people','Accounts'))]},
+      {title:'Due soon',dot:'#B86B00',note:'before the weekend',items:[
+        it('Event','warn','Daily Five for Sun 30 Nov and Mon 1 Dec have no questions yet','The pre-picker fills 3 days ahead; these are the next two','Schedule',()=>this.go('events','Schedule',{ev:'d30'})),
+        it('Content','warn','Expired notice "UDC/LDC 2026 applications close 20 November" is still linked from the exam page','Ended 7 days ago','Open',()=>this.go('content','Library',{centry:'c3',ctype:'all'}))]},
+      {title:'Queues',dot:'#2557D6',note:'work through when ready',items:[
+        it('Community','info',C.REPS.filter(r=>!s.repDone[r.id]).length+' open report groups · one spam wave (6 reports, 4 similar posts)','2 older than 48 hours','Moderate',()=>this.go('community','Reports')),
+        it('Questions','info',counts.reported+' reported questions · '+counts.noexpl+' without explanation in this sample','Saved views keep your filters and position','Open view',()=>this.go('questions','All questions',{view:'reported'})),
+        it('Privacy','info','1 data export request','Due 2 Dec','Open',()=>this.go('people','Privacy requests'))]},
+      {title:'Background',dot:'#6B6356',note:'machines, not people',items:[
+        it('Job','idle','Current affairs automation failed 3 times','Source timeout since 25 Nov 06:00','Open jobs',()=>this.go('system','Jobs')),
+        it('Import','idle','MPSC CCE Prelims 2025 · Paper I parsed: 98 of 100 questions','2 questions need a manual split','Continue',()=>this.go('questions','Imports'))]}];
+    const recent=[['Q-44018 · Preamble amendment','Questions · saved 10:14',()=>this.go('questions','All questions',{cur:'Q-44018',view:'all'})],['UDC / LDC 2026 · General Studies — draft v7','Modules · edited yesterday',()=>this.go('learning','Modules',{mod:'m1'})],['Mizoram rivers and drainage','Content · draft',()=>this.go('content','Library',{centry:'c1'})]].map(([t,m,onClick])=>({t,m,onClick}));
+    const health=[['API & database','#248046','OK'],['Background jobs','#B86B00','7 of 8 healthy'],['Payment webhooks','#B86B00','1 failed · 24 h'],['Last backup','#248046','Today 02:00'],['Restore rehearsal','#248046','34 days ago']].map(([k,c,v])=>({k,c,v}));
+
+    // Questions
+    const q=all.find(x=>x.id===s.cur)||all[0],d=s.drafts[q.id]||{},dirty=this.isDirty(q.id);
+    const cur={stem:d.stem!==undefined?d.stem:q.stem,opts:d.opts||q.opts,ans:d.ans!==undefined?d.ans:q.ans,expl:d.expl!==undefined?d.expl:q.expl,cls:d.cls||q.cls};
+    const ansChanged=d.ans!==undefined&&d.ans!==q.ans;
+    const views=C.VIEWS.map(([k,label])=>({key:k,label,n:counts[k],weight:s.view===k?800:500,bg:s.view===k?'#EBE3D3':'transparent',onClick:()=>this.setState({view:k,sel:{}})}));
+    const browseBy=['Exam','Paper','Module','Subject','Bank'].map(label=>({label,onClick:()=>this.setState({showFilters:true})}));
+    const subjOpts=['',...Array.from(new Set(all.map(x=>x.subj).filter(Boolean)))],stOpts=['','Published','Draft','Held'],bankOpts=['',...Array.from(new Set(all.map(x=>x.bank)))];
+    const mkSel=(label,key,opts)=>({label,value:s.f[key]||'',opts:opts.map(v=>({v,l:v||'Any'})),onChange:e=>this.setState({f:{...s.f,[key]:e.target.value}})});
+    const staticSel=(label,opts)=>({label,value:'',opts:['Any',...opts].map(v=>({v:v==='Any'?'':v,l:v})),onChange:()=>{}});
+    const filterSelects=[mkSel('Subject','subj',subjOpts),mkSel('Status','status',stOpts),mkSel('Bank','bank',bankOpts),staticSel('Exam',['UDC/LDC','CCE Prelims','MCS Prelims','No exam']),staticSel('Year',['2024','2023','2022','2021']),staticSel('Type',['Single answer','Multiple answer','Written','Passage']),staticSel('Language',['English','Mizo']),staticSel('Source',['Official paper','Self-authored','Community','Licensed'])];
+    const chips=[];if(s.view!=='all')chips.push({label:'View: '+C.VIEWS.find(v=>v[0]===s.view)[1],onClick:()=>this.setState({view:'all'})});['subj','status','bank'].forEach(k=>{if(s.f[k])chips.push({label:s.f[k],onClick:()=>this.setState({f:{...s.f,[k]:''}})})});if(s.q)chips.push({label:'"'+s.q+'"',onClick:()=>this.setState({q:''})});
+    const nf=['subj','status','bank'].filter(k=>s.f[k]).length;
+    const selIds=Object.keys(s.sel),allSel=lst.length>0&&lst.every(x=>s.sel[x.id]);
+    const rows=lst.map(x=>{const f=this.flags(x),on=x.id===q.id,showIssue=x.issue&&f.has(x.issueFlag);const tc=tone[x.tone||'idle'];return {id:x.id,src:x.src,stem:(s.drafts[x.id]&&s.drafts[x.id].stem)||x.stem,bg:on?'#F1EADB':'transparent',bar:on?'#1C1915':'transparent',box:s.sel[x.id]?'#1C1915':'transparent',hasIssue:!!showIssue,issue:x.issue,issueC:tc[1],dirty:this.isDirty(x.id),onOpen:()=>this.setState({cur:x.id}),onSel:e=>{e.stopPropagation();this.toggleSel(x.id)}}});
+    const idx=lst.findIndex(x=>x.id===q.id);
+    const opts=cur.opts.map((t,i)=>{const isA=cur.ans===i,isK=q.key===i;return {l:L[i],t,aria:'Mark '+L[i]+' as answer',bd:isA?'#248046':'#B9AE98',bg:isA?'#248046':'#FFFDF9',c:isA?'#FFFDF9':'#1C1915',pick:()=>this.setDraft('ans',i),onT:e=>{const o=[...cur.opts];o[i]=e.target.value;this.setDraft('opts',o)},inBd:isA?'#248046':'#D5CAB3',inBg:isA?'#F2FAF4':'#FFFDF9',note:isK&&isA?'Key · answer':isK?'Printed key':isA?'Answer':'',noteC:isK&&!isA?'#99291A':'#185A30',pvBd:isA?'#248046':'#E2D9C5',pvBg:isA?'#DEF3E5':'#FBF8F1',pvTag:isA?'Correct':''}});
+    const keyTxt=q.key>=0?L[q.key]+' — '+q.opts[q.key]+' (printed key, '+(q.apps[0]?q.apps[0][0].replace('MPSC ',''):'')+')':(q.apps.length?'Not printed or unreadable':'None — self-authored');
+    const basis=cur.ans<0?'—':q.key<0?'Editorial (self-authored)':cur.ans===q.key?'Official key':'Editorial correction · official key stays in history';
+    const evidence=[{k:'Official key',v:keyTxt,w:500,c:'#1C1915'},{k:'Learners scored on',v:cur.ans>=0?L[cur.ans]+' — '+cur.opts[cur.ans]:'No answer — hidden from scored practice',w:700,c:cur.ans<0?'#99291A':'#185A30'},{k:'Basis',v:basis,w:500,c:'#4A443A'}];
+    const impact=[q.attempts.toLocaleString('en-IN')+' completed practice attempts keep their original scoring; those learners see an "answer corrected" note.',q.modules+' modules reference this question — they show the correction immediately. Nothing to update by hand.'];if((q.flags||[]).includes('reported'))impact.push('3 open learner reports on this question close with this save.');if(q.live)impact.push(q.live+'.');
+    const clsOpts=[['classified','Classified'],['awaiting','Classify later'],['intentional','Intentionally unclassified']].map(([k,label])=>{const on=cur.cls===k;return {label,bd:on?'#1C1915':'#D5CAB3',bg:on?'#1C1915':'#FFFDF9',c:on?'#FFFDF9':'#1C1915',onClick:()=>this.setDraft('cls',k)}});
+    const clsText=cur.cls==='classified'?(q.subj?q.subj+' › '+q.topic:'Pick a subject and topic'):cur.cls==='awaiting'?'Shows in "Awaiting classification" until tagged.':'General question, deliberately untagged. Never flagged as a gap.';
+    const hist=[['v'+(s.savedAt[q.id]?5:4),s.savedAt[q.id]?'Just now':'Today 10:12','You',s.savedAt[q.id]?'Your latest save':'Explanation rewritten',true],['v3','12 Nov','You','Tag set to '+(q.subj||'—')+(q.topic?' › '+q.topic:''),false],['v2','4 Nov','Source repair','Page locator repaired',false],['v1','2 Oct 2025','Paper import','Created from '+(q.apps[0]?q.apps[0][0]:'authoring'),false]].map(([v,when,who,what,curr])=>({v,when,who,what,dot:curr?'#248046':'#B9AE98',rl:curr?'Current':'Restore',rc:curr?'#6B6356':'#1A3FA3',onRestore:()=>{if(!curr)this.toast('Restored '+v+' as a new revision',()=>{})}}));
+    const ed={id:q.id,status:q.status,stBg:stTone(q.status)[0],stC:stTone(q.status)[1],bank:q.bank,pos:idx>=0?(idx+1)+' of '+lst.length:'not in this view',recover:!!q.recover&&s.recover,conflictEdit:!!q.conflictEdit&&!s.savedAt[q.id],stem:cur.stem,typeLabel:q.type+' · '+(q.lang||'English'),opts,evidence,ansChanged,impact,hasLiveEvent:!!q.live,expl:cur.expl,clsOpts,clsText,apps:q.apps.map(a=>({p:a[0],loc:a[1]})),noApps:!q.apps.length,modules:q.modules+(q.modules===1?' module':' modules'),bankLine:'bank: '+q.bank,previewSrc:q.apps[0]?q.apps[0][0]+' · '+q.apps[0][1]:'Finna practice',learnerBadge:cur.ans<0?'Learners see: "Answer under review".':basis.startsWith('Editorial correction')?'Learners see: "Corrected answer · the printed key said '+L[q.key]+'".':'Learners see no badge (official or verified).',history:hist,srcFile:q.apps[0]?q.apps[0][0].replace('MPSC ','')+'.pdf':'No source document',srcPage:q.apps[0]?q.apps[0][1].split('· ')[1]||'':'',srcHeader:q.apps[0]?q.apps[0][0].toUpperCase():'SELF-AUTHORED',srcPrev:'… previous question on the printed page …',srcQ:(q.apps[0]?q.apps[0][1].split(' ')[0].replace('Q','')+'. ':'')+q.stem+'  (A) '+q.opts[0]+'  (B) '+q.opts[1]+'  (C) '+q.opts[2]+'  (D) '+q.opts[3],srcNext:'… next question …',srcKey:q.key>=0?'Answer key (last page): '+L[q.key]+'. The highlighted text is what was printed.':q.apps.length?'The answer key page for this paper is missing or unreadable.':'No printed source. Answer is editorial.',saveDot:dirty?'#B86B00':'#248046',saveText:dirty?'Unsaved changes · draft kept in this browser':s.savedAt[q.id]?'Saved just now':'Saved · v4 · '+q.edited,dirty};
+    const edTabs=[['edit','Edit'],['preview','Learner preview'],['history','History']].map(([k,label])=>{const on=s.tab===k;return {label,weight:on?800:500,color:on?'#1C1915':'#4A443A',line:on?'#1C1915':'transparent',onClick:()=>this.setState({tab:k})}});
+    const impactOpts=[['keep','Leave event as scored'],['rescore','Rescore event']].map(([k,label])=>({label,bg:s.impact===k?'#1C1915':'transparent',c:s.impact===k?'#FFFDF9':'#1C1915',onClick:()=>this.setState({impact:k})}));
+
+    // Bulk
+    const tags=['Mizoram › Geography','Polity › States & UTs','Current affairs','Repeated in 3+ papers','Environment & ecology'];
+    const bulkTags=tags.map(t=>{const on=s.bulkTag===t;return {label:t,bd:on?'#1C1915':'#D5CAB3',bg:on?'#1C1915':'#FFFDF9',c:on?'#FFFDF9':'#1C1915',onClick:()=>this.setState({bulkTag:t})}});
+    const bulkModes=[['add','Add tag'],['replace','Replace subject/topic'],['remove','Remove tag']].map(([k,label])=>({label,bg:s.bulkMode===k?'#1C1915':'transparent',c:s.bulkMode===k?'#FFFDF9':'#1C1915',onClick:()=>this.setState({bulkMode:k})}));
+    const selQs=all.filter(x=>s.sel[x.id]);
+    const bulkPreview=selQs.map(x=>{const before=x.subj?x.subj+' › '+x.topic:'Unclassified';return {id:x.id,stem:x.stem,before,after:s.bulkMode==='replace'?s.bulkTag:s.bulkMode==='add'?before+' + '+s.bulkTag:before+' − '+s.bulkTag}});
+    const pubCount=selQs.filter(x=>x.status==='Published').length;
+    const bulkSummary=selQs.length+' questions ('+pubCount+' published). No answers, text or scores change. Source checks stay valid — tag-only edits don\'t reopen them. Runs as one atomic batch; Undo reverts the whole batch.';
+    const applyBulk=()=>{const prev=s.over;const over={...s.over};selQs.forEach(x=>{const o={...(over[x.id]||{})};if(s.bulkMode==='replace'){const [a,b]=s.bulkTag.split(' › ');o.subj=a;o.topic=b||'';o.cls='classified'}over[x.id]=o});this.setState({over,bulk:false,sel:{}});this.toast('Tags updated on '+selQs.length+' questions · batch #219',()=>this.setState({over:prev}))};
+
+    // New question
+    const nq=s.nq||{stem:'',opts:[],ans:-1,type:'',cls:''};
+    const setNq=(k,v)=>this.setState(st=>({nq:{...st.nq,[k]:v}}));
+    const nqTypes=['Single answer','Multiple answer','Written response','Passage-based'].map(t=>{const on=nq.type===t;return {label:t,bd:on?'#1C1915':'#D5CAB3',bg:on?'#1C1915':'#FFFDF9',c:on?'#FFFDF9':'#1C1915',onClick:()=>setNq('type',t)}});
+    const nqOpts=(nq.opts||[]).map((t,i)=>{const on=nq.ans===i;return {l:L[i],t,bd:on?'#248046':'#B9AE98',bg:on?'#248046':'#FFFDF9',c:on?'#FFFDF9':'#1C1915',pick:()=>setNq('ans',i),onT:e=>{const o=[...nq.opts];o[i]=e.target.value;setNq('opts',o)}}});
+    const nqCls=[['intentional','Leave unclassified (intentional)','General practice. Won\'t appear in "Awaiting classification".'],['awaiting','Classify later','Goes to "Awaiting classification".'],['classified','Classify now','Pick subject and topic in the editor after creating.']].map(([k,label,desc])=>{const on=nq.cls===k;return {label,desc,bd:on?'#1C1915':'#E2D9C5',bg:on?'#FBF7EE':'#FFFDF9',dot:on?'#1C1915':'transparent',onClick:()=>setNq('cls',k)}});
+    const create=pub=>{if(!nq.stem.trim()){this.toast('Write the question first');return}if(nq.ans<0){this.toast('Mark the correct option (click its letter)');return}const id='Q-'+(60114+s.extra.length);const nqq={id,stem:nq.stem.trim(),opts:nq.opts.map((o,i)=>o||'Option '+L[i]),ans:nq.ans,key:-1,subj:'',topic:'',cls:nq.cls,src:'Self-authored',apps:[],status:pub?'Published':'Draft',issue:pub?'':'Draft',issueFlag:'unpub',tone:'idle',expl:'',edited:'Just now',attempts:0,modules:0,bank:'Finna practice (first-party)',flags:['recent'],type:nq.type};this.setState({extra:[nqq,...s.extra],nq:null,cur:id,view:'all',q:'',f:{subj:'',status:'',bank:''},screen:'questions',sub:{...s.sub,questions:'All questions'},tab:'edit'});this.toast((pub?'Published ':'Saved draft ')+id+' · no exam or tags required')};
+
+    // Banks
+    const banks=C.BANKS.map(b=>({name:b[0],desc:b[1],owner:b[2],vis:b[3],mode:b[4],n:b[5],st:b[6],stC:b[6]==='Live'?'#185A30':b[6]==='Partial'?'#7E4800':'#5B21B6',bg:'transparent',onClick:()=>this.go('system','Data model',{dm:'banks',ent:'BankMembership'})}));
+
+    // Modules
+    const m=C.MODS.find(x=>x.id===s.mod),mPub=!!s.modPub[m.id];
+    const kindTone={Rule:tone.info,Pinned:tone.violet,Guide:tone.ok,Note:tone.ok,Lesson:tone.ok,Atlas:['#DCF2F3','#085E61'],Mock:tone.warn,Papers:tone.idle};
+    const modList=C.MODS.map(x=>({name:x.name,kind:x.kind.split(' ·')[0],status:s.modPub[x.id]?(x.id==='m2'?'Live v1':'Live v7'):x.status,stC:(s.modPub[x.id]||x.status.startsWith('Live'))?'#185A30':'#7E4800',bg:x.id===s.mod?'#EBE3D3':'transparent',onClick:()=>this.setState({mod:x.id})}));
+    const mod={kind:m.kind,name:m.name,maps:m.maps,versionLine:mPub?(m.id==='m2'?'Live v1':'Live v7')+' · published just now':m.ver,changeLine:mPub?'No unpublished changes':m.change,learnerLine:m.learners,pubBg:mPub?'#6B6356':'#1C1915',pubLabel:mPub?'Published':(m.id==='m2'?'Publish v1…':m.change.startsWith('No')?'Nothing to publish':'Publish v7…'),
+      sections:m.sections.map((sec,i)=>({n:String(i+1).padStart(2,'0'),t:sec.t,meta:sec.meta,onAdd:()=>this.setState({dlg:{title:'Add questions to "'+sec.t+'"',body:'From your current question search ('+lst.length+' results in view "'+C.VIEWS.find(v=>v[0]===s.view)[1]+'"). Questions already in this module are skipped — nothing is duplicated.',rows:[{k:'Will add',v:'3 questions as pinned items'},{k:'Skipped',v:'Q-44018 — already pinned in this section'},{k:'Skipped',v:'Q-31877 — already matched by this section\'s rule'}],foot:'Added items reference the canonical questions; edits in the question workspace flow through.',ok:'Add 3 questions',okBg:'#1C1915',onOk:()=>{this.setState({dlg:null});this.toast('3 questions added to '+sec.t+' · draft updated')}}}),items:sec.items.map(([kind,t,mm])=>{const kt=kindTone[kind]||tone.idle;return {kind,t,m:mm,bg:kt[0],c:kt[1]}})})),
+      checks:m.checks.map(([t,k,v])=>({k,v,bg:t==='ok'?'#248046':t==='warn'?'#B86B00':'#C43C29',m:t==='ok'?'✓':'!'}))};
+    const openModPub=()=>{if(mPub||m.change.startsWith('No'))return;this.setState({dlg:{title:'Publish '+(m.id==='m2'?'v1':'v7')+' of '+m.name,body:m.id==='m2'?'The module becomes visible to everyone on its exam and subject pages.':'Here is what changes for learners.',rows:m.id==='m2'?[{k:'Visibility',v:'Public · listed under Geography'},{k:'Draft content',v:'1 linked guide is still a draft — it will be hidden until published'}]:[{k:'Changes',v:'+34 questions from rules · section "Current affairs 2026" added · 2 merged duplicates removed'},{k:'Learners in progress',v:'1,840 keep their progress; new items show "New since you started"'},{k:'Completed mocks',v:'Keep v6 questions and scores'},{k:'Rollback',v:'Re-publish v6 from Versions at any time'}],foot:'No second approval. The publish is recorded in history with the reason you give (optional).',ok:'Publish',okBg:'#1C1915',onOk:()=>{this.setState({dlg:null,modPub:{...s.modPub,[m.id]:true}});this.toast('Published '+m.name,()=>this.setState({modPub:s.modPub}))}}})};
+
+    // Content
+    const ctypes=C.CTYPES.map(([k,label])=>({key:k,label,n:k==='all'?C.CE.length:C.CE.filter(e=>e.type===k).length,weight:s.ctype===k?800:500,bg:s.ctype===k?'#EBE3D3':'transparent',onClick:()=>this.setState({ctype:k})}));
+    const ceStatus=e=>s.cdone[e.id]||e.status,ceC=st=>st.startsWith('Published')?'#185A30':st.startsWith('Scheduled')?'#1A3FA3':st.startsWith('Expired')?'#99291A':'#7E4800';
+    const centries=C.CE.filter(e=>s.ctype==='all'||e.type===s.ctype).map(e=>({title:e.title,type:e.type,status:ceStatus(e),stC:ceC(ceStatus(e)),bg:e.id===s.centry?'#F1EADB':'transparent',bar:e.id===s.centry?'#1C1915':'transparent',onClick:()=>this.setState({centry:e.id})}));
+    const E=C.CE.find(e=>e.id===s.centry);
+    const blockStyle=k=>k==='Heading'?{font:"'Newsreader',Georgia,serif",size:'21px',bd:'transparent',bg:'transparent'}:k==='Callout'||k==='Banner'?{font:"'Figtree',sans-serif",size:'14px',bd:'#E9D4A8',bg:'#F9EBD0'}:['Questions','Map','Facts','Layer','Route','Cards','Modules','Dates'].includes(k)?{font:"'Figtree',sans-serif",size:'13.5px',bd:'#C9D6F5',bg:'#F3F6FF'}:{font:"'Newsreader',Georgia,serif",size:'16px',bd:'transparent',bg:'transparent'};
+    const ce={type:E.type,slug:E.slug,title:E.title,status:ceStatus(E),stC:ceC(ceStatus(E)),blocks:E.blocks.map(([kind,t])=>({kind,t,...blockStyle(kind)})),meta:E.meta.map(([k,v])=>({k,v})),links:E.links.map(([k,v])=>({k,v})),checks:E.checks.map(([t,x])=>({c:t==='ok'?'#248046':t==='warn'?'#B86B00':'#C43C29',t:x}))};
+    const pubModes=[['now','Publish now'],['schedule','Schedule']].map(([k,label])=>({label,bg:s.cpub===k?'#1C1915':'transparent',c:s.cpub===k?'#FFFDF9':'#1C1915',onClick:()=>this.setState({cpub:k})}));
+
+    // Community
+    const repFilters=[['open','Open'],['all','All types'],['spam','Spam'],['harm','Harassment & hate'],['done','Resolved']].map(([k,label])=>{const on=s.repFilter===k;return {label,bd:on?'#1C1915':'#D5CAB3',bg:on?'#1C1915':'#FFFDF9',c:on?'#FFFDF9':'#1C1915',onClick:()=>this.setState({repFilter:k})}});
+    const doneLbl={dismiss:'Dismissed',hide:'Hidden',spam:'Removed as spam',lock:'Locked',restrict:'Author restricted'};
+    const reps=C.REPS.filter(r=>s.repFilter==='open'?!s.repDone[r.id]:s.repFilter==='done'?!!s.repDone[r.id]:s.repFilter==='spam'?r.reason==='Spam':s.repFilter==='harm'?/Harass|Offens/.test(r.reason):true).map(r=>{const dn=s.repDone[r.id];return {reason:r.reason,type:r.type,count:r.count,excerpt:r.excerpt,sev:r.sev,state:dn?doneLbl[dn]+' · just now':'Open · '+r.where,stC:dn?'#185A30':'#4A443A',op:dn?.6:1,bg:r.id===s.rep?'#F1EADB':'transparent',bar:r.id===s.rep?'#86206E':'transparent',onClick:()=>this.setState({rep:r.id})}});
+    const R=C.REPS.find(r=>r.id===s.rep);
+    const rp={type:R.type,where:R.where,scoped:!!R.scoped,count:R.count,isCorrection:!!R.correction,hasSimilar:!!R.similar,similar:R.similar||0,thread:R.thread.map(([who,when,t,flag])=>({who,when,t,flag,op:flag?1:.6,pad:flag?'6px 8px':'0',bg:flag?'#FBE3DE':'transparent'})),reports:R.reports.map(([k,v])=>({k,v})),author:R.author.map(([k,v,c])=>({k,v,c}))};
+    const doneR=s.repDone[R.id];
+    const repActions=[['dismiss','Dismiss report','D'],['hide','Hide content','H'],['spam','Remove as spam','S'],['lock','Lock discussion','L'],['restrict','Restrict author · 7 days','R']].map(([k,label,key])=>({label:doneR===k?label+' ✓':label,key,bd:doneR===k?'#248046':'#D5CAB3',bg:doneR===k?'#DEF3E5':'#FFFDF9',c:'#1C1915',onClick:()=>this.act(k)}));
+    repActions.push({label:'Suspend account…',key:'',bd:'#E9B8AE',bg:'#FFFDF9',c:'#99291A',onClick:()=>this.setState({dlg:{title:'Suspend '+R.thread.find(t=>t[3])[0]+'?',body:'Suspension signs them out and blocks posting and practice. Their content stays hidden, not deleted.',rows:[{k:'Duration',v:'Until you lift it'},{k:'Notification',v:'Email with reason and appeal link'},{k:'Reversible',v:'Yes — from the account page'}],foot:'A reason is required for suspensions.',ok:'Suspend',okBg:'#C43C29',onOk:()=>{this.setState({dlg:null});this.toast('Account suspended · appeal link sent')}}})});
+
+    // Events
+    const evList=C.EVS.map(e=>{const done=s.evDone[e.id],st=e.empty&&!done?'Not picked':(done&&e.status==='Scheduled'?'Confirmed':e.empty?'Scheduled':e.status);const t=st==='Live'?tone.ok:st==='Not picked'?tone.bad:st==='Confirmed'?tone.ok:tone.info;const on=e.id===s.ev;return {dow:e.dow,day:e.day,name:e.kind+(e.cup?' · Week 48':''),meta:e.locked?e.entries+' entries · locked':e.empty&&!done?'No questions yet':(e.cup?'25 questions':'5 questions')+' · editable until first entry',status:st,stBg:t[0],stC:t[1],bd:on?'#1C1915':'#E2D9C5',bg:on?'#FFFDF9':'#FBF7EE',onClick:()=>this.setState({ev:e.id})}});
+    const V=C.EVS.find(e=>e.id===s.ev),vq=this.evQs(V.id),vDone=!!s.evDone[V.id];
+    const qsRows=vq.map((pi,i)=>{const sw=s.evSwap[V.id+':'+i];const p=sw!==undefined?C.ALT[sw%C.ALT.length]:C.POOL[pi];const warn=sw!==undefined?'':(p[2]||'');return {n:'Q'+(i+1),t:p[0],pillar:p[1],hasWarn:!!warn,warn,swap:V.locked?(warn?'Void…':'Locked'):'Swap',cur:V.locked&&!warn?'default':'pointer',swC:V.locked&&!warn?'#A89F8E':'#1A3FA3',onSwap:()=>{if(V.locked){if(warn)this.setState({dlg:voidDlg});return}const k=V.id+':'+i;const nv=((s.evSwap[k]??-1)+1);this.setState({evSwap:{...s.evSwap,[k]:nv}});this.toast('Swapped Q'+(i+1)+' for a question not used in the repeat window')}}});
+    if(V.cup&&vq.length)qsRows.push({n:'',t:'+ 16 more questions',pillar:'',hasWarn:false,warn:'',swap:'Show all',cur:'pointer',swC:'#1A3FA3',onSwap:()=>{}});
+    const voidDlg={title:'Void Q1 in Daily Five · Thu 27 Nov',body:'Q-31877 has an answer conflict. Voiding removes it from scoring for everyone who entered.',rows:[{k:'Entries affected',v:'312'},{k:'Scores',v:'Recomputed out of 4; ranks may change'},{k:'Leaderboard',v:'Current standings kept as a "before correction" snapshot'},{k:'Alternative',v:'Keep the question and accept both B and D'}],foot:'Players are notified on their result screen. Rewards already paid are not clawed back.',ok:'Void and rescore',okBg:'#C43C29',onOk:()=>{this.setState({dlg:null});this.toast('Q1 voided · 312 entries rescored · snapshot kept')}};
+    const evs={kind:V.kind,title:V.kind+(V.cup?' · Week 48':'')+' · '+V.dow+' '+V.day+(V.id==='d01'?' Dec':' Nov'),window:V.window,editable:!V.locked&&(vq.length>0),
+      primary:V.locked?'Void a question…':vq.length?(vDone?'Confirmed':'Confirm set'):'Pick questions',
+      note:V.locked?'Live and locked: '+V.entries+' players have entered. Questions can\'t be swapped; fix a problem by voiding the question, which rescores every entry and keeps a snapshot.':!vq.length?'No set yet. Pick now with the current theme, or let the nightly pre-picker do it.':'Editable until the first entry. The picker avoids questions used within its repeat window.',
+      noteBg:V.locked?'#F9EBD0':!vq.length?'#FBE3DE':'#E4ECFF',noteC:V.locked?'#5B3D08':!vq.length?'#99291A':'#1A3FA3',qs:qsRows};
+    const evPrimary=()=>{if(V.locked){this.setState({dlg:voidDlg});return}if(!vq.length){this.setState({evDone:{...s.evDone,[V.id]:true}});this.toast('Picked 5 questions for '+V.dow+' '+V.day+' ('+s.evTheme+')');return}if(!vDone){this.setState({evDone:{...s.evDone,[V.id]:true}});this.toast('Set confirmed · opens '+V.window.split(' · ')[0])}};
+    const themes=['balanced','gk','english','maths','computer'].map(t=>({label:t==='gk'?'GK':t[0].toUpperCase()+t.slice(1),bg:s.evTheme===t?'#1C1915':'transparent',c:s.evTheme===t?'#FFFDF9':'#1C1915',onClick:()=>this.setState({evTheme:t})}));
+    const evRules=[['Window','Opens 00:00 IST, closes 23:59 IST. Stored in UTC, always shown in IST.'],['Entries','One attempt per account. Answers arriving after close are recorded but not scored.'],['Scoring & ties','Correct answers first, then total time, then earlier submission. (Proposed — confirm against current code.)'],['Answer disclosure','Answers and explanations revealed when the window closes.'],['Repeats','No question reused within the picker\'s daily / cup repeat windows (configured in the picker).'],['After it starts','Locks on first entry. Corrections void the question and rescore; earlier standings are kept as a snapshot.']].map(([k,v])=>({k,v}));
+
+    // People
+    const fixed=s.reprocessed;
+    const acc={access:fixed?'Pro until 25 Dec 2026':'Free — should be Pro',accessBg:fixed?'#DEF3E5':'#FBE3DE',accessC:fixed?'#185A30':'#99291A',diagBd:fixed?'#248046':'#C43C29',diagBg:fixed?'#F2FAF4':'#FFF5F2',diagC:fixed?'#185A30':'#99291A',
+      diagTitle:fixed?'Resolved · access matches payments':'Payment captured but access not applied',
+      diagBody:fixed?'The stored provider event was re-processed. Access was extended by the payment itself — no manual grant needed. Recorded in the audit log.':'Razorpay captured pay_Pq81xT on 25 Nov 21:14 IST. Our handler rejected the webhook (signature check failed after a key rotation) and no retry happened. The event is stored, so it can be re-processed safely: running it twice does nothing extra.',needsFix:!fixed,
+      timeline:[...(s.granted?[['Manual grant · '+s.granted+' days','Just now · cause: support','#5B21B6']]:[]),...(fixed?[['Pro · paid','25 Nov – 25 Dec 2026 · payment pay_Pq81xT','#248046']]:[]),['Pro · paid','25 Oct – 25 Nov 2026 · payment pay_Nm22bK','#248046'],['Reward · 3 days','12 Oct 2026 · 300 points redeemed','#7D8510'],['Pro · paid','25 Sep – 25 Oct 2026','#248046'],['Trial · 7 days','3 – 10 Feb 2026','#B9AE98']].map(([k,v,c])=>({k,v,c})),
+      payments:[['25 Nov','pay_Pq81xT','₹100','Captured','#185A30',fixed?'Applied':'Not applied',fixed?'#185A30':'#99291A'],['25 Oct','pay_Nm22bK','₹100','Captured','#185A30','Applied','#185A30'],['25 Sep','pay_Kd07aL','₹100','Captured','#185A30','Applied','#185A30']].map(([dd,id,amt,prov,pc,fin,fc])=>({d:dd,id,amt,prov,pc,fin,fc,act:'Refund…',onRefund:()=>this.setState({dlg:{title:'Refund '+amt+' · '+id,body:'Money moves through Razorpay. Finna only records what Razorpay confirms.',rows:[{k:'Refund',v:amt+' to the original payment method'},{k:'Access',v:'The paid period ends when Razorpay confirms the refund — not now'},{k:'Duplicate protection',v:'Keyed to '+id+'; repeating returns the same refund'},{k:'Renewal',v:'Cancel the subscription separately if payments should stop'}],foot:'Reason required for refunds.',ok:'Request refund',okBg:'#C43C29',onOk:()=>{this.setState({dlg:null});this.toast('Refund requested · waiting for Razorpay confirmation')}}})})),
+      rewards:[['Balance','1,240 pts'],['Earned · 30 days','+410 pts'],['Redeemed','300 pts · 3 Pro days'],['Streak shields','1 of 2']].map(([k,v])=>({k,v})),
+      support:[['Support email','25 Nov · "paid but still free"'],['Reports filed','2 · both resolved'],['Moderation','None'],['Privacy','Adult · no open requests']].map(([k,v])=>({k,v}))};
+    const openGrant=()=>this.setState({dlg:{title:'Grant 7 Pro days to @thanpuia',body:'Changes access only. No money moves.',rows:[{k:'Adds',v:'7 days on top of current access'},{k:'Does not',v:'Charge money or move the Razorpay renewal date'},{k:'Cause recorded',v:'Manual · support'},{k:'Retry safety',v:'Same operation key until it succeeds — never double-grants'}],foot:'Use a grant for goodwill. For a missing payment, re-process the payment event instead.',ok:'Grant 7 days',okBg:'#1C1915',onOk:()=>{this.setState({dlg:null,granted:s.granted+7});this.toast('7 Pro days granted · audit logged',()=>this.setState({granted:s.granted}))}}});
+
+    // Insights
+    const insF=sub==='All'?null:sub;
+    const metrics=C.METRICS.filter(x=>!insF||x[0]===insF).map(([sec,name,v,win,def,src,next])=>{const na=/Not collected|Not loaded/.test(v);return {name,v,win,def,src,next,bg:na?'#F1EADB':'#FFFDF9',vc:na?'#6B6356':'#1C1915'}});
+
+    // Data model
+    const D=C.DOMAINS[s.dm],curMode=s.model==='current';
+    const shown=D.nodes.filter(n=>!curMode||n[4]);
+    const pos={};shown.forEach(n=>{pos[n[0]]=[n[1],n[2]]});
+    const stCol={ex:['#DEF3E5','#185A30','Exists'],ext:['#E4ECFF','#1A3FA3','Extend'],new:['#F0E7FE','#5B21B6','New']};
+    const nodes=shown.map(n=>{const on=s.ent===n[0];const c=stCol[n[3]];return {label:curMode?n[4]:n[0],sub:curMode?'today':c[2],left:(n[1]/10)+'%',top:(n[2]/440*100)+'%',border:on?'2px solid #1C1915':'1px solid '+c[1],bg:on?'#1C1915':c[0],c:on?'#FFFDF9':c[1],onClick:()=>this.setState({ent:n[0]})}});
+    const edges=D.edges.filter(e=>pos[e[0]]&&pos[e[1]]).map(e=>{const hot=s.ent===e[0]||s.ent===e[1];return {x1:pos[e[0]][0],y1:pos[e[0]][1],x2:pos[e[1]][0],y2:pos[e[1]][1],stroke:hot?'#1C1915':'#B9AE98',w:hot?2:1.25,dash:e[2]?'':'5 4'}});
+    const domains=Object.entries(C.DOMAINS).map(([k,v])=>{const on=s.dm===k;return {label:v.label,bd:on?'#1C1915':'#D5CAB3',bg:on?'#1C1915':'#FFFDF9',c:on?'#FFFDF9':'#1C1915',onClick:()=>this.setState({dm:k,ent:v.nodes[0][0]})}});
+    const modelModes=[['current','Current'],['proposed','Proposed']].map(([k,label])=>({label,bg:s.model===k?'#1C1915':'transparent',c:s.model===k?'#FFFDF9':'#1C1915',onClick:()=>this.setState({model:k})}));
+    const node=D.nodes.find(n=>n[0]===s.ent)||D.nodes[0],ED=C.ENT[node[0]],nc=stCol[node[3]];
+    const ent={name:node[0],st:nc[2],stBg:nc[0],stC:nc[1],cur:node[4]?node[4]+(curMode?'':' (inferred from API and docs)'):'Nothing equivalent today',d:ED?ED[0]:'Part of the '+D.label.toLowerCase()+' domain.',life:ED?ED[1]:'See the blueprint for lifecycle details.',fields:(ED?ED[2]:[['id','Stable identifier']]).map(([k,v])=>({k,v})),rels:ED?ED[3]:D.edges.filter(e=>e[0]===node[0]||e[1]===node[0]).map(e=>e[0]+' → '+e[1]+(e[2]?' (required)':' (optional)')),mig:ED?ED[4]:'See migration plan.'};
+
+    // Add exam
+    const steps=['Identity','Syllabus','Papers & scoring','Pages & modules','Review'];
+    const exSteps=steps.map((label,i)=>({label,n:i+1,c:i<=s.exStep?'#1C1915':'#D5CAB3',w:i===s.exStep?800:500,tc:i<=s.exStep?'#1C1915':'#6B6356'}));
+    const EX=[
+      {title:'Which exam?',desc:'Name it the way learners search for it. Everything else can change later.',fields:[['Exam name','MPSC Junior Engineer (Civil)'],['Conducting body','Mizoram Public Service Commission'],['Short code (stable)','mpsc-je-civil'],['First notification','2027']],rows:[]},
+      {title:'Syllabus v1',desc:'Paste the notified syllabus. Lines that match existing subjects link automatically; the rest become syllabus topics you can map later.',fields:[],rows:[['Syllabus item','Maps to','Questions available'],['General Studies › Mizoram history','History › Mizoram','1,204'],['General English','English › Grammar & usage','3,880'],['Engineering mechanics','New topic (no questions yet)','0'],['Building materials','New topic (no questions yet)','0']]},
+      {title:'Papers and scoring',desc:'One scoring scheme per paper. Mocks and quizzes use these; past attempts keep the scheme they were scored with.',fields:[],rows:[['Paper','Pattern','Scoring'],['Paper I · General','100 MCQ · 2 hours','+1 / −0.25'],['Paper II · Civil engineering','100 MCQ · 2 hours','+2 / −0.5'],['Personality test','—','Not scored on Finna']]},
+      {title:'Pages and modules',desc:'Create the learner-facing pieces as drafts so nothing goes live by accident.',fields:[],rows:[['Item','Created as','Where to finish'],['Exam page','Draft from the exam template','Content'],['Preparation module','Empty, mapped to syllabus v1','Modules & exams'],['Calendar','Add the notification date when announced','Content › Calendar']]},
+      {title:'Review',desc:'Nothing is public until you publish the exam page and module.',fields:[],rows:[['Record','Count','State'],['Exam','1','Draft'],['Syllabus version','1 · 22 topics (18 mapped)','Draft'],['Scoring schemes','2','Ready'],['Exam page + module','1 + 1','Draft']]}];
+    const ex=EX[s.exStep];
+    const exCur={title:ex.title,desc:ex.desc,fields:ex.fields.map(([k,v])=>({k,v})),hasRows:ex.rows.length>0,rows:ex.rows.map((r,i)=>({a:r[0],b:r[1],c:r[2],bg:i===0?'#FBF7EE':'transparent',w:i===0?800:500}))};
+    const exCreates=[['Exam','1'],['Syllabus version','1'],['Syllabus topics','22'],['Scoring schemes','2'],['Exam page draft','1'],['Module draft','1'],['Schema migrations','0']].map(([k,v])=>({k,v}));
+
+    // Jobs / audit
+    const jobs=C.JOBS.map(([k,st,t,n,a])=>({k,s:st,t,n,a,c:st==='Healthy'?'#248046':st==='Failed'?'#C43C29':st==='Attention'?'#B86B00':'#5B21B6',onClick:()=>{if(a==='Inspect')this.go('people','Accounts');else if(a!=='—')this.toast(k+': '+(a==='Retry'?'retry queued (same job key)':a==='Run now'?'run queued':'opened'))}}));
+    const audit=C.AUDIT.map(([t,c,who,what,detail])=>({t,c,who,what,detail}));
+
+    // Palette
+    const pq=s.palQ.trim().toLowerCase();
+    const goItems=[];C.NAV.forEach(([k,label])=>{goItems.push({label,hint:'Section',onClick:()=>this.go(k)});(C.SUB[k]||[]).forEach(x=>goItems.push({label:label+' › '+x,hint:'',onClick:()=>this.go(k,x)}))});
+    const actItems=[['New question','N',()=>this.openNewQ()],['Add an exam','System',()=>this.go('system','Add an exam')],['Schedule Daily Five / Weekly Cup','Events',()=>this.go('events','Schedule')],['Find an account or payment','People',()=>this.go('people','Accounts')],['New content entry','Content',()=>this.go('content','Library')],['Explain a relationship (data model)','System',()=>this.go('system','Data model')]].map(([label,hint,onClick])=>({label,hint,onClick}));
+    const qItems=all.filter(x=>pq&&(x.stem+' '+x.id+' '+x.opts.join(' ')).toLowerCase().includes(pq)).slice(0,5).map(x=>({label:x.id+' · '+x.stem.slice(0,70),hint:x.src,onClick:()=>this.go('questions','All questions',{cur:x.id,view:'all',q:''})}));
+    const f2=a=>pq?a.filter(i=>i.label.toLowerCase().includes(pq)):a;
+    const palGroups=[{t:'Questions',items:qItems},{t:'Actions',items:f2(actItems)},{t:'Go to',items:f2(goItems).slice(0,pq?8:6)}].filter(g=>g.items.length);
+    if(pq.includes('thanp')||pq.includes('pay_'))palGroups.unshift({t:'People & payments',items:[{label:'@thanpuia · r.thanpuia@example.com',hint:'Account',onClick:()=>this.go('people','Accounts')}]});
+
+    return {
+      nav,pins,openPal:()=>this.setState({pal:true,palQ:''},()=>{const el=document.getElementById('palq');if(el)el.focus()}),title:titles[s.screen],crumb:sub?'› '+sub:'',openNewQ:this.openNewQ,hasSub:subs.length>0,subnav,is,ph,
+      todaySummary:'2 things affect learners right now. 7 more are waiting; everything else is running.',inbox,recent,health,goJobs:()=>this.go('system','Jobs'),
+      views,browseBy,q:s.q,onQ:e=>this.setState({q:e.target.value}),toggleFilters:()=>this.setState({showFilters:!s.showFilters}),filterBtnBg:s.showFilters||nf?'#EBE3D3':'#FFFDF9',filterCount:nf?' · '+nf:'',showFilters:s.showFilters,filterSelects,hasChips:chips.length>0,chips,clearFilters:()=>this.setState({q:'',view:'all',f:{subj:'',status:'',bank:''}}),
+      hasSel:selIds.length>0,selCount:selIds.length,listCount:lst.length,listNote:(lst.length===1?'question':'questions')+' in this view · sample of '+all.length+' (production bank: 81,627 canonical questions, 4 Nov 2026)',openBulk:()=>this.setState({bulk:true}),bulkModule:()=>this.toast('Choose a module and section — duplicates are skipped automatically'),bulkStatus:()=>this.toast('Status change previews published-answer impact before applying'),clearSel:()=>this.setState({sel:{}}),selectAll:()=>this.setState({sel:allSel?{}:Object.fromEntries(lst.map(x=>[x.id,true]))}),allBox:allSel?'#1C1915':'transparent',rows,emptyList:lst.length===0,
+      ed,prevQ:()=>this.step(-1),nextQ:()=>this.step(1),edTabs,tabIs:{edit:s.tab==='edit',preview:s.tab==='preview',history:s.tab==='history'},toggleSource:()=>this.setState({showSource:!s.showSource}),sourceToggleLabel:s.showSource?'Hide source':'Show source',showRail:s.w>=1280,narrowRail:s.w<1280,showSourcePane:s.showSource&&s.w>=1180,view:s.view,onViewSelect:e=>this.setState({view:e.target.value,sel:{}}),ctype:s.ctype,onCtypeSelect:e=>this.setState({ctype:e.target.value}),restoreDraft:()=>{this.setState({recover:false,drafts:{...s.drafts,[q.id]:{expl:q.expl+' It borders Tripura and Bangladesh.'}}});this.toast('Draft restored — review and save')},dismissDraft:()=>this.setState({recover:false}),goHistory:e=>{e.preventDefault();this.setState({tab:'history'})},
+      onStem:e=>this.setDraft('stem',e.target.value),onExpl:e=>this.setDraft('expl',e.target.value),impactOpts,showSource:s.showSource,repairLocator:()=>this.toast('Locator editor: page and printed number for this appearance only'),discard:()=>{const dr={...s.drafts};delete dr[q.id];this.setState({drafts:dr})},save:()=>this.save(false),saveNext:()=>this.save(true),
+      banks,
+      newModule:()=>this.toast('New module: choose kind (exam prep, subject, general, collection, timed test)'),modList,mod,openModPub,previewModule:()=>this.toast('Opens learner view of the draft in a new tab'),dupModule:()=>this.toast('Duplicated as draft "'+m.name+' (copy)"'),archModule:()=>this.toast('Archive hides it from new learners; progress is kept'),modHistory:()=>this.toast('Versions: v1 … v6 with publish reasons'),
+      ctypes,newContent:()=>this.toast('Pick a type and template'),centries,ce,addBlock:()=>this.toast('Block picker'),pubModes,isSchedule:s.cpub==='schedule',pubLabel:s.cpub==='schedule'?'Schedule for 1 Dec, 09:00 IST':'Publish now',publishContent:()=>{const st=s.cpub==='schedule'?'Scheduled · 1 Dec':'Published';const prev=s.cdone;this.setState({cdone:{...s.cdone,[E.id]:st}});this.toast(E.title+' · '+st,()=>this.setState({cdone:prev}))},previewContent:()=>this.toast('Preview at desktop and phone widths'),unpubContent:()=>{const prev=s.cdone;this.setState({cdone:{...s.cdone,[E.id]:'Unpublished'}});this.toast('Unpublished · links to it now show "no longer available"',()=>this.setState({cdone:prev}))},contentHistory:()=>this.toast('History: every published revision, restorable'),
+      repFilters,reps,rp,repActions,toggleSimilar:()=>this.setState({similar:!s.similar}),similarBox:s.similar?'#1C1915':'transparent',openReportedQ:()=>this.go('questions','All questions',{cur:'Q-31877',view:'all',q:''}),
+      ensurePick:()=>{this.setState({evDone:{...s.evDone,d30:true,d01:true}});this.toast('Picked 2 missing Daily Five sets ('+s.evTheme+')')},evList,evs,evPreview:()=>this.toast('Opens the player view with today\'s timer'),evPrimary,themes,reroll:()=>{this.setState({evSwap:{}});this.toast('Re-picked with theme "'+s.evTheme+'"')},evRules,
+      acc,reprocess:()=>{this.setState({reprocessed:true});this.toast('Payment event re-processed · Pro until 25 Dec 2026',()=>this.setState({reprocessed:false}))},openGrant,setRate:()=>this.toast('Applies to their next new subscription only; current renewal unchanged'),restrictUser:()=>this.toast('Restrict: posting / replies / desks, with duration'),suspendUser:()=>this.toast('Suspension needs a reason and sends an appeal link'),
+      metrics,
+      domains,modelModes,domainIntro:D.intro,nodes,edges,ent,
+      exSteps,exCur,exCanBack:s.exStep>0,exBack:()=>this.setState({exStep:Math.max(0,s.exStep-1)}),exNext:()=>{if(s.exStep<4)this.setState({exStep:s.exStep+1});else{this.setState({exStep:0});this.toast('Created MPSC Junior Engineer (Civil) as a draft · exam page and module drafts ready')}},exNextLabel:s.exStep<4?'Continue':'Create as draft',exCreates,
+      jobs,audit,
+      bulk:s.bulk,closeAll:this.closeAll,bulkModes,bulkTags,bulkPreview,bulkSummary,applyBulk,
+      hasNq:!!s.nq,nqTypes,nq,nqStem:e=>setNq('stem',e.target.value),nqOpts,nqCls,nqHint:'Saved to Finna practice · self-authored',nqDraft:()=>create(false),nqPublish:()=>create(true),
+      hasDlg:!!s.dlg,dlg:s.dlg||{title:'',body:'',rows:[],foot:'',ok:'',okBg:'#1C1915',onOk:()=>{}},
+      pal:s.pal,palQ:s.palQ,onPalQ:e=>this.setState({palQ:e.target.value}),palGroups,
+      hasToast:!!s.toast,toast:s.toast||{text:'',hasUndo:false},undo:()=>{if(this.undoFn)this.undoFn();this.undoFn=null;this.setState({toast:null})}
+    };
+  }
+}
+</script>
+</body>
+</html>

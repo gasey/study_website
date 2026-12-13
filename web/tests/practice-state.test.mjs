@@ -48,16 +48,17 @@ test('a reveal-triggered restoration gets a fresh generation and always settles 
  const body=ts.transpileModule(restore.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText
  const generation={current:1},events=[]
  const callbacks={current:{onViewed:v=>events.push(['viewed',v]),onBusy:v=>events.push(['busy',v])}}
- const names=['generation','callbacks','getPracticeState','qid','paperId','live','run','setRestoring','setViewed','setRestricted','setError','setDeadline','setNow']
+ const names=['generation','callbacks','getPracticeState','qid','paperId','live','run','setRestoring','setViewed','setViewedHidden','setRestricted','setError','setDeadline','setNow']
  let calls=0
  const fn=new Function(...names,body+';return restore')(
   generation,callbacks,async()=>{calls++;return {viewed:true,answer:{answer_text:'Example'},retry_after_seconds:120}},'q','p',true,1,
-  value=>events.push(['restoring',value]),value=>events.push(['answer',value]),()=>{},()=>{},()=>{},()=>{})
+  value=>events.push(['restoring',value]),value=>events.push(['answer',value]),value=>events.push(['hidden',value]),()=>{},()=>{},()=>{},()=>{})
  await fn()
  generation.current++ // Show answer invalidates the initial read generation.
  await fn() // Its refresh event must not reuse the original effect's token.
  assert.equal(calls,2)
  assert.equal(events.filter(([key,value])=>key==='restoring'&&value===false).length,2)
  assert.equal(events.filter(([key,value])=>key==='viewed'&&value===true).length,2)
+ assert.equal(events.filter(([key,value])=>key==='hidden'&&value===true).length,2,'restored answers remain hidden until explicitly reopened')
  assert.deepEqual(events.at(-1),['busy',false])
 })

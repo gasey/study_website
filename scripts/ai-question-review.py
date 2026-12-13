@@ -92,9 +92,18 @@ class Queue:
                 self.db.execute('UPDATE items SET claim=? WHERE packet IS NOT NULL',(claim,))
                 self.db.commit();return self.packet()
             rows=self.db.execute("SELECT * FROM items WHERE collection_id=? AND status='pending' ORDER BY first_seen,id",(collection,)).fetchall()
-            oldest=rows[:min(2,size)];rest=rows[len(oldest):]
-            rest.sort(key=lambda r:(-json.loads(r['payload']).get('popular_score',0),-int(json.loads(r['payload']).get('hot',False)),r['first_seen'],r['id']))
-            selected=(oldest+rest)[:size]
+            if collection=='all-live':
+                # Work through low-ambiguity quantitative/reasoning items first;
+                # retain the standard popularity and age tie-breakers within each subject.
+                preference={'mathematics':0,'reasoning-and-aptitude':1,'computer-science':2,
+                            'general-studies':3,'english':4}
+                rows.sort(key=lambda r:(preference.get(json.loads(r['payload'])['snapshot']['record']['classification'].get('subject_id'),5),
+                    -json.loads(r['payload']).get('popular_score',0),-int(json.loads(r['payload']).get('hot',False)),r['first_seen'],r['id']))
+                selected=rows[:size]
+            else:
+                oldest=rows[:min(2,size)];rest=rows[len(oldest):]
+                rest.sort(key=lambda r:(-json.loads(r['payload']).get('popular_score',0),-int(json.loads(r['payload']).get('hot',False)),r['first_seen'],r['id']))
+                selected=(oldest+rest)[:size]
             if not selected:raise ValueError('No eligible pending items; refresh first')
             packet='packet_'+secrets.token_hex(8);claim=secrets.token_hex(16)
             for row in selected:self.db.execute("UPDATE items SET packet=?,claim=?,status='claimed',updated_at=? WHERE id=?",(packet,claim,now(),row['id']))
@@ -287,7 +296,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--state',type=Path,default=DEFAULT_STATE)
     sub=p.add_subparsers(dest='command',required=True)
     for command in ('refresh','claim'):
-        c=sub.add_parser(command);c.add_argument('--collection',choices=['combined-prelims','udc'],default='combined-prelims')
+        c=sub.add_parser(command);c.add_argument('--collection',choices=['combined-prelims','udc','all-live'],default='combined-prelims')
         if command=='claim':c.add_argument('--size',type=int,choices=[5,10],default=10)
     for command in ('draft','check','publish','unresolved','opencode','prepare','not-needed'):
         c=sub.add_parser(command);c.add_argument('--id',required=True);c.add_argument('--claim',required=True)
@@ -300,7 +309,7 @@ def main():
     with (q.root/'operation.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         try:
-            if a.command=='refresh':result=q.refresh(remote({'operation':'export','collection_id':a.collection}))
+            if a.command=='refresh':result=q.refresh(remote({'operation':'export-all-live' if a.collection=='all-live' else 'export','collection_id':a.collection}))
             elif a.command=='claim':result=q.claim(a.collection,a.size)
             elif a.command=='packet':result=q.packet()
             elif a.command=='checkpoint':result=q.checkpoint()

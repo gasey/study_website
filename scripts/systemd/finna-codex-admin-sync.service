@@ -1,0 +1,13 @@
+[Unit]
+Description=Finna Codex Hub aggregate admin status
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/hruaia/workspace/projects/personal/finna/scripts/codex-hub-admin-sync.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

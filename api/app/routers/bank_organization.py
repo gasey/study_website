@@ -147,6 +147,8 @@ async def get_context(qid:str,actor:Account,appearance_id:str=Query(min_length=1
         token=await source_version(cur,qid,appearance_id)
         await cur.execute('SELECT * FROM bank_question_contexts WHERE question_id=%s',(qid,));saved=await cur.fetchone()
         await cur.execute('SELECT * FROM bank_tag_resolutions WHERE question_id=%s',(qid,));resolution=await cur.fetchone()
+        if saved:
+            saved['payload']={**(saved.get('payload') or {}),'current_affairs_relevance':saved.get('current_affairs_relevance') or ''}
         return {'saved':saved,'source_version':token,'current':bool(saved and saved['appearance_id']==appearance_id and saved['source_version']==token),'resolution':resolution}
 
 
@@ -175,10 +177,14 @@ async def save_context(qid:str,body:ContextSave,actor:Account):
         await cur.execute('SELECT * FROM bank_question_contexts WHERE question_id=%s FOR UPDATE',(qid,));old=await cur.fetchone()
         if body.expected_version!=(old['version'] if old else 0):raise HTTPException(409,'Another editor changed this context')
         payload=body.context.model_dump(mode='json')
+        current_affairs_relevance=payload.pop('current_affairs_relevance') or None
         signature=await service.source_signature(cur,qid,body.appearance_id)
-        await cur.execute('''INSERT INTO bank_question_contexts(question_id,appearance_id,source_version,source_signature,payload,actor_id) VALUES(%s,%s,%s,%s,%s,%s)
+        await cur.execute('''INSERT INTO bank_question_contexts(question_id,appearance_id,source_version,source_signature,payload,current_affairs_relevance,actor_id)
+          VALUES(%s,%s,%s,%s,%s,%s,%s)
           ON CONFLICT(question_id) DO UPDATE SET appearance_id=excluded.appearance_id,source_version=excluded.source_version,source_signature=excluded.source_signature,payload=excluded.payload,
-          actor_id=excluded.actor_id,version=bank_question_contexts.version+1,updated_at=now() RETURNING version''',(qid,body.appearance_id,token,signature,Jsonb(payload),actor.id))
+          current_affairs_relevance=excluded.current_affairs_relevance,actor_id=excluded.actor_id,
+          version=bank_question_contexts.version+1,updated_at=now() RETURNING version''',
+          (qid,body.appearance_id,token,signature,Jsonb(payload),current_affairs_relevance,actor.id))
         version=(await cur.fetchone())['version']
         await cur.execute("SELECT subject_id,topic_id,subtopic_id FROM question_classifications WHERE question_id=%s AND review_status='approved'",(qid,));path=await cur.fetchone()
         if body.context.broad_subject_intentional:

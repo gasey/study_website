@@ -1,0 +1,180 @@
+{
+  "ruleset_version": "non-mcq-v1.0",
+  "modes": {
+    "fill_blank": {
+      "max_prompt_chars": 260,
+      "max_answer_chars": 28,
+      "max_answer_words": 3,
+      "require_explicit_blank": true,
+      "min_confidence": 0.85
+    },
+    "single_answer": {
+      "max_prompt_chars": 220,
+      "max_answer_chars": 40,
+      "max_answer_words": 4,
+      "require_explicit_blank": false,
+      "min_confidence": 0.85
+    },
+    "reveal_recall": {
+      "max_prompt_chars": 450,
+      "max_answer_chars": 180,
+      "max_answer_words": 28,
+      "min_confidence": 0.70
+    }
+  },
+  "priority_domains": {
+    "english": {
+      "label": "General English",
+      "taxonomy_ids": [
+        "english/grammar",
+        "english/vocabulary",
+        "english/sentence-correction"
+      ],
+      "excluded_taxonomy_ids": [
+        "english/comprehension"
+      ]
+    },
+    "polity": {
+      "label": "Indian Polity",
+      "taxonomy_ids": [
+        "general-studies/indian-polity",
+        "general-knowledge/indian-polity"
+      ],
+      "excluded_taxonomy_ids": []
+    },
+    "history": {
+      "label": "History",
+      "taxonomy_ids": [
+        "general-studies/indian-history",
+        "general-knowledge/indian-history",
+        "general-studies/world-history",
+        "general-knowledge/world-history"
+      ],
+      "excluded_taxonomy_ids": []
+    },
+    "geography": {
+      "label": "Geography",
+      "taxonomy_ids": [
+        "general-studies/geography",
+        "general-knowledge/geography"
+      ],
+      "excluded_taxonomy_ids": []
+    },
+    "general_science": {
+      "label": "General Science (Non-Technical)",
+      "taxonomy_ids": [
+        "science/biology",
+        "science/physics",
+        "science/chemistry",
+        "general-studies/science-in-the-news",
+        "general-knowledge/science-in-the-news"
+      ],
+      "excluded_taxonomy_ids": [],
+      "non_technical_only": true
+    }
+  },
+  "honorifics": [
+    "lord",
+    "sir",
+    "dr.",
+    "dr",
+    "mahatma",
+    "raja",
+    "swami",
+    "netaji",
+    "sardar",
+    "pandit",
+    "pt.",
+    "pt",
+    "chhatrapati",
+    "emperor",
+    "king",
+    "shaheed",
+    "lokmanya",
+    "babasaheb",
+    "acharya"
+  ],
+  "geography_feature_suffixes": [
+    "river",
+    "lake",
+    "mount",
+    "mt.",
+    "mt",
+    "peak",
+    "pass",
+    "national park",
+    "wildlife sanctuary",
+    "biosphere reserve",
+    "dam",
+    "strait",
+    "channel",
+    "desert",
+    "plateau",
+    "island",
+    "islands",
+    "range",
+    "hills",
+    "gulf",
+    "bay",
+    "sea"
+  ],
+  "domain_aliases": {
+    "history": [
+      ["kautilya", "chanakya", "vishnugupta"],
+      ["b.r. ambedkar", "dr. b.r. ambedkar", "ambedkar", "bhimrao ambedkar", "babasaheb ambedkar"],
+      ["m.k. gandhi", "mahatma gandhi", "gandhi", "gandhiji", "mohandas karamchand gandhi"],
+      ["subhas chandra bose", "subhash chandra bose", "netaji", "s.c. bose", "netaji subhas chandra bose"],
+      ["mohenjo-daro", "mohenjodaro"],
+      ["shivaji", "sivaji", "chhatrapati shivaji"],
+      ["bal gangadhar tilak", "lokmanya tilak", "tilak"],
+      ["vallabhbhai patel", "sardar patel", "sardar vallabhbhai patel"],
+      ["jawaharlal nehru", "pandit nehru", "pt. nehru", "nehru"],
+      ["raja ram mohan roy", "ram mohan roy", "rammohan roy"],
+      ["dayananda saraswati", "swami dayananda saraswati", "dayanand saraswati"]
+    ],
+    "geography": [
+      ["odisha", "orissa"],
+      ["uttarakhand", "uttaranchal"],
+      ["prayagraj", "allahabad"],
+      ["bengaluru", "bangalore"],
+      ["kochi", "cochin"],
+      ["myanmar", "burma"],
+      ["mount everest", "mt. everest", "mt everest", "everest", "sagarmatha"],
+      ["kanchenjunga", "kangchenjunga", "kanchanjunga"],
+      ["chilika", "chilka", "chilika lake", "chilka lake"],
+      ["lakshadweep", "lakshwadeep"],
+      ["brahmaputra", "tsangpo", "yarlung tsangpo"]
+    ],
+    "general_science": [
+      ["sodium bicarbonate", "baking soda", "nahco3", "sodium hydrogen carbonate"],
+      ["sodium chloride", "common salt", "table salt", "nacl"],
+      ["sodium carbonate", "washing soda", "na2co3"],
+      ["calcium carbonate", "limestone", "chalk", "caco3"],
+      ["carbon dioxide", "co2"],
+      ["solid carbon dioxide", "dry ice"],
+      ["water", "h2o"],
+      ["nitrous oxide", "laughing gas", "n2o"],
+      ["vitamin c", "ascorbic acid"],
+      ["vitamin b1", "thiamine"],
+      ["vitamin a", "retinol"],
+      ["vitamin d", "calciferol"],
+      ["vitamin e", "tocopherol"],
+      ["vitamin k", "phylloquinone"],
+      ["haemoglobin", "hemoglobin"],
+      ["oesophagus", "esophagus"]
+    ]
+  },
+  "si_units": {
+    "newton": ["n"],
+    "joule": ["j"],
+    "watt": ["w"],
+    "hertz": ["hz"],
+    "volt": ["v"],
+    "ampere": ["a", "amp"],
+    "ohm": ["Ω", "ohms"],
+    "pascal": ["pa"],
+    "coulomb": ["c"],
+    "kelvin": ["k"],
+    "tesla": ["t"]
+  }
+}

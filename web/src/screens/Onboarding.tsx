@@ -44,7 +44,7 @@ export default function Onboarding(){
     {introStep<INTRO_CARDS.length-1?<button type="button" onClick={()=>setIntroStep(s=>s+1)} className="min-h-11 rounded-lg border border-hairline px-4 py-2 text-sm font-semibold text-ink">Next</button>:<Link to="/practice?count=10&autostart=1" onClick={finishIntro} className="inline-flex min-h-11 items-center rounded-lg border border-ink px-4 py-2 text-sm font-semibold text-ink">Start 10 untimed questions →</Link>}
    </div>
   </section>}
-  {sid?<UdcStudySessions key={sid} papers={[]} onboarding/>:<section className="mt-6 rounded-xl border border-hairline bg-card p-5">
+  {sid?<UdcStudySessions key={sid} papers={[]} collectionId={null} onboarding/>:<section className="mt-6 rounded-xl border border-hairline bg-card p-5">
    <p className="font-mono text-xs uppercase tracking-[0.08em] text-muted">Exam check-in</p>
    {error&&<p role="alert" className="mt-2 text-sm text-wrong">{error} <button className="min-h-11 underline" onClick={()=>setRetry(n=>n+1)}>Try again</button> <Link to="/login?next=%2Fonboarding" className="inline-flex min-h-11 items-center underline">Sign in</Link></p>}
    {!data&&!error&&<p role="status" className="mt-2 text-sm text-secondary">Loading your study setup…</p>}

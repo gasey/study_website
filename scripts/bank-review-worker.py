@@ -151,7 +151,7 @@ def fetch_live_records(appearance_ids):
 def verify_live_rows(receipt,manifest,rows):
     if len(rows)!=1:raise ValueError('Live appearance does not match the publication receipt')
     live=rows[0]
-    differences=publication_mismatches(receipt['after'],live['record'],live['canonical'],live['is_primary'],manifest['payload']['patch'])
+    differences=publication_mismatches(receipt['after'],live['record'],live['canonical'],live['is_primary'],manifest['payload']['patch'],baseline=receipt['before'])
     if differences:raise ValueError('Published learner content mismatch: '+', '.join(differences))
 
 def verify_live(receipt,manifest):
