@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import QuestionCard from '../components/QuestionCard'
@@ -103,10 +103,15 @@ export default function ExamPractice({
   const [page, setPage] = useState<{ items: Question[]; total: number } | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [jumpInput, setJumpInput] = useState('')
   const [answered, setAnswered] = useState({ n: 0, right: 0 })
   const [account, setAccount] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const top = useRef<HTMLDivElement>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  const fetchGen = useRef(0)
+  const loadingMoreRef = useRef(false)
 
   function set(change: Record<string, string>, keepOffset = false) {
     setURL(
@@ -160,12 +165,8 @@ export default function ExamPractice({
     }
   }, [collectionId, section, pool])
 
-  useEffect(() => {
-    if (order === 'mixed' && !seed) return
-    let live = true
-    setLoading(true)
-    setError('')
-    listQuestions({
+  const buildQueryParams = useCallback(
+    (reqOffset: number) => ({
       collection_id: includeFamily && family ? undefined : collectionId,
       collection_ids: includeFamily && family ? family.sharedPoolIds : undefined,
       section_path: section || undefined,
@@ -177,11 +178,11 @@ export default function ExamPractice({
       year_to: selectedYears.length === 1 ? selectedYears[0] : undefined,
       years: selectedYears.length > 1 ? selectedYears : undefined,
       q: q || undefined,
-      answer_status: written
+      answer_status: (written
         ? 'written'
         : selectedKeys.length === 1
           ? selectedKeys[0]
-          : undefined,
+          : undefined) as NonNullable<Parameters<typeof listQuestions>[0]>['answer_status'],
       answer_statuses: !written && selectedKeys.length > 1 ? selectedKeys : undefined,
       repeats_only: repeatsOnly || undefined,
       pool,
@@ -189,31 +190,90 @@ export default function ExamPractice({
       seed,
       study_status: status,
       limit: PAGE,
-      offset,
-    })
-      .then((p) => live && setPage(p))
-      .catch((e) => live && setError((e as Error).message))
-      .finally(() => live && setLoading(false))
-    return () => {
-      live = false
-    }
-  }, [
-    collectionId,
-    includeFamily,
-    section,
-    subjectsKey,
-    topicsKey,
-    yearsKey,
-    keysKey,
-    written,
-    repeatsOnly,
-    q,
-    pool,
-    order,
-    seed,
-    status,
-    offset,
-  ]) // eslint-disable-line react-hooks/exhaustive-deps
+      offset: reqOffset,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      collectionId,
+      includeFamily,
+      section,
+      subjectsKey,
+      topicsKey,
+      yearsKey,
+      keysKey,
+      written,
+      repeatsOnly,
+      q,
+      pool,
+      order,
+      seed,
+      status,
+    ],
+  )
+
+  useEffect(() => {
+    if (order === 'mixed' && !seed) return
+    const gen = ++fetchGen.current
+    loadingMoreRef.current = false
+    setLoadingMore(false)
+    setLoading(true)
+    setError('')
+    listQuestions(buildQueryParams(offset))
+      .then((p) => {
+        if (fetchGen.current === gen) setPage(p)
+      })
+      .catch((e) => {
+        if (fetchGen.current === gen) setError((e as Error).message)
+      })
+      .finally(() => {
+        if (fetchGen.current === gen) setLoading(false)
+      })
+  }, [buildQueryParams, offset, order, seed])
+
+  const hasMore = !!page && offset + page.items.length < page.total
+
+  const loadMore = useCallback(() => {
+    if (!page || loading || loadingMoreRef.current) return
+    const nextOffset = offset + page.items.length
+    if (nextOffset >= page.total) return
+    const gen = fetchGen.current
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    listQuestions(buildQueryParams(nextOffset))
+      .then((more) => {
+        if (fetchGen.current !== gen) return
+        setPage((prev) => {
+          if (!prev) return more
+          const seen = new Set(prev.items.map((x) => x.id))
+          const fresh = more.items.filter((x) => !seen.has(x.id))
+          return { items: [...prev.items, ...fresh], total: more.total }
+        })
+      })
+      .catch((e) => {
+        if (fetchGen.current === gen) setError((e as Error).message)
+      })
+      .finally(() => {
+        if (fetchGen.current === gen) {
+          loadingMoreRef.current = false
+          setLoadingMore(false)
+        }
+      })
+  }, [page, loading, offset, buildQueryParams])
+
+  // Endless scrolling via IntersectionObserver with generous prefetch margin.
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || !hasMore || loading) return
+    if (typeof IntersectionObserver === 'undefined') return
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadMore()
+      },
+      { rootMargin: '500px 0px' },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [hasMore, loading, loadMore])
 
   // Preserve resume checkpoint so Home's "Continue" stays synced.
   useEffect(() => {
@@ -377,10 +437,10 @@ export default function ExamPractice({
     })
 
   const total = page?.total ?? 0
-  const pages = Math.max(1, Math.ceil(total / PAGE))
-  const current = Math.floor(offset / PAGE) + 1
-  const go = (n: number) => {
-    set({ offset: n > 1 ? String((n - 1) * PAGE) : '' }, true)
+  const jumpToNumber = (rawNum: number) => {
+    if (!Number.isFinite(rawNum) || total <= 0) return
+    const clamped = Math.max(1, Math.min(total, Math.floor(rawNum)))
+    set({ offset: clamped > 1 ? String(clamped - 1) : '' }, true)
     top.current?.scrollIntoView({ block: 'start' })
   }
 
@@ -685,6 +745,17 @@ export default function ExamPractice({
             </p>
           )}
           {!page && loading && <div className="fexam-skel" style={{ height: 300 }} />}
+          {offset > 0 && page && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+              <button
+                type="button"
+                className="fexam-btn"
+                onClick={() => jumpToNumber(Math.max(1, offset - PAGE + 1))}
+              >
+                ↑ Load earlier (#{Math.max(1, offset - PAGE + 1).toLocaleString('en-IN')}–#{offset.toLocaleString('en-IN')})
+              </button>
+            </div>
+          )}
           <div className={'fprac-items' + (loading && page ? ' fprac-dim' : '')}>
             {page?.items.map((item, i) => (
               <QuestionCard
@@ -723,18 +794,57 @@ export default function ExamPractice({
               </button>
             </div>
           )}
-          {page && pages > 1 && (
-            <nav className="fprac-pager" aria-label="Pages">
-              <button type="button" disabled={current <= 1} onClick={() => go(current - 1)}>
-                ← Previous
-              </button>
+          {page && page.items.length > 0 && (
+            <div ref={sentinelRef} className="fprac-pager" aria-live="polite" style={{ flexWrap: 'wrap', gap: 12 }}>
               <span>
-                Page {current} of {pages.toLocaleString('en-IN')}
+                Showing {(offset + 1).toLocaleString('en-IN')}–{(offset + page.items.length).toLocaleString('en-IN')} of{' '}
+                {total.toLocaleString('en-IN')}
               </span>
-              <button type="button" disabled={current >= pages} onClick={() => go(current + 1)}>
-                Next →
-              </button>
-            </nav>
+              {hasMore ? (
+                <button type="button" disabled={loadingMore} onClick={loadMore}>
+                  {loadingMore ? 'Loading more…' : 'Load 20 more'}
+                </button>
+              ) : (
+                <span>End of list</span>
+              )}
+              {total > PAGE && (
+                <form
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const n = Number(jumpInput)
+                    if (n >= 1) {
+                      jumpToNumber(n)
+                      setJumpInput('')
+                    }
+                  }}
+                >
+                  <label htmlFor="fprac-jump" className="sr-only">
+                    Jump to question number
+                  </label>
+                  <input
+                    id="fprac-jump"
+                    type="number"
+                    min={1}
+                    max={total}
+                    value={jumpInput}
+                    onChange={(e) => setJumpInput(e.target.value)}
+                    placeholder="Jump #"
+                    style={{
+                      width: 78,
+                      minHeight: 34,
+                      borderRadius: 8,
+                      border: '1px solid var(--line)',
+                      background: 'var(--bg-panel)',
+                      color: 'var(--text-primary)',
+                      padding: '0 8px',
+                      fontSize: 13,
+                    }}
+                  />
+                  <button type="submit">Go</button>
+                </form>
+              )}
+            </div>
           )}
         </div>
       </div>

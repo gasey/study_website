@@ -504,10 +504,13 @@ export default function Guides() {
       if (doc.slug === "tenses-and-voice" || raw === "english") {
         return { to: "/subjects/english?view=topics", label: "English Topics →" };
       }
+      if (raw === "science" || doc.slug === "general-science") {
+        return { to: "/library/subjects/science", label: "General Science Questions →" };
+      }
       if (
         doc.slug === "polity-codex" ||
         doc.slug === "quick-revision" ||
-        ["gk-gs", "gk", "gs", "polity", "general-studies", "general-knowledge", "science", "history", "geography", "economy"].includes(raw)
+        ["gk-gs", "gk", "gs", "polity", "general-studies", "general-knowledge", "history", "geography", "economy"].includes(raw)
       ) {
         return { to: "/subjects/gk-gs?view=topics", label: "GK & GS Topics →" };
       }
@@ -519,9 +522,6 @@ export default function Guides() {
       }
       if (raw === "computer-science" || doc.slug === "computer-fundamentals") {
         return { to: "/library/subjects/computer-science", label: "Computer & IT Questions →" };
-      }
-      if (raw === "science" || doc.slug === "general-science") {
-        return { to: "/library/subjects/science", label: "General Science Questions →" };
       }
       if (raw === "mizo") {
         return { to: "/subjects/mizo?view=topics", label: "Mizo Topics →" };
