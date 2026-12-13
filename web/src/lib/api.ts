@@ -230,6 +230,7 @@ export interface ListParams {
   subject_id?: string
   topic_id?: string
   collection_id?: string
+  collection_ids?: string[]
   paper_id?: string
   /** Exact paper IDs within the active collection, used for an exam's source set. */
   source_papers?: string[]

@@ -145,14 +145,17 @@ def collection_membership_subquery(
     *,
     collection_param: str = "collection_id",
     section_path_param: str | None = None,
+    multi: bool = False,
 ) -> str:
-    """Canonical question ID subquery for one collection (paper-backed OR taxonomy-only).
+    """Canonical question ID subquery for one or more collections (paper-backed OR taxonomy-only).
 
     Uses the indexed v_question_paths branch for taxonomy-only subject modules
     instead of cross-joining all appearances in the bank.
     """
     c_scope = scope_condition("cc", exam_scope)
     ec_scope = scope_condition("ec", exam_scope)
+    cs_match = f"cs.collection_id=ANY(%({collection_param})s)" if multi else f"cs.collection_id=%({collection_param})s"
+    ep_match = f"ep.collection_id=ANY(%({collection_param})s)" if multi else f"ep.collection_id=%({collection_param})s"
     sec_filter = f" AND cs.path=%({section_path_param})s" if section_path_param else ""
     paper_sec_filter = (
         f" AND (%({section_path_param})s::text IS NULL OR ep.section_path=%({section_path_param})s)"
@@ -162,7 +165,7 @@ def collection_membership_subquery(
     return f"""WITH live_sections AS MATERIALIZED (
         SELECT cs.* FROM collection_sections cs JOIN collections cc
           ON cc.id=cs.collection_id AND cc.live_version=cs.version
-        WHERE cs.collection_id=%({collection_param})s AND cc.visibility='public'
+        WHERE {cs_match} AND cc.visibility='public'
           AND {c_scope}{sec_filter}
     ), section_papers AS MATERIALIZED (
         SELECT cs.*,jsonb_array_elements_text(cs.query->'{PAPER_IDS_KEY}') AS paper_id
@@ -203,20 +206,22 @@ def collection_membership_subquery(
       JOIN collection_papers ep ON ep.paper_id=ea.paper_id
       JOIN collections ec ON ec.id=ep.collection_id AND ec.live_version=ep.version
      WHERE ec.visibility='public' AND {ec_scope}
-       AND ep.collection_id=%({collection_param})s AND ep.allow_browse{paper_sec_filter}"""
+       AND {ep_match} AND ep.allow_browse{paper_sec_filter}"""
 
 
-def collection_source_area_sql(collection_param: str = "collection_id") -> str:
-    """Restrict displayed source appearances to those belonging to the active collection."""
+def collection_source_area_sql(collection_param: str = "collection_id", *, multi: bool = False) -> str:
+    """Restrict displayed source appearances to those belonging to the active collection(s)."""
+    cp_match = f"cp.collection_id=ANY(%({collection_param})s)" if multi else f"cp.collection_id=%({collection_param})s"
+    cs_match = f"cs.collection_id=ANY(%({collection_param})s)" if multi else f"cs.collection_id=%({collection_param})s"
     return f"""AND (EXISTS (
         SELECT 1 FROM collection_papers cp JOIN collections c
           ON c.id=cp.collection_id AND c.live_version=cp.version
-        WHERE cp.collection_id=%({collection_param})s AND c.visibility='public'
+        WHERE {cp_match} AND c.visibility='public'
           AND cp.paper_id=a.paper_id
     ) OR EXISTS (
         SELECT 1 FROM collection_sections cs JOIN collections c
           ON c.id=cs.collection_id AND c.live_version=cs.version
-        WHERE cs.collection_id=%({collection_param})s AND c.visibility='public'
+        WHERE {cs_match} AND c.visibility='public'
           AND (NOT (cs.query ? '{PAPER_IDS_KEY}') OR
             a.paper_id IN (SELECT jsonb_array_elements_text(cs.query->'{PAPER_IDS_KEY}')))
     ))"""

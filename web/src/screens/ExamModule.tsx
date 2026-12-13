@@ -30,12 +30,14 @@ import {
   RELATED_NOTE,
   RELATION_LABEL,
   examConfig,
+  examFamily,
   examRelations,
   paperTitle,
   readRevised,
   resolveSections,
   tabFromView,
   writeRevised,
+  type ExamFamily,
   type ExamTab,
   type ResolvedSection,
 } from '../lib/examModule'
@@ -225,6 +227,7 @@ export default function ExamModule() {
 
   const card = examCard(c)
   const cfg = examConfig(c)
+  const family = examFamily(c.id)
   const isSaved = saved.includes(id)
   const isMain = primary === id
   const sameSibling = rel.siblings.find((s) => s.rel === 'same')
@@ -255,6 +258,11 @@ export default function ExamModule() {
                 <span className="fexam-lead">
                   {rel.lead[0]}{' '}
                   <Link to={'/exams/' + rel.lead[1]}>{leadTitle}</Link>
+                </span>
+              )}
+              {family && (
+                <span className="fexam-muted" style={{ fontSize: 13 }}>
+                  {family.note}
                 </span>
               )}
             </div>
@@ -306,7 +314,7 @@ export default function ExamModule() {
             />
           )}
           {tab === 'syllabus' && <Syllabus c={c} cfg={cfg} topics={topics} setTab={setTab} />}
-          {tab === 'papers' && <Papers c={c} sameId={sameSibling?.id} sameTitle={sameSibling ? siblingTitles[sameSibling.id] : undefined} currentPatternFromYear={cfg.currentPatternFromYear} />}
+          {tab === 'papers' && <Papers c={c} family={family} sameId={sameSibling?.id} sameTitle={sameSibling ? siblingTitles[sameSibling.id] : undefined} currentPatternFromYear={cfg.currentPatternFromYear} />}
           {tab === 'practice' && (
             <Suspense fallback={<div className="fexam-skel" style={{ height: 300 }} />}>
               <ExamPractice key={id + ':practice'} collectionId={c.id} sections={c.section_list} title={card.short} />
@@ -618,23 +626,69 @@ function paperRows(c: CollectionDetail, from?: string): PaperRow[] {
   })
 }
 
-function Papers({ c, sameId, sameTitle, currentPatternFromYear }: { c: CollectionDetail; sameId?: string; sameTitle?: string; currentPatternFromYear?: number }) {
+function Papers({
+  c,
+  family,
+  sameId,
+  sameTitle,
+  currentPatternFromYear,
+}: {
+  c: CollectionDetail
+  family?: ExamFamily | null
+  sameId?: string
+  sameTitle?: string
+  currentPatternFromYear?: number
+}) {
   const [year, setYear] = useState<number | 'all'>('all')
-  const [includeShared, setIncludeShared] = useState(false)
-  const [shared, setShared] = useState<CollectionDetail | null>(null)
+  const [includeShared, setIncludeShared] = useState(Boolean(family))
+  const [sharedCols, setSharedCols] = useState<CollectionDetail[]>([])
+  const [loadingShared, setLoadingShared] = useState(false)
+
+  const companionIds = useMemo(
+    () => (family ? family.companionPaperIds : sameId ? [sameId] : []),
+    [family, sameId],
+  )
 
   useEffect(() => {
-    if (!includeShared || !sameId || shared) return
-    getCollection(sameId).then(setShared).catch(() => setIncludeShared(false))
-  }, [includeShared, sameId, shared])
+    setIncludeShared(Boolean(family))
+    setSharedCols([])
+  }, [c.id, family])
+
+  useEffect(() => {
+    if (!includeShared || companionIds.length === 0 || sharedCols.length > 0) return
+    let live = true
+    setLoadingShared(true)
+    Promise.all(companionIds.map((cid) => getCollection(cid).catch(() => null)))
+      .then((res) => {
+        if (live) setSharedCols(res.filter((x): x is CollectionDetail => x != null))
+      })
+      .finally(() => {
+        if (live) setLoadingShared(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [includeShared, companionIds, sharedCols.length])
 
   const own = useMemo(() => paperRows(c), [c])
   const extra = useMemo(() => {
-    if (!includeShared || !shared) return []
-    const ownIds = new Set(c.paper_list.map((p) => p.id))
-    const label = sameTitle ? examCard(shared).short : shared.title
-    return paperRows({ ...shared, paper_list: shared.paper_list.filter((p) => !ownIds.has(p.id)) }, label)
-  }, [includeShared, shared, c, sameTitle])
+    if (!includeShared || sharedCols.length === 0) return []
+    const seenIds = new Set(c.paper_list.map((p) => p.id))
+    const out: PaperRow[] = []
+    for (const sc of sharedCols) {
+      const unique = sc.paper_list.filter((p) => {
+        if (seenIds.has(p.id)) return false
+        seenIds.add(p.id)
+        return true
+      })
+      if (!unique.length) continue
+      const label =
+        family?.sourceLabels[sc.id] ||
+        (sameTitle && sc.id === sameId ? examCard(sc).short : examCard(sc).short)
+      out.push(...paperRows({ ...sc, paper_list: unique }, label))
+    }
+    return out
+  }, [includeShared, sharedCols, c, family, sameId, sameTitle])
 
   const rows = [...own, ...extra].sort(
     (a, b) => (b.year || 0) - (a.year || 0) || (a.paper.paper_number || '').localeCompare(b.paper.paper_number || '') || a.key.localeCompare(b.key),
@@ -650,16 +704,17 @@ function Papers({ c, sameId, sameTitle, currentPatternFromYear }: { c: Collectio
             {y === 'all' ? 'All years' : y}
           </button>
         ))}
-        {sameId && sameTitle && (
+        {companionIds.length > 0 && (
           <>
             <span className="fexam-divider" aria-hidden="true" />
             <button type="button" aria-pressed={includeShared} className={'fexam-chip is-check' + (includeShared ? ' is-on' : '')} onClick={() => setIncludeShared((v) => !v)}>
-              <span className="fexam-box">{includeShared ? '✓' : ''}</span>Include {examCard({ ...c, id: sameId, title: sameTitle }).short} papers
+              <span className="fexam-box">{includeShared ? '✓' : ''}</span>
+              {family ? 'Include shared family papers' : `Include ${sameTitle ? examCard({ ...c, id: sameId || '', title: sameTitle }).short : 'shared'} papers`}
             </button>
           </>
         )}
       </div>
-      {includeShared && !shared && <p className="fexam-muted" role="status">Loading shared papers…</p>}
+      {includeShared && loadingShared && <p className="fexam-muted" role="status">Loading shared papers…</p>}
       <div className="fexam-card fexam-list">
         {shown.length === 0 && <p className="fexam-empty">No papers for that year.</p>}
         {shown.map((r) => {

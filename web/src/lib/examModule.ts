@@ -165,10 +165,76 @@ const CONFIGS: Record<string, ExamConfig> = {
   udc: UDC_CONFIG,
   assistant: UDC_CONFIG,
   'assistant-udc-combined': UDC_CONFIG,
+  'combined-non-gazetted': UDC_CONFIG,
+  'aao-t-w-aaao-field-facilitator-2': UDC_CONFIG,
+  'si-receptionist-combined': UDC_CONFIG,
   'combined-prelims': PRELIMS_CONFIG,
   ldc: LDC_CONFIG,
   'group-b-non-gazetted': GROUP_B_NG_CONFIG,
   'group-b-gazetted': GROUP_B_GAZ_CONFIG,
+}
+
+/* ---------- Solidified Exam Families (Post Cards ↔ Shared Exam Tracks) ---------- */
+
+export interface ExamFamily {
+  id: string
+  label: string
+  /** All collection IDs whose questions form the solidified shared practice pool. */
+  sharedPoolIds: string[]
+  /** Companion collection IDs whose past papers can be shown alongside this post's papers. */
+  companionPaperIds: string[]
+  /** Short provenance label for companion collections when merged into Past Papers. */
+  sourceLabels: Record<string, string>
+  /** Concise note shown on the exam header explaining shared vs standalone recruitment. */
+  note: string
+}
+
+/** Redundant combined wrapper collections hidden from the main Home/Exams picker
+ *  (still reachable directly by URL, search, and automatically merged into their post cards). */
+export const HIDDEN_WRAPPER_EXAMS = new Set<string>([
+  'assistant-udc-combined',
+  'combined-non-gazetted',
+])
+
+const CLERICAL_COMBINED_CORE = [
+  'udc',
+  'assistant',
+  'assistant-udc-combined',
+  'combined-non-gazetted',
+]
+
+const CLERICAL_SOURCE_LABELS: Record<string, string> = {
+  udc: 'UDC',
+  assistant: 'Assistant',
+  'assistant-udc-combined': 'Combined',
+  'combined-non-gazetted': 'Combined NG',
+  'aao-t-w-aaao-field-facilitator-2': 'AAO',
+  'si-receptionist-combined': 'SI / Rec.',
+}
+
+export function examFamily(collectionId: string): ExamFamily | null {
+  if (collectionId === 'udc' || collectionId === 'assistant' || collectionId === 'assistant-udc-combined' || collectionId === 'combined-non-gazetted') {
+    return {
+      id: 'mpsc-clerical-combined',
+      label: 'Combined Non-Gazetted · UDC & Assistant',
+      sharedPoolIds: CLERICAL_COMBINED_CORE,
+      companionPaperIds: CLERICAL_COMBINED_CORE.filter((x) => x !== collectionId),
+      sourceLabels: CLERICAL_SOURCE_LABELS,
+      note: 'Same 2026 combined exam & syllabus (posts allotted by rank). Practice and past papers combine UDC, Assistant & Combined Non-Gazetted papers.',
+    }
+  }
+  if (collectionId === 'aao-t-w-aaao-field-facilitator-2' || collectionId === 'si-receptionist-combined') {
+    const pool = [collectionId, ...CLERICAL_COMBINED_CORE]
+    return {
+      id: 'mpsc-clerical-combined',
+      label: 'Combined Non-Gazetted · Allied post',
+      sharedPoolIds: pool,
+      companionPaperIds: ['assistant-udc-combined', 'combined-non-gazetted', 'udc', 'assistant'],
+      sourceLabels: CLERICAL_SOURCE_LABELS,
+      note: 'Sometimes conducted through MPSC Combined Non-Gazetted (rank-allocated) and sometimes separately. Practice combines this post’s standalone papers with shared common papers.',
+    }
+  }
+  return null
 }
 
 /** Exams without a written config: facts come from the collection itself. */
@@ -259,6 +325,21 @@ const RELATIONS: Record<string, { lead?: [string, string]; siblings: Sibling[] }
   'junior-engineer': {
     siblings: [
       { id: 'mes', rel: 'overlap', note: 'Higher-grade engineering service sharing core branch fundamentals.' },
+    ],
+  },
+  'aao-t-w-aaao-field-facilitator-2': {
+    lead: ['Shares common papers with', 'udc'],
+    siblings: [
+      { id: 'udc', rel: 'same', note: 'Shares Combined Non-Gazetted Paper I & II common syllabus.' },
+      { id: 'assistant', rel: 'same', note: 'Allied post in Combined Non-Gazetted recruitments.' },
+      { id: 'group-b-non-gazetted', rel: 'umbrella', note: 'Umbrella bank of all Group B Non-Gazetted papers.' },
+    ],
+  },
+  'si-receptionist-combined': {
+    lead: ['Shares common papers with', 'udc'],
+    siblings: [
+      { id: 'udc', rel: 'same', note: 'Shares Combined Non-Gazetted Paper I & II common syllabus.' },
+      { id: 'assistant', rel: 'same', note: 'Allied post in Combined Non-Gazetted recruitments.' },
     ],
   },
 }

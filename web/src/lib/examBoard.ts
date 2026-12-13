@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Collection } from './api'
 import { EXAM_CATEGORIES, FLAGSHIP_EXAM_IDS, examCategory, examPresentation, type ExamCategoryId } from './examPresentation'
+import { HIDDEN_WRAPPER_EXAMS } from './examModule'
 
 /** Exam boards for the simplified Home and the header's Exams panel
  *  (design_handoff_finna_redesign, "Finna Home Simplified").
@@ -146,11 +147,12 @@ function flagshipRank(id: string): number {
   return i < 0 ? 99 : i
 }
 
-export function groupExamCards(cards: ExamCard[]): { id: ExamCategoryId; label: string; cards: ExamCard[] }[] {
+export function groupExamCards(cards: ExamCard[], includeWrappers = false): { id: ExamCategoryId; label: string; cards: ExamCard[] }[] {
+  const visible = includeWrappers ? cards : cards.filter((c) => !HIDDEN_WRAPPER_EXAMS.has(c.exam.id))
   return CATEGORY_ORDER.map((id) => ({
     id,
     label: categoryLabel(id),
-    cards: cards
+    cards: visible
       .filter((c) => c.category === id)
       .sort((a, b) => flagshipRank(a.exam.id) - flagshipRank(b.exam.id) || a.exam.title.localeCompare(b.exam.title)),
   })).filter((g) => g.cards.length > 0)

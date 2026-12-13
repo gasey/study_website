@@ -19,6 +19,7 @@ import {
   type StudyStatus,
 } from '../lib/questionBrowse'
 import { learningSubjectTitle } from '../lib/groupBStudy'
+import { examFamily } from '../lib/examModule'
 
 /** Exam module → Practice (design_handoff_finna_redesign → Finna Exam Module
  *  v2): search bar with type and order switches, a multi-select left filter
@@ -64,6 +65,8 @@ export default function ExamPractice({
   title: string
 }) {
   const [url, setURL] = useSearchParams()
+  const family = useMemo(() => examFamily(collectionId), [collectionId])
+  const includeFamily = Boolean(family) && url.get('scope') !== 'post'
   const q = url.get('q') || ''
   const section = url.get('section') || ''
   const selectedSubjects = useMemo(() => parseCsv(url, 'secs', 'subject_id'), [url])
@@ -163,7 +166,8 @@ export default function ExamPractice({
     setLoading(true)
     setError('')
     listQuestions({
-      collection_id: collectionId,
+      collection_id: includeFamily && family ? undefined : collectionId,
+      collection_ids: includeFamily && family ? family.sharedPoolIds : undefined,
       section_path: section || undefined,
       subject_id: selectedSubjects.length === 1 ? selectedSubjects[0] : undefined,
       subject_ids: selectedSubjects.length > 1 ? selectedSubjects : undefined,
@@ -195,6 +199,7 @@ export default function ExamPractice({
     }
   }, [
     collectionId,
+    includeFamily,
     section,
     subjectsKey,
     topicsKey,
@@ -463,6 +468,29 @@ export default function ExamPractice({
       )}
 
       <div className="fprac-group is-list" role="radiogroup" aria-label="Your status">
+        {family && (
+          <div style={{ marginBottom: 10 }}>
+            <span className="fprac-label">Exam pool</span>
+            <div className="fprac-pills" style={{ marginTop: 6 }}>
+              <button
+                type="button"
+                aria-pressed={includeFamily}
+                className={'fprac-pill' + (includeFamily ? ' is-on' : '')}
+                onClick={() => set({ scope: '' })}
+              >
+                Shared family
+              </button>
+              <button
+                type="button"
+                aria-pressed={!includeFamily}
+                className={'fprac-pill' + (!includeFamily ? ' is-on' : '')}
+                onClick={() => set({ scope: 'post' })}
+              >
+                This post only
+              </button>
+            </div>
+          </div>
+        )}
         <span className="fprac-label">Your status</span>
         {STATUS.map(([id, label]) => (
           <button

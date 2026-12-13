@@ -91,6 +91,7 @@ async def list_questions(
     learning_entry: str | None = Query(None, pattern=r"^learn_[0-9a-f]{32}$"),
     subtopic_id: str | None = Query(None, min_length=2, max_length=160),
     collection_id: str | None = Query(None, min_length=2, max_length=80),
+    collection_ids: Annotated[list[str] | None, Query()] = None,
     section_path: str | None = Query(None, min_length=2, max_length=160),
     paper_id: str | None = Query(None, min_length=1, max_length=500),
     source_papers: Annotated[list[str] | None, Query()] = None,
@@ -113,13 +114,25 @@ async def list_questions(
         raise HTTPException(422, "Paper order needs a specific paper")
     if source_papers and (not collection_id or len(source_papers)>200 or any(not p or len(p)>500 for p in source_papers)):
         raise HTTPException(422, "Choose up to 200 source papers inside a collection")
+    clean_collection_ids: list[str] = []
+    if collection_ids:
+        if len(collection_ids) > 12:
+            raise HTTPException(422, "Choose at most 12 collections")
+        seen_cids: set[str] = set()
+        for cid in collection_ids:
+            c_norm = (cid or "").strip()
+            if len(c_norm) < 2 or len(c_norm) > 80 or c_norm == "group-b":
+                raise HTTPException(422, "Invalid collection_ids entry")
+            if c_norm not in seen_cids:
+                seen_cids.add(c_norm)
+                clean_collection_ids.append(c_norm)
     from ..services.browse_allowance import allowance, power_filter, query_key, FILTERS
     arguments = locals().copy()
     filters = {key: arguments.get(key) for key in FILTERS}
     view = pool_view(pool, exam_scope)
     where: list[str] = []
     params: dict[str, object] = {}
-    if exam_scope != 'all' and (collection_id or paper_id):
+    if exam_scope != 'all' and (collection_id or clean_collection_ids or paper_id):
         # The candidate set is small. Probe its source scope by canonical ID
         # instead of DISTINCT-ing every appearance in the launch archive.
         view = pool_view(pool, 'all')
@@ -252,7 +265,11 @@ async def list_questions(
             params.update(area_params)
         elif collection_id == 'group-b':
             raise HTTPException(422, 'Choose a Group B learning area')
-        if collection_id and collection_id != 'group-b' and not study_area:
+        if clean_collection_ids and not study_area:
+            merged_cids = list(dict.fromkeys(([collection_id] if collection_id and collection_id != 'group-b' else []) + clean_collection_ids))
+            params["collection_ids"] = merged_cids
+            where.append(f"v.id IN ({collection_membership_subquery(exam_scope, collection_param='collection_ids', multi=True)})")
+        elif collection_id and collection_id != 'group-b' and not study_area:
             params["collection_id"] = collection_id
             if not (ca_updated and collection_id == 'subject-current-affairs'):
                 # Resolve module membership once via the shared three-key selector.
@@ -313,6 +330,9 @@ async def list_questions(
                              AND sa.canonical_id=v.id AND sa.collection_id IS NOT DISTINCT FROM %(study_collection)s)"""
             if study_area:
                 attempt_exists="EXISTS (SELECT 1 FROM attempts sa WHERE sa.user_id=%(user_id)s AND sa.canonical_id=v.id AND sa.collection_id=ANY(%(gb_collections)s))"
+            elif clean_collection_ids:
+                params["study_collections"] = params["collection_ids"]
+                attempt_exists="EXISTS (SELECT 1 FROM attempts sa WHERE sa.user_id=%(user_id)s AND sa.canonical_id=v.id AND sa.collection_id=ANY(%(study_collections)s))"
             elif shelf_id and not collection_id:
                 attempt_exists="EXISTS (SELECT 1 FROM attempts sa WHERE sa.user_id=%(user_id)s AND sa.canonical_id=v.id)"
             params["user_id"] = user_id
@@ -329,6 +349,9 @@ async def list_questions(
                 if study_area:
                     scope=" AND sa.collection_id=ANY(%(gb_collections)s)"
                     inner_scope=" AND sa2.collection_id=ANY(%(gb_collections)s)"
+                elif clean_collection_ids:
+                    scope=" AND sa.collection_id=ANY(%(study_collections)s)"
+                    inner_scope=" AND sa2.collection_id=ANY(%(study_collections)s)"
                 status_where.append("EXISTS (SELECT 1 FROM attempts sa WHERE sa.user_id=%(user_id)s AND sa.canonical_id=v.id"+scope+" AND sa.id=(SELECT MAX(sa2.id) FROM attempts sa2 WHERE sa2.user_id=sa.user_id AND sa2.canonical_id=sa.canonical_id"+inner_scope+") AND NOT sa.correct)")
 
         if q:
@@ -364,6 +387,10 @@ async def list_questions(
                 source_area += f" AND ({english_role_source('a')} OR {general_science_source('a')})"
             elif study_area in ('common', 'gk-gs'):
                 source_area += f" AND (qc.subject_id<>'science' OR {general_science_source('a')})"
+            if paper_id:
+                source_area += " AND a.paper_id=%(paper_id)s"
+        elif clean_collection_ids:
+            source_area = collection_source_area_sql("collection_ids", multi=True)
             if paper_id:
                 source_area += " AND a.paper_id=%(paper_id)s"
         elif collection_id:

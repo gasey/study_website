@@ -39,3 +39,26 @@ def test_multi_select_practice_filters(client):
         params=[("years", "1800")],
     )
     assert r_bad_year.status_code == 422
+
+
+def test_exam_family_multi_collection_ids(client):
+    r_fam = client.get(
+        "/api/questions",
+        params=[
+            ("collection_ids", "udc"),
+            ("collection_ids", "assistant"),
+            ("collection_ids", "assistant-udc-combined"),
+            ("limit", "10"),
+        ],
+    )
+    assert r_fam.status_code == 200, r_fam.text
+    body = r_fam.json()
+    assert "items" in body and "total" in body
+    ids = [q["id"] for q in body["items"]]
+    assert len(ids) == len(set(ids)), "family query must deduplicate canonical questions"
+
+    r_bad = client.get(
+        "/api/questions",
+        params=[("collection_ids", "group-b")],
+    )
+    assert r_bad.status_code == 422
