@@ -306,7 +306,7 @@ export default function ExamModule() {
             />
           )}
           {tab === 'syllabus' && <Syllabus c={c} cfg={cfg} topics={topics} setTab={setTab} />}
-          {tab === 'papers' && <Papers c={c} sameId={sameSibling?.id} sameTitle={sameSibling ? siblingTitles[sameSibling.id] : undefined} />}
+          {tab === 'papers' && <Papers c={c} sameId={sameSibling?.id} sameTitle={sameSibling ? siblingTitles[sameSibling.id] : undefined} currentPatternFromYear={cfg.currentPatternFromYear} />}
           {tab === 'practice' && (
             <Suspense fallback={<div className="fexam-skel" style={{ height: 300 }} />}>
               <ExamPractice key={id + ':practice'} collectionId={c.id} sections={c.section_list} title={card.short} />
@@ -549,6 +549,7 @@ function Syllabus({
 
   return (
     <div className="fexam-stack is-tight">
+      {cfg.syllabusNote && <p className="fexam-muted" style={{ margin: 0 }}>{cfg.syllabusNote}</p>}
       <div className="fexam-toolbar">
         {papers.length > 1 && cfg.sections ? (
           <div className="fexam-seg" role="group" aria-label="Paper">
@@ -617,7 +618,7 @@ function paperRows(c: CollectionDetail, from?: string): PaperRow[] {
   })
 }
 
-function Papers({ c, sameId, sameTitle }: { c: CollectionDetail; sameId?: string; sameTitle?: string }) {
+function Papers({ c, sameId, sameTitle, currentPatternFromYear }: { c: CollectionDetail; sameId?: string; sameTitle?: string; currentPatternFromYear?: number }) {
   const [year, setYear] = useState<number | 'all'>('all')
   const [includeShared, setIncludeShared] = useState(false)
   const [shared, setShared] = useState<CollectionDetail | null>(null)
@@ -672,6 +673,9 @@ function Papers({ c, sameId, sameTitle }: { c: CollectionDetail; sameId?: string
                 <span>
                   <strong>{t.title}</strong>
                   {r.from && <span className="fexam-rel is-overlap">From {r.from}</span>}
+                  {currentPatternFromYear && r.year != null && r.year < currentPatternFromYear && (
+                    <span className="fexam-rel">Earlier pattern</span>
+                  )}
                 </span>
                 <span className="fexam-muted">
                   {t.detail}

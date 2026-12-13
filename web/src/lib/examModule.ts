@@ -45,6 +45,8 @@ export interface ExamConfig {
   mockIntro: string
   marking?: { right: number; wrong: number }
   gate?: { paper: 'II'; pct: number; of: number }
+  syllabusNote?: string
+  currentPatternFromYear?: number
 }
 
 const UDC_SECTIONS: SyllabusSection[] = [
@@ -70,6 +72,8 @@ const UDC_CONFIG: ExamConfig = {
   sections: UDC_SECTIONS,
   mockIntro: 'Timed and scored like the real exam: +2 for a right answer, −⅔ for a wrong one, 0 for a blank.',
   marking: { right: 2, wrong: 2 / 3 },
+  syllabusNote: '2026 combined Assistant / UDC syllabus (plus Mizo Language Proficiency where applicable). Earlier papers remain included for shared-subject practice.',
+  currentPatternFromYear: 2026,
 }
 
 const PRELIMS_CONFIG: ExamConfig = {
@@ -92,27 +96,30 @@ const PRELIMS_CONFIG: ExamConfig = {
   ],
   mockIntro: "Timed and scored like the real exam: a wrong answer loses a third of the question's marks; blanks score 0. Paper II also shows whether you clear the 66/200 pass mark.",
   gate: { paper: 'II', pct: 0.33, of: 200 },
+  syllabusNote: 'Current MPSC Combined Competitive Prelims pattern (GS Paper I + qualifying CSAT Paper II). Earlier Prelims papers remain included for practice.',
+  currentPatternFromYear: 2023,
 }
 
 const LDC_CONFIG: ExamConfig = {
   facts: [
-    { v: '2 papers', l: 'Paper I and Paper II' },
-    { v: '3 hours', l: 'for each paper' },
-    { v: '200 + 200', l: 'marks across objective & written' },
-    { v: 'Clerical', l: 'English, GK, Arithmetic & Computer' },
+    { v: 'Written', l: 'English, GK, Arithmetic & Computer' },
+    { v: '30 WPM', l: 'Qualifying computer typing & skill test' },
+    { v: 'Mizo', l: 'Qualifying language test where applicable' },
+    { v: '−⅓', l: 'Negative marking on MPSC objective MCQs' },
   ],
   paperCards: [
-    { kicker: 'Paper I', h: 'General English, Essay & Précis', text: 'Grammar, vocabulary, comprehension, essay and précis writing.', paper: 'I' },
-    { kicker: 'Paper II', h: 'GK, Arithmetic & Computer', text: 'General Knowledge, Simple Arithmetic and Basic Computer Knowledge.', paper: 'II' },
+    { kicker: 'Paper I', h: 'General Knowledge & English', text: 'General Knowledge, Mizoram awareness, English grammar, vocabulary and comprehension.', paper: 'I' },
+    { kicker: 'Paper II', h: 'Computer Knowledge & Arithmetic', text: 'Basic Computer Knowledge (MS Office & fundamentals) and Simple Arithmetic.', paper: 'II' },
   ],
   sections: [
-    { code: 'I·EN', name: 'General English', detail: 'Grammar, vocabulary, comprehension', paper: 'I', subjectId: 'english' },
-    { code: 'I·WR', name: 'Written English', detail: 'Essay, précis & drafting', paper: 'I', staticTopics: ['Essay', 'Précis', 'Comprehension'] },
-    { code: 'II·GK', name: 'General Knowledge', detail: 'Mizoram GK, polity, history, current affairs', paper: 'II', subjectId: 'gk-gs' },
+    { code: 'I·GK', name: 'General Knowledge', detail: 'Mizoram GK, polity, history, everyday science & current affairs', paper: 'I', subjectId: 'gk-gs' },
+    { code: 'I·EN', name: 'General English', detail: 'Grammar, vocabulary, comprehension & usage', paper: 'I', subjectId: 'english' },
+    { code: 'II·CS', name: 'Basic Computer Knowledge', detail: 'MS Word, Excel, PowerPoint, shortcuts & basics', paper: 'II', subjectId: 'computer-science' },
     { code: 'II·AR', name: 'Simple Arithmetic', detail: 'Percentages, ratio, profit & loss, time & work', paper: 'II', subjectId: 'mathematics' },
-    { code: 'II·CS', name: 'Basic Computer Knowledge', detail: 'MS Office, shortcuts, hardware & internet', paper: 'II', subjectId: 'computer-science' },
+    { code: 'SK·TY', name: 'Typing & Skill Test', detail: 'Qualifying computer typing (30 WPM) & Mizo proficiency', paper: 'II', staticTopics: ['Computer Typing (30 WPM)', 'MS Office Practical', 'Mizo Language Proficiency'] },
   ],
   mockIntro: 'Timed practice with past LDC objective MCQs. Each paper keeps the marking rule printed on it.',
+  syllabusNote: 'Exact paper split and marks can vary by LDC recruitment notice; check the active MPSC advertisement alongside these shared subjects.',
 }
 
 const GROUP_B_NG_CONFIG: ExamConfig = {
