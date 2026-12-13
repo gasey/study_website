@@ -215,9 +215,13 @@ export interface ListParams {
   subtopic_id?: string
   origin?: 'paper' | 'community' | 'all'
   answer_status?: 'official'|'verified'|'needs-review'|'unsolved'|'written'
+  answer_statuses?: ('official'|'verified'|'needs-review'|'unsolved'|'written')[]
   pool?: 'all' | 'scorable' | 'practice'
   q?: string
   year_from?: number
+  years?: number[]
+  subject_ids?: string[]
+  topic_ids?: string[]
   year_to?: number
   /** Repeated, not comma-joined: FastAPI reads `?source=a&source=b`. */
   source?: AnswerSource[]

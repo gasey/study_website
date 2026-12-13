@@ -74,12 +74,16 @@ async def list_questions(
     request: Request = None,
     pool: Literal["all", "scorable", "practice"] = "all",
     answer_status: Literal["official", "verified", "needs-review", "unsolved", "written"] | None = None,
+    answer_statuses: Annotated[list[str] | None, Query()] = None,
     q: str | None = Query(None, min_length=2, max_length=120),
     year_from: int | None = Query(None, ge=1900, le=2100),
     year_to: int | None = Query(None, ge=1900, le=2100),
+    years: Annotated[list[int] | None, Query()] = None,
     source: Annotated[list[str] | None, Query()] = None,
     subject_id: str | None = Query(None, min_length=2, max_length=100),
+    subject_ids: Annotated[list[str] | None, Query()] = None,
     topic_id: str | None = Query(None, min_length=2, max_length=160),
+    topic_ids: Annotated[list[str] | None, Query()] = None,
     study_area: StudyArea | None = None,
     shelf_id: str | None = Query(None, min_length=2, max_length=100),
     atlas_chapter: Annotated[str | None, Query(min_length=1,max_length=100)] = None,
@@ -154,6 +158,13 @@ async def list_questions(
     if answer_status:
         where.append(f"({answer_status_sql()})=%(answer_status)s")
         params["answer_status"] = answer_status
+    elif answer_statuses:
+        allowed_statuses = {"official", "verified", "needs-review", "unsolved", "written"}
+        chosen_statuses = [s for s in answer_statuses if s in allowed_statuses]
+        if not chosen_statuses:
+            raise HTTPException(422, "no recognised answer_statuses values")
+        where.append(f"({answer_status_sql()})=ANY(%(answer_statuses)s)")
+        params["answer_statuses"] = chosen_statuses
     if repeats_only:
         where.append("times_asked >= 2")
 
@@ -175,14 +186,22 @@ async def list_questions(
         primary_path = " AND x.review_status='approved' AND x.is_primary" if study_area else ""
         # Only approved taxonomy claims feed learner filters. Pending proposals
         # remain stored with provenance but are never presented as established.
+        multi_subjects = [s for s in (subject_ids or []) if 2 <= len(s) <= 100]
+        multi_topics = [t for t in (topic_ids or []) if 2 <= len(t) <= 160]
         clerical_science = behavior["science_projection"] and not study_area and not (topic_id and topic_id.startswith("prelims-group:"))
-        if clerical_science and (subject_id or topic_id or subtopic_id):
+        if clerical_science and (subject_id or topic_id or subtopic_id or multi_subjects or multi_topics):
             # Match one projected path so the map and results share exact semantics.
             path_filters = ["x.question_id=v.id", "x.review_status='approved'"]
             for name, value in [('subject_id', subject_id), ('topic_id', topic_id), ('subtopic_id', subtopic_id)]:
                 if value:
                     path_filters.append(f"x.{name}=%({name})s")
                     params[name] = value
+            if not subject_id and multi_subjects:
+                path_filters.append("x.subject_id=ANY(%(multi_subjects)s)")
+                params["multi_subjects"] = multi_subjects
+            if not topic_id and multi_topics:
+                path_filters.append("x.topic_id=ANY(%(multi_topics)s)")
+                params["multi_topics"] = multi_topics
             where.append(f"EXISTS (SELECT 1 FROM ({path_projection(clerical_science=True)}) x WHERE {' AND '.join(path_filters)})")
         elif subject_id == 'gk-gs':
             if study_area:
@@ -194,6 +213,15 @@ async def list_questions(
         elif subject_id:
             where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND x.subject_id=%(subject_id)s{primary_path})")
             params["subject_id"] = subject_id
+        elif multi_subjects:
+            expanded_subjects: list[str] = []
+            for sid in multi_subjects:
+                if sid == 'gk-gs':
+                    expanded_subjects.extend(['general-knowledge', 'general-studies'])
+                else:
+                    expanded_subjects.append(sid)
+            where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND x.subject_id=ANY(%(multi_subjects)s){primary_path})")
+            params["multi_subjects"] = list(dict.fromkeys(expanded_subjects))
         prelims_group = topic_id.removeprefix('prelims-group:') if topic_id and topic_id.startswith('prelims-group:') else None
         if prelims_group:
             if collection_id != 'combined-prelims' or section_path not in ('gs', 'aptitude'):
@@ -208,6 +236,10 @@ async def list_questions(
             topic_column = topic_expression("x", include_science=bool(study_area)) if topic_id.startswith("gk-gs:") else "x.topic_id"
             where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND {topic_column}=%(topic_id)s{primary_path})")
             params["topic_id"] = topic_id
+        elif multi_topics and not clerical_science and not prelims_group:
+            gk_expr = topic_expression("x", include_science=bool(study_area))
+            where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND (x.topic_id=ANY(%(multi_topics)s) OR {gk_expr}=ANY(%(multi_topics)s)){primary_path})")
+            params["multi_topics"] = multi_topics
         if subtopic_id and not clerical_science:
             where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND x.subtopic_id=%(subtopic_id)s{primary_path})")
             params['subtopic_id']=subtopic_id
@@ -303,7 +335,13 @@ async def list_questions(
             # Uses the GIN index on the generated tsvector; ~0.1-0.5 ms at 77k rows.
             where.append("search @@ plainto_tsquery('english', %(q)s)")
             params["q"] = q
-        if shelf_id and (year_from is not None or year_to is not None):
+        if years:
+            valid_years = [y for y in years if 1900 <= y <= 2100]
+            if not valid_years:
+                raise HTTPException(422, "years must be between 1900 and 2100")
+            where.append("EXISTS (SELECT 1 FROM appearances ya JOIN papers yp ON yp.id=ya.paper_id WHERE ya.canonical_id=v.id AND yp.year=ANY(%(years)s))")
+            params["years"] = valid_years
+        elif shelf_id and (year_from is not None or year_to is not None):
             where.append("EXISTS (SELECT 1 FROM appearances ya JOIN papers yp ON yp.id=ya.paper_id WHERE ya.canonical_id=v.id AND yp.year BETWEEN %(year_from)s AND %(year_to)s)")
             params['year_from']=year_from or 1900
             params['year_to']=year_to or 2100

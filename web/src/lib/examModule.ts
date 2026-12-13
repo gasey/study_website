@@ -94,11 +94,74 @@ const PRELIMS_CONFIG: ExamConfig = {
   gate: { paper: 'II', pct: 0.33, of: 200 },
 }
 
+const LDC_CONFIG: ExamConfig = {
+  facts: [
+    { v: '2 papers', l: 'Paper I and Paper II' },
+    { v: '3 hours', l: 'for each paper' },
+    { v: '200 + 200', l: 'marks across objective & written' },
+    { v: 'Clerical', l: 'English, GK, Arithmetic & Computer' },
+  ],
+  paperCards: [
+    { kicker: 'Paper I', h: 'General English, Essay & Précis', text: 'Grammar, vocabulary, comprehension, essay and précis writing.', paper: 'I' },
+    { kicker: 'Paper II', h: 'GK, Arithmetic & Computer', text: 'General Knowledge, Simple Arithmetic and Basic Computer Knowledge.', paper: 'II' },
+  ],
+  sections: [
+    { code: 'I·EN', name: 'General English', detail: 'Grammar, vocabulary, comprehension', paper: 'I', subjectId: 'english' },
+    { code: 'I·WR', name: 'Written English', detail: 'Essay, précis & drafting', paper: 'I', staticTopics: ['Essay', 'Précis', 'Comprehension'] },
+    { code: 'II·GK', name: 'General Knowledge', detail: 'Mizoram GK, polity, history, current affairs', paper: 'II', subjectId: 'gk-gs' },
+    { code: 'II·AR', name: 'Simple Arithmetic', detail: 'Percentages, ratio, profit & loss, time & work', paper: 'II', subjectId: 'mathematics' },
+    { code: 'II·CS', name: 'Basic Computer Knowledge', detail: 'MS Office, shortcuts, hardware & internet', paper: 'II', subjectId: 'computer-science' },
+  ],
+  mockIntro: 'Timed practice with past LDC objective MCQs. Each paper keeps the marking rule printed on it.',
+}
+
+const GROUP_B_NG_CONFIG: ExamConfig = {
+  facts: [
+    { v: 'Umbrella', l: 'Covers multiple Non-Gazetted posts' },
+    { v: 'Common', l: 'Shared English, GK & Aptitude papers' },
+    { v: 'Linked', l: 'UDC & Assistant keep their own modules' },
+    { v: 'Post-wise', l: 'Specialist papers grouped by stream' },
+  ],
+  paperCards: [
+    { kicker: 'Common papers', h: 'General English & GK', text: 'Shared objective questions asked across Group B Non-Gazetted recruitments.', paper: 'I' },
+    { kicker: 'Post papers', h: 'Aptitude, Computer & Specialist', text: 'Arithmetic, reasoning, computer knowledge and department-specific papers.', paper: 'II' },
+  ],
+  sections: [
+    { code: 'CM·EN', name: 'General English', detail: 'Common across Group B posts', paper: 'I', subjectId: 'english' },
+    { code: 'CM·GK', name: 'General Knowledge', detail: 'Indian & Mizoram GK, current affairs', paper: 'I', subjectId: 'gk-gs' },
+    { code: 'CM·AR', name: 'Arithmetic & Reasoning', detail: 'Quantitative & analytical questions', paper: 'II', subjectId: 'mathematics' },
+    { code: 'CM·CS', name: 'Computer Knowledge', detail: 'Office tools, basics & internet', paper: 'II', subjectId: 'computer-science' },
+  ],
+  mockIntro: 'Timed practice from Group B Non-Gazetted common papers. Specialist post papers can be browsed in Past papers.',
+}
+
+const GROUP_B_GAZ_CONFIG: ExamConfig = {
+  facts: [
+    { v: 'Gazetted', l: 'Group B Gazetted officer posts' },
+    { v: 'Common', l: 'Shared General English & GK papers' },
+    { v: 'Technical', l: 'Post-specific technical papers linked' },
+    { v: 'Official', l: 'Provisional key notices preserved' },
+  ],
+  paperCards: [
+    { kicker: 'Common papers', h: 'General English & General Studies', text: 'Shared general papers across Group B Gazetted recruitments.', paper: 'I' },
+    { kicker: 'Specialist', h: 'Department & Technical papers', text: 'Role-specific technical and administrative papers.', paper: 'II' },
+  ],
+  sections: [
+    { code: 'GZ·EN', name: 'General English', detail: 'Comprehension, grammar & usage', paper: 'I', subjectId: 'english' },
+    { code: 'GZ·GS', name: 'General Studies & GK', detail: 'Polity, economy, geography & Mizoram GK', paper: 'I', subjectId: 'gk-gs' },
+    { code: 'GZ·RE', name: 'Reasoning & Aptitude', detail: 'Analytical & numerical reasoning', paper: 'II', subjectId: 'reasoning-and-aptitude' },
+  ],
+  mockIntro: 'Timed practice from eligible Group B Gazetted MCQs. Official provisional-key notices are preserved.',
+}
+
 const CONFIGS: Record<string, ExamConfig> = {
   udc: UDC_CONFIG,
   assistant: UDC_CONFIG,
   'assistant-udc-combined': UDC_CONFIG,
   'combined-prelims': PRELIMS_CONFIG,
+  ldc: LDC_CONFIG,
+  'group-b-non-gazetted': GROUP_B_NG_CONFIG,
+  'group-b-gazetted': GROUP_B_GAZ_CONFIG,
 }
 
 /** Exams without a written config: facts come from the collection itself. */
@@ -166,6 +229,30 @@ const RELATIONS: Record<string, { lead?: [string, string]; siblings: Sibling[] }
   },
   'mcs-main': {
     siblings: [{ id: 'combined-prelims', rel: 'next', note: 'The preliminary stage you clear first.' }],
+  },
+  'group-b-non-gazetted': {
+    lead: ['Umbrella group covering', 'udc'],
+    siblings: [
+      { id: 'udc', rel: 'umbrella', note: 'Dedicated UDC syllabus, past papers and timed mocks.' },
+      { id: 'assistant', rel: 'umbrella', note: 'Same 2026 combined clerical syllabus as UDC.' },
+      { id: 'ldc', rel: 'overlap', note: 'Shares English, GK and arithmetic foundations.' },
+    ],
+  },
+  'group-b-gazetted': {
+    siblings: [
+      { id: 'combined-prelims', rel: 'overlap', note: 'Shares General Studies and Mizoram GK fundamentals.' },
+      { id: 'group-b-non-gazetted', rel: 'overlap', note: 'Shares General English and GK core topics.' },
+    ],
+  },
+  mes: {
+    siblings: [
+      { id: 'junior-engineer', rel: 'overlap', note: 'Shares core civil, electrical and mechanical engineering topics.' },
+    ],
+  },
+  'junior-engineer': {
+    siblings: [
+      { id: 'mes', rel: 'overlap', note: 'Higher-grade engineering service sharing core branch fundamentals.' },
+    ],
   },
 }
 
