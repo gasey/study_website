@@ -136,6 +136,56 @@ assumption explicitly displayed and audited.
 
 ## Review and integrity
 
+### SSH command-line access
+
+For the owner's exact 5 December V2 intake, a separate root-only operator is
+available at `/root/finna-ca-owner-v2-20261205/current-affairs-owner-ssh.py` on
+Oracle. The owner explicitly delegated use of their existing admin account over
+SSH. This follows the trusted maintenance pattern in `operator_maintenance.py`;
+it creates no website session and records the operator separately from the owner.
+It is bound to five frozen payloads and exact installed guard hashes. It requires
+the open owner account, current owner grant, the pre-existing immutable-account
+MFA exemption, no enrolled factor, and ordinary `mpsc` application DB role. It
+calls existing proposal/rejection handlers and cannot publish or retract. All
+five operations have been applied and exactly reconciled; reruns identify them
+as already processed. New payloads need a new reviewed scope. See
+`reports/current-affairs-update-v2-20261205/completion.json` and the report below.
+
+For an SSH session without the browser UI, use `scripts/current-affairs-cli.py`.
+It prompts for the normal account password and optional authenticator/recovery
+code without echoing them, logs in through `/api/auth/login`, and keeps the
+resulting session only in memory for that command. Set `FINNA_ORIGIN` to the
+site's HTTPS origin and optionally `FINNA_EMAIL` before running it:
+
+```sh
+export FINNA_ORIGIN=https://your-finna-host
+python3 scripts/current-affairs-cli.py queue
+python3 scripts/current-affairs-cli.py sources 'TALASH'
+python3 scripts/current-affairs-cli.py inspect CANONICAL_ID APPEARANCE_ID
+python3 scripts/current-affairs-cli.py check proposal.json
+python3 scripts/current-affairs-cli.py submit proposal.json
+python3 scripts/current-affairs-cli.py decide 123 decision.json
+```
+
+`proposal.json` follows the `Proposal` schema in
+`api/app/routers/current_affairs.py`; obtain each `source_version` from the
+normal source-inspection endpoint and verify the exact appearance before
+submitting. `decision.json` contains `expected_version`, `action` (`publish`,
+`reject` or `retract`) and a reason of at least 20 characters. The server still
+enforces role, source-fingerprint, MFA, active-assessment and independent-owner
+checks, including rejecting an author's attempt to publish their own proposal.
+This command does not write to the database directly. Do not put passwords,
+MFA codes or session cookies in command arguments, JSON files, shell history or
+logs.
+
+The CLI refuses redirected requests and non-interactive credential entry, checks
+each submitted source token against its current authenticated snapshot, and
+revokes its temporary session on exit. A mismatch requires a fresh inspection and
+new proposal; the tool never silently replaces stale tokens. `queue --before ID`
+reads the next page. The prepared 5 December V2 update packet and live-state
+limitations are recorded in
+`reports/current-affairs-update-v2-20261205/README.md`.
+
 Only owners can inspect these queues; existing session/MFA/CSRF policies apply.
 Answer-bearing source/draft inspection and notes handoff are withheld during
 active mocks/games/cup release windows. Mobile learner credentials cannot call

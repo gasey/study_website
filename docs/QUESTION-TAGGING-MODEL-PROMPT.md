@@ -9,6 +9,8 @@ attribution; those are report metadata, not bank fields or human sign-offs.
 Read [QUESTION-TAGGING-RULES.md](QUESTION-TAGGING-RULES.md), policy
 `study-tagging-v1`, before processing a packet. This handoff is a candidate
 contract; it creates no bank changes or approvals.
+For UDC packets, also read [UDC-TAGGING-HANDOFF.md](UDC-TAGGING-HANDOFF.md);
+its examples explain prior errors and do not replace the current active registry.
 
 > Classify each question by the knowledge or skill actually tested. Read the
 > complete supplied source context, including directions, emphasis, options and
@@ -56,6 +58,7 @@ Return one record per supplied canonical/appearance target with these fields:
     "region": "",
     "language": "",
     "time_behavior": "unknown",
+    "current_affairs_relevance": "",
     "reference_period": "",
     "reference_basis": "unknown"
   },
@@ -79,6 +82,13 @@ or a clearly labelled audit note. Missing source evidence stays null/false;
 it must never be auto-filled from a default. A known reference year may be used
 without inventing a day. Current Affairs without a supported reference period
 remains held for clarification/context work.
+
+For Current Affairs items, set `context_candidate.current_affairs_relevance` to
+`relevant` only when the inspected question fits both the Current Affairs topic
+and the MPSC syllabus scope; use `irrelevant` when it fails either fit and
+`not-reviewed` when source/syllabus evidence is insufficient. Leave it empty for
+non-Current-Affairs items. This label is filter metadata, not a substitute for
+the primary learning path; propose a better path when one fits.
 
 This report is not an API request. A reviewed taxonomy proposal uses the existing
 `kind=taxonomy`, `patch.classification` and `patch.relatedClassifications` contract,

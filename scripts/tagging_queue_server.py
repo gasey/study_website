@@ -83,7 +83,8 @@ def main():
         result = store.sync(read_bank('inventory'), request['exclusions'], request['followups'], coverage.family)
     elif command == 'claim':
         result = store.claim(request['worker'], request['model'], request['lane'], request['size'],
-                             lambda rows: read_bank('packet', rows), request['packet_id'], request['token'])
+                             lambda rows: read_bank('packet', rows), request['packet_id'], request['token'],
+                             request.get('canonical_ids'), request.get('rereview_reason'))
     elif command == 'resume':
         result = store.resume(request['packet_id'], request['token'])
     elif command == 'save':

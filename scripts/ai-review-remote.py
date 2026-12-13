@@ -90,16 +90,16 @@ async def run(data):
                 await cur.execute("SELECT explanation,(answer_source IN ('official','key') OR EXISTS(SELECT 1 FROM v_reviewed_answer_publications rp WHERE rp.canonical_id=q.id)) AS supported FROM canonical_questions q WHERE id=%s",(data['canonical_id'],));canonical=await cur.fetchone()
                 eligible=eligible and canonical['supported'] and not (snap['record'].get('explanation')or'').strip() and not (canonical['explanation']or'').strip()
                 return {'snapshot':snap,'fingerprint':digest(snap),'eligible':bool(eligible)}
-            if data['operation']!='export':raise ValueError('Unknown read operation')
+            if data['operation'] not in ('export','export-all-live'):raise ValueError('Unknown read operation')
+            all_live=data['operation']=='export-all-live'
             collection=data.get('collection_id','combined-prelims')
-            if collection not in ('udc','combined-prelims'):raise ValueError('Unsupported collection')
+            if not all_live and collection not in ('udc','combined-prelims'):raise ValueError('Unsupported collection')
             limit=data.get('limit',5000)
             if type(limit)is not int or not 1<=limit<=5000:raise ValueError('Limit must be 1–5000')
-            await cur.execute("""SELECT q.id,a.id AS appearance_id,p.year FROM canonical_questions q
+            sql="""SELECT q.id,a.id AS appearance_id,p.year FROM canonical_questions q
               JOIN LATERAL (SELECT a.* FROM appearances a
-                JOIN collection_papers cp ON cp.paper_id=a.paper_id
-                JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version
-                WHERE a.canonical_id=q.id AND cp.collection_id=%s AND c.visibility='public'
+                WHERE a.canonical_id=q.id
+                AND (%s OR EXISTS(SELECT 1 FROM collection_papers cp JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version AND c.visibility='public' WHERE cp.paper_id=a.paper_id AND cp.collection_id=%s))
                 ORDER BY a.is_primary DESC,a.id LIMIT 1) a ON true
               JOIN papers p ON p.id=a.paper_id
               WHERE q.status='live' AND NOT q.key_disputed
@@ -107,10 +107,11 @@ async def run(data):
                 AND (q.answer_source IN ('official','key') OR q.answer_source='derived' AND EXISTS(SELECT 1 FROM v_reviewed_answer_publications rp WHERE rp.canonical_id=q.id)) AND q.answer_text IS NOT NULL
                 AND btrim(COALESCE(q.explanation,''))='' AND btrim(COALESCE(a.explanation,''))=''
                 AND a.page IS NOT NULL
-              ORDER BY p.year NULLS FIRST,q.id LIMIT %s""",(collection,limit))
+              ORDER BY p.year NULLS FIRST,q.id LIMIT %s"""
+            await cur.execute(sql,(all_live,collection,limit))
             candidates=await cur.fetchall();items=[]
-            rank=await ranking(cur,collection)
-            hot=await hot_picks(cur,collection)
+            rank=await ranking(cur,collection) if not all_live else {'groups':{},'scores':{}}
+            hot=await hot_picks(cur,collection) if not all_live else []
             hot_ids=[p['taxonomy_id'] for p in hot]
             for row in candidates:
                 snap=await review.snapshot(cur,row['id'],row['appearance_id'])

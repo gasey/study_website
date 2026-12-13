@@ -60,18 +60,26 @@ async def quality(actor:Staff,subject_id:str=Query('',max_length=100),exam_id:st
         if not await cur.fetchone():
             from fastapi import HTTPException
             raise HTTPException(403,'Review permission required')
-        await cur.execute('''SELECT count(*)::int AS total,
-         count(*) FILTER(WHERE q.type='mcq' AND q.answer_text IS NULL)::int AS missing,
-         count(*) FILTER(WHERE q.key_disputed)::int AS disputed,
-         count(*) FILTER(WHERE q.type='mcq' AND NULLIF(btrim(q.explanation),'') IS NULL)::int AS missing_explanation,
-         count(*) FILTER(WHERE EXISTS(SELECT 1 FROM appearances a JOIN papers fp ON fp.id=a.paper_id WHERE a.canonical_id=q.id AND a.has_diagram AND NULLIF(btrim(a.figure_image),'') IS NULL AND (%s='' OR EXISTS(SELECT 1 FROM bank_exam_papers fep WHERE fep.paper_id=a.paper_id AND fep.exam_id=%s)) AND (%s::int IS NULL OR fp.year=%s)))::int AS missing_figure,
-         count(*) FILTER(WHERE q.source_defect='unresolved-source')::int AS missing_context,
-         count(*) FILTER(WHERE s.answer_status='needs-review')::int AS needs_review,
-         count(*) FILTER(WHERE q.status='held')::int AS held
-         FROM canonical_questions q JOIN v_bank_answer_status s ON s.id=q.id
-         LEFT JOIN question_classifications c ON c.question_id=q.id AND c.review_status='approved'
-         WHERE q.status<>'merged' AND EXISTS(SELECT 1 FROM review_grants g WHERE g.user_id=%s AND g.revoked_at IS NULL AND (g.subject_id IS NULL OR g.subject_id=c.subject_id))
-         AND (%s='' OR c.subject_id=%s)
-         AND ((%s='' AND %s::int IS NULL) OR EXISTS(SELECT 1 FROM appearances a JOIN papers p ON p.id=a.paper_id
-          WHERE a.canonical_id=q.id AND (%s='' OR EXISTS(SELECT 1 FROM bank_exam_papers ep WHERE ep.paper_id=a.paper_id AND ep.exam_id=%s)) AND (%s::int IS NULL OR p.year=%s)))''',
-         (exam_id,exam_id,year,year,actor.id,subject_id,subject_id,exam_id,year,exam_id,exam_id,year,year));return await cur.fetchone()
+        await cur.execute('''WITH mf AS (
+          SELECT DISTINCT a.canonical_id
+          FROM appearances a JOIN papers fp ON fp.id=a.paper_id
+          WHERE a.has_diagram AND NULLIF(btrim(a.figure_image),'') IS NULL
+            AND (%s='' OR EXISTS(SELECT 1 FROM bank_exam_papers fep WHERE fep.paper_id=a.paper_id AND fep.exam_id=%s))
+            AND (%s::int IS NULL OR fp.year=%s)
+         )
+         SELECT count(*)::int AS total,
+          count(*) FILTER(WHERE q.type='mcq' AND q.answer_text IS NULL)::int AS missing,
+          count(*) FILTER(WHERE q.key_disputed)::int AS disputed,
+          count(*) FILTER(WHERE q.type='mcq' AND NULLIF(btrim(q.explanation),'') IS NULL)::int AS missing_explanation,
+          count(*) FILTER(WHERE mf.canonical_id IS NOT NULL)::int AS missing_figure,
+          count(*) FILTER(WHERE q.source_defect='unresolved-source')::int AS missing_context,
+          count(*) FILTER(WHERE s.answer_status='needs-review')::int AS needs_review,
+          count(*) FILTER(WHERE q.status='held')::int AS held
+          FROM canonical_questions q JOIN bank_answer_status_cache s ON s.id=q.id
+          LEFT JOIN question_classifications c ON c.question_id=q.id AND c.review_status='approved'
+          LEFT JOIN mf ON mf.canonical_id=q.id
+          WHERE q.status<>'merged' AND EXISTS(SELECT 1 FROM review_grants g WHERE g.user_id=%s AND g.revoked_at IS NULL AND (g.subject_id IS NULL OR g.subject_id=c.subject_id))
+          AND (%s='' OR c.subject_id=%s)
+          AND ((%s='' AND %s::int IS NULL) OR EXISTS(SELECT 1 FROM appearances a JOIN papers p ON p.id=a.paper_id
+           WHERE a.canonical_id=q.id AND (%s='' OR EXISTS(SELECT 1 FROM bank_exam_papers ep WHERE ep.paper_id=a.paper_id AND ep.exam_id=%s)) AND (%s::int IS NULL OR p.year=%s)))''',
+          (exam_id,exam_id,year,year,actor.id,subject_id,subject_id,exam_id,year,exam_id,exam_id,year,year));return await cur.fetchone()

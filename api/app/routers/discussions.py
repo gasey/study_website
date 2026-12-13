@@ -268,12 +268,8 @@ async def evidence(pid:int,user:Account):
     return {**p,'citation_note':'Community discussion by '+p['author']+': '+p['body'],'citation_path':'/bank/'+p['canonical_id']+'?post='+str(pid)+'#discussion'}
 
 async def notify_reply(cur,pid):
-    await cur.execute("""SELECT r.canonical_id,p.author_id FROM posts r JOIN posts p ON p.id=r.parent_id
-      WHERE r.id=%s AND NOT r.hidden AND NOT r.needs_approval AND NOT p.hidden
-      AND r.author_id<>p.author_id AND NOT EXISTS(SELECT 1 FROM creator_blocks b
-      WHERE (b.user_id=r.author_id AND b.blocked_id=p.author_id) OR (b.user_id=p.author_id AND b.blocked_id=r.author_id))""",(pid,))
-    row=await cur.fetchone()
-    if row:await community_audience.notify(cur,row['author_id'],"INSERT INTO review_notifications(user_id,event_key,message,discussion_post_id,discussion_question_id) VALUES(%s,%s,'Someone replied to your question discussion',%s,%s) ON CONFLICT DO NOTHING",(row['author_id'],'discussion-reply:'+str(pid),pid,row['canonical_id']))
+    from ..services.reply_notifications import notify_reply as publish_notice
+    await publish_notice(cur,pid)
 
 @router.get('/admin/queue',dependencies=[Depends(private)])
 async def queue(staff:Staff,tab:Literal['Reported','New users','My actions']='New users'):

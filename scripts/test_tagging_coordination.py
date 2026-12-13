@@ -86,6 +86,29 @@ class CoordinationTests(unittest.TestCase):
         self.assertEqual(self.store.db.execute('SELECT count(*) FROM reservations').fetchone()[0], 2)
         with self.assertRaises(ValueError): self.claim(pid='known', token='wrong')
 
+    def test_exact_rereview_keeps_history_and_requires_reason(self):
+        self.store.db.execute("UPDATE targets SET state='completed_live' WHERE canonical_id='q0'")
+        with self.assertRaises(ValueError):
+            self.store.claim('recovery', 'model', 'followup', 1, packet, canonical_ids=['q0'])
+        result = self.store.claim('recovery', 'model', 'followup', 1, packet,
+            canonical_ids=['q0'], rereview_reason='Revisit subject-only tagging after a versioned taxonomy extension.')
+        self.assertEqual(result['packet']['prior_target_states'], {'q0': 'completed_live'})
+        self.assertEqual([i['canonical_id'] for i in result['packet']['items']], ['q0'])
+
+    def test_exact_rereview_cannot_steal_reservation_or_partially_claim(self):
+        self.claim(size=1)
+        with self.assertRaises(ValueError):
+            self.store.claim('recovery', 'model', 'followup', 2, packet,
+                canonical_ids=['q0', 'q3'], rereview_reason='Owner requested a bounded missing-topic recovery pass.')
+        self.assertEqual(self.store.db.execute('SELECT count(*) FROM packets').fetchone()[0], 1)
+        self.assertEqual(self.store.db.execute('SELECT count(*) FROM reservations').fetchone()[0], 1)
+
+    def test_exact_rereview_retry_cannot_change_scope(self):
+        args = ('recovery', 'model', 'followup', 1, packet, 'exact', 'token')
+        self.store.claim(*args, canonical_ids=['q2'], rereview_reason='Owner requested a bounded missing-topic recovery pass.')
+        with self.assertRaises(ValueError):
+            self.store.claim(*args, canonical_ids=['q3'], rereview_reason='Owner requested a bounded missing-topic recovery pass.')
+
     def test_failed_source_fetch_rolls_back_claim(self):
         def fail(rows): raise ValueError('database unavailable')
         with self.assertRaises(ValueError): self.store.claim('worker', 'model', 'new', 2, fail)

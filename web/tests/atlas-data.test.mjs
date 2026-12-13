@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 
 test('restored atlas chapters have renderable layers and valid timeline references',async()=>{
-  const server=await createServer({root:new URL('..',import.meta.url).pathname,server:{middlewareMode:true},appType:'custom'})
+  const server=await createServer({root:new URL('..',import.meta.url).pathname,server:{middlewareMode:true,hmr:false,ws:false},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'})
   try {
     const {chapters}=await server.ssrLoadModule('/src/atlas/data/index.ts')
     assert.equal(chapters.length,26)

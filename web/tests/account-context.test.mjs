@@ -1,16 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs/promises'
-import ts from 'typescript'
+import {loadTs} from './helpers/load-ts.mjs'
 const events=new EventTarget()
 globalThis.window=events
 globalThis.location={origin:'https://study.hawayu.in'}
 globalThis.localStorage={setItem(){}}
 let calls=0
 globalThis.fetch=async()=>{calls++;return {ok:true,json:async()=>({authenticated:false,state:'guest'})}}
-const source=await fs.readFile(new URL('../src/lib/accountContext.ts',import.meta.url),'utf8')
-const output=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const m=await import('data:text/javascript;base64,'+Buffer.from(output).toString('base64'))
+const m=loadTs(new URL('../src/lib/accountContext.ts',import.meta.url))
 test('return path preserves exam filters and rejects external destinations and auth loops',()=>{
  assert.equal(m.safeReturnPath('/exams/udc?subject_id=gk-gs#q1'),'/exams/udc?subject_id=gk-gs#q1')
  for(const value of ['https://evil.test','//evil.test','/\\evil.test','/login?next=/join','/join','/path\n',''])assert.equal(m.safeReturnPath(value),'/profile')

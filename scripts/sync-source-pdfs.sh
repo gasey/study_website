@@ -13,7 +13,7 @@ FIGURES_ONLY=${2:-}
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 python3 - "$BANK" "$BANK_ROOT/pdfs" "$TMP/files.txt" "$BANK_ROOT" "$TMP/figures.txt" <<'PY'
-import json, os, sys
+import hashlib, json, os, re, shutil, sys
 bank, root, output, bank_root, figures_output = sys.argv[1:]
 data = json.load(open(bank, encoding="utf-8"))
 paths, missing = [], []
@@ -34,15 +34,24 @@ if len(paths) != len(set(paths)): raise SystemExit("duplicate source paths in ba
 open(output, "w", encoding="utf-8").write("\n".join(paths) + "\n")
 print(f"Source PDFs ready: {len(paths)} papers")
 figures = set()
+figure_stage = os.path.join(os.path.dirname(figures_output), "figure-assets")
+os.makedirs(figure_stage)
 for question in data.get("questions", []):
     image = (question.get("figureImage") or "").replace("\\", "/").strip("/")
     if not image:
         continue
     parts = image.split("/")
-    if len(parts) != 3 or parts[:2] != ["images", "page-renders"] or not parts[2].endswith(".png"):
+    if len(parts) != 3 or parts[0] != "images" or parts[1] not in {"page-renders", "crops"} or not re.fullmatch(r"[0-9a-f]{20,64}\.png", parts[2]):
         raise SystemExit(f"unsafe or unsupported figure path: {image}")
     if not os.path.isfile(os.path.join(bank_root, image)):
         raise SystemExit(f"missing source figure image: {image}")
+    source_image = os.path.join(bank_root, image)
+    if parts[1] == "crops" and hashlib.sha256(open(source_image, "rb").read()).hexdigest() + ".png" != parts[2]:
+        raise SystemExit(f"crop checksum mismatch: {image}")
+    staged = os.path.join(figure_stage, parts[2])
+    if os.path.exists(staged) and open(staged, "rb").read() != open(source_image, "rb").read():
+        raise SystemExit(f"conflicting figure basename: {image}")
+    shutil.copyfile(source_image, staged)
     figures.add(parts[2])
 open(figures_output, "w", encoding="utf-8").write("\n".join(sorted(figures)) + ("\n" if figures else ""))
 print(f"Question figure scans ready: {len(figures)} files")
@@ -52,7 +61,7 @@ if [ "$DRY_RUN" = "--dry-run" ]; then
   rsync -a --dry-run --itemize-changes --files-from="$TMP/files.txt" -e ssh \
     "$BANK_ROOT/pdfs/" "$HOST:/tmp/ism-source-pdfs/"
   rsync -a --dry-run --itemize-changes --files-from="$TMP/figures.txt" -e ssh \
-    "$BANK_ROOT/images/page-renders/" "$HOST:/tmp/ism-figures/"
+    "$TMP/figure-assets/" "$HOST:/tmp/ism-figures/"
   exit 0
 fi
 if [ "$FIGURES_ONLY" != "--figures-only" ]; then
@@ -62,7 +71,7 @@ if [ "$FIGURES_ONLY" != "--figures-only" ]; then
 fi
 ssh "$HOST" 'rm -rf /tmp/ism-figures && mkdir -p /tmp/ism-figures'
 rsync -a --info=progress2 --files-from="$TMP/figures.txt" -e ssh \
-  "$BANK_ROOT/images/page-renders/" "$HOST:/tmp/ism-figures/"
+  "$TMP/figure-assets/" "$HOST:/tmp/ism-figures/"
 if [ "$FIGURES_ONLY" != "--figures-only" ]; then
   ssh "$HOST" 'sudo mkdir -p /srv/study/papers/source && sudo rsync -a --delete /tmp/ism-source-pdfs/ /srv/study/papers/source/ && sudo chown -R caddy:caddy /srv/study/papers'
 fi

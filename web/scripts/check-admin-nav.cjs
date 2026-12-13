@@ -39,12 +39,29 @@ const groups = [...groupsBlock.matchAll(/\['([a-z-]+)','([^']+)'\]/g)].map(([, i
 assert.ok(sections.length >= 30, `expected the full section manifest, parsed ${sections.length}`)
 assert.ok(groups.length === 4, `expected four job groups, parsed ${groups.length}: ${groups}`)
 
-// 1. The sidebar must not reintroduce a local group list.
-assert.match(sidebar, /ADMIN_GROUPS/, 'AdminNavigation.tsx must derive groups from ADMIN_GROUPS')
+// 1. The sidebar must derive sections from the single manifest, never a local group list.
+assert.match(
+  sidebar,
+  /ADMIN_GROUPS|visibleControlCentreSections/,
+  'AdminNavigation.tsx must derive sections from adminNavigation.ts',
+)
 assert.doesNotMatch(
   sidebar,
   /const GROUPS\s*:/,
   'AdminNavigation.tsx declares its own GROUPS again — that is the V.22 regression',
+)
+
+// 1b. Every section in ADMIN_SECTIONS must be mapped inside CONTROL_CENTRE_SECTIONS.
+const ccBlock = manifest.slice(
+  manifest.indexOf('export const CONTROL_CENTRE_SECTIONS'),
+  manifest.indexOf('export const PINNED_ADMIN_VIEWS'),
+)
+const ccTabs = new Set([...ccBlock.matchAll(/tab:\s*'([a-z0-9-]+)'/g)].map(([, id]) => id))
+const unmapped = sections.filter((s) => !ccTabs.has(s.id))
+assert.equal(
+  unmapped.length,
+  0,
+  `ADMIN_SECTIONS entries missing from CONTROL_CENTRE_SECTIONS: ${unmapped.map((s) => s.id)}`,
 )
 
 // 2 & 3. Groups and sections must agree in both directions.

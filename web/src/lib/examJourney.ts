@@ -11,8 +11,8 @@ export interface Journey {
 }
 
 export function practiceJourneyLink(id: string, data: Journey | null) {
-  if(id==='udc'&&data?.active_study_session)return studySetLink(data.active_study_session.id)
-  if(id==='udc'&&data?.recent_study_sessions?.length){const last=data.recent_study_sessions[0];return nextStudySetLink(last.filters,last.total)}
+  if(id==='udc'&&data?.active_study_session)return studySetLink(data.active_study_session.id,id)
+  if(id==='udc'&&data?.recent_study_sessions?.length){const last=data.recent_study_sessions[0];return nextStudySetLink(last.filters,last.total,id)}
   const params = new URLSearchParams({ view: 'practice' })
   // A checkpoint may restore study filters, never change the selected collection/view.
   const allowed = ['section', 'paper', 'q', 'pool', 'status', 'subject_id', 'topic_id', 'subtopic_id', 'offset', 'order', 'seed']

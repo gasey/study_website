@@ -214,8 +214,8 @@ async def moderate_post(post_id: int, body: ModerationActionRequest, actor: str,
                 raise HTTPException(409, "post has no open reports")
         if body.action == "approve":
             await cur.execute("UPDATE posts SET needs_approval=false WHERE id=%s AND needs_approval", (post_id,))
-            from .discussions import notify_reply
-            if post['canonical_id'] is not None:await notify_reply(cur, post_id)
+            from ..services.reply_notifications import notify_reply
+            await notify_reply(cur, post_id)
         elif body.action == "reject":
             await cur.execute(
                 """UPDATE posts SET needs_approval=false, hidden=true, hidden_by='admin',

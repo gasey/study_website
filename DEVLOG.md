@@ -1,3 +1,83 @@
+## 2026-12-10 — SSC exam-branch plan (plan only, nothing imported)
+
+Owner asked to bring the SSC PYQ questions in as a **separate exam branch for scaling, not for MPSC**, and to plan it rather than import if it takes time. Wrote `docs/SSC-EXAM-BRANCH-PLAN.md`. **No migration, bank write, sync or deployment.**
+
+Findings that shaped it: the 4,764 parsed questions (`projects/work/design_handoff_public_quiz_hub/corpus/ssc_bank.json`) come from topic-wise compilations, and their 1,763 sitting strings (886 holding one question) cannot be rebuilt into real papers, so the plan uses one compilation paper per source file. An `ssc` scope alone would leak into MPSC: `sync-bank.sh` deletes classifications/topic links absent from the synced JSON (would wipe a second bank's tags), `subject-wise-practice` is rebuilt with no scope filter, and `all` scope is `TRUE`. Owner decisions pending: licensing of the coaching explanations, `derived` answer label, separate bank file vs database, cross-exam dupes, launch shape. Estimate 6–8 sessions before anything is visible.
+
+Same day: drafted the schema (`docs/ssc-exam-branch-schema.draft.sql`, kept out of `api/migrations/` because `migrate.sh` applies everything there), validated on a schema-only restore of the 9 Dec snapshot, and wrote the handoff `docs/sscplan.md`.
+
+## 2026-12-02 — Core V2 implementation guide (guide only, nothing executed)
+
+Owner asked to finalize the Core V2 plan and add an implementation guide. Produced `docs/CORE-V2-IMPLEMENTATION.md` and cross-linked it from `docs/CORE-V2.md`. **No migration written, no file edited, no deploy run, no feature removed.**
+
+Measured two operational preconditions first. Production `schema_migrations` is at **147** (newest `0147_admin_fast_loading`) while the local tree holds **148** files — **`0148_question_report_unmark.sql` is pending and belongs to another session's work**. Since `migrate.sh` applies every pending migration in filename order with no bundle concept, any Core V2 migration run would carry 0148 along; the guide requires confirming its status with its author before any run. Next free number is 0149.
+
+Guide contains fourteen task sheets for Phases 0–3 (Problem → Evidence → Change → Tests → Acceptance → Rollback): the three correctness fixes (grace-window answer loss, the `"udc"` collection default, the three-way admin "held" disagreement), three load-relief scope changes, the mock ready gate and short default, the session reaper, marking-scheme entry and wiring, key-quality disclosure, and the two community-loop fixes. Phases 4–7 are scoped with preconditions but deliberately not specified — they need their own design pass. A generic cut procedure orders removals web → mobile → API → schema-last, one feature per deploy, with re-measurement on the day of the cut, and holds the Atlas cut pending identification of whatever issues 20,621 requests in 7 days against its zero-row tables.
+
+Deploy traps are encoded from prior incidents: `deploy.sh api` rsyncs with `--delete`, takes no backup of `/srv/api`, and has twice removed `scripts/`-resident files installed there; `deploy.sh all` aborts web when api fails; only `study.hawayu.in` is health-checked, never `family.hawayu.in`; backups must be verified as root because `pg_restore --list` as `postgres` cannot read a root-owned dump; piped exit codes need `${PIPESTATUS[0]}` and `pytest-timeout` is not installed. The 7 pre-existing API test failures are recorded as the baseline so they are not attributed to new work.
+
+Guide explicitly authorizes nothing involving bank content, answer keys, taxonomy, `MIN_ATTEMPTS`, derived-answer promotion, invented marking schemes, the Atlas cut, the `contribution_public` default across 15,515 rows, one-shot operator scripts, or currently-false config flags. Two tasks (T-09 clock model, T-10 marking scheme source) are marked blocked on owner decisions and must not be started before those are recorded. Known gaps are listed: four Phase-0b/0 sheets rest on unverified mapping-pass findings, no effort estimates are given, and the commissioned competitor/learning-science research had not returned, so the ready-screen, timer, result and scheduling tasks should expect revision.
+
+## 2026-12-02 — Core V2 plan: practice, mock, stats, community (plan only)
+
+Owner asked for a comprehensive upgrade plan for practice and mock, then added the stats page and community-on-real-identity, explicitly plans-only. Produced `docs/CORE-V2.md`. **No implementation, migration, deployment, deletion or config change.** Production queries were read-only; four read-only code-mapping passes over api/, web/ and mobile.
+
+Measured 2 December: 562 attempts site-wide (practice 534, game 19, review 5, mock 2, mock-derived 2); 27 users have ever answered anything, 4 in the last 7 days; 15,465 of 15,514 user rows are guests; every `billing_*` table empty; **128 tables hold zero rows**. Codebase is ~152,000 lines across api (72 routers / 129 services), web (94 screens) and mobile, on 148 migrations.
+
+**Mock.** 89 sessions by 82 users but only 7 `mock_session_answers` ever. Start times are uniformly distributed across all 24 hours (2–6/hour, no evening peak), 78 are one-session guests with zero attempts — a crawler/bounce signature, leaving ~3 real sessions by 2 people. Root cause: `MockRunner.tsx:90` calls `startMock` in a mount effect, so opening the URL starts the clock, defaulting to 100 questions / 120 minutes (`:72-89`); the timer is wall-clock from `started_at` (`mocks.py:345,421`) with client-only auto-submit (`MockRunner.tsx:138`), so two real sessions elapsed 62,547s and 338,944s and scored 0/0/70 and 1/0/99. Also found: grace-window answer loss (`mocks.py:435` vs `:460` — a submit 1–20s late is scored on time but silently discards body answers); **negative marking unreachable from both clients** (`schemas.py:361`, no client sends `marks_wrong`), so every score shown to date is inflated against exams that penalise; `MockSelection` and `scheme_snapshot` dead; shareable tests are six endpoints and four screens over an empty table. Content ceiling: 13,387 of 72,851 live MCQs are scorable (18.4%), and only 103 of 1,985 papers are fully scorable.
+
+**Practice.** Two engines; the session-backed one is unreachable from navigation (`ExamPage.tsx:162,253` gate on a `?session=` nothing produces), which explains 534 attempts against 10 session rows. `startStudySet` omits `collection_id`, defaulting to `"udc"` (`study_sessions.py:43`), so **non-UDC exam pages silently serve UDC questions**. Idempotency keys are regenerated per call (`api.ts:329`), making the receipt layer inert. Four attempt writers with three snapshot shapes. Guests get 0 combined-filter searches, accounts 3/day, and with billing empty everyone is on the free tier.
+
+**Stats.** Correction worth recording: `/stats` (`Stats.tsx`, 1,262 lines) is a public World Bank/HDI/NITI indicator explorer, **not** learner stats — those are `StudyAnalyticsDeck.tsx` and `MasteryMap.tsx` inside Profile. Zero questions reach `MIN_ATTEMPTS = 20` (max is 8), so "how others answered" renders nowhere; mastery and activity rollups cover 2 users each. A new account sees six tiles of zeros rather than an empty state. Admin reports "held" three ways with three predicates and three different numbers (`bank_workspace.py:427`, `bank_overview.py:17`, `admin_workflow.py:79`); the full progress query runs app-wide on every mount (`Header.tsx:181`); a full 82,758-row count runs on a 30-second poll (`bank_workspace.py:424-428`).
+
+**Community/identity.** No verified identity exists: 7 accounts have an email, **0 have `email_verified_at`**, `google_identities` is empty though the code sets it, 4 users have a name, and the public display name is an auto-generated handle. `contribution_public` is true for all 15,515 rows by default. ~8,000 lines of community code sit on zero rows behind three compounding gates — `can_create` needs 50 scored attempts (2 accounts qualify), every first post is held because `established` needs 3 published posts, and `notify_reply` is suppressed for anyone with <3 posts (`discussions.py:163`), so **a doubt author would never be told it was answered**. Study-note replies notify nobody at all.
+
+**Verification pass (same day).** Re-checked the three Phase-0 items directly against source. M5 confirmed: `deadline_passed` is `now() >= started_at + duration_seconds` with no grace (`mocks.py:421`) while `late` allows 20s (`:435`), so a submit inside that window discards the body's answers *and* is scored on-time, still counting toward mastery/rewards. P2 confirmed. **The community notification claim was partly wrong and the document was corrected**: `moderation.py:215-218` does clear `needs_approval` and then call `notify_reply`, so a question-discussion reply does reach its author after owner approval. The surviving defects are narrower — every interaction is invisible and silent until an owner acts, and the approval-time notification is guarded by `if post['canonical_id'] is not None`, so study-note replies notify nobody ever. Also measured: **no marking scheme exists in the database at all** — 0 of 1,308 `collection_papers` carry a non-zero `marks_wrong` or any `duration_minutes`, and `bank_scheme_revisions`/`control_centre_exam_blueprints` are empty, so the mock duration always falls through to the client's invented `count × 1.2` formula. That makes the negative-marking fix a content task before a code task. Remaining claims in the document come from the mapping pass and are flagged as unverified leads.
+
+Plan sequences correctness first (grace-window data loss, UDC mis-serving, admin triple-counting), then the mock ready gate and short default, then marking scheme and key-quality disclosure, then the Stage-0 community loop, then ~9,000 lines of subtraction across eleven zero-row features, then one practice engine and the stats split. Six owner decisions are recorded unresolved, including the mock clock model, what to do with 10 historical results scored without penalty, whether to invert the `contribution_public` default across 15,515 rows, and what client is issuing 20,621 requests in 7 days to `/api/atlas/questions/cq` against zero-row tables. Caddy request logging is empty, so the crawler attribution is circumstantial. No feature was deleted and no cut is authorized by the document.
+
+## 2026-12-02 — vocabulary V2 design and MCQ extraction guideline (design only)
+
+Owner asked to upgrade the vocabulary design and write a guideline for extracting vocabulary from bank MCQs. Produced `docs/VOCABULARY-V2.md`. **No migration, code change, extraction run or content publication was performed**; read-only production queries only.
+
+Measured on live `mpsc`, 2 December: the curated vocabulary layer (migration 0106, nine tables, four modes, authoring console) holds **zero rows** — `vocab_decks`/`vocab_cards`/`vocab_exposures` all 0, and no `material_revisions` carries `kind='vocabulary-deck'`, so its publication trigger has never fired. Bank recognition has 3 `vocabulary_state` rows across 1 user, 6 cards ever issued, 1 vocab `review_item`.
+
+`english/vocabulary` holds 3,781 questions; 335 are scorable and therefore eligible. The gate is `answer_source` alone: 3,377 are live `derived` answers **each carrying an explanation**, excluded by `v_scorable`'s `answer_source IN ('official','key')`. Scorable and eligible counts are equal at every subtopic, so `v_vocabulary_eligible`'s appearance predicates currently reject nothing further — a measurement of today's data, not proof they are redundant. Subtopic split: idioms 1,375 (74 eligible), untagged 940 (122), synonyms 599 (45), one-word-substitution 508 (41), antonyms 359 (53). At `DAILY_NEW=5` one learner exhausts all 335 in 67 days.
+
+The design does not relax that gate. It routes the other 3,446 through the curated layer, whose results already report `answer_source:'editorial'`, `verified:false` — a different evidence class, reviewed by a human, claiming no official key. Extraction writes `materials` drafts only and never touches bank tables; publication remains the existing material review flow.
+
+Guideline covers: the option-mapping rule (options that are meanings → `recognition_options`; options that are words → `cloze_options`), per-subtopic recipes with measured stem shapes (371 idiom questions carry `question_markup` bold spans and yield `usage` plus a cloze frame for free; antonym questions are word-harvest only because the key is the opposite), a hard reject for sentence-embedded questions with no identifiable target span (cf. the 130 English questions that previously lost their underline), distractor rules, required provenance per card, and a reviewer checklist.
+
+Also proposed, each gated on an owner decision: a reviewed lexeme identity so one word shares one ladder across decks (today `vocab_cards` is deck-scoped, so the same word in two decks builds two schedules), a bounded guest trial, and a deck-aware intake target. Flagged `vocabulary_decks.catalog` for measurement before deck counts grow, and the unresolved `subject_id` policy for Mizo–English decks under the MIZO guardrail.
+
+Delivery order puts one hand-authored 50-word deck first, before any tooling: minutes-per-reviewed-card is the unmeasured number that sizes everything else. Per-subtopic yields in the document are upper bounds from stem shape, not reviewed extraction results.
+
+## 2026-11-29 — owner-pasted UDC Mizo corrections
+
+Matched the owner's 14 pasted UDC 2019 questions to fresh Oracle records; every target incorrectly used Mizo/Grammar. Central exact re-review and 12 hash-verified original PDF page inspections support six English, three Mathematics, three historical Current Affairs and two Static GK paths. Guarded single atomic publication applied all 14 with zero skips; exact live readback preserves every other source/answer/metadata/paper field. Three historical context records use the original 2019 examination period, with syllabus relevance left not-reviewed. No independent human/model identity invented. A missing progress candidate_signature caused only the final metadata transaction to roll back; reconciled with the exact candidate hash, without republishing or repeating context saves. Oracle timer restored and Hub recovery remains stopped for manual work. Report: reports/udc-mizo-paste-20261129/.
+
+## 2026-11-29 — manual takeover and saved-ready publication audit
+
+Owner stopped autonomous recovery for manual work. The Hub stop completed with publish/cleanup/crop idle; autostart is disabled by its persistent flag and the overnight heartbeat is paused. Preserved all ledger/evidence records. Subsequent authorization to publish approved ready items prompted a read-only live audit of 241 saved-ready targets: 187 explanation drafts lack source/reasoning check evidence, 54 tag drafts have invalid/inactive subject IDs, and none has an accepted/publishing contribution. No new eligible publication was available. The three existing recovery publications are applied and their explanations exactly match live state. Recovery remains stopped. Evidence: reports/ready-publication-audit-20261129/summary.json.
+
+## 2026-11-29 — current admin coverage and recovery status
+
+Owner requested refreshing admin with the live bank state before checking it. Added an always-visible Current bank coverage panel on Today: live MCQ answer coverage and official/verified/needs-review split, subject/topic coverage, held MCQs and unanswered holds, separate written questions, recovery reviewed/applied/disagreement totals, account availability, and timestamp/freshness. Read-only summary refreshes every 30 seconds while Today is visible. The aggregate heartbeat uses the existing `review_worker_health` row via local user service `finna-codex-admin-sync.service`, preserving the standalone Hub and one publisher.
+
+Publication status distinguishes immutable historical receipts from unresolved exports and pre-export failures. Live check found 1,328 failed receipts (1,327 withdrawn/reconciled, one still open), plus five failed drafts with neither a failed receipt nor a later applied same-kind replacement: six current follow-ups. The 506 contribution-state count is retained in workflow history; it is not presented as 506 currently broken questions. No question/answer/hold/history changes were made for this admin update.
+
+Validation: two isolated PostgreSQL overview regressions pass, covering duplicate reconciliation events, pre-export failures, malformed heartbeat handling and aggregate invariants; frontend typecheck and production build/link/admin-navigation checks pass. Source component visually checked in an isolated preview. Narrow API service deploy uses exact prior SHA checks and retained rollback; website build isolated from unrelated browsePosition work. Live admin verification and current rollout receipts are under reports/admin-progress-20261129/. The source-aware final missing-explanation pass remains active; no duplicate run started.
+
+## 2026-11-29 — source-aware Hub recovery and wrong-tag correction
+
+Owner requested resolution and continued autonomous work. Added an explicit `/api/recover` path that revisits saved issue/ready items and live incomplete/suspect tags without deleting the ledger; source page images/PDF hashes, primary factual research, retained original proposals/responses, cooldowns, central exact tagging claims and a single guarded publisher remain in force. Added expected-source/protection checks to classify staging and corrected standalone staging's DATABASE_URL to the authoritative mpsc database. Recovery is running; overall backlog is not complete.
+
+Published and read back Series A 2025 Q4 (`cq_cf6470877af37f8b`) from Office Procedure to General Studies / Indian Polity, receipt `pub_789e02dc2e384ba9824480be519fbbc4`, preserving answers/source. B/C/D copies already had polity. Actual original page text and PNG inspected. Attached a factual correction to an over-specific manual model-attribution field; original immutable submission retained.
+
+Added 166 additive topics across previously uncovered/narrow subjects, registry `2.2+topics-20261129` (347 nodes); original registry backed up and question tagging remains a separate guarded workflow. Failure audit explains 1328 immutable failed receipts: 1244 withdrawn, 82 superseded by later applied same-kind work, one restored figure exactly live, one old taxonomy proposal awaiting fresh review. Recorded 83 reconciliation events without replaying exports or changing bank content; overview exposes failed_pubs_unreconciled=1 separately. Live approved subject-ID audit found zero invalid IDs.
+
+Validated 17 central coordinator regressions (including exact re-review history, reservation isolation and scope-safe retries), additive/idempotent taxonomy extension, recovery checkpoint/history behavior, source hash/render/snapshot packet against live original, Python/embedded Python and JavaScript syntax, atomic binary rebuild and safe stop/idle checks. Preserved online ledger/binary/coordinator backups. Autostart now resumes recovery; overnight heartbeat updated. See docs/CODEX_HUB_HANDOFF.md and reports/codex-hub-recovery-20261129/. No unrelated shared-checkout work committed or deployed.
+
 # Devlog
 
 27 November IST — **Fonts/UI cohesion sweep across all 18 `FINNA-REDESIGN-GAPS-20261114.md` reference screens.**
@@ -16505,9 +16585,940 @@ Grouped the 42 stored unresolved reasons into **14 evidence issues** for the nex
 Oracle export queue is empty; protected bank/taxonomy sync matches, publisher timer active, wakeup inactive, API healthy and Study HTTP 200. Recorded MCS statuses are **91 held / 2910 live**; this continuation did not create those holds and the counts do not certify all keys/sources. Unlimited owner access remains active; staff maintenance uncapped and learner allowance unchanged at 30/day. All **45 focused tests pass**.
 
 The 2023 I A Q11 appointment still has the incorrect Financial Rules/Public Works Accounts path. A separately reserved intentional taxonomy re-review remains necessary; do not bypass the coordinator. Historical source/option/key mapping remains; keep 2012/2013 deferred and original simulation gated. No application/schema deployment was needed for this read-only handoff. Receipt: `docs/sources/mcs-checkpoint-20261125.json`.
+
+
+## 29 November 2026 — Group B Non-Gazetted source coverage
+
+Published module v3 through the existing owner browser workflow: 71 exact source PDFs from 15 officially checked sittings added, 97 originals retained, 168 total sources. All 71 PDF endpoints pass and all other 54 exam-module versions/memberships remain identical. No content, answer, tag, protected assignment, scheme, schema or application deployment change. Live learner count 7,919 → 12,825; existing restrictions remain. Coverage is not complete: 87 official archive links in 18 sittings need source-identity reconciliation/import checking, with JSO and other notified-exam coverage separately recorded. MVI English remains source-only; the Stenographer source cover confirms May 2025 despite the archive label. Evidence and limits: reports/group-b-non-gazetted-coverage-20261129/README.md.
+
+## 29 November 2026 — Group B makeover design and implementation handoff
+
+Delivered `docs/GROUP-B-MAKEOVER-IMPLEMENTATION.md`, `docs/GROUP-B-CLASSIFICATION-GUIDE.md` and the interactive learner/admin prototype under `docs/design/group-b-makeover/`. Added a narrow companion-guide link to the existing tagging policy, preserving its pre-existing changes and authority. User requested both Group B hubs, department/exam compilations, subject filters, technical exclusion, admin checking and an implementation guide.
+
+Read-only live API snapshot: Non-Gazetted168PDFs/12825visiblequestions/52explicit legacy-role mappings; Gazetted15/889/6. Actual canonical Browse showed specialist X-ray content alongside common preparation. Current `ExamPage` uses the generic browser without the older Group B study-area prop; the plan targets this canonical route and reuses existing selector/facet/composition services. No bank/schema/application deployment or live classification change occurred.
+
+Design defaults to Common with technical/specialist exclusion on, retaining common questions from technical exams. All keeps unresolved items accessible under existing restrictions. Companion separates source identity, recruitment class, learning taxonomy, appearance-level suitability and answer readiness; no new batch approval or answer certification. Admin matrix distinguishes inventory, extraction, role/tag gaps, scheme and answer checks; removes the proposed reliance on unconditional green checks.
+
+Prototype browser checks cover Common4/All8/Specialist3 sample records, ITI common English retention, subject/topic persistence, Gazetted empty state, admin role/learner previews and existing child links. Desktop1265/1265 and narrow305/305 client/scroll widths matched; light/night inspected, screenshots saved. Node syntax and diff whitespace checks pass. Full production selectors, multi-selects, URL/account persistence, source review/publication and rollout remain implementation tasks; limits are explicit in the prototype README. Unrelated working-tree changes remain untouched.
+
+## 29 November 2026 — Group B local implementation
+
+Implemented the canonical Group B learner tabs, scope selector with default technical exclusion, exact source-paper exam filtering across question lists/facets, source-label exam directory, original-paper links, and exact-membership separate-module links. `reviewed-common` now requires both an approved primary subject path and explicit common-paper role; this fails closed on unreviewed source roles after a live browser inspection found a geometry question under Current Affairs. All questions still exposes unresolved content. Added a read-only admin source/role audit in Modules & schemes. Existing question IDs, answers, holds and source PDFs were not changed.
+
+Validation: 6 focused Group B API tests pass; web production build, link/admin/guide checks and Python compilation pass. The local browser preview shows 168 Non-Gazetted source papers grouped under published exam labels and the default Common/exclusion controls. No production deployment was attempted because `scripts/deploy.sh` would copy the mixed dirty working tree, including unrelated admin/API changes. The official expected-exam inventory and structured department/route/discipline classification remain open; this implementation does not claim all required exams are covered. See `docs/GROUP-B-MAKEOVER-IMPLEMENTATION.md` for the remaining work and classification policy.
+
+## 29 November 2026 — Group B continuation and release isolation
+
+Added a separate saved content choice for Gazetted and Non-Gazetted, with explicit URL scope taking precedence; switching hubs now reads the destination preference. Added a Group B coverage tab to the committed-baseline organisation page, alongside the audit already present in the locally developed control centre. Built a clean release candidate from `e72d15270` plus only the Group B changes and verified its production build, the working-tree build, six focused API tests, Python compilation and whitespace checks.
+
+Production API files match `e72d15270`, but the production frontend was built on 28 November from a newer/uncommitted admin state: its `BankAdmin` bundle includes `ControlCentreModules`, absent from the committed baseline. The isolated build would roll back that live admin UI; the full working-tree build includes unrelated unfinished changes and is not safe to deploy wholesale. No production files or database rows were changed in this continuation. The official expected-exam inventory and appearance-level role decisions remain unverified. Release evidence: `reports/group-b-makeover-release-20261129/README.md`.
+
+## 29 November 2026 — Group B scoped production release
+
+Reconciled the live frontend baseline through a normalized built-asset comparison: 178 of 195 shared bundles matched exactly, and the other differences were Group B code and generated bundle references. Built locally, staged only three changed API files and the verified web dist, backed up both live trees and deployed with health/readback rollback guards. Corrected the old Group B paper Browse helper to keep Non-Gazetted links in Non-Gazetted; fixed the shared Group B paper-return link. Replaced the control-centre's unconditional green reference/tag badges with explicit unchecked warnings, surfaced load failure as unknown instead of empty, and fixed its learner-preview route. All three scoped stages passed the study and family HTTPS checks.
+
+Production readback: Non-Gazetted Common 1,265 / Specialist 2,422 / All 12,825; Gazetted Common 384 / Specialist 0 / All 889. The selected two-paper exam gives 120 Common questions, 120 facets and correct source provenance for the first 100 items. The live browser shows the exam directory, default exclusion, corrected paper links, published child links and admin audit. The audit measures 168 Non-Gazetted papers, 116 without legacy roles, and one source-only paper with no extracted questions. No bank content, answers, tags, module membership, scheme, migration or permissions changed. The official expected-exam denominator remains unknown; see `reports/group-b-makeover-release-20261129/README.md` for backup paths and the remaining coverage work.
+
+
+## 2026-11-30 — UDC wrong-tag cleanup finished
+
+Published 364 additional tag-only corrections (5 authenticated admin decisions; four fresh guarded owner-delegated runs totaling 359). Exact readback matches all 553 reviewed targets; original 174 Mizo corrections still match. All 128 Agriculture targets complete. All 3,930 UDC statuses preserved (3,855 live / 75 held); source text/options/answers/provenance unchanged. Learner Mizo browse inspected: 15 eligible Mizo questions, no misplaced English grammar/arithmetic. Zero exported publications; normal timer restored. Bank and sync 4659 share SHA256 9161a6f4b352da1556966ccfcaf84462dd7cd5e2541a419aa525849320583786. No production code, authentication or protection-policy changes. Full receipt and inspection limits: reports/udc-module-polish-20261129/COMPLETION.md.
+
+
+## 2026-11-30 — UDC tagging handoff for future work
+
+Added `docs/UDC-TAGGING-HANDOFF.md` and linked it from AGENTS, CLAUDE and both
+tagging prompts. It records observed department/keyword misclassification patterns,
+Mizo versus regional-knowledge distinctions, current-registry and taxonomy-gap rules,
+fresh source/authorization requirements, guarded batch publication and completion
+receipts with review limits. Historical scopes are explicitly non-replayable.
+Documentation only; no production changes or tests run.
+
+
+## 2026-11-30 — Gazetted exam suggestions and source coverage
+
+Published clickable matches in Group B exam/department search and live Gazetted
+coverage copy; directory cards separate scoring/verified/blocked metrics. Retrieved
+all15 source PDFs and checked extracted headings; visually inspected selected2026
+GS-II SeriesB cover. Inventory:3 exam labels,893 stored appearances/889 displayed
+questions;726 scorable and2 verified-solution appearances. Official archive403
+prevents claiming complete recruitment coverage. No bank/answer/tag changes.
+TypeScript/Vite build and browser readback passed; no automated tests run. Scoped
+static release backed up at /srv/study/releases/pre-gazetted-search-20261130.
+Evidence and limits: reports/group-b-gazetted-search-20261130/README.md.
+
+
+## 2026-11-30 — Gazetted source-library coverage version 4
+
+Reconciled current official archive (70 sittings/404 links) against actual recruitment
+classification notices and fresh Oracle source registry. Retrieved87 linked notices
+and42 candidate papers;36 official PDFs match registered files byte-for-byte. Published
+those36 through the owner module composer, preserving15 existing papers:51 PDFs,
+2973 appearances/2944 displayed questions. Exact saved-scope and public readback pass;
+bank hash unchanged. No answers/tags/holds changed; no automated tests run. Six
+unmatched official PDFs need reconciliation/intake; preparation roles and full answer
+review remain separate. Evidence: reports/group-b-gazetted-coverage-20261130/README.md.
+
+
+## 2026-11-30 — Gazetted six-paper source intake completed
+
+Published five Librarian July 2026 papers and Inspector of Excise August 2025
+General Essay through the guarded source workbench:375 tasks (328 MCQ/47 written),
+44 visually inspected pages and16 source-image attachments. Exact published content
+and taxonomy readback matches all375; six drafts and24 jobs complete. Module v5
+retains51 earlier papers and adds6:57 total,3348 appearances/3319 displayed questions.
+All328 new MCQs remain unanswered/unscored; no verified answers or human signoffs
+invented. Preparation roles remain separate. Fixed workbench navigation and added
+source-hash-bound prepared import into empty drafts; static release backup at
+/srv/study/releases/pre-gazetted-intake-ui-20261130. TypeScript/Vite compilation
+and actual live UI readback passed; no automated tests added/run. Handoff/evidence:
+reports/group-b-gazetted-intake-20261130/README.md. Never replay frozen receipts.
+
+
+## 2026-11-30 — Concise exam sections and both Group B searches
+
+Published searchable main exam sections with concise display names and combined
+MCS Prelims/Mains navigation. Group B same-post source labels now merge into
+10 Gazetted sections (57 papers) and27 Non-Gazetted sections (168 papers).
+Original metadata and branches remain visible; joint/shared/departmental scopes
+stay distinct. Both searches match words across names, departments and years;
+legacy exam-group URLs resolve to current families. Paper membership unchanged.
+TypeScript/Vite compilation and live browser navigation/search readback passed;
+no automated tests added/run. Static-only release; backup index at
+/srv/study/releases/pre-exam-sections-20261130. Evidence and grouping inventory:
+reports/exam-sections-20261130/README.md.
+
+
+## 2026-11-30 — Actual standalone modules for all 37 Group B exam families
+
+Owner clarified that exam families need modules like UDC, not just grouped filters.
+Created18 standalone public exam modules through the guarded owner composer;
+expanded9 existing modules and retained10 already-complete modules. All37 live
+source sets exactly match prior membership plus intended family papers; zero
+missing/unexpected sources. Bank SHA-256 unchanged. Group B headings and primary
+buttons now open standalone routes; concise titles apply inside module pages.
+Normal Subjects/Papers/Practice/Progress views reuse shared questions and attempts.
+No official timed scheme or verified-answer certification added. Owner-only
+prepared-plan UI validates live source membership, preserves existing sources,
+stops on removal/drift, uses normal revision/token/CSRF/MFA/idempotency checks and
+paces writes within existing rate limits. Initial rate-limited preparation stopped
+before publication and resumed from saved drafts. TypeScript/Vite compilation and
+live Questions/Subjects/Papers/Progress checks passed; no automated tests run.
+Static backup: /srv/study/releases/pre-standalone-modules-20261130. Receipts:
+reports/standalone-exam-modules-20261130/README.md. Never replay the frozen plan.
+
+
+## 2026-11-30 — Restore flagship-first exam landing
+
+Removed the extra Exam sections directory after owner clarified the intended
+layout. Original flagship quick launch, subject bookshelf and All exam booklets
+remain;18 new standalone modules and Group B navigation retained. Dropped the
+paused popularity-sort proposal and retained original flagship priority.
+TypeScript/Vite compilation passed; no automated tests run. Static-only release
+backup /srv/study/releases/pre-remove-extra-directory-20261130. Evidence:
+reports/remove-extra-directory-20261130/.
+
+### 2026-11-30 — continued source-bound Prelims tag cleanup
+
+Owner renewed the Prelims correction request. Reviewed 2016 GS A in two exact central packets (50 each): 22 retags, 78 keeps. Reviewed all 19 pages / 100 questions of the registered 2015 Aptitude A Chase reproduction: 46 retags, 54 keeps. Corrections distinguish dated awards/report statistics, actual subject concepts, non-verbal visual reasoning, communication-topic gaps, psychology and business-management tasks. Current Affairs reference periods stay historical; relevance remains not-reviewed without separate syllabus evidence. Tag publication uses the frozen owner-delegated AI taxonomy workflow, never independent human or answer verification. Source/extraction defects remain recorded separately.
+
+2014 GS exact claim was refused because four older pending submitted reservations remain; no source review/candidate or reservation was fabricated and no other worker was overwritten. Remaining sources are explicitly listed in reports/prelims-tagging-20261130/HANDOFF.md. Frozen scope and publication receipts are retained in that report root. No application deployment, content/answer rewrite, protection reset, SQL bank repair, test suite or commit was performed.
+
+## 30 November 2026 — simpler exam study groups
+
+Owner requested GS/Aptitude grouping for Prelims and the same navigation pattern for other exams. Added source-section-first Topics navigation (two Prelims cards), nested detailed learning subjects under broad study families, and grouped Browse/Practice filters. Section changes clear incompatible detailed filters; topic links preserve source section across exams. Classification/content/membership and scoring data unchanged. Existing dirty changes preserved. Local TypeScript/Vite production build and existing build integrity checks pass; normal web deploy reports both hosted sites healthy. Live Prelims cards and Aptitude-scoped topic map observed. No automated tests added/run. Details and preimages: `reports/exam-study-groups-20261130/README.md`. General family labels are navigation groupings, not certification of a recruitment's official syllabus.
+
+## 30 November 2026 — refine Prelims topic navigation
+
+Checked live section membership for 2014 musical-instrument Q94: exact primary is GS/Mizoram and only GS source membership. Dental-caries examples belong to 2016 GS; A/C primary tags are Science/Biology, while unreviewed alternate D remains Dental. Owner excludes alternate-series review. Refined Topics into visible syllabus-oriented groups: GS exposes Science and Mizoram separately; Aptitude exposes comprehension, language usage, reasoning, communication/decision-making and numeracy/DI. Other source content is retained in a clearly labelled additional past-paper group. Removed duplicated projected GK/Science route when the exact Science route exists. Original source scopes, detailed tags, answers and attempts unchanged. Communication/decision-making's broad aptitude link is explicitly labelled all aptitude skills because no reviewed narrow topic exists. No invented narrow count or forced retag. Current API topic-map receipts saved in reports/prelims-refinement-20261130. Standard local frontend build/deploy; no automated tests added/run.
+
+### Owner refinement — one Mizoram group
+
+Owner explicitly requested that the 16 Mizo-tagged Prelims questions appear within the same Mizoram navigation group. Updated `prelimsStudyTopics.ts` to group those existing exact Mizo routes under Mizoram and remove the separate language/literature heading. Detailed canonical learning tags remain unchanged; this is the requested exam presentation grouping. Standard local web build/deploy receipt: `reports/prelims-refinement-20261130/deploy-mizoram-merge.log`.
+
+### Prelims navigation and UI follow-up
+
+Restored quick-jump topic pills and explicit Expand all / Collapse all controls. Replaced nested native disclosures in Prelims with consistent labelled topic cards, accessible expanded state and controlled panels, clear Browse/Practise actions, per-route API question counts and Back to sections links. Search now matches syllabus group names such as Mizoram/Science as well as exact topic names, with a clear reset empty state. No summed overlapping group counts. Single Mizoram group retained. Standard web build/deploy receipt: reports/prelims-refinement-20261130/deploy-navigation.log. No automated tests added or run.
+
+## 30 November 2026 — three explicit Prelims tagging reports
+
+Owner flagged missionary-name matching and requested resolving prior instrument and dental-caries reports. Fresh exact nine-target central packet, own registered PDF hashes/pages visually inspected, six tag corrections and three keeps. Missionary names and musical instruments use GS/Mizoram; dental-caries deficiency uses Science/Biology/Human Physiology. This bounded owner-flagged variant scope does not reopen full alternate-series review. Existing answers, explanations, source identities and attempts preserved. Normal guarded publisher and live readback receipts: `reports/prelims-three-items-20261130/`. No tests added/run.
+
+### Resolve residual Prelims navigation headings
+
+Owner requested resolving Other past-paper topics / History & culture. Read-only live GS item audit found the two remaining art/culture items are Vedanga and Rouf folk dance; combined history and culture into one History & culture navigation group. Removed catch-all Other past-paper topics. Existing routes are now explicitly grouped: education policy under Polity & governance, environmental engineering under Environment, mathematical routes under Numeracy/DI, sports under Sports, static GK under General knowledge. Aptitude-source factual science/geography/environment and administrative/technical topics keep clearly named learning groups rather than being mislabeled reasoning; original Paper II source membership remains intact. Precise canonical tags and historical answers unchanged. Residual static-GK alternate-series labels include some items needing a separate exact source-bound tagging review; this presentation update does not certify those old tags. Build/deploy receipt: reports/prelims-refinement-20261130/deploy-resolve-groups.log. No tests added/run.
+
+30 November 2026 — Prelims actual residual tagging corrected after owner clarified navigation-only changes were insufficient. Fresh exact central claims covered 79 residual/misplaced targets, PDF hashes/pages/directions/passages/figures inspected: 49 corrections,29 supported keeps,1 authentic semiconductor hold. Published through guarded owner-delegated AI taxonomy workflow, batch review_batch_63b8039cad02284d70055f4075393231. Live readback confirms all tags and original content/answers;511 attempts preserved; timer active. Earlier simple UI groups already deployed. Report reports/prelims-residual-tags-20261130/README.md; no answer verification, whole-variant coverage claim, direct bank SQL or test suite.
+
+30 November 2026 — Group B Gazetted + Non-Gazetted learning-tag and topic-map follow-up, owner requested same cleanup as Prelims. Fresh live inventory screening selected 478 primary-booklet targets across18 registered PDFs; all relevant source pages/options/directions/figures inspected.469 applied corrections (346 Gazetted,123 Non-Gazetted),8 supported keeps,1 ambiguous local-term hold. Guarded batch review_batch_13eb0fd4fe458a047735fc17a1227e2f; exact live readback confirms routes/content/answers,511 attempts preserved,normal timer active. Compact expandable topic cards/search/jump rail/Browse+Practise deployed in both modules, preserving Common/Specialist/All and source filters. Report reports/group-b-refinement-20261130/README.md. This targeted audit does not certify all16k questions/alternate booklets or answer/source defects. No role/membership/answer changes, bank SQL mutation or test suite.
+
+## 30 November 2026 — Group B follow-up arithmetic tags
+
+Owner requested more Group B cleanup. Fresh exact packet `tq_fc67371a738076fd77283b5e` reviewed sixteen Assistant Grade March 2010 Section B tasks against both rendered physical PDF pages. Corrected Mizo to supported Mathematics/Arithmetic paths with percentage, ratio and profit/loss subtopics; interest gap recorded. Guarded publication batch `review_batch_7133d5153da5e9c50a9c791d78ae9a2a` applied all sixteen; exact live readback preserves content/options/answers/source and confirms expected routes. Timer active. Owner-delegated AI taxonomy, not answer/human verification. No tests. Report `reports/group-b-followup-20261130/`; nineteen English screening leads remain unreviewed and require fresh claims. Previous 478-target pass must not be replayed.
+
+## 30 November 2026 — Prelims direct subject navigation
+
+Owner chose Prelims first. Deployed direct Browse cards with no nested routes: History combines historical/cultural paths, Mizo combines regional/language/literary paths. New scoped backend navigation projection preserves underlying tags and source/section filters; no migrations or broad API rollout. Group B labels remain compatible. Builds and live health/readback passed; browser single-click History shows questions. Fresh two-target packet source-inspected Vedanga (corrected to Indian History) and Rouf (stable culture retained). One guarded correction, one confirmation, batch review_batch_445e16ee3c07ec172b50f5a6c41d125a; no answer/content change. Six residual GK records are screening evidence, not grounds for blanket Current Affairs. No tests. Report reports/prelims-simple-subjects-20261130/ includes immutable inputs/receipts and limits.
+
+30 November 2026 — Owner-requested English Grammar/Tenses tagging cleanup. Screened fresh Oracle inventory (1,003 raw tags; linked module initially 982 eligible), reserved 347 exact source-bound re-review targets and inspected 53 hash-matched PDFs / 85 pages. Published 346 taxonomy corrections and confirmed one keep through guarded Oracle proposals, dry run and atomic sync, batch review_batch_fda42f16507ca2a75baaf338ad0e3d23. Removed 239 Assistant LESO engineering/law questions and other non-tense tasks from the filter; supported broad paths retain explicit registry gaps. Refreshed linked page shows 637 eligible questions (657 raw tags remain). Exact DB snapshot and whole-bank preservation evidence, sources, immutable receipts and separate wording/key issues: reports/english-tenses-audit-20261130/. No answer/key changes or source certification, independent human claim, app deployment or synthetic learner action. Scope is this targeted filter cleanup, not whole-English completion.
+
+## 30 November 2026 — Prelims residual GK source check
+
+Owner requested continue. Source-checked five remaining non-held GK representatives across four exact registered PDF pages: CRDi expansion, numismatics definition, recurring observance date, ASEAN membership and BRICS acronym in original contexts. All five supported Static GK keeps with explicit registry gaps; no blanket Current Affairs conversion or new retag. Existing semiconductor ambiguity remains outside scope and held. Fresh shared packet tq_879bb1a1dc0aea6a185ea541; guarded operator records five confirmations, zero publications, exact live content/tag readback passes and timer active. No answer/source edit, deployment or tests. Report reports/prelims-gk-followup-20261130/. Do not replay or count re-reviews as new unique coverage.
+
+## 30 November 2026 — MIZO taxonomy follow-up
+
+Continued the owner-authorized Mizo browse cleanup under the clarified MIZO umbrella: Mizo language/culture, Mizoram geography and state law/administration use MIZO; Mizoram-specific Current Affairs remains Current Affairs. Reviewed all 512 claimed source/regional items against registered source context. Two guarded follow-up runs published 492 taxonomy corrections and confirmed 17 paths; three anthropology/philosophy cases remain held for missing active taxonomy. Final approved-primary MIZO count: 549. Exact DB snapshots match and whole-bank readbacks confirm question content/answers/learner metadata were preserved; no independent human or answer verification. Fifteen reserved targets and 134 unsupported specialist-category holds remain. Evidence: `reports/mizo-source-followup-20261130/README.md` and `reports/mizo-tagging-audit-20261130/README.md`. No tests, app deployment or commit.
+
+## 1 December 2026 — flexible private question reports (local)
+
+The shared question actions now expose Report an issue directly, outside More.
+Reports accept any nonblank note (up to 4,000 characters), default to Other,
+return a saved report number and let the reporter update an open report. Repeated
+identical sends remain idempotent; changed notes are saved with an admin audit
+event preserving the previous note. Resolved reports reject edits explicitly.
+The existing scoped admin report queue now offers unresolved/all/fixed/rejected
+views, including resolution timestamps from the API; resolved rows hide mutation
+buttons. Existing role checks, source checks and correction publication remain.
+No automatic AI resolver was added; reports remain available for later review.
+Validation: 24 question-report/bank-review tests passed against isolated synthetic
+PostgreSQL, including short notes, edit persistence, private history and unchanged
+answers. Frontend build validation is recorded below. No production deployment.
+Frontend validation: production build passed (TypeScript, route/admin/guide checks
+and Vite). No browser visual QA or live release was performed in this change.
+
+## 1 December 2026 — question report workspace deployed
+
+Supersedes the earlier local-only checkpoint above. The owner requested a new
+admin reports UI with history, progress, endless scrolling, pagination, helpers
+and deployment. Reports now have a dedicated lazy-loaded workspace at
+/admin/bank?tab=reports. New/in-progress/resolved/dismissed counts and completion
+progress reflect the admin's full permitted scope. Search covers question text,
+notes and exact question/report IDs. URL-backed status/search filters, newest-first
+30-row cursor pages, automatic scroll loading, manual load-more fallback, retry and
+empty/end states are included. Admins can start/return review and inspect paginated
+activity history, previous notes, resolution reasons and publication references.
+The helper explains the flow and supplies a reusable instruction for later AI work;
+no automatic AI correction is enabled. Existing correction publication and access
+checks stay in force. Resolved-report edits remain explicitly rejected.
+
+Validation: 26 isolated synthetic report/bank-review tests passed, including
+65-row cursor pagination without overlap, subject scope/privacy, progress events,
+short-note edits and resolution history. Production build passed. Actual browser
+preview with 68 synthetic reports covered automatic 30→34 scrolling, search,
+start-review counts, recorded dismissal, 50→51% progress and activity history.
+390px mobile layout reported client/scroll width 375/375. Preview screenshot is
+synthetic, not live learner data; no physical-device certification is claimed.
+
+The fresh live-vs-built dependency comparison found only BankAdmin,
+QuestionDiscussion, shared CSS, and the new reports module changed semantically;
+the resolution component is now bundled inside that module. Non-asset static
+change was index.html alone. API diff is limited to report schemas/endpoints.
+Guarded deployment refused preimage drift, backed up API/static under
+/root/finna-question-reports-20261130-194134, restarted ism-api, installed 411
+verified built files and retained all 411 old files for existing browser tabs.
+No schema/migration, question-bank, provider, billing or real report write.
+HTTPS page 200, API health OK, unauthenticated reports progress 401, service active.
+A separate process used PostgreSQL read-only sessions to verify the live scoped
+queue/progress queries: zero existing reports. Live history has no rows to inspect;
+history behavior is covered by synthetic backend/browser checks. Evidence:
+reports/question-reports-20261201/. No unrelated checkout work committed.
+
+## 1 December 2026 — visible two-circle review markers deployed
+
+The owner could not see the frontend marker. Inspection found QuestionReport still
+inside the closed More disclosure, contrary to the previous log's visibility
+claim. The report workspace itself was live; this follow-up fixes the actual
+frontend entry point. Owner then specified two circular buttons: direct mark and
+optional notes. Flag and note circles now appear before the question stem on
+QuestionCard, StudyQuestionCard, QuestionDetail and PaperViewer, independently of
+More and answer reveal. MockRunner, MockResultView/mistake review and adjusted
+results have standalone markers too. The mock-only revisit toggle now says
+Revisit in this test to distinguish it from persistent admin reporting.
+
+Flag saves 'Marked for review.' immediately; the note circle opens optional
+category/text/source details. Saved flags fill and persist across reloads via a
+new account-owned GET at /api/review/questions/{qid}/report. It returns only the
+current reporter's latest marker/note, never another reporter's data or admin
+resolution details. Duplicate sends and updates retain existing report/audit
+behavior. Admin helper now describes both circles. No automatic AI resolver.
+
+Validation: final production build passed; 27 report/bank-review regressions pass,
+including own-marker restoration and cross-account/sign-out privacy. Browser
+synthetic checks verify visible controls before answering, one-click save without
+form, optional-note save, reload restoration of flag and note. Live read-only
+browser inspection confirms both circles on the production question page; no
+production report or answer write. This pass does not claim new physical-device
+or all-game/essay UI acceptance.
+
+Guarded exact-preimage deployment backs up under
+/root/finna-review-markers-20261130-195330, adds only own_question_report to the
+live API, restarts ism-api and installs 412 verified built files while retaining
+581 prior static files. No schema/migration or source question-bank changes.
+Public API health is OK and unauthenticated own-marker reads require sign-in.
+Evidence: reports/review-markers-20261201/ (live/synthetic screenshots and release
+receipt). No unrelated checkout work committed.
+
+## 1 December 2026 — unmark and Undo deployed
+
+Owner requested unmark/Undo. The filled flag now toggles off, with an Undo action
+that restores saved notes and the prior new/in-progress states. Both unmarked
+state and Undo survive refresh. Withdrawal covers this account's active question
+issue kinds together, so a second category cannot leave the flag unexpectedly
+marked. Tag/duplicate reports and other accounts' reports are outside this toggle.
+Resolved/dismissed decisions cannot be reopened through Undo. User/account/question
+binding, row locks and a shared per-account/question advisory lock protect changes;
+old Undo keys cannot resurrect a later withdrawn generation. Existing unique
+report rows, evidence and notes remain, with per-report immutable unmark/restore
+events. Quick re-mark of a withdrawn row preserves the old note.
+
+Migration 0148 only broadens content_reports_status_check with withdrawn. No
+historical report row is rewritten or removed. Admin queue excludes withdrawn
+from actionable reports and completion totals, offers Unmarked history/filter,
+and labels withdrawal/restoration events explicitly. Source questions/answers,
+publication permissions and scoring stay unchanged.
+
+Validation: 29 report/bank-review tests passed in disposable PostgreSQL including
+multi-category withdrawal/undo, prior-progress restoration, notes, stale Undo keys,
+account separation, terminal-state protection and ordinary mark privacy. Production
+build and diff checks pass. Synthetic browser verifies mark → unmark → Undo →
+unmark → refresh with Undo retained; screenshot is synthetic. Live deployment has
+exact API/static/constraint preimage guards and root-only backup
+/root/finna-report-undo-20261130-200033. It installs the single migration plus report
+API and 412 verified static files, retaining 751 prior files. Recovery restores
+API/static while retaining the widened status constraint to preserve new records.
+No production marker mutation was used for QA. Evidence:
+reports/report-undo-20261201/. No unrelated checkout changes committed.
+
+
+## 3 December 2026 — missing explanation continuation
+
+Reviewed 41 fresh/reopened Prelims/UDC explanation-queue items. Published 11 checked explanations with exact applied full-snapshot live readbacks: margin notes, cube faces, Venn regions, furniture odd-one-out, feedback, carbon credits, natural population increase, repo-rate transmission, contextual vocabulary, 2025 MUHCS provisions and NHIDCL. Preserved official answers, key references and existing notices. Twenty items retain exact evidence/wording/source-locator blockers; ten direct-recall items need no filler. No pending or active packet remains; 42 earlier unresolved items were not retried. Queue now 517 published / 490 not-needed / 62 unresolved. One brief dated MUHCS2.0 context note preserves the historical 2025 amounts without asserting current rates. All 11 saved applied receipts and public-language checks verified; 14 focused explanation-workflow tests pass. No application/schema/service changes or source/answer repairs. Evidence: reports/explanation-backfill-20261203/completed.json; private immutable queue receipts remain in state/ai-review/.
+
+## 3 December 2026 — 2,000 explanation pass continued
+
+The full canonical bank currently has 11,521 answered MCQs with blank explanations (fresh read after this pass). The earlier count of 1,836 represented a narrower eligible candidate pool. Reviewed registered-paper PDFs and independent arithmetic for nine explanations; nine owner-delegated explanation-only publications were applied and verified against exact full source snapshots. Official answer indexes, provenance and key references were preserved. One wage item is withheld because the printed rate and keyed amount disagree. Current live publication queue is empty; serial sync is healthy. Reports: `reports/explanation-2000-20261203/pass-1-publication-receipts.json`, immutable source/draft artifacts beside it. No source, answer, taxonomy or application changes.
+
+Second batch in the 2,000 explanation pass: five additional explanation-only decisions were source checked against visually rendered, hash-verified paper pages and published in one atomic batch. The publisher verified all five immutable full snapshots and synced bank checksum `c5e1addd07abe1d4bf3d36ed63441cd8b3d25d7cf4b499ed8956327ac4e3a420`; the ordinary publisher timer is active again. Overall this workflow has 25 published explanations across the prior 11 plus 14 in this pass. Batch receipts and corrected page provenance are in `reports/explanation-2000-20261203/`. Answers, answer provenance and key references were preserved; the wage disagreement remains withheld.
+
+
+## 2026-12-03 — Explanation review pass 3
+
+Published six explanation-only edits through the audited publisher (mine break-even stripping, logic pens, CPP, Eri grainage temperature, educational FAR, and Residential A parking). Marked seven questions unresolved because their wording, available assumptions, or source guidance do not uniquely support the official keyed choice. All six applied publications were checked for readback, and no answer key fields were changed. Progress record: `reports/explanation-2000-20261203/progress-after-batch-3.json`.
+
+
+## 2026-12-03 — Explanation review pass 4
+
+Applied seven more explanation-only edits after checking the registered scans and full-snapshot publisher readback: Eri grainage temperature, educational-building FAR, Residential A parking, an identity simplification, Pitt’s India Act, oak Tasar larval duration, and a simple-interest calculation. No answer keys changed. Marked 15 items unresolved across this turn’s packets because of missing conditions, ambiguous wording, questionable keyed answers, or mismatched source mappings. Current live MCQ bank count is 1,813 blank explanations. See `reports/explanation-2000-20261203/progress-after-batch-4.json`.
+
+
+## 2026-12-03 — Explanation review pass 5
+
+Applied two more explanations with full snapshot readback: the ellipse area formula and a simple-interest calculation. Held eight questions because of source transcription errors, incorrect options, ambiguous diagram annotations, or unsupported technical claims. No answer keys changed. Live blank-explanation count is now 1,811. Progress: `reports/explanation-2000-20261203/progress-after-batch-5.json`.
+
+
+## 2026-12-03 — Explanation review pass 6
+
+Applied two checked explanation-only edits after inspecting the original pages: rectangular garden dimensions and a Venn-diagram region. The remaining items in the packet were held for malformed wording, key conflicts, or missing authoritative technical support. No answer keys changed. See `reports/explanation-2000-20261203/progress-after-batch-6.json`.
+
+
+## 2026-12-03 — Consolidated Core V2 planning guide
+
+Created `docs/CORE-V2-CONSOLIDATED.md` at the owner’s request, combining the two
+Opus Core V2 documents, the source-review corrections and the earlier system
+upgrade recommendations. Original documents remain unchanged. The guide narrows
+the UDC claim, separates answer deadlines from submission grace, covers both
+study-note notification paths, preserves access/visibility safeguards and scheme
+snapshots, and separates feature retirement from schema removal. It retains all
+14 original task references, owner decisions, acceptance checks and release rules.
+
+Validation: all relative document links resolve; all T-01 through T-14 references
+are present. Documentation only; no runtime change, migration, deployment, content
+publication or policy decision. Production measurements remain attributed to
+Opus’s 2 December report and were not re-queried for this consolidation.
+
+
+## 4 December 2026 — Core V2 first implementation milestone
+
+Implemented explicit collection routing and compatible saved-session links, a mock
+ready screen with explicit Start and interrupted-request/account guards, shared
+published/approved reply notifications with recipient visibility checks, and native
+review_ring routing. Web typecheck now checks actual project configs. Mobile lint
+fixes, preference-hydration guards and CI shared-source drift inputs are local.
+
+Independent checks: web typecheck/build and eight React runner scenarios pass; four
+ready-metadata tests pass; 78 selected API regressions pass with new notification
+and routing/deadline cases asserting mpsc. Mobile lint/typecheck,65 logic tests,
+183 component assertions and Android/iOS/web exports pass. Ordinary full Jest kept
+an open handle after results;22 changed-component tests exit normally under handle
+detection. Broader existing web failures and remaining exact deadline/race coverage
+are recorded, so a fully green release gate is not claimed. All code remains local;
+no production deployment/migration/content/provider/signed mobile release.
+
+Receipt and remaining B–E work: reports/core-v2-milestone-a-20261204/README.md.
+
+
+## 4 December 2026 — Core V2 release-check follow-up
+
+Resolved the prior mobile Jest delay through cleanup of fixture-owned QueryClients;
+all183 tests now exit normally. Repaired stale web test imports/fixtures against
+current navigation, caching, reveal and answer-language contracts;54 tests plus
+shared/core interaction checks pass. Added7 real-mpsc-role exact whole-second mock
+boundary/race tests;73 follow-up API tests pass, including completion rewards.
+Standalone35-file CI inputs extract correctly and reject a tampered archive.
+No runtime timing-policy,production,schema,content or signed-device change.
+The earlier failure receipt remains historical;current detail is appended to
+reports/core-v2-milestone-a-20261204/README.md. Milestones B–E remain open.
+
+
+## 4 December 2026 — bounded API deployment; owner-requested stop
+
+At the owner's request, deployed only the three reply/moderation routers and new
+reply_notifications helper after exact production-preimage and full API-inventory
+checks. Backup /root/finna-core-v2-api-backup-0syohre_ retains prior files and receipt.
+API/Study/Family return200;static files,migration history and all other API source
+files match their pre-release inventories. No learner test writes. Web deployment
+was deferred because its shared build contains unrelated concurrent work;native
+changes also remain local. No production migration,bank/provider or signed build.
+
+STOPPED by owner here. Resume only on a new owner request. Current checkpoint:
+docs/CORE-V2-CHECKPOINT.md;deployment proof is in the milestone report/deployment/.
+
+
+## 5 December 2026 — current-affairs updated-scheme V2 packet
+
+At the owner’s request, continued current-affairs updates through SSH. Captured
+four pending revisions and six bounded question appearances in a READ ONLY
+transaction; all four old source-version tokens still match. Prepared a Governor
+replacement separating announcement, term-start, exclusive term-end and release
+publication dates; a full TALASH replacement retaining the 2019 EMRS source and
+adding exact 2026 JAO Q3; and a new INTERPOL permanent-Silver-Notice proposal linked
+to JAO Q1. Reopened primary sources; historical/provisional answers are preserved.
+
+Extended the stdlib CLI with source search/inspection, pagination, read-only
+freshness checks, pre-submit stale rejection, refused redirects/non-interactive
+credential input, and temporary-session revocation. Three proposals and two
+decisions validate against actual API schemas; isolated safety/cleanup checks
+pass. Seven staged code/payload hashes match Ubuntu’s private operator bundle.
+No account login was available; no authenticated mutation, API/web deployment,
+bank change or publication occurred. Live state remains four pending/zero
+published. Private account login and existing owner decisions remain required.
+Receipt and exact operations: reports/current-affairs-update-v2-20261205/README.md.
+
+
+## 5 December 2026 — owner-delegated current-affairs SSH intake applied
+
+After the owner explicitly asked to use their admin account and make the SSH
+route, added a root-only adapter following the trusted owner-maintenance pattern.
+It binds the exact open owner, existing role/MFA exemption/no enrolled factor,
+ordinary mpsc application connection, five payload hashes and installed guard
+hashes. No sessions, passwords, MFA receipts, role grants or reviewer identities
+were created. Existing proposal/rejection handlers perform mutations; publication
+and retraction are excluded. Separate operator authorization events retain actual
+owner delegation and no-peer-review attribution.
+
+13 isolated checks pass. Live preflight passed; pending revisions 4/2 were
+rejected, corrected Governor/TALASH replacements saved as 5/6, and INTERPOL saved
+as 7. Exact normalized payload readbacks and all four stored link fingerprints
+match; six question/source snapshots remain identical. Read-only retry preflight
+reconciles all five operations. Revisions 1/3 remain pending. Current state is
+five pending, two rejected, none published. Another owner must publish because
+all active proposals are authored by this owner; API/database independent-review
+checks are preserved. No service/API/schema/bank deployment was performed.
+Evidence: reports/current-affairs-update-v2-20261205/completion.json and README.md.
+
+
+## 2026-12-05 — current-account Hub crop repair
+
+Owner requested Finna Hub configuration for the current account and crop fixes over
+SSH, without screen control. acct1 now works with the actual current login; labels
+reflect login status and the crop subprocess uses its supported default model.
+Replaced the legacy Hub crop path with the guarded source-bound pipeline, persistent
+config/checkpoints, paired source/crop previews, explicit inspected publication,
+operation exclusion and standalone-binary Python path handling. Rebuilt/installed
+Hub with no browser launch; other solver/recovery lanes and autostart remain stopped.
+
+41 inspected targets / 45 applied publications: 35 figure-image updates, six false
+diagram flags removed, four physical-page locator fixes and two faithful math stem
+restorations. Exact live records/metadata match declared patches; answers, official
+keys, classification and holds preserved. One shared graph now serves all four
+printed questions. Zero exported publications; API and review timer active.
+
+Fixed API crop URL rejection and missing public mirroring. Verified/mirrored 452
+referenced crops at its checkpoint; 423 older URLs return PNG HTTP 200; all 35 new
+figure links match their inspected PNG hashes. New uploads mirror atomically before
+publication; sync supports both safe hash-named namespaces. Deployed only the source
+URL helper and sync script, with backups; successful API restart, no migration or
+broad frontend deployment. 18 synthetic tests and syntax/binary/live smoke checks
+pass. Final eligible missing count zero; 820 older full-page candidates, boundary
+signals and seven legacy answer-review paths still require original-source audit.
+Evidence: reports/crop-repair-20261205/README.md and final-verification-summary.json.
+
+
+## 2026-12-05 — source crop backlog review checkpoint
+
+Continued the owner-requested source review over SSH without screen control.
+Evidence: `reports/crop-backlog-review-20261205/README.md` and `checkpoint.json`.
+451/1,912 targets processed; 1,461 awaiting review and 136 processed unresolved.
+Exact final live checks cover 342 repaired records / 376 applied publications:
+58 crop replacements, 284 false image flags and 34 original reading passages.
+All seven legacy answer-review image references are now repaired. Answer/key,
+classification and metadata fields are unchanged; zero exported publications;
+API and review timer active. The early reading-context omission was corrected
+through separate normal publications; original decisions/receipts are retained.
+
+acct1 hit its explicit usage limit (reported reset 5 December 15:11 IST).
+Source and crop-verification jobs exited, with no newly verified pending patches.
+Use only the same current login after reset; no automatic resume is scheduled.
+Do not replay receipts or clear errors/protection baselines. Hub stays manual;
+old solver/recovery/autostart remains stopped. The new PDF-wide passage guard
+must remain enabled when considering removal of question images.
+
+
+## 5 December 2026 — complete crop source-review pass
+
+All 1,912 frozen targets across 585 physical PDF pages have a saved source review;
+367 crop proposals received paired source/crop inspection. Normal guarded
+publication repaired 1,079 distinct targets (1,072 normal plus seven legacy).
+Twenty other targets were confirmed complete without changes. The remaining
+813 are explicitly withheld in remaining-targets.json: 742 unresolved source,
+context or geometry cases and 71 rejected paired crop proposals. No accepted
+exact proposal remains in the normal selector. A clearer-source glyph note also
+remains on one already repaired target and is not added to the 813.
+
+Merged repairs include 315 figure replacements, 764 false image flags removed,
+44 shared passages restored, ten source-text records corrected (four involving
+choice text), and two separately adjudicated worked answers. These counts overlap.
+The two answer publications are live, applied and present in the reviewed-answer
+view, with no active hold. Their original indices, derived provenance and null
+key references remain; no examiner key is invented. Footer cleanup and the last
+standalone tail-page decision are applied. All failed/stale histories are retained.
+
+Final verification artifacts are live-verification-summary.json,
+whole-scope-verification-summary.json, worked-answer-final-verification.json and
+public-http-checks.json. Read their current results rather than earlier partial
+checkpoints. The first final readback exceeded its transfer time limit; subsequent
+read-only transport compresses payloads and uses only IDs in the request. This
+changes no source or publisher rule. This completes the frozen review pass, not
+certification or repair of every remaining source defect.
+
+Continuation stays on acct1/current login, SSH only, manual Hub, with no scheduled
+follow-up or account substitution. Preserve all original evidence and immutable
+publication receipts; never replay one-shot source/answer operators. New repairs
+must start with fresh exact source inspection and current snapshot bindings.
+
+## 5 December 2026 — 813-case continuation checkpoint
+
+The final complete live readback covers all 813 continuation records and all 288
+actual applied continuation publications. It matches original snapshots plus the
+declared patches exactly; zero exports; API and review timer active. An additional
+whole-pass readback verifies all 1,912 current snapshots. No partial source repair
+is counted complete: all 213 resolved targets have their inspected crop replacement
+or their obsolete image removed after source prerequisites were read back.
+
+Current disposition: 213 resolved; 600 remain (547 unresolved source/geometry
+cases and 53 rejected crop proposals). Of the resolved targets, 205 false diagram
+flags/page images were removed and eight figures replaced with four exact assets.
+Overlapping source restorations include 41 shared passages/tasks, 15 question stems,
+five choice arrays (unselected text only; original selected answer/index preserved),
+25 printed direction blocks and ten real underlined targets. The eight new public
+figure references return HTTP200 and match their inspected hashes. No new answer
+adjudication, current-affairs modernization or classification change is asserted.
+
+Across the original 1,912 scope, 1,292 are now repaired, 20 confirmed complete
+without changes, and 600 remain. The goal to try resolving the complete 813 remains
+active. Continue from remaining-targets.json, not old candidate/status counts.
+
+## 5 December 2026 — Surveyor-IV continuation
+
+The Surveyor Paper-IV continuation inspected all ten registered scanned pages and
+corrected 85 of its 88 remaining cases. This adds 80 false image flags removed and five
+complete inspected crops. Twenty-three mathematical answers were separately checked
+and accepted through normal owner answer review, retaining all original indices,
+derived provenance and null key references. Protected selected text was restored
+only through explicit source withdrawal under exact newly owned holds, followed
+by normal adjudication; the ordinary source-only selected-text guard remains intact.
+
+The final image cleanup correctly made the first 23 answer review versions historical
+because the reviewed-answer view binds exact visual context. Fresh normal acceptance
+now matches the final inspected source; all 23 current reviewed-answer publications
+are verified live. Old decisions/receipts were retained. All 23 temporary repair holds
+were released after source verification. Nine genuine ambiguity questions remain
+held: five preexisting holds preserved and four fresh normal holds. Six have their
+source/crop issue corrected but an answer remains held; three are also in the
+remaining source/crop list. Do not equate source/crop resolution with answer approval.
+
+Current original 813 disposition: **298 source/crop cases resolved; 515 remain**, with
+no partial source publication counted complete. The 515 include 462 unresolved source/
+geometry cases and 53 rejected crop proposals. Source/answer findings for the three
+remaining Surveyor-IV cases (Q 30, Q 57, Q 82) are recorded with actual normal hold IDs.
+The official-index retrieval attempt did not obtain a clearer alternate PDF; it
+does not establish absence of an external original.
+
+Complete live checks cover all 813 original continuation records and 474 actual applied
+continuation publications. A separate whole-pass check covers all 1,912 current full
+snapshots. Across that larger scope, 1,377 targets are repaired, 20 confirmed complete
+without changes and 515 remain. All 1,608 tracked publications are confirmed applied;
+328 current figure references return HTTP 200 with exact hashes. There are 1,049 false
+image flags removed, 85 shared passages/tasks restored, 83 source-text records corrected
+and 49 choice arrays corrected. Counts overlap. Final answer indices/key refs/
+provenance/classifications/paper identities/source snapshot metadata are explicitly checked unchanged;
+intentional faithful selected/unselected choice text repairs and checked working
+remain documented. Zero exports; API and ordinary review timer active.
+
+Detailed source, hold and current answer-version evidence:
+`resolve-813/surveyor-IV/README.md`. Next exact source group is the 49 remaining
+Surveyor Paper-III records in `resolve-813/surveyor-III/scope.json`; other Group B
+and 2018 Paper-II cases remain. The full 813 goal stays active. No new automation,
+account rotation, screen control, API deployment or protection-baseline reset.
+Never replay these one-shot operators or immutable publications. For future
+selected-text cases, finish final source visuals under the owned hold before
+accepting the final source-bound answer, then inspect the current verification view.
+
+
+## 5 December 2026 — Surveyor III checkpoint: 342 of 813 resolved
+
+Seven complete registered Surveyor Paper-III source pages were actually inspected.
+Normal guarded source proposals applied 61 publications over 44 unique remaining
+cases: 27 immediate false-image removals, 17 literal source prerequisites and,
+after exact authoritative readback, 17 final image removals. Selected answer text,
+indices, provenance, keys, tags and source identities were preserved.
+
+Five protected selected-choice transcription errors (Q12,23,30,37,51) remain in
+scope for explicit withdrawal/source restoration and separately checked normal
+answer adjudication. No hold/source/answer was changed on these five. Three
+underspecified equipment tasks (Q80,81,82) received normal evidence-backed review
+holds; source and existing answers remain unchanged. Their crop/source work is
+complete while answers are held. Across Surveyor III/IV there are12 genuine
+ambiguity holds, nine overlapping resolved source/crop cases. Existing holds and
+all historical answer/source/publication receipts remain intact.
+
+Current continuation: **342 resolved; 471 remain** (418 unresolved source/geometry,
+53 rejected crop proposals); zero partial source cases counted complete. Complete
+live checks cover all813 continuation snapshots/535 actual applied publications.
+Across the original1912 scope: **1421 repaired,20 confirmed unchanged,471 remain**.
+All1669 tracked publications are applied; all328 current crop URLs return HTTP200
+with exact hashes. False image flags removed1093; shared passages/tasks85;
+source-text corrections100; choice-array corrections57. Counts overlap.
+
+Full snapshot equality and protected final indices/keys/provenance/tags/paper
+identities/metadata checks pass. Zero outstanding exports; API and review timer
+active. The earlier23 final-source-bound mathematical reviews remain documented;
+no new answer verification is claimed for this source-only batch. Full813 goal
+stays active. Details and exact next actions: `resolve-813/surveyor-III/README.md`.
+No screen control, account rotation, quota exception, automation or deployment.
+
+
+
+## 6 December 2026 — current 813-case checkpoint: 387 resolved, 426 remain
+
+This continuation corrected 45 more source/crop cases: the final five Surveyor III
+cases and all 40 scoped Group B Paper-II December2024 Booklet D cases. Surveyor III
+now has all 49 original source/crop cases corrected. Booklet D has 39 false page-image
+flags removed and one complete inspected number-tree crop. Source correction does
+not certify every answer in those groups.
+
+Nine additional answers have actual current normal reviewed-answer publications:
+four Surveyor III and five Booklet D, after faithful source restoration and final
+image cleanup. Their original indices, derived provenance and null keys remain.
+All nine temporary repair holds were released only after exact source readback.
+The earlier 23 Surveyor IV answers were freshly rechecked and remain current.
+No independent human review or official key is claimed for these derived answers.
+
+Two genuinely ambiguous derived answers were explicitly withdrawn while repairing
+their literal selected-choice source text: Surveyor III Q37 (unspecified compass
+housing; actual primary equipment list includes both brass and aluminium examples)
+and Booklet D Q100 (tea/coffee percentages give a lower bound, not an exact overlap
+without a union assumption). Both remain unassigned, held and unscored. Old
+answers/full source preimages remain in immutable normal publication evidence.
+Booklet D Q8 also has a normal ambiguity hold supported by two checked valid seating
+arrangements. Its old answer is retained; Q99's preexisting unassigned answer and
+hold ID/reason/owner are preserved exactly. All 16 current inspected ambiguity
+questions/hold identities/reasons/owners were freshly read back; 13 now have source
+work complete while their answers remain held.
+
+Current original 813 disposition: **387 source/crop cases resolved; 426 remain**:
+373 unresolved source/geometry cases and 53 rejected crop proposals. No partial
+source repair is counted complete. Complete live checks cover all 813 continuation
+records and 610 applied continuation publications. Across the full 1,912 scope:
+**1,466 repaired, 20 confirmed unchanged, 426 remaining**. All 1,744 tracked publications
+are applied. All 329 current crop URLs return HTTP200 with exact inspected hashes.
+False-image flags removed 1,137; shared passages/tasks 85; source-text records
+corrected 121; choice arrays corrected 70. Counts overlap.
+
+Full original-plus-declared-patch snapshot equality passes. All keys, provenance,
+classifications, source identities and metadata remain preserved. Answer indices
+are unchanged except the two explicit unscored derived withdrawals above; current
+report accounting states that exception honestly and requires fresh normal receipt,
+exact source/hold and unassigned-state proof. Every other index change is rejected.
+This is a report audit change, not a production protection/policy/baseline change.
+Zero outstanding exports; API and ordinary review timer active. No screen control,
+account rotation, quota exemption, automation, deployment or content SQL occurred.
+
+Evidence: `resolve-813/group-b-II-D/README.md`,
+`resolve-813/surveyor-III/README.md`,
+`resolve-813/unscored-source-withdrawals/final-verification.json`,
+`resolve-813/all-ambiguity-holds-verification.json`, and the current full-scope
+verification summaries. Never replay historical packets, requests or one-shot
+operators. The full 813 goal remains active. Next prepared exact group is 38 Booklet B
+Paper-II cases in `resolve-813/group-b-II-B/scope.json`; review has not yet started,
+and no alternate-booklet answer or source coverage may be inferred from D.
+
+
+
+## 6 December 2026 — current checkpoint: 425 of 813 resolved, 388 remain
+
+Completed all 38 scoped Group B (NG) Paper-II December2024 Booklet B source/crop
+cases through 58 actual guarded normal publications. Complete registered PDF
+pages and all required shared directions were inspected directly. Restored source
+symbols, currency, powers, blanks, choices, drought and seating directions; removed
+38 redundant page images only when complete source was established.
+
+Four selected-choice defects now have separately checked normal answer publications:
+Q2=4½, Q6=₹1000, Q7=√50m and Q94=simultaneous two-way communication. Their original
+indices and derived/null-key provenance are restored after faithful source repair,
+final image cleanup, exact held/unassigned readback and release of only their four
+new temporary holds. Cisco primary documentation supports Q94; the other three
+have direct checked mathematical derivations. No official key or independent human
+review is claimed. Earlier Surveyor IV23, Surveyor III4 and Booklet D5 final answer
+publications were freshly rechecked. Surveyor IV requires its actual final receipt,
+`selected-final-answer-publication.json`; a check against the historical earlier
+receipt correctly failed current membership, with both outputs preserved.
+
+Booklet B Q30's exact tea/coffee overlap is underdetermined without a union
+assumption. One genuine normal hold preserves its old derived answer and suspends
+scoring. Its source/crop work is complete. Fresh exact retained-hold proof now
+covers 17 inspected questions, of which 14 have source work complete. The two
+previous explicit unsupported derived withdrawals remain unassigned and held;
+this batch adds no permanent index exception.
+
+Current disposition: **425 source/crop cases resolved; 388 remain**, comprising
+335 unresolved source/geometry cases and 53 rejected crop proposals. No partial
+repair is counted complete. All 813 continuation snapshots and 668 continuation
+publications pass fresh readback. Full original scope: **1,504 repaired, 20 confirmed
+unchanged, 388 remaining**. All 1,912 complete snapshots match originals plus actual
+declared patches. All 1,802 tracked publications are applied. All 329 current figure
+URLs return HTTP200 and exact inspected hashes. Totals: 1,175 false image flags
+removed, 85 passages restored, 136 source-text records and 77 choice arrays corrected;
+counts overlap. Keys, provenance, tags, identities and metadata remain preserved.
+Only the two explicitly verified held/unscored withdrawals differ in final index.
+
+Zero outstanding exported publications; API and ordinary review timer active.
+No screen control, account rotation, quota exemption, automation, deployment or
+content SQL. Evidence: `reports/crop-backlog-review-20261205/resolve-813/group-b-II-B/README.md`,
+current `progress.json`, full-scope and hold verification summaries. Never replay
+historical packets, requests or one-shot operators. The 813 goal remains incomplete.
+Next prepared untouched group: 23 Booklet C Paper-II cases; actual source review
+has not started and alternate-booklet answers/source coverage cannot be inferred.
+
+
+
+## 6 December 2026 — current checkpoint: 512 of 813 resolved, 301 remain
+
+This continuation repaired **87 more original source/crop cases** through 180 actual
+normal guarded publications: all 23 Group B Paper-II Booklet C cases (35), all 24
+Group B Paper-I Booklet B cases (41), and all 40 recovered MCS Prelims 2018 Paper-II
+Series A cases (104). Registered full source pages were inspected directly; exact
+PDF/registry/render bindings and scope reports are retained for each group.
+
+Booklet C restores the full assertion/reason task with its underlined labels,
+actual drought instructions, Roman numerals, mathematical variables and currency.
+Its two selected-choice defects received faithful source restoration under new
+normal holds, final image cleanup, fresh held/unassigned source proof, release of
+only those two holds and normal checked answer acceptance: Q41=Only II follows,
+Q100=₹1000. Their original indices and derived/null-key provenance remain. Q41's
+worked inference concerns the printed aptitude task, not disaster-management
+policy. Its prior Q56 answer/hold stays unassigned and unchanged: actual distances
+are absent, and saved coordinate examples establish three possible directions.
+
+Paper-I Booklet B restores 13 voice/vocabulary task directions and eight underlined
+words, plus source punctuation and unselected choices. These24 source cases do
+not newly verify answers, modernize dated current-affairs facts or change a marking
+scheme. Literal December2024 paper wording and cover instructions are retained.
+
+Prelims 2018 restores 24 missing reading passages from six actual printed texts,
+full family/age and synonym/odd-one-out/series directions, four placeholder stems
+and Q10 punctuation. The friendship passage's actual abrupt ending is preserved;
+no continuation is invented. Thirty-nine redundant page images are removed after
+source-prerequisite readback. Q81 receives one complete original pie crop, with all
+four labels/angles and original reproduction gaps/watermark, plus white padding.
+The11 earlier rejected crop verdicts remain historical; no rejected candidate is
+silently approved. The existing no-matching-final-examiner-key warning remains.
+Its Q1,Q3,Q41 unassigned answers and exact prior hold IDs/reasons/owners are retained.
+No Prelims answer is newly certified and no completed taxonomy work is replayed.
+
+Fresh normal reviewed-answer membership checks pass for Surveyor IV 23(using its
+actual final receipt), Surveyor III 4, Booklet D 5, Booklet B 4 and Booklet C 2.
+Fresh exact retained-hold/source checks cover 21 inspected questions, 18 with source
+work complete. Two previous explicit genuinely ambiguous derived withdrawals stay
+unassigned, held and unscored. This continuation adds no permanent index exception.
+
+Current original 813 disposition: **512 resolved; 301 remain**: 259 unresolved source/
+geometry cases and 42 rejected crop proposals. No partial repair is counted done.
+All 813 complete continuation snapshots and 848 continuation publications pass fresh
+Oracle readback. Full original scope: **1,591 repaired, 20 confirmed unchanged, 301
+remaining**. All 1,912 complete snapshots equal originals plus actual declared
+patches. All 1,982 tracked publications are applied. All 330 current crop URLs return
+HTTP200 and exact inspected hashes. Totals: 1,261 false-image flags removed, 109
+passages restored, 156 source-text records and 84 choice arrays corrected; counts
+overlap. Keys, provenance, tags, identities and metadata remain preserved. Every
+final index is unchanged except the two explicitly verified held withdrawals.
+
+Zero pending exports; API and ordinary review timer active. No screen control,
+content SQL, protection-baseline reset, account rotation, quota exemption,
+automation, human-assignment change or deployment. Actual immutable successful and
+failed receipts remain; never replay completed packets/requests/operators. Evidence:
+`reports/crop-backlog-review-20261205/resolve-813/group-b-II-C/README.md`,
+`group-b-I-B/README.md`, `prelims-2018-II-A/README.md` and current live verification
+reports. The full goal remains incomplete. Next prepared untouched exact scope is
+24 Assistant UDC Paper-II cases; source review/publication has not started.
+
+
+
+## 6 December 2026 — current checkpoint: 572 of 813 resolved, 241 remain
+
+This continuation repaired **60 more original source/crop cases** through 88 actual
+normal guarded publications: all 24 Assistant Grade/UDC Paper-II cases (32), all 18
+JE Mechanical Engineering Paper-IV cases (24), and all 18 JE Electrical Engineering
+Paper-III cases (32). Complete registered source pages and ordered choices were
+actually inspected. Exact registry/PDF/render and cover bindings are retained in
+each scope's `source-inspection-summary.json`.
+
+Restored missing blanks, chemical subscripts, Roman abbreviations, faithful stem/
+unselected-choice text and a truncated selected choice. All 60 redundant page
+images/false flags were removed only when their full source was established. The
+actual Mechanical Paper-IV cover names the Electrical recruitment; its literal
+identity is preserved. Historical software/regulation wording is retained without
+modernizing old questions or certifying every existing technical answer.
+
+Four additional normal checked answers are current after faithful source repair,
+final image cleanup and exact held/unassigned source proof: UDC Q75 (complete
+selected choice, original index 3), Electrical Q35 (5.80m, index 2), Q42 (√2V,
+index 1) and Q43 (high, index 1). Only their four exact new temporary holds were
+released before normal answer acceptance. All final indices and derived/null-key
+provenance are preserved for those four. Existing final answer scopes were also
+freshly checked: Surveyor IV 23 (actual final receipt), Surveyor III 4, Booklet D 5,
+Booklet B 4 and Booklet C 2. No examiner key or independent-human review is claimed.
+
+Electrical Q35's dated government table and Q42/Q43's primary NCERT excerpts were
+read through indexed primary page extraction. Raw external PDF downloads failed
+origin/TLS checks; actual failed retrieval receipts and exact limitations remain.
+No full external PDF inspection or TLS bypass is claimed. Actual registered exam
+PDFs themselves were hash-verified and their relevant full pages inspected.
+
+Electrical Q87's broad may-not-be-used wording admits both high-pressure and gas
+limitations of a simple piezometer, supported by directly opened NPTEL/Basrah
+University teaching sources. Its selected source punctuation was restored through
+an explicit normal withdrawal of the unsupported derived answer under one genuine
+new owned hold. It stays unassigned and unscored. Fresh bounded proof verifies its
+actual successful source receipt, exact current source, new hold ID/reason/owner,
+previous-live/release state, null answer text/index and no current reviewed-answer
+match. This is the **third** explicit unscored derived withdrawal; the earlier two
+remain separately held. Every other unexpected index change still fails. Read-only
+audit helper preimages are retained; production permission/protection/baselines
+are unchanged. Prior UDC Q29 and Mechanical Q57/Q61 unassigned answers and exact
+old holds are preserved. Fresh retained-hold checks now cover 25 inspected held
+questions, of which 22 have source/crop work complete.
+
+Current original 813 disposition: **572 resolved; 241 remain**: 199 unresolved
+source/geometry cases and 42 rejected crop proposals. No partial source repair is
+counted done. All 813 complete continuation snapshots and 936 continuation
+publications pass fresh Oracle readback. Full original scope: **1,651 repaired,
+20 confirmed unchanged, 241 remaining**. All 1,912 complete snapshots equal
+originals plus actual declared patches. All 2,070 tracked publications are applied.
+All 330 current figure-replacement URL checks return HTTP200 and exact inspected
+hashes. Totals: 1,321 false-image flags removed, 109 question-level passage
+restorations, 180 source-text records and 100 choice arrays corrected; counts
+overlap. Keys, provenance, classifications, source/paper identities and metadata
+remain preserved. Only the three explicitly proved held/unscored withdrawals
+change their final answer indices.
+
+Zero pending exports; API and ordinary review timer active. No screen control,
+content SQL, protection-baseline reset, quota exemption, account rotation,
+automation, human-assignment change or deployment. Actual successful/failed
+receipts remain immutable; never replay completed packets, requests, one-shot
+operators or saved preimages. Evidence: scope READMEs in `assistant-UDC-II/`,
+`JE-mechanical-IV/`, `JE-electrical-III/`, current full-scope source/answer/hold/HTTP
+verification reports, and `JE-electrical-III/ambiguity-final-verification.json`.
+The full goal remains incomplete. Next prepared untouched exact scope: 14 recovered
+MCS Prelims 2015 Paper-II Series A cases; actual source review has not started.
+
+
+
+### 6 December 2026 —22 further crop/source repairs;594/813 resolved
+
+
+Completed **22 more original source/crop cases** through **50 actual normal guarded
+publications**: all14 recovered MCS2015 Paper-II Series A cases (31 publications)
+and all8 remaining recovered MCS2017 Paper-II Series A cases (19). Actual full
+registered pages, shared tasks/passages, ordered choices and paired final crops
+were inspected. Six question-level passage restorations,22 source tasks,16 complete
+figure replacements and6 false diagram removals; categories overlap. Three
+unselected choice arrays lose adjacent question/task content. Every selected
+string/index, answer/key provenance, classification, paper/source identity and
+metadata is preserved in this continuation. The previous3 explicit held/unscored
+withdrawals remain separately and freshly proved; no new answer withdrawal or
+answer verification is claimed here.
+
+2015 Q40's(d) is blank in the rendered reproduction, with an unused embedded
+bitmap. A fresh official MPSC PDF hash-matches an already-registered separate
+original source. Actual complete primary pages6–9 and both D assets establish
+Q40's exact ordered-choice association. The completed crop reuses the unchanged
+embedded reproduction bitmap in the missing slot; no diagram pixels are redrawn.
+Different JPEG dimensions/compression mean no byte/pixel equivalence claim, broad
+booklet/key coverage or source-identity transfer. **Q40 remains held and unscored**
+for separate complete-source answer/explanation review; its original index0,
+selected string and exact new normal hold are preserved. Old unresolved Q40
+findings remain historical with explicit resolution evidence. Reading-page1 is
+not an authenticated cover, and no exam scheme/date is inferred.
+
+Q40's task publication stopped before sync because live UDC membership had already
+advanced v3→v4, adding six existing2019 papers. Reviewed **additive integrity
+coverage** preserves every existing6931 question digest,78 paper digests,53 sitting
+entries,44 figure-group entries and287 asset entries at that extension. Exactly
+6 paper/575 question/3 sitting/6 source-asset entries were added. New-paper content
+matched the last synced input bank exactly; no old member/digest or original
+baseline metadata was reset, and no policy/role/grant changed. This is integrity
+coverage, not factual/human/answer review. Before-state, source-bound receipt and
+normal recovery log are retained. The original pending publication resumed its
+normal dry-run/live journal, sync, verification and acknowledgement; no duplicate
+proposal or completed publication was replayed.
+
+**Current original813:594 resolved;219 remain** (178 unresolved source/geometry,
+41 rejected crop proposals);0 partial cases counted done. All813 complete records
+and986 continuation publications pass fresh Oracle readback. Full original1912:
+**1673 repaired,20 confirmed unchanged,219 remaining**. Every complete snapshot
+matches its original plus actual declared patches. All2120 tracked publications
+are applied. All346 current replacement-image URLs return HTTP200 and exact
+inspected hashes. Totals:1327 false flags removed,115 question-level passage
+restorations,196 source-text records and103 choice arrays corrected; categories
+overlap. Fresh exact-hold checks pass for26 inspected held questions,23 with source
+work complete. No blanket answer-index exception: only the prior3 explicit
+unscored withdrawals pass their fresh bounded receipt/hold/source proofs.
+
+Zero pending exports; API and ordinary review timer active. SSH only; no screen,
+content SQL, protection reset, quota exemption, account rotation, automation,
+human-assignment change or deployment. Rejected candidates, failed attempts,
+preimages and exact successful receipts remain. Do not replay any completed packet
+or the bounded scope-extension operator. Evidence: `prelims-2015-II-A/README.md`,
+`prelims-2017-II-A/README.md`, their completion/source/crop proofs and current
+whole-scope verification reports. The full goal remains incomplete; continue the
+219 remaining source/crop cases and separate held answer reviews, including Q40.
+
+
+
 ### 7 December 2026 — MCS 2025 physical page locators
 
 Corrected three page references after visually inspecting the registered, hash-matched scans: MCS Prelims 2025 Paper-I Series A printed Q87 and Q88 now point to physical PDF page 14 (footer page 13); Paper-II Series A printed Q28 now points to physical PDF page 7 (footer page 6). Each change used a guarded owner source-reference publication. The first multi-item export advanced the bank after Q87, so its remaining immutable manifests correctly failed the stale-checksum guard; fresh single-item manifests were prepared and applied for Q88 and Q28. Exact live readback confirms only the page field changed; choices, official answer/key references, explanation, metadata and scoring holds are identical. Oracle bank/taxonomy sync is in sync at 82,758 questions; no pending exports; 615 attempts preserved; Oracle review timer active after verification. Staff maintenance remains uncapped and learner daily allowance remains 30. No application deployment or simulation enablement. 2012/2013 source recovery remains deferred. Receipt and readback: `docs/sources/mcs-source-locators-20261207.json` and `reports/mcs-source-locators-20261206/readback-verification.json`.
+
+
 ### Shared explanation queue handoff — 7 December 2026
 
 Fresh checkpoint (2026-12-06 20:52:56 UTC): 661 published, 494 not-needed, 1,457 pending, 197 unresolved, 6 checked and 1 publishing. A ten-item packet under another reviewer's claim remains active (1 already published, 1 publishing, 6 checked, 2 unresolved). I did not claim, edit or publish any of it. Preserve this claim and re-check before the next batch. Snapshot is included in `docs/sources/mcs-source-locators-20261207.json`.
+
+
+### Hub question-image crop repair — 9–10 December 2026
+
+Whole-page image suspects went from 2,135 to 0 through the guarded Oracle publisher (`scripts/apply-crop-audit.py`); every edge-audit item (891 listed now) was viewed individually. Applied: 119 written-question text retypes with page-image clears, 342 + 38 image decisions, 65 + 40 edge image changes, 31 edge text fixes, 89 restaged whole-page decisions, one clipped Q75 recrop, two corrupt-scan figures cleared on owner instruction (LDC Paper-II 2025 Q99/Q100, now figure-less and unanswered), and Q14 (Preliminary Paper) answer A recorded after owner-approved hold release (options stay A, B, C; the paper prints a duplicate "(d) C").
+
+Incident: an unscreened 41-item edge batch failed its dry run; the worker applied 1, failed 1 and left 38 stale. The 40 stale rows were withdrawn by explicit ID and restaged with a changed reason (new proposal IDs). Rule: drop written-question clears whose old image is not under `images/page-renders/` before staging, and never stage a packet that may fail its dry run. Report: `reports/crop-repair-20261205/FINAL-REPORT.md`.

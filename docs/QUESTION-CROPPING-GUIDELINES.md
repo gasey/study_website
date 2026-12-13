@@ -1,5 +1,29 @@
 # Finna Question & Comprehension Cropping Guidelines
 
+## Current executable workflow — 5 December 2026
+
+Use Finna Hub **Prepare Diagram Crops** with explicitly selected accounts, scope
+and limit. `acct1` is supported and is the current owner's chosen slot. Model names
+from older handoffs are historical; the crop subprocess uses the selected login's
+supported default vision model. Preparation saves previews and never auto-publishes.
+Compare each original region and complete crop, select inspected targets, then use
+**Publish inspected crops**. For CLI continuation use
+`--publish-reviewed REPORT --reviewed-ids ID ...`; do not re-run a completed report.
+
+The pipeline checks registered PDF SHA256, full snapshot equality before publication,
+finite/high-confidence bounds, source boundary ink, actual added 12px padding,
+blank images and duplicate text-option rows. Uncertain geometry stops for inspection.
+Shared instruction paragraphs are not diagrams. A missing picture may mean a wrong
+physical PDF page or an erroneous `hasDiagram` flag; inspect the original and repair
+that prerequisite through the source-maintenance workflow. Never invent a figure.
+
+New crops live at `images/crops/<sha256>.png`, and are mirrored before publication
+to `/papers/figures/<sha256>.png`. The API now exposes that namespace. Immutable
+asset bytes, source/provenance and publication receipts must remain available.
+Crop repairs preserve official answer keys and do not certify answer correctness.
+Completion and remaining audit scope: `reports/crop-repair-20261205/README.md`.
+
+
 > **Purpose:** Ensure every diagram, figure, table, Data Interpretation (DI) chart, and comprehension passage in Finna is a **tight, clean crop of the exact relevant content** — **never a whole-page PDF render**.
 
 ---

@@ -8,7 +8,7 @@ CANONICAL_FIELDS = {
 }
 
 
-def publication_mismatches(expected, record, canonical, primary, patch):
+def publication_mismatches(expected, record, canonical, primary, patch, *, baseline=None):
     """Return field names only; never expose a replacement answer in the result."""
     if not record:
         return ['source.unavailable']
@@ -40,7 +40,14 @@ def publication_mismatches(expected, record, canonical, primary, patch):
                     and expected[source] is None and value=='none'
                     and canonical.get('answer_text')==answer
                     and expected.get('answerIndex') is None and answer is None
-                    and patch and not set(patch)&{'answerIndex','answerSource','answerKeyRef','explanation'}):
+                    and patch and not set(patch)&{'answerSource','answerKeyRef','explanation'}
+                    and ('answerIndex' not in patch or (
+                        patch['answerIndex'] is None and baseline is not None
+                        and baseline.get('type')=='mcq'
+                        and baseline.get('answerIndex') is None
+                        and baseline.get('answerSource') is None
+                        and baseline.get('answerKeyRef') is None
+                        and expected.get('answerKeyRef') is None))):
                 value=None
             if source=='explanation':
                 value=value or None

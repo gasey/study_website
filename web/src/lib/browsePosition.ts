@@ -247,7 +247,7 @@ export function clearBrowseCheckpoint(key: string, params: URLSearchParams) {
 }
 export function paperBrowseLink(collection: string, paper: string) {
   const params = new URLSearchParams({ view: 'browse', pool: 'all', paper, order: 'paper' })
-  if (collection === 'group-b' || collection.startsWith('group-b-')) {
+  if (collection === 'group-b') {
     params.set('collection', collection)
     return '/exams/group-b-gazetted?' + params
   }

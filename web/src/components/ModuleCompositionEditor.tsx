@@ -1,3 +1,4 @@
+import ExamModuleBatch from './ExamModuleBatch'
 import {useEffect,useRef,useState} from 'react'
 import {reviewRequest,reviewSession} from '../lib/review'
 const B='inline-flex min-h-11 items-center justify-center rounded-pill border border-hairline bg-card px-4 py-2 text-sm font-semibold disabled:opacity-40'
@@ -30,6 +31,7 @@ export default function ModuleCompositionEditor({collection,onPublished,needsMfa
  return <section className="min-w-0 rounded-xl border border-hairline bg-card p-4" aria-label="Module composition">
   <button className={B} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'Close module setup':'Module setup · admin'}</button>
   {open&&<div className="mt-4 min-w-0 space-y-4"><div><h3 className="font-display text-xl">Source papers & compilation</h3><p className="mt-1 text-sm text-secondary">Choose sources, save a draft and preview the difference before publishing. This controls the module’s paper library. Subject tags and source checks stay shared.</p></div>
+   <ExamModuleBatch needsMfa={needsMfa}/>
    {needsMfa&&<p className="text-sm">Verify your authenticator in Account security before saving or publishing.</p>}{dirty&&<p role="status" className="text-xs text-secondary">You have unsaved selections. Save draft & preview changes to keep them.</p>}{error&&<p role="alert" className="break-words rounded-lg bg-paper p-3 text-sm">{error} <button className={B} disabled={busy} onClick={()=>action(()=>load(target))}>Reload saved draft</button></p>}{success&&<p role="status" className="rounded-lg bg-paper p-3 text-sm">{success}</p>}
    {catalog.some(c=>c.visibility==='hidden')&&!creating&&<details><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Resume an unpublished module</summary><div className="flex flex-wrap gap-2">{catalog.filter(c=>c.visibility==='hidden').map(c=><button key={c.id} className={B} disabled={busy} onClick={()=>{generation.current++;setTarget(c.id);setData(null);setPreview(null)}}>{c.title}</button>)}</div></details>}
    <div className="flex flex-wrap gap-2"><button className={B} disabled={busy} onClick={()=>{setCreating(v=>!v);setPreview(null)}}>{creating?'Back to current module':'Create a new module'}</button>{data&&<span className="self-center text-xs text-secondary">{data.module.title} · {data.module.live_version?'Live version '+data.module.live_version:'Not published'} · Draft {data.draft.revision}</span>}</div>

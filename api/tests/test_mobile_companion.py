@@ -683,3 +683,10 @@ def test_question_note_export_and_link_reader_remain_web_only():
     assert 'desk_notes' not in capabilities()
     for path in ('/api/me/desk-notes-print','/api/desk/rooms/example/notes/item'):
         assert not allowed('GET',path)
+
+
+def test_browse_answer_reveal_and_practice_state_are_allowed_for_mobile():
+    from app.services.mobile_identity import allowed
+    assert allowed('POST', '/api/questions/practice-state')
+    assert allowed('POST', '/api/questions/cq_test/reveal')
+    assert allowed('POST', '/api/questions/cq_test/answer')

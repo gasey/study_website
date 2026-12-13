@@ -53,11 +53,13 @@ test('revision sources and answers are absent from markup before reveal',()=>{
  assert.match(fallback,/No question-specific dated update/)
 })
 test('explanation rendering preserves working without claiming an official explanation review',()=>{
- assert.match(explanation({source:'official'}),/Explanation not yet available/)
+ assert.equal(explanation({source:'official'}),'','empty explanation sections are omitted by public-language policy')
  const text=explanation({source:'official',explanation:'First step.\nSecond step.'})
- assert.match(text,/First step/);assert.match(text,/Separate review of this explanation is not recorded/)
+ assert.match(text,/First step/);assert.match(text,/Second step/);assert.match(text,/data-explanation-status="available"/)
  assert.doesNotMatch(text,/Reviewed solution working/)
- assert.match(explanation({source:'derived',explanation:'Working',context:{reviewed:true}}),/Reviewed solution working/)
+ assert.match(explanation({source:'derived',explanation:'Working',context:{reviewed:true}}),/data-explanation-status="reviewed-solution"/)
+ assert.match(explanation({source:'derived',explanation:'Working'}),/awaiting review/)
+ assert.match(explanation({source:'derived',explanation:'Working',context:{reviewed:true,disputed:true}}),/data-explanation-status="needs-review"/)
 })
 test('MCS revision notes stay tied to the original year and distinguish dated references from current claims',()=>{
  const stand='What is the main aim of Stand up India plan recently announced by the Prime Minister?'

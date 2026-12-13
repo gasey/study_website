@@ -1,12 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs/promises'
-import ts from 'typescript'
-async function load(name){const source=await fs.readFile(new URL('../src/lib/'+name+'.ts',import.meta.url),'utf8');const output=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;return import('data:text/javascript;base64,'+Buffer.from(output).toString('base64'))}
+import {loadTs} from './helpers/load-ts.mjs'
+const load=name=>loadTs(new URL('../src/lib/'+name+'.ts',import.meta.url))
 const {ReadRequestCache,catalogTtl}=await load('requestCache')
 test('public catalog whitelist excludes private records, content and answers',()=>{
-  for(const path of ['/collections','/collections?exam_scope=all','/questions/taxonomy?pool=practice','/library/shelves/history'])assert.equal(catalogTtl(path),30000)
-  for(const path of ['/collections/ldc','/questions','/questions/id','/questions/id/answer','/me/progress','/auth/session','/inbox','/mocks','/library/shelves/history/questions'])assert.equal(catalogTtl(path),0)
+  for(const path of ['/collections','/collections?exam_scope=all','/collections/ldc','/collections/ldc/header','/collections/ldc/study-topics','/questions/taxonomy?pool=practice','/library/shelves/history'])assert.equal(catalogTtl(path),30000)
+  for(const path of ['/collections/ldc/paper-questions','/collections/ldc/private','/questions','/questions/id','/questions/id/answer','/me/progress','/auth/session','/inbox','/mocks','/library/shelves/history/questions'])assert.equal(catalogTtl(path),0)
 })
 test('cache coalesces pending reads, expires, rejects and respects scope',async()=>{
   let now=0,calls=0;const cache=new ReadRequestCache(2,()=>now),load=async()=>++calls
@@ -27,7 +26,7 @@ test('clearing an in-flight read cannot repopulate stale cache; zero TTL coalesc
 })
 const {routeModule,warmRoute}=await load('routeModules')
 test('route intent resolves exams, mock, source paper and question destinations',()=>{
-  for(const [path,name] of [['/','Home'],['/exams','Exams'],['/exams/ldc','ExamPage'],['/exams/ldc/paper','PaperViewer'],['/exams/ldc/mock','MockRunner'],['/results/run','Results'],['/bank/id','QuestionDetail'],['/library/subjects/english','LibrarySubject']])assert.equal(routeModule(path),name)
+  for(const [path,name] of [['/','StudyHome'],['/exams','Exams'],['/exams/ldc','ExamPage'],['/exams/ldc/paper','PaperViewer'],['/exams/ldc/mock','MockRunner'],['/results/run','Results'],['/bank/id','QuestionDetail'],['/library/subjects/english','LibrarySubject']])assert.equal(routeModule(path),name)
   assert.equal(routeModule('/unknown'),null)
 })
 test('prefetch skips data-saving connections and external links',()=>{
@@ -41,29 +40,35 @@ const {answerStatus}=await load('answerStatus')
 test('answer labels collapse stored provenance without promoting suggestions',()=>{
   assert.equal(answerStatus('official').label,'Official key');assert.equal(answerStatus('key').label,'Official key')
   assert.equal(answerStatus('derived').label,'Needs review');assert.equal(answerStatus('inferred').label,'Needs review')
-  assert.equal(answerStatus('none').label,'Unsolved')
+  assert.equal(answerStatus('none').label,'No answer yet')
 })
 test('verified solution requires current reviewed-derived evidence',()=>{
-  assert.equal(answerStatus('derived',{reviewed:true}).label,'Verified solution · unofficial')
+  assert.equal(answerStatus('derived',{reviewed:true}).label,'Verified answer')
   assert.equal(answerStatus('inferred',{reviewed:true}).label,'Needs review')
-  assert.match(answerStatus('derived',{reviewed:true}).scoring,/not official-key/)
+  assert.equal(answerStatus('derived',{reviewed:true}).sourceDetail,'Worked solution')
+  assert.notEqual(answerStatus('derived',{reviewed:true}).status,'official')
 })
 test('disputes and blocking source defects override trusted badges',()=>{
-  assert.equal(answerStatus('official',{disputed:true}).label,'Needs review')
+  assert.equal(answerStatus('official',{disputed:true}).label,'Answer disputed')
   assert.equal(answerStatus('derived',{reviewed:true,defect:'duplicate-options'}).label,'Needs review')
   assert.equal(answerStatus('key',{defect:'unresolved-source'}).trusted,false)
 })
 test('descriptive questions do not masquerade as unsolved MCQs',()=>{
   assert.equal(answerStatus('none',{questionType:'descriptive'}).label,'Written question')
 })
-test('source history survives simplified badges; final-key status is never invented',()=>{
-  assert.notEqual(answerStatus('official').sourceDetail,answerStatus('key').sourceDetail)
-  assert.match(answerStatus('official').scoring,/does not establish that the key is final/)
-  assert.match(answerStatus('none').description,/does not mean/)
+test('official source labels never hide provisional status or invent final-key evidence',()=>{
+  for(const source of ['official','key']){
+    assert.equal(answerStatus(source).sourceDetail,'Official answer key')
+    assert.doesNotMatch(answerStatus(source).description,/final/i)
+    const pending=answerStatus(source,{keyStatus:'provisional'})
+    assert.equal(pending.trusted,false);assert.equal(pending.learnerLabel,'Not verified')
+    assert.equal(pending.sourceDetail,'Provisional official key');assert.match(pending.scoring,/final key awaited/)
+  }
+  assert.equal(answerStatus('none').trusted,false)
 })
 test('server holds override official labels without granting verification',()=>{
  assert.equal(answerStatus('official',{statusOverride:'needs-review'}).label,'Needs review')
- assert.equal(answerStatus('official',{statusOverride:'unsolved'}).label,'Unsolved')
+ assert.equal(answerStatus('official',{statusOverride:'unsolved'}).label,'No answer yet')
  assert.equal(answerStatus('derived',{statusOverride:'verified'}).label,'Needs review')
 })
 
@@ -83,7 +88,7 @@ const {answerStatusAppearance}=await load('answerStatus')
 test('official and solved provenance use distinct colour, symbol and explicit wording',()=>{
  const official=answerStatusAppearance('official'),solved=answerStatusAppearance('verified'),review=answerStatusAppearance('needs-review')
  assert.notEqual(official.badge,solved.badge);assert.notEqual(official.symbol,solved.symbol);assert.notEqual(review.badge,solved.badge)
- assert.match(solved.shortLabel,/unofficial/);assert.match(official.meaning,/authority/)
+ assert.equal(solved.shortLabel,'Verified answer');assert.match(solved.meaning,/Reviewed answer/);assert.match(official.meaning,/authority/)
  assert.equal(answerStatus('derived').status,'needs-review');assert.equal(answerStatus('official',{disputed:true}).status,'needs-review')
 })
 
@@ -98,12 +103,14 @@ test('learning topic is independent of official GK or GS paper wording',()=>{
 
 const learningTaxonomy=await load('learningTaxonomy')
 test('GK/GS picker combines equivalent topics and preserves valid registry paths',()=>{
-  const nodes=[{id:'general-knowledge',label:'General Knowledge',level:'subject',parent_id:null},{id:'general-studies',label:'General Studies',level:'subject',parent_id:null},{id:'gk-current',label:'Current Affairs',level:'topic',parent_id:'general-knowledge'},{id:'gs-current',label:'Current Affairs',level:'topic',parent_id:'general-studies'}]
+  const nodes=[{id:'general-knowledge',label:'General Knowledge',level:'subject',parent_id:null},{id:'general-studies',label:'General Studies',level:'subject',parent_id:null},{id:'general-knowledge/current-affairs',label:'Current Affairs',level:'topic',parent_id:'general-knowledge'},{id:'general-studies/current-affairs',label:'Current Affairs',level:'topic',parent_id:'general-studies'}]
   const choices=learningTaxonomy.topicChoices(nodes,'gk-gs')
   assert.equal(choices.length,1)
-  assert.equal(learningTaxonomy.resolveTopic(choices[0][1],'general-studies').topic_id,'gs-current')
-  assert.equal(learningTaxonomy.resolveTopic(choices[0][1],'english').topic_id,'gk-current')
-  assert.equal(learningTaxonomy.learningPathLabel({subject_id:'general-studies',topic_id:'gs-current'},nodes),'GK/GS → Current Affairs')
+  const unapproved=nodes.map(n=>n.level==='topic'?{...n,id:n.id.replace('/current-affairs','/unapproved-same-label')}:n)
+  assert.equal(learningTaxonomy.topicChoices(unapproved,'gk-gs').length,2,'equal labels alone must never merge registry paths')
+  assert.equal(learningTaxonomy.resolveTopic(choices[0][1],'general-studies').topic_id,'general-studies/current-affairs')
+  assert.equal(learningTaxonomy.resolveTopic(choices[0][1],'english').topic_id,'general-knowledge/current-affairs')
+  assert.equal(learningTaxonomy.learningPathLabel({subject_id:'general-studies',topic_id:'general-studies/current-affairs'},nodes),'GK/GS → Current Affairs')
 })
 
 const {questionQueryString}=await load('requestCache')

@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Finna — Website Admin, Internal System &amp; Operations Guide</title>
+<style>
+  @font-face {
+    font-family: 'Newsreader';
+    src: url('file:///home/hruaia/workspace/projects/personal/finna/web/public/fonts/newsreader-latin-wght.woff2') format('woff2');
+    font-weight: 300 700;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'Newsreader';
+    src: url('file:///home/hruaia/workspace/projects/personal/finna/web/public/fonts/newsreader-latin-wght-italic.woff2') format('woff2');
+    font-weight: 300 700;
+    font-style: italic;
+  }
+  @font-face {
+    font-family: 'Figtree';
+    src: url('file:///home/hruaia/workspace/projects/personal/finna/web/public/fonts/figtree-latin-wght.woff2') format('woff2');
+    font-weight: 400 800;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('file:///home/hruaia/workspace/projects/personal/finna/web/public/fonts/ibm-plex-mono-400.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('file:///home/hruaia/workspace/projects/personal/finna/web/public/fonts/ibm-plex-mono-500.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+  }
+
+  @page {
+    size: A4;
+    margin: 13mm 13mm 15mm 13mm;
+    @bottom-left {
+      content: "FINNA · ADMIN, INTERNAL SYSTEM & OPERATIONS GUIDE";
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 7.5pt;
+      color: #6B6356;
+      letter-spacing: 0.06em;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 7.5pt;
+      color: #6B6356;
+    }
+  }
+  @page :first {
+    margin: 0;
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #F5F0E6;
+    color: #1C1915;
+    font-family: 'Figtree', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 8.8pt;
+    line-height: 1.44;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Cover Page */
+  .cover {
+    width: 100%;
+    min-height: 297mm;
+    background: #1D1B18;
+    color: #F5F0E6;
+    padding: 22mm 18mm 18mm 18mm;
+    display: flex;
+    flex-direction: column;
+    page-break-after: always;
+    position: relative;
+    overflow: hidden;
+  }
+  .cover code {
+    background: #2C2925;
+    color: #FFC83D;
+    border: 1px solid #3A3631;
+    padding: 1px 6px;
+  }
+  .cover-accent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: #FFC83D;
+  }
+  .cover-brand {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 1px solid #3A3631;
+    padding-bottom: 14px;
+  }
+  .cover-wordmark {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 28pt;
+    font-weight: 600;
+    color: #F5F0E6;
+    letter-spacing: -0.02em;
+  }
+  .cover-wordmark span { color: #FFC83D; }
+  .cover-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8.5pt;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #A89F8E;
+  }
+  .cover-hero {
+    margin-top: 22mm;
+  }
+  .cover-kicker {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8.5pt;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #1D1B18;
+    background: #FFC83D;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+  .cover h1 {
+    margin: 14px 0 0;
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 34pt;
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    color: #FFFDF9;
+  }
+  .cover-sub {
+    margin: 16px 0 0;
+    font-size: 12pt;
+    line-height: 1.55;
+    color: #CFC6B5;
+    max-width: 155mm;
+  }
+  .cover-stats {
+    margin-top: 16mm;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  .cover-stat {
+    background: #2C2925;
+    border: 1px solid #3A3631;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .cover-stat strong {
+    display: block;
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 20pt;
+    font-weight: 500;
+    color: #FFC83D;
+    line-height: 1.1;
+  }
+  .cover-stat span {
+    display: block;
+    margin-top: 4px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #CFC6B5;
+  }
+  .cover-toc {
+    margin-top: 16mm;
+    background: #25221E;
+    border: 1px solid #3A3631;
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .cover-toc-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8pt;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #FFC83D;
+    margin-bottom: 10px;
+  }
+  .cover-toc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 18px;
+    font-size: 9.2pt;
+  }
+  .cover-toc-row {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    color: #E9E1D2;
+    border-bottom: 1px solid #332F2A;
+    padding-bottom: 5px;
+  }
+  .cover-toc-row b {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8pt;
+    color: #FFC83D;
+    flex: 0 0 22px;
+  }
+  .cover-foot {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid #3A3631;
+    display: flex;
+    justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8pt;
+    color: #A89F8E;
+  }
+
+  /* Body Layout */
+  .doc-body {
+    background: #F5F0E6;
+  }
+  .chapter {
+    page-break-before: always;
+  }
+  .chapter.first-chapter {
+    page-break-before: auto;
+  }
+  .ch-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8pt;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #7E4800;
+    margin-bottom: 4px;
+  }
+  h2.ch-title {
+    margin: 0 0 6px;
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 19pt;
+    font-weight: 500;
+    line-height: 1.16;
+    color: #1C1915;
+    border-bottom: 2px solid #1C1915;
+    padding-bottom: 5px;
+  }
+  .ch-lead {
+    margin: 0 0 9px;
+    font-size: 9.2pt;
+    color: #4A443A;
+    line-height: 1.48;
+  }
+  h3 {
+    margin: 10px 0 5px;
+    font-size: 10.4pt;
+    font-weight: 800;
+    color: #1C1915;
+    break-after: avoid;
+  }
+  h4 {
+    margin: 6px 0 3px;
+    font-size: 9.3pt;
+    font-weight: 800;
+    color: #1C1915;
+    break-after: avoid;
+  }
+  p { margin: 0 0 5px; }
+  ul, ol { margin: 0 0 6px; padding-left: 15px; }
+  li { margin-bottom: 2.5px; }
+
+  code, .mono {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 7.7pt;
+    background: #EFE8D9;
+    padding: 1px 4px;
+    border-radius: 4px;
+    color: #1C1915;
+  }
+  pre {
+    margin: 5px 0 8px;
+    background: #1D1B18;
+    color: #F5F0E6;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 7.3pt;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    break-inside: avoid;
+  }
+  pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+  }
+  pre .cm { color: #A89F8E; }
+  pre .kw { color: #FFC83D; }
+
+  /* Cards & Grids */
+  .card {
+    background: #FFFDF9;
+    border: 1px solid #E2D9C5;
+    border-radius: 9px;
+    padding: 9px 11px;
+    margin-bottom: 8px;
+    break-inside: avoid;
+  }
+  .card-panel {
+    background: #FBF7EE;
+    border: 1px solid #E2D9C5;
+    border-radius: 9px;
+    padding: 9px 11px;
+    margin-bottom: 8px;
+    break-inside: avoid;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .grid-2 > .card, .grid-3 > .card,
+  .grid-2 > .card-panel, .grid-3 > .card-panel {
+    margin-bottom: 0;
+  }
+
+  /* Callouts */
+  .callout {
+    border-radius: 9px;
+    padding: 8px 11px;
+    margin: 7px 0 8px;
+    font-size: 8.5pt;
+    line-height: 1.45;
+    break-inside: avoid;
+  }
+  .callout > strong:first-child { display: block; margin-bottom: 2px; font-size: 8.8pt; }
+  .callout.info { background: #E4ECFF; border: 1px solid #B8CCF7; color: #1A3FA3; }
+  .callout.warn { background: #FFF8EA; border: 1.5px solid #B86B00; color: #5B3D08; }
+  .callout.ok   { background: #DEF3E5; border: 1px solid #8CB89A; color: #185A30; }
+  .callout.bad  { background: #FBE3DE; border: 1px solid #E5A59A; color: #99291A; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #FFFDF9;
+    border: 1px solid #E2D9C5;
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 5px 0 8px;
+    font-size: 7.9pt;
+    break-inside: auto;
+  }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th {
+    text-align: left;
+    background: #FBF7EE;
+    border-bottom: 1px solid #E2D9C5;
+    padding: 4.5px 7px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 7pt;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #6B6356;
+  }
+  td {
+    padding: 4.5px 7px;
+    border-bottom: 1px solid #EFE8D9;
+    vertical-align: top;
+    line-height: 1.36;
+  }
+  tr:last-child td { border-bottom: 0; }
+
+  /* Pills & Badges */
+  .pill {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 7.2pt;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 1.5px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pill.ok     { background: #DEF3E5; color: #185A30; }
+  .pill.warn   { background: #F9EBD0; color: #7E4800; }
+  .pill.bad    { background: #FBE3DE; color: #99291A; }
+  .pill.info   { background: #E4ECFF; color: #1A3FA3; }
+  .pill.violet { background: #F0E7FE; color: #5B21B6; }
+  .pill.teal   { background: #DCF2F3; color: #085E61; }
+  .pill.ink    { background: #1C1915; color: #F5F0E6; }
+  .pill.muted  { background: #EBE3D3; color: #4A443A; }
+
+  .kbd {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 7.8pt;
+    padding: 1px 5px;
+    border: 1px solid #B9AE98;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: #FFFDF9;
+    color: #1C1915;
+    font-weight: 500;
+  }
+
+  .diagram-box {
+    background: #FFFDF9;
+    border: 1px solid #E2D9C5;
+    border-radius: 10px;
+    padding: 7px 9px;
+    margin: 6px 0 8px;
+    break-inside: avoid;
+  }
+  .diagram-caption {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 7.4pt;
+    color: #6B6356;
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  .section-mini {
+    border-left: 3px solid #1C1915;
+    padding-left: 10px;
+    margin: 10px 0;
+    break-inside: avoid;
+  }
+  .section-mini.gold { border-left-color: #B86B00; }
+  .section-mini.green { border-left-color: #248046; }
+  .section-mini.violet { border-left-color: #5B21B6; }
+  .section-mini.teal { border-left-color: #085E61; }
+  .section-mini.pink { border-left-color: #86206E; }
+  .section-mini.blue { border-left-color: #2557D6; }
+
+  .checklist {
+    list-style: none;
+    padding-left: 0;
+  }
+  .checklist li {
+    padding: 4px 0 4px 18px;
+    position: relative;
+    border-bottom: 1px solid #EFE8D9;
+  }
+  .checklist li:last-child { border-bottom: 0; }
+  .checklist li::before {
+    content: "☐";
+    position: absolute;
+    left: 0;
+    top: 3px;
+    font-size: 10pt;
+    color: #1C1915;
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- COVER PAGE                                                             -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="cover">
+  <div class="cover-accent"></div>
+  <div class="cover-brand">
+    <div class="cover-wordmark">Finna<span>.</span></div>
+    <div class="cover-eyebrow">India Study Map · Owner &amp; Engineering Reference</div>
+  </div>
+
+  <div class="cover-hero">
+    <span class="cover-kicker">Comprehensive System Manual · Nov 2026</span>
+    <h1>Website Admin, Internal System &amp; Operations Guide</h1>
+    <p class="cover-sub">
+      The authoritative single-owner manual for operating the <strong>Finna Admin Control Centre</strong>
+      (<code>study.hawayu.in/admin</code>), understanding the internal FastAPI + PostgreSQL + JSON bank
+      architecture, running safe migrations and deployments on Oracle Cloud, and handling daily operations
+      and incident recovery.
+    </p>
+  </div>
+
+  <div class="cover-stats">
+    <div class="cover-stat">
+      <strong>82,383</strong>
+      <span>Canonical Questions</span>
+    </div>
+    <div class="cover-stat">
+      <strong>9 / 42</strong>
+      <span>Admin Sections / Views</span>
+    </div>
+    <div class="cover-stat">
+      <strong>71</strong>
+      <span>FastAPI Routers</span>
+    </div>
+    <div class="cover-stat">
+      <strong>146</strong>
+      <span>SQL Migrations</span>
+    </div>
+  </div>
+
+  <div class="cover-toc">
+    <div class="cover-toc-title">Contents at a glance</div>
+    <div class="cover-toc-grid">
+      <div class="cover-toc-row"><b>01</b><span>System Overview &amp; Architecture Topology</span></div>
+      <div class="cover-toc-row"><b>02</b><span>Admin Control Centre Shell, URLs &amp; Shortcuts</span></div>
+      <div class="cover-toc-row"><b>03</b><span>Complete Working Guide: All 9 Admin Sections</span></div>
+      <div class="cover-toc-row"><b>04</b><span>Backend Internals: FastAPI, Workers &amp; RBAC/MFA</span></div>
+      <div class="cover-toc-row"><b>05</b><span>Database Schema, JSON Bank &amp; Scoring Provenance</span></div>
+      <div class="cover-toc-row"><b>06</b><span>Oracle Server Runtime, Systemd Timers &amp; Backups</span></div>
+      <div class="cover-toc-row"><b>07</b><span>Developer, Migration &amp; Deployment Runbook</span></div>
+      <div class="cover-toc-row"><b>08</b><span>Daily / Weekly Checklists &amp; Incident Playbooks</span></div>
+    </div>
+  </div>
+
+  <div class="cover-foot">
+    <span>PRODUCTION: HTTPS://STUDY.HAWAYU.IN · SHARED HOST: FAMILY.HAWAYU.IN</span>
+    <span>ORACLE HOST: 152.67.31.231 · IST (ASIA/KOLKATA)</span>
+  </div>
+</section>
+
+<div class="doc-body">
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 1: EXECUTIVE OVERVIEW & ARCHITECTURE                           -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter first-chapter">
+  <div class="ch-eyebrow">Chapter 01 · Platform Architecture</div>
+  <h2 class="ch-title">System Overview &amp; Core Operating Principles</h2>
+  <p class="ch-lead">
+    Finna (India Study Map) is a unified exam preparation platform built for MPSC and Indian competitive
+    examinations. It serves a single React/Vite web application, a companion Expo Android mobile app,
+    and a modular FastAPI monolith backed by PostgreSQL and a canonical JSON question bank on Oracle Cloud.
+  </p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h4>1. One Writable Bank Authority (Oracle)</h4>
+      <p>The only writable exam-bank JSON lives on Oracle at <code>/srv/study/workshop/mpsc-question-bankv2/bank/mpsc_bank_v2.json</code>. Bank content changes flow exclusively through reviewed proposals/decisions, guarded JSON publication under a shared lock, and <code>sync-bank.sh</code> into PostgreSQL. Never patch production questions directly with SQL.</p>
+    </div>
+    <div class="card">
+      <h4>2. Workflow &amp; Learner Data Belongs to Postgres</h4>
+      <p>Accounts, attempts, mock sessions, answer decisions, revisions, guides, community posts, moderation actions, Razorpay payments, access grants, reward ledgers, and audit trails live permanently in PostgreSQL (<code>mpsc</code>) and are never overwritten by JSON syncs.</p>
+    </div>
+    <div class="card">
+      <h4>3. Money, Access &amp; Points Are Strictly Separate</h4>
+      <p><strong>Money</strong> moves only via verified Razorpay webhooks (<code>billing_payments</code>, <code>billing_refunds</code>); admin has no "mark as paid" button. <strong>Access</strong> comes from explicit grants (<code>billing_access_grants</code>, trials, rewards). <strong>Points/XP</strong> live in an append-only <code>reward_ledger</code>.</p>
+    </div>
+    <div class="card">
+      <h4>4. Single-Owner Control Centre Without Self-Approval</h4>
+      <p>The Control Centre consolidates 42 admin tools into 9 task-based sections. Owner edits save and queue publication directly with inline impact previews, immutable revision snapshots, and 6-second Undo toasts—while community contributors retain independent review.</p>
+    </div>
+  </div>
+
+  <!-- SVG System Topology Diagram -->
+  <div class="diagram-box">
+    <svg viewBox="0 0 920 295" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Figtree, sans-serif">
+      <!-- Background Zones -->
+      <rect x="8" y="10" width="195" height="275" rx="10" fill="#FBF7EE" stroke="#E2D9C5"/>
+      <text x="20" y="30" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#6B6356">CLIENTS</text>
+
+      <rect x="225" y="10" width="465" height="275" rx="10" fill="#FBF7EE" stroke="#1C1915" stroke-width="1.3"/>
+      <text x="239" y="30" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#1C1915" font-weight="600">ORACLE CLOUD HOST (152.67.31.231 · ARM AMPERE)</text>
+
+      <rect x="712" y="10" width="200" height="275" rx="10" fill="#FBF7EE" stroke="#E2D9C5"/>
+      <text x="724" y="30" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#6B6356">EXTERNAL &amp; LOCAL</text>
+
+      <!-- Client Nodes -->
+      <rect x="22" y="48" width="166" height="58" rx="8" fill="#FFFDF9" stroke="#2557D6" stroke-width="1.3"/>
+      <text x="34" y="69" font-size="11.5" font-weight="800" fill="#1A3FA3">Web App &amp; Admin</text>
+      <text x="34" y="84" font-size="9.5" fill="#4A443A">React 18 · Vite 6 · /admin/*</text>
+      <text x="34" y="97" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#6B6356">study.hawayu.in</text>
+
+      <rect x="22" y="126" width="166" height="58" rx="8" fill="#FFFDF9" stroke="#248046" stroke-width="1.3"/>
+      <text x="34" y="147" font-size="11.5" font-weight="800" fill="#185A30">Mobile Companion</text>
+      <text x="34" y="162" font-size="9.5" fill="#4A443A">Expo / React Native APK</text>
+      <text x="34" y="175" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#6B6356">PKCE Bearer · No Admin</text>
+
+      <rect x="22" y="204" width="166" height="58" rx="8" fill="#FFFDF9" stroke="#B9AE98"/>
+      <text x="34" y="225" font-size="11.5" font-weight="800" fill="#4A443A">Developer Machine</text>
+      <text x="34" y="240" font-size="9.5" fill="#4A443A">Local npm build + deploy.sh</text>
+      <text x="34" y="253" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="#6B6356">Hourly recovery pull</text>
+
+      <!-- Oracle Nodes -->
+      <rect x="242" y="48" width="138" height="62" rx="8" fill="#1D1B18"/>
+      <text x="254" y="69" font-size="11.5" font-weight="800" fill="#FFC83D">Caddy Proxy</text>
+      <text x="254" y="84" font-size="9" fill="#E9E1D2">/srv/study/public (SPA)</text>
+      <text x="254" y="98" font-size="9" fill="#A89F8E">/api/* → ism-api · family</text>
+
+      <rect x="405" y="48" width="140" height="62" rx="8" fill="#E4ECFF" stroke="#2557D6" stroke-width="1.3"/>
+      <text x="417" y="69" font-size="11.5" font-weight="800" fill="#1A3FA3">FastAPI (ism-api)</text>
+      <text x="417" y="84" font-size="9" fill="#1C1915">/srv/api · 71 routers</text>
+      <text x="417" y="98" font-size="9" fill="#4A443A">7 async workers · CSRF/MFA</text>
+
+      <rect x="565" y="48" width="110" height="62" rx="8" fill="#DEF3E5" stroke="#248046" stroke-width="1.3"/>
+      <text x="576" y="69" font-size="11.5" font-weight="800" fill="#185A30">PostgreSQL</text>
+      <text x="576" y="84" font-size="9" fill="#1C1915">DB: mpsc</text>
+      <text x="576" y="98" font-size="9" fill="#4A443A">146 migrations</text>
+
+      <rect x="242" y="136" width="215" height="64" rx="8" fill="#FFF8EA" stroke="#B86B00" stroke-width="1.3"/>
+      <text x="254" y="156" font-size="11" font-weight="800" fill="#7E4800">Canonical Bank Workshop</text>
+      <text x="254" y="171" font-family="IBM Plex Mono, monospace" font-size="8.2" fill="#4A443A">/srv/study/workshop/mpsc-question-bankv2</text>
+      <text x="254" y="185" font-size="9" fill="#4A443A">Shared bank lock · mpsc_bank_v2.json</text>
+
+      <rect x="478" y="136" width="197" height="64" rx="8" fill="#F0E7FE" stroke="#5B21B6" stroke-width="1.3"/>
+      <text x="490" y="156" font-size="11" font-weight="800" fill="#5B21B6">Systemd Workers &amp; Timers</text>
+      <text x="490" y="171" font-size="9" fill="#1C1915">ism-oracle-bank-review · paper-publisher</text>
+      <text x="490" y="185" font-size="9" fill="#4A443A">leaderboard-picker · ops-host · backup</text>
+
+      <rect x="242" y="218" width="433" height="50" rx="8" fill="#FFFDF9" stroke="#E2D9C5"/>
+      <text x="254" y="237" font-size="10.5" font-weight="800" fill="#1C1915">File Archives &amp; Paired Backups</text>
+      <text x="254" y="253" font-family="IBM Plex Mono, monospace" font-size="8.3" fill="#4A443A">/srv/study/papers/source · /figures · /private/paper-workbench · /backups/workshop</text>
+
+      <!-- External Nodes -->
+      <rect x="726" y="48" width="172" height="58" rx="8" fill="#FFFDF9" stroke="#C43C29" stroke-width="1.2"/>
+      <text x="738" y="69" font-size="11" font-weight="800" fill="#99291A">Razorpay</text>
+      <text x="738" y="84" font-size="9.2" fill="#4A443A">Subscriptions, payments,</text>
+      <text x="738" y="97" font-size="9.2" fill="#4A443A">refund webhooks (₹50/₹100)</text>
+
+      <rect x="726" y="126" width="172" height="58" rx="8" fill="#FFFDF9" stroke="#085E61" stroke-width="1.2"/>
+      <text x="738" y="147" font-size="11" font-weight="800" fill="#085E61">Google OAuth &amp; SMTP</text>
+      <text x="738" y="162" font-size="9.2" fill="#4A443A">Sign-in, email verification,</text>
+      <text x="738" y="175" font-size="9.2" fill="#4A443A">recovery &amp; review digests</text>
+
+      <rect x="726" y="204" width="172" height="58" rx="8" fill="#FFFDF9" stroke="#B9AE98"/>
+      <text x="738" y="225" font-size="11" font-weight="800" fill="#4A443A">Offsite Recovery Pull</text>
+      <text x="738" y="240" font-size="9.2" fill="#4A443A">Hourly user timer pulls</text>
+      <text x="738" y="253" font-size="9.2" fill="#4A443A">paired DB + bank backups</text>
+
+      <!-- Arrows -->
+      <line x1="188" y1="77" x2="242" y2="77" stroke="#1C1915" stroke-width="1.5"/>
+      <line x1="188" y1="155" x2="242" y2="95" stroke="#248046" stroke-width="1.4"/>
+      <line x1="380" y1="79" x2="405" y2="79" stroke="#1C1915" stroke-width="1.5"/>
+      <line x1="545" y1="79" x2="565" y2="79" stroke="#1C1915" stroke-width="1.5"/>
+      <line x1="475" y1="110" x2="475" y2="136" stroke="#5B21B6" stroke-width="1.3" stroke-dasharray="4 3"/>
+      <line x1="620" y1="110" x2="620" y2="136" stroke="#248046" stroke-width="1.3"/>
+      <line x1="457" y1="168" x2="478" y2="168" stroke="#B86B00" stroke-width="1.5"/>
+      <line x1="675" y1="77" x2="726" y2="77" stroke="#C43C29" stroke-width="1.3" stroke-dasharray="4 3"/>
+      <line x1="675" y1="155" x2="726" y2="155" stroke="#085E61" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <line x1="675" y1="238" x2="726" y2="238" stroke="#6B6356" stroke-width="1.2" stroke-dasharray="4 3"/>
+    </svg>
+    <div class="diagram-caption">Figure 1 — Production Runtime Topology (study.hawayu.in · Oracle Cloud ARM · PostgreSQL mpsc)</div>
+  </div>
+
+  <h3>Technology Stack Summary</h3>
+  <table>
+    <thead>
+      <tr><th>Layer</th><th>Technology &amp; Version</th><th>Primary Location</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Web Frontend</strong></td><td>React 18.3, TypeScript 5.4, Vite 6.4.6, Tailwind CSS 3.4, React Router 7.18</td><td><code>finna/web/src/</code></td><td>Always built locally; shipped via <code>rsync</code> to <code>/srv/study/public</code>.</td></tr>
+      <tr><td><strong>PDF &amp; Maps</strong></td><td><code>pdfjs-dist 5.5.207</code>, Leaflet 1.9.4 + React-Leaflet 4.2</td><td><code>PaperPdf.tsx</code>, <code>AtlasMap.tsx</code></td><td>Worker assets copied automatically by <code>scripts/prepare-pdf-assets.mjs</code>.</td></tr>
+      <tr><td><strong>Backend API</strong></td><td>FastAPI, Python 3.12, psycopg3 async pool, Pydantic v2, Cryptography Fernet</td><td><code>finna/api/app/</code></td><td>71 routers, 7 lifespan background workers, deployed at <code>/srv/api</code> (<code>ism-api</code>).</td></tr>
+      <tr><td><strong>Database</strong></td><td>PostgreSQL (<code>mpsc</code>) with 146 numbered SQL migrations</td><td><code>finna/api/migrations/</code></td><td>Checksummed in <code>schema_migrations</code>; applied migrations are immutable.</td></tr>
+      <tr><td><strong>Mobile App</strong></td><td>Expo / React Native Android Companion (<code>finna-beta.apk</code>)</td><td><code>india-study-map-mobile/</code></td><td>Shares public/learner APIs via PKCE tokens; admin endpoints blocked (<code>403</code>).</td></tr>
+      <tr><td><strong>Reverse Proxy</strong></td><td>Caddy (shared host serving <code>study.hawayu.in</code> &amp; <code>family.hawayu.in</code>)</td><td><code>/etc/caddy/Caddyfile</code></td><td>Never rewrite Caddyfile; always smoke-check both domains after deploys.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 2: ADMIN SHELL, NAVIGATION & KEYBOARD SHORTCUTS                -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter">
+  <div class="ch-eyebrow">Chapter 02 · Website Admin Control Centre</div>
+  <h2 class="ch-title">Control Centre Shell, Sitemap &amp; Keyboard Mastery</h2>
+  <p class="ch-lead">
+    The Finna Admin Control Centre replaces the legacy 40-tab sidebar with a calm, high-density
+    workspace built on Warm Paper tokens (<code>#F5F0E6</code> canvas, <code>#FFFDF9</code> cards,
+    <code>#1D1B18</code> espresso sidebar with <code>#FFC83D</code> gold active indicator).
+    All 42 views remain reachable via both clean <code>/admin/*</code> URLs and legacy <code>/admin/bank?tab=…</code> bookmarks.
+  </p>
+
+  <h3>Complete 9-Section Sitemap &amp; URL Map</h3>
+  <table>
+    <thead>
+      <tr><th>Section</th><th>Clean URL</th><th>Default Tab</th><th>Sub-tabs Included (42 total views)</th><th>Access Role</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Today</strong></td>
+        <td><code>/admin</code></td>
+        <td><code>overview</code></td>
+        <td>Inbox (4 impact groups, Continue rail, System health, Bank overview)</td>
+        <td><span class="pill ok">Staff</span></td>
+      </tr>
+      <tr>
+        <td><strong>Questions</strong></td>
+        <td><code>/admin/questions</code></td>
+        <td><code>questions</code></td>
+        <td>All questions (3-pane), Banks, Authoring console, Answer conflicts, Reported, Learning tags, Editorial review, Papers &amp; exams, PDF Library, Paper pipeline, Paper workbench, AI solver drafts, Taxonomy</td>
+        <td><span class="pill ok">Staff / Inv</span></td>
+      </tr>
+      <tr>
+        <td><strong>Modules &amp; exams</strong></td>
+        <td><code>/admin/modules</code></td>
+        <td><code>organization</code></td>
+        <td>Modules &amp; schemes (Builder + raw editor), Module comparisons, Collections, Discovery pools</td>
+        <td><span class="pill info">Inventory+</span></td>
+      </tr>
+      <tr>
+        <td><strong>Content</strong></td>
+        <td><code>/admin/content</code></td>
+        <td><code>guides-studio</code></td>
+        <td>Concept guides (3-pane library), Notes &amp; lessons, Current affairs, CA automation, Calendar &amp; notices, Atlas studio, Atlas bindings, Topic Trail</td>
+        <td><span class="pill violet">Owner</span></td>
+      </tr>
+      <tr>
+        <td><strong>Community</strong></td>
+        <td><code>/admin/community</code></td>
+        <td><code>moderation</code></td>
+        <td>Moderation (unified 3-pane inbox incl. Question &amp; Scoped Desk reports), Discussions, Desk reports, Community corrections, Review queue</td>
+        <td><span class="pill violet">Owner</span></td>
+      </tr>
+      <tr>
+        <td><strong>Events</strong></td>
+        <td><code>/admin/events</code></td>
+        <td><code>leaderboard-picker</code></td>
+        <td>Schedule &amp; Leaderboard picker (Daily Five + Weekly 25-Q Cup)</td>
+        <td><span class="pill violet">Owner</span></td>
+      </tr>
+      <tr>
+        <td><strong>People &amp; billing</strong></td>
+        <td><code>/admin/people</code></td>
+        <td><code>users</code></td>
+        <td>Accounts (search + diagnosis + Razorpay payments + grants), Plans &amp; rewards, Privacy requests, Staff access</td>
+        <td><span class="pill violet">Owner</span></td>
+      </tr>
+      <tr>
+        <td><strong>Insights</strong></td>
+        <td><code>/admin/insights</code></td>
+        <td><code>quality</code></td>
+        <td>Bank quality (actionable metric cards + zero-result searches), Publications</td>
+        <td><span class="pill ok">Staff</span></td>
+      </tr>
+      <tr>
+        <td><strong>System</strong></td>
+        <td><code>/admin/system</code></td>
+        <td><code>database</code></td>
+        <td>Data model (8-domain SVG + Live Postgres), Add an exam (5-step wizard), Jobs &amp; ops, Audit log</td>
+        <td><span class="pill violet">Owner</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="grid-2">
+    <div class="card">
+      <h4>Global Keyboard Shortcuts</h4>
+      <table>
+        <thead><tr><th>Key</th><th>Scope</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td><span class="kbd">⌘K</span> / <span class="kbd">Ctrl+K</span></td><td>Global</td><td>Open live Command Search (questions, options, papers, guides, accounts, views)</td></tr>
+          <tr><td><span class="kbd">N</span></td><td>Global</td><td>Open slide-over <strong>+ New question</strong> drawer</td></tr>
+          <tr><td><span class="kbd">/</span></td><td>Questions</td><td>Focus search box in middle list pane</td></tr>
+          <tr><td><span class="kbd">J</span> / <span class="kbd">K</span></td><td>Questions &amp; Community</td><td>Move to next / previous item in current filtered list</td></tr>
+          <tr><td><span class="kbd">X</span></td><td>Questions</td><td>Toggle bulk-select checkbox on current row</td></tr>
+          <tr><td><span class="kbd">⌘S</span> / <span class="kbd">Ctrl+S</span></td><td>Question Editor</td><td>Save changes (works even while typing in fields)</td></tr>
+          <tr><td><span class="kbd">⌘↵</span> / <span class="kbd">Ctrl+↵</span></td><td>Question Editor</td><td>Save changes and advance to next question</td></tr>
+          <tr><td><span class="kbd">D</span> / <span class="kbd">H</span> / <span class="kbd">A</span> / <span class="kbd">R</span></td><td>Community</td><td>Dismiss / Hide / Approve / Reject current report</td></tr>
+          <tr><td><span class="kbd">Esc</span></td><td>Global</td><td>Close Command Palette, drawers, or dialogs</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h4>Responsive Breakpoints &amp; Design Rules</h4>
+      <ul>
+        <li><strong>Desktop ≥ 1280px</strong>: Full 228px dark sidebar + 3-pane workspaces (Views rail 204px + List + Editor).</li>
+        <li><strong>Compact Desktop (1024–1279px)</strong>: Views / Content-types rail collapses automatically into a compact <code>&lt;select&gt;</code> at the top of the list pane.</li>
+        <li><strong>Source PDF Split (&lt; 1180px)</strong>: Toggling <em>Show source</em> stacks the PDF above the editor rather than squeezing columns.</li>
+        <li><strong>Tablet &amp; Mobile (&lt; 1024px)</strong>: Sidebar becomes a top section picker; Questions switches to a <strong>full-page editor</strong> with a <code>← Questions</code> back button when a record is opened.</li>
+        <li><strong>Focus &amp; Contrast</strong>: 2px <code>#2557D6</code> focus ring on Warm Paper surfaces; 2px <code>#FFC83D</code> gold focus ring on the dark espresso sidebar.</li>
+        <li><strong>State in URL</strong>: Active tab, filters, search term, page offset, and selected question/user ID persist in the URL so refreshing never loses position.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 3: WORKING GUIDE FOR ALL 9 ADMIN SECTIONS                      -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter">
+  <div class="ch-eyebrow">Chapter 03 · Operator Working Guide</div>
+  <h2 class="ch-title">Step-by-Step Guide to All 9 Control Centre Sections</h2>
+  <p class="ch-lead">
+    Every admin task follows one predictable rhythm: open the queue from <strong>Today</strong> or
+    <span class="kbd">⌘K</span>, inspect context alongside the record, edit directly with inline impact
+    checks, save once, and move on via <span class="kbd">⌘↵</span> or keyboard shortcuts.
+  </p>
+
+  <div class="section-mini gold">
+    <h4>1. Today (<code>/admin</code> · Work Inbox)</h4>
+    <p>Start every session here. Work is grouped by learner impact rather than database table:</p>
+    <ul>
+      <li><strong>Affects learners now</strong> (red dot): Held questions, failed score reassessments, and active conflicts.</li>
+      <li><strong>Due soon</strong> (amber dot): Upcoming Daily Five / Weekly Cup sets and scheduled content.</li>
+      <li><strong>Queues</strong> (blue dot): Open community corrections, moderation reports, and question cleanup views.</li>
+      <li><strong>Background</strong> (grey dot): Paper pipeline stages, worker heartbeats, and sync health.</li>
+    </ul>
+    <p>The right rail shows <strong>Continue where you left off</strong>, live <strong>System health</strong>, a keyboard shortcut card, and a collapsible full Bank Overview.</p>
+  </div>
+
+  <div class="section-mini green">
+    <h4>2. Questions (<code>/admin/questions</code> · 3-Pane Workspace + Banks)</h4>
+    <ul>
+      <li><strong>Finding questions</strong>: Pick a saved view on the left (<em>All questions, Needs review, Answer conflicts, Missing answer, Missing explanation, Source defects, Held, Official keys, Verified solutions, Written</em>) or press <span class="kbd">/</span> to search text/ID/paper. Click <strong>Filters</strong> to narrow by Subject, Topic, Exam, Year, Answer status, Issue, or exact Paper ID; active filters appear as removable blue chips.</li>
+      <li><strong>Editing &amp; verifying answers</strong>: Edit the <code>Newsreader</code> stem or option text inline. Click any circular option letter (<strong>A–D</strong>) to set the answer (turns solid green <code>#248046</code>; if different from a printed official key, the original key stays marked in red <em>Printed key</em>).</li>
+      <li><strong>Live Impact Panel</strong>: Changing an answer opens an inline amber panel (<code>1.5px #B86B00</code>) displaying live counts from <code>/api/admin/cc/questions/{id}/impact</code>: completed practice attempts, referencing modules, open learner reports, and any active Daily Five / Weekly Cup event containing this question.</li>
+      <li><strong>Inspecting the printed PDF</strong>: Click <strong>Show source</strong> in the editor tab bar to open the original PDF page beside the editor via <code>PaperPdf</code>. For official key PDF page mapping or placing a scoring hold, expand <em>Official key PDF / Hold controls</em> inside the Answer Evidence card.</li>
+      <li><strong>Saving, Revisions &amp; Recovery</strong>: Unsaved edits autosave to browser storage (offering <em>Restore / Discard</em> if a tab closes). Press <span class="kbd">⌘S</span> to save or <span class="kbd">⌘↵</span> to save &amp; advance. Every save records an immutable snapshot in <code>question_revisions</code>—open the <strong>History</strong> tab and click <strong>Restore</strong> to roll any prior wording forward.</li>
+      <li><strong>Bulk Edit Tags (any count)</strong>: Check rows (or press <span class="kbd">X</span>) to activate the dark bulk bar, click gold <strong>Edit tags</strong>, choose mode (<em>Replace subject/topic</em>, <em>Add tag</em>, <em>Remove tag</em>), inspect the live red-strikethrough → green preview, and click Apply. Selections over 20 automatically chunk into atomic 20-item batches and report exact per-batch results.</li>
+      <li><strong>Creating a General Question</strong>: Press <span class="kbd">N</span> anywhere (or header <strong>+ New</strong>). Only the question stem and answer are required; classification defaults to <em>Intentionally unclassified</em> so standalone drills never show as taxonomy gaps.</li>
+      <li><strong>Banks sub-tab</strong>: Shows all public, first-party, community, and scoped bank containers along with the Reference vs Fork vs Scoped-Access architecture rules.</li>
+    </ul>
+  </div>
+
+  <div class="section-mini violet">
+    <h4>3. Modules &amp; Exams (<code>/admin/modules</code>)</h4>
+    <p>Combines live learning modules (<code>/collections</code>) and versioned exam schemes (<code>/admin/bank/organization/schemes</code>) in one builder view. Select any module or scheme on the left to inspect its violet exam/edition mapping chips, paper/section cards, and the sticky <strong>Readiness</strong> &amp; <strong>Learners</strong> rail (warnings never block publishing). Click <em>Open raw scheme &amp; paper editor</em> whenever you need to edit scheme JSON revisions, paper layouts, or source providers directly.</p>
+  </div>
+
+  <div class="section-mini teal">
+    <h4>4. Content (<code>/admin/content</code>)</h4>
+    <p>Unified 3-pane Content Library across first-party <strong>Concept Guides</strong> (<code>/guides/admin</code>) and <strong>Calendar &amp; notices</strong> (<code>/admin/calendar</code>), with quick studio links for Notes &amp; lessons, Current affairs, Atlas studio, and Topic Trail. Edit the guide title, intro summary, and chapter markdown blocks inline, add new chapter blocks, toggle <em>Publish now / Keep draft</em>, verify the automated <strong>Checks</strong> card, and publish live immediately. Click <em>Full Guides Studio →</em> for bulk bundled-guide syncing or question-ID attachment.</p>
+  </div>
+
+  <div class="section-mini pink">
+    <h4>5. Community (<code>/admin/community</code>)</h4>
+    <p>One 3-pane moderation inbox covering <strong>Reported</strong> posts, <strong>New users</strong> first posts, <strong>Appeals</strong>, <strong>My actions</strong> (with one-click Undo), <strong>Question reports</strong>, and <strong>Desk reports (scoped)</strong>.</p>
+    <ul>
+      <li><strong>No separate token needed</strong>: Logged-in owners authenticate automatically via their verified web session + CSRF + MFA.</li>
+      <li><strong>Keyboard triage</strong>: Press <span class="kbd">J</span>/<span class="kbd">K</span> to step through reports, <span class="kbd">D</span> to dismiss, <span class="kbd">H</span> to hide, <span class="kbd">A</span> to approve, <span class="kbd">R</span> to reject.</li>
+      <li><strong>Strict boundaries</strong>: Question-content reports display a blue bridge straight into the Question Editor. Private study desk reports open in a <strong>Scoped view</strong> showing only the exact reported snapshot—admin never browses private desks.</li>
+    </ul>
+  </div>
+
+  <div class="section-mini gold">
+    <h4>6. Events (<code>/admin/events</code> · Daily Five &amp; Weekly 25-Q Cup)</h4>
+    <p>Displays the next 7 days of scheduled Daily Five and Weekly Cup sets in IST. Click <strong>Pick missing sets</strong> to run the pre-picker on demand. For any unlocked set (<code>0 entries</code>), switch <strong>Theme</strong> pills (<em>Balanced, GK, English, Maths, Computer</em>), click <strong>Re-pick all</strong>, or click <strong>Swap</strong> on any single slot. Click <strong>Preview as player</strong> to inspect options before go-live. Once a single learner enters, the set locks automatically—use <strong>Void…</strong> (with a ≥ 10-character reason) to record an auditable exclusion on a broken live question.</p>
+  </div>
+
+  <div class="section-mini blue">
+    <h4>7. People &amp; Billing (<code>/admin/people</code>)</h4>
+    <p>Search by exact email or handle prefix (3+ chars). The account view unifies the Identity header, live <strong>Diagnosis banner</strong> (automatically flags a captured Razorpay payment with inactive Pro access), <strong>Access timeline</strong>, real <strong>Razorpay Payments &amp; Refunds</strong> table, <strong>Rewards ledger</strong>, and <strong>Study &amp; community context</strong>. Use the inline <strong>Grant Pro days</strong> (access-only, idempotent) or <strong>Set ₹50 / ₹100 rate</strong> controls without switching tabs. <em>Money moves only through Razorpay; access fixes use grants.</em></p>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h4>8. Insights (<code>/admin/insights</code>)</h4>
+      <p>Actionable <code>Newsreader 30px</code> metric cards filterable by category (<em>All, Quality, Learning, Operations</em>), subject, exam, and year. Includes live counts for missing answers, answer disputes, missing explanations, needs review, held questions, source checks, missing figures, and <strong>Search with no results (30d)</strong> powered by <code>search_query_events</code>. Every card states its source and links directly to the queue that fixes it.</p>
+    </div>
+    <div class="card">
+      <h4>9. System (<code>/admin/system</code>)</h4>
+      <ul>
+        <li><strong>Data model</strong>: Interactive 8-domain SVG architecture map (<em>Proposed / Today</em> + sticky Entity Inspector) with a toggle to inspect the <strong>Live PostgreSQL schema</strong> (exact table row counts &amp; FKs).</li>
+        <li><strong>Add an exam</strong>: 5-step wizard (<em>Identity → Syllabus → Paper patterns (multi-paper) → Scoring → Review</em>) storing new exams as rows in <code>control_centre_exam_blueprints</code> (<code>0</code> schema migrations).</li>
+        <li><strong>Jobs &amp; ops</strong>: 5-column background Jobs table + service probes, restore rehearsal age, economy watch, moderation pulse, and site notice controls.</li>
+        <li><strong>Audit log</strong>: Append-only chronological timeline of all recorded admin actions.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 4: BACKEND INTERNALS, WORKERS & SECURITY                       -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter">
+  <div class="ch-eyebrow">Chapter 04 · Internal Backend System</div>
+  <h2 class="ch-title">FastAPI Internals, Async Workers, APIs &amp; Security</h2>
+  <p class="ch-lead">
+    The backend (<code>finna/api/app/</code>) is a modular FastAPI monolith with <strong>71 routers</strong>
+    running on Python 3.12 and a shared async <code>psycopg</code> connection pool against PostgreSQL
+    <code>mpsc</code>. No external broker or microservice cluster is required.
+  </p>
+
+  <h3>Middleware Pipeline &amp; Lifespan Workers (<code>app/main.py</code>)</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h4>Request Middleware Stack</h4>
+      <ol>
+        <li><code>CORSMiddleware</code> — Dev-only; production is same-origin behind Caddy.</li>
+        <li><code>AccountBoundary</code> — Enforces account session boundaries &amp; cookie integrity.</li>
+        <li><code>AudienceBoundary</code> — Isolates internal/team test audience from public learner feeds &amp; leaderboards.</li>
+        <li><code>MobileBoundary</code> — Validates PKCE mobile bearer tokens and blocks all admin/owner endpoints (<code>403</code>).</li>
+        <li><code>ReviewBodyLimit</code> / <code>StatsBodyLimit</code> / <code>YouTubeBodyLimit</code> — Bounds request payload sizes.</li>
+        <li><code>PublicBrowseCache</code> &amp; <code>InvalidatePublicCatalog</code> — Accelerates anonymous public catalog reads and clears cache on writes.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h4>7 In-Process Async Lifespan Workers</h4>
+      <ul>
+        <li><code>assessment_worker</code> — Reassesses mock/attempt scores after published answer corrections.</li>
+        <li><code>desk_retention_worker</code> — Applies private study-desk data retention policies.</li>
+        <li><code>account_retention_worker</code> — Executes scheduled privacy/account cleanup windows.</li>
+        <li><code>calendar_worker</code> — Dispatches upcoming exam calendar reminders.</li>
+        <li><code>game_worker</code> — Manages live multiplayer / timed game room lifecycle.</li>
+        <li><code>learning_worker</code> — Updates learning-loop and topic mastery rollups.</li>
+        <li><code>mail_worker</code> — Delivers transactional verification, recovery, and review digest emails.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Security, RBAC &amp; Staff MFA Model</h3>
+  <table>
+    <thead>
+      <tr><th>Control</th><th>Implementation</th><th>Applies To</th><th>Guarantee</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Web Session + CSRF</strong></td>
+        <td>HttpOnly <code>ism_session</code> cookie + SHA-256 <code>X-Review-CSRF</code> header + strict <code>Origin == public_origin</code> check</td>
+        <td>All staff/owner mutations</td>
+        <td>Blocks cross-site request forgery; fails closed if session lapses.</td>
+      </tr>
+      <tr>
+        <td><strong>RBAC Grants</strong></td>
+        <td><code>review_grants(user_id, role, subject_id, revoked_at)</code> — roles: <code>owner</code>, <code>publisher</code>, <code>senior</code>, <code>reviewer</code></td>
+        <td>All 42 admin views &amp; APIs</td>
+        <td>Subject reviewers see only their permitted subject; global owners access all tools.</td>
+      </tr>
+      <tr>
+        <td><strong>Staff TOTP MFA</strong></td>
+        <td>RFC 6238 encrypted Fernet seeds in <code>account_mfa</code>; 15-minute verified window (<code>STAFF_MFA_EXEMPT_USER_IDS</code> policy override)</td>
+        <td>All staff writes &amp; owner PII/billing reads</td>
+        <td>Writes refuse with 403 when MFA window expires; UI refreshes status on focus.</td>
+      </tr>
+      <tr>
+        <td><strong>Write Rate Limits &amp; Idempotency</strong></td>
+        <td>Atomic <code>review_rate_buckets</code> (60 writes/min) + client UUID <code>Idempotency-Key</code> on bank edits, retags, and Pro-day grants</td>
+        <td>Admin writes &amp; billing grants</td>
+        <td>Prevents duplicate grants or double-queued publications on retry.</td>
+      </tr>
+      <tr>
+        <td><strong>Moderation Auth</strong></td>
+        <td><code>deps.admin_actor</code> accepts verified owner session (with CSRF + MFA) <em>or</em> constant-time Bearer <code>ADMIN_TOKEN</code></td>
+        <td><code>/api/admin/moderation/*</code></td>
+        <td>Zero manual token pasting for logged-in owners; legacy token scripts still work.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Core Admin &amp; Control Centre API Reference</h3>
+  <table>
+    <thead>
+      <tr><th>Endpoint</th><th>Method</th><th>Purpose</th><th>Router File</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>/api/admin/cc/search</code></td><td>GET</td><td>Unified ⌘K search across questions, options, papers, guides, accounts</td><td><code>control_centre.py</code></td></tr>
+      <tr><td><code>/api/admin/cc/questions/{id}/impact</code></td><td>GET</td><td>Live attempts, modules, open reports, and active Daily/Cup sets</td><td><code>control_centre.py</code></td></tr>
+      <tr><td><code>/api/admin/cc/questions/{id}/revisions</code></td><td>GET/POST</td><td>Read &amp; append immutable question wording/answer revision snapshots</td><td><code>control_centre.py</code></td></tr>
+      <tr><td><code>/api/admin/cc/accounts/{id}/billing</code></td><td>GET</td><td>Razorpay payments, refunds, subscriptions &amp; paid-without-Pro diagnosis</td><td><code>control_centre.py</code></td></tr>
+      <tr><td><code>/api/admin/cc/exams</code></td><td>GET/POST</td><td>List &amp; upsert data-driven Exam/Syllabus/Paper/Scoring blueprints</td><td><code>control_centre.py</code></td></tr>
+      <tr><td><code>/api/admin/cc/events/void</code></td><td>POST</td><td>Record an auditable void on a locked Daily Five / Weekly Cup slot</td><td><code>control_centre.py</code></td></tr>
+      <tr><td><code>/api/admin/cc/metrics/search</code></td><td>GET</td><td>30-day search count &amp; top zero-result learner search terms</td><td><code>control_centre.py</code></td></tr>
+      <tr><td><code>/api/admin/bank/questions</code> &amp; <code>/{id}/inspect</code></td><td>GET</td><td>Filtered question workbench list &amp; full canonical/appearance inspection</td><td><code>bank_workspace.py</code></td></tr>
+      <tr><td><code>/api/admin/bank/questions/{id}/answer-decision</code></td><td>GET/POST</td><td>Verified solution, official key mapping, review hold, or unsolved</td><td><code>admin_answers.py</code></td></tr>
+      <tr><td><code>/api/admin/bank/routine-edits</code> &amp; <code>/explanations/apply</code></td><td>POST</td><td>Owner wording, taxonomy, source-ref &amp; explanation publications</td><td><code>admin_bank_edits.py</code></td></tr>
+      <tr><td><code>/api/admin/bank/retag/preview</code> &amp; <code>/apply</code></td><td>POST</td><td>Atomic ≤20-question tag batches (chunked automatically by UI)</td><td><code>retagging.py</code></td></tr>
+      <tr><td><code>/api/admin/moderation/queue|posts|appeals|actions</code></td><td>GET/POST</td><td>Session-authed community moderation &amp; reversible Undo actions</td><td><code>moderation.py</code></td></tr>
+      <tr><td><code>/api/admin/leaderboard-picker/upcoming|ensure|regenerate|swap</code></td><td>GET/POST</td><td>Daily Five &amp; Weekly 25-Q Cup schedule, theming &amp; slot swapping</td><td><code>leaderboard_picker.py</code></td></tr>
+      <tr><td><code>/api/admin/users</code> &amp; <code>/api/billing/admin/account/{id}/days|rate</code></td><td>GET/POST</td><td>Account support snapshots, extra Pro-day grants, ₹50/₹100 rates</td><td><code>account_viewer.py</code>, <code>billing.py</code></td></tr>
+      <tr><td><code>/api/guides/admin</code> &amp; <code>/api/admin/ops</code></td><td>GET/POST</td><td>First-party concept guides studio &amp; full operational health snapshot</td><td><code>guides.py</code>, <code>ops.py</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 5: DATABASE SCHEMA, JSON BANK & SCORING                        -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter">
+  <div class="ch-eyebrow">Chapter 05 · Data Architecture &amp; Authority</div>
+  <h2 class="ch-title">Database Schema, Canonical Bank Pipeline &amp; Scoring Rules</h2>
+  <p class="ch-lead">
+    Finna separates <strong>printed exam content</strong> (owned by Oracle's versioned JSON bank and synced
+    read-only into Postgres) from <strong>live operational state</strong> (PostgreSQL). Every question keeps
+    one stable canonical ID across appearances, modules, mocks, and attempts.
+  </p>
+
+  <!-- SVG Publication Pipeline Diagram -->
+  <div class="diagram-box">
+    <svg viewBox="0 0 920 150" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Figtree, sans-serif">
+      <rect x="10" y="24" width="155" height="96" rx="9" fill="#E4ECFF" stroke="#2557D6" stroke-width="1.3"/>
+      <text x="22" y="47" font-size="11" font-weight="800" fill="#1A3FA3">1. Control Centre</text>
+      <text x="22" y="64" font-size="9" fill="#1C1915">Owner edit / answer</text>
+      <text x="22" y="78" font-size="9" fill="#1C1915">decision / retag batch /</text>
+      <text x="22" y="92" font-size="9" fill="#1C1915">paper workbench draft</text>
+      <text x="22" y="109" font-family="IBM Plex Mono, monospace" font-size="8" fill="#1A3FA3">CSRF + MFA + hash</text>
+
+      <rect x="195" y="24" width="155" height="96" rx="9" fill="#F0E7FE" stroke="#5B21B6" stroke-width="1.3"/>
+      <text x="207" y="47" font-size="11" font-weight="800" fill="#5B21B6">2. Postgres Queue</text>
+      <text x="207" y="64" font-size="9" fill="#1C1915">bank_contributions +</text>
+      <text x="207" y="78" font-size="9" fill="#1C1915">admin_bank_decisions</text>
+      <text x="207" y="92" font-size="9" fill="#1C1915">+ question_revisions</text>
+      <text x="207" y="109" font-family="IBM Plex Mono, monospace" font-size="8" fill="#5B21B6">state = accepted</text>
+
+      <rect x="380" y="24" width="165" height="96" rx="9" fill="#FFF8EA" stroke="#B86B00" stroke-width="1.3"/>
+      <text x="392" y="47" font-size="11" font-weight="800" fill="#7E4800">3. Oracle Publisher</text>
+      <text x="392" y="64" font-size="9" fill="#1C1915">ism-oracle-bank-review /</text>
+      <text x="392" y="78" font-size="9" fill="#1C1915">ism-paper-publisher</text>
+      <text x="392" y="92" font-size="9" fill="#1C1915">Rechecks hash under lock</text>
+      <text x="392" y="109" font-family="IBM Plex Mono, monospace" font-size="8" fill="#7E4800">mpsc_bank_v2.json</text>
+
+      <rect x="575" y="24" width="150" height="96" rx="9" fill="#DEF3E5" stroke="#248046" stroke-width="1.3"/>
+      <text x="587" y="47" font-size="11" font-weight="800" fill="#185A30">4. Sync &amp; Readback</text>
+      <text x="587" y="64" font-size="9" fill="#1C1915">sync-bank.sh syncs</text>
+      <text x="587" y="78" font-size="9" fill="#1C1915">canonical_questions &amp;</text>
+      <text x="587" y="92" font-size="9" fill="#1C1915">verifies full readback</text>
+      <text x="587" y="109" font-family="IBM Plex Mono, monospace" font-size="8" fill="#185A30">state = published</text>
+
+      <rect x="755" y="24" width="155" height="96" rx="9" fill="#1D1B18"/>
+      <text x="767" y="47" font-size="11" font-weight="800" fill="#FFC83D">5. Live Learners</text>
+      <text x="767" y="64" font-size="9" fill="#E9E1D2">All modules, guides,</text>
+      <text x="767" y="78" font-size="9" fill="#E9E1D2">web &amp; mobile reflect fix;</text>
+      <text x="767" y="92" font-size="9" fill="#E9E1D2">assessment_worker</text>
+      <text x="767" y="109" font-family="IBM Plex Mono, monospace" font-size="8" fill="#A89F8E">updates past notices</text>
+
+      <line x1="165" y1="72" x2="195" y2="72" stroke="#1C1915" stroke-width="1.6"/>
+      <line x1="350" y1="72" x2="380" y2="72" stroke="#1C1915" stroke-width="1.6"/>
+      <line x1="545" y1="72" x2="575" y2="72" stroke="#1C1915" stroke-width="1.6"/>
+      <line x1="725" y1="72" x2="755" y2="72" stroke="#1C1915" stroke-width="1.6"/>
+    </svg>
+    <div class="diagram-caption">Figure 2 — Guarded Question Publication Pipeline (Single-Writer Lock &amp; Readback Verification)</div>
+  </div>
+
+  <h3>Core PostgreSQL Table Map (146 Migrations · 8 Domains)</h3>
+  <table>
+    <thead>
+      <tr><th>Domain</th><th>Key Tables</th><th>Responsibility &amp; Key Rules</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Questions &amp; Sources</strong></td>
+        <td><code>canonical_questions</code>, <code>appearances</code>, <code>papers</code>, <code>review_documents</code>, <code>question_revisions</code>, <code>admin_bank_decisions</code>, <code>content_reports</code></td>
+        <td>Stable canonical IDs; 1..N paper appearances; immutable wording snapshots in <code>question_revisions</code> (migration 0146); separate evidence documents for official keys.</td>
+      </tr>
+      <tr>
+        <td><strong>Taxonomy &amp; Exams</strong></td>
+        <td><code>review_taxonomy</code>, <code>question_classifications</code>, <code>bank_exam_schemes</code>, <code>bank_paper_profiles</code>, <code>control_centre_exam_blueprints</code></td>
+        <td>Approved Subject → Topic → Subtopic paths; versioned exam schemes; data-driven new exam configs in <code>control_centre_exam_blueprints</code> (0146).</td>
+      </tr>
+      <tr>
+        <td><strong>Modules &amp; Practice</strong></td>
+        <td><code>collections</code>, <code>collection_papers</code>, <code>attempts</code>, <code>mock_sessions</code>, <code>user_topic_mastery</code>, <code>personal_vault_items</code></td>
+        <td>Modules reference papers/questions without duplicating them; attempts pin canonical IDs; personal vaults stay private.</td>
+      </tr>
+      <tr>
+        <td><strong>Content &amp; Atlas</strong></td>
+        <td><code>guides</code>, <code>guide_chapters</code>, <code>materials</code>, <code>material_revisions</code>, <code>calendar_events</code>, <code>atlas_chapters</code>, <code>topic_trail_routes</code></td>
+        <td>First-party concept guides with Postgres GIN full-text search (0136); separate from user-uploaded <code>materials</code>.</td>
+      </tr>
+      <tr>
+        <td><strong>Community</strong></td>
+        <td><code>posts</code>, <code>abuse_reports</code>, <code>appeals</code>, <code>mod_actions</code>, <code>study_desk_reports</code>, <code>creator_reports</code></td>
+        <td>Moderation state is independent of author publication state; every action is logged and reversible; desk reports store scoped snapshots only.</td>
+      </tr>
+      <tr>
+        <td><strong>Events &amp; Games</strong></td>
+        <td><code>game_dailies</code>, <code>game_cups</code>, <code>game_daily_entries</code>, <code>game_cup_entries</code>, <code>leaderboard_question_voids</code>, <code>block_puzzle_runs</code></td>
+        <td>Pre-picked sets lock on first entry; live voids logged in <code>leaderboard_question_voids</code> (0146); IST windows stored in UTC.</td>
+      </tr>
+      <tr>
+        <td><strong>Accounts, Money &amp; Rewards</strong></td>
+        <td><code>users</code>, <code>auth_sessions</code>, <code>mobile_sessions</code>, <code>account_mfa</code>, <code>billing_subscriptions</code>, <code>billing_payments</code>, <code>billing_refunds</code>, <code>billing_access_grants</code>, <code>billing_webhook_events</code>, <code>reward_ledger</code></td>
+        <td>Entitlement computed by SQL <code>account_has_pro(user_id)</code>; payments &amp; refunds mirrored from Razorpay; manual Pro days granted via <code>billing_access_grants</code>.</td>
+      </tr>
+      <tr>
+        <td><strong>System &amp; Observability</strong></td>
+        <td><code>schema_migrations</code>, <code>review_grants</code>, <code>contribution_events</code>, <code>search_query_events</code>, <code>review_rate_buckets</code></td>
+        <td>Checksummed migration ledger; append-only audit trail; 30-day zero-result search tracking (0146).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Public Answer Provenance &amp; Scoring Eligibility</h3>
+  <div class="grid-3">
+    <div class="card">
+      <span class="pill ok">Official Key</span>
+      <p style="margin-top:6px">Backed by an uploaded authority answer-key PDF + booklet + key page. Eligible for official-key scored mocks &amp; leaderboards (<code>v_scorable</code>).</p>
+    </div>
+    <div class="card">
+      <span class="pill info">Verified Solution</span>
+      <p style="margin-top:6px">Human-reviewed worked solution (≥ 20-char explanation). Shown to learners as verified unofficial; official key remains preserved in history if overridden.</p>
+    </div>
+    <div class="card">
+      <span class="pill warn">Needs Review / Held / Written</span>
+      <p style="margin-top:6px">Unconfirmed answers, disputed keys placed on scoring hold, or descriptive written questions stay browsable while excluded from auto-scored MCQ tests.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 6: ORACLE RUNTIME, SYSTEMD TIMERS & BACKUPS                    -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter">
+  <div class="ch-eyebrow">Chapter 06 · Production Infrastructure</div>
+  <h2 class="ch-title">Oracle Server Runtime, Systemd Timers &amp; Backup Discipline</h2>
+  <p class="ch-lead">
+    Production runs on a single Oracle Cloud ARM Ampere instance (<code>ubuntu@152.67.31.231</code>)
+    shared with <code>family.hawayu.in</code>. Because the host has one Ampere core, frontend compilation
+    always happens on your local machine—never on Oracle.
+  </p>
+
+  <h3>Oracle Production Filesystem Map</h3>
+  <table>
+    <thead>
+      <tr><th>Path on Oracle (<code>152.67.31.231</code>)</th><th>Owner / Permissions</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>/srv/study/public/</code></td><td><code>caddy:caddy</code></td><td>Compiled React/Vite static bundle served at <code>https://study.hawayu.in</code>.</td></tr>
+      <tr><td><code>/srv/api/</code></td><td><code>root</code> / <code>.venv</code></td><td>FastAPI backend code, Python 3.12 virtualenv, and helper scripts for <code>ism-api</code>.</td></tr>
+      <tr><td><code>/srv/study/workshop/mpsc-question-bankv2/</code></td><td>Private (not web-served)</td><td><strong>Single writable bank authority</strong> (<code>bank/mpsc_bank_v2.json</code>) + bank lock.</td></tr>
+      <tr><td><code>/srv/study/workshop/india-study-map-app/scripts/</code></td><td>Operator scripts</td><td>Publisher, sync, backup, and collector scripts synced during <code>deploy.sh api</code>.</td></tr>
+      <tr><td><code>/srv/study/papers/source/</code> &amp; <code>/figures/</code></td><td>Web-served read-only</td><td>Published original question-paper PDFs and cropped diagram figures.</td></tr>
+      <tr><td><code>/srv/study/private/paper-workbench/</code></td><td><code>www-data</code> private</td><td>Uploaded draft PDFs &amp; Poppler/Tesseract page derivatives before publication.</td></tr>
+      <tr><td><code>/srv/study/backups/workshop/</code></td><td>Daily paired backups</td><td>Compressed paired PostgreSQL + JSON bank snapshots (retained; no auto-prune).</td></tr>
+      <tr><td><code>~/.local/share/ism-oracle-recovery</code> (local PC)</td><td>User timer</td><td>Hourly automated recovery pull from Oracle to your local workstation.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Systemd Services &amp; Timers Inventory</h3>
+  <table>
+    <thead>
+      <tr><th>Unit Name</th><th>Type</th><th>Responsibility</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>ism-api.service</code></td><td>Daemon</td><td>Main Uvicorn/FastAPI API server on localhost behind Caddy.</td></tr>
+      <tr><td><code>ism-paper-documents.service</code></td><td>Daemon</td><td>Runs as <code>www-data</code> (1 GB RAM cap); extracts PDF text/OCR via Poppler, qpdf, Tesseract.</td></tr>
+      <tr><td><code>ism-paper-publisher.service</code></td><td>Daemon</td><td>Privileged canonical bridge; publishes reviewed paper packages under the shared bank lock.</td></tr>
+      <tr><td><code>ism-oracle-bank-review.timer</code></td><td>Timer</td><td>Publishes accepted owner/community corrections &amp; retag batches into JSON + Postgres sync.</td></tr>
+      <tr><td><code>ism-publication-wakeup.service</code></td><td>On-demand</td><td>Wakes publication queue immediately after accepted admin decisions.</td></tr>
+      <tr><td><code>finna-leaderboard-picker.timer</code></td><td>Timer (daily)</td><td>Pre-picks upcoming Daily Five and Weekly 25-Q Cup sets 3+ days ahead in IST.</td></tr>
+      <tr><td><code>finna-ops-host.timer</code></td><td>Timer</td><td>Collects disk headroom, backup checksums, and worker cycle receipts for <code>/api/admin/ops</code>.</td></tr>
+      <tr><td><code>ism-stats-refresh.timer</code></td><td>Timer</td><td>Refreshes cached bank &amp; exam statistics rollups.</td></tr>
+      <tr><td><code>ism-pdf-library.timer</code> / <code>-refresh.timer</code></td><td>Timer</td><td>Indexes registered PDF library documents and coverage status.</td></tr>
+      <tr><td><code>ism-youtube-current-affairs.timer</code></td><td>Timer</td><td>Stages YouTube/news current-affairs candidates for owner review.</td></tr>
+      <tr><td><code>ism-workshop-backup.timer</code></td><td>Timer (daily)</td><td>Creates paired compressed DB + canonical bank backups on Oracle.</td></tr>
+      <tr><td><code>ism-oracle-recovery-pull.timer</code></td><td>Local user timer</td><td>Pulls Oracle's paired backups hourly onto your local machine.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout bad">
+    <strong>Critical Safety Boundaries (Never Violate)</strong>
+    Never re-enable the retired local <code>ism-bank-review.timer</code>, never rewrite <code>/etc/caddy/Caddyfile</code>,
+    never edit an already-applied SQL migration file, never bypass the bank lock or regenerate protection baselines
+    to clear errors, and never let Oracle free disk drop below <strong>10 GB</strong> (publication automatically pauses below 10 GB).
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 7: DEVELOPER, MIGRATION & DEPLOYMENT RUNBOOK                   -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter">
+  <div class="ch-eyebrow">Chapter 07 · Engineering &amp; Release Runbook</div>
+  <h2 class="ch-title">Local Dev, Migrations, Testing &amp; Production Deployment</h2>
+  <p class="ch-lead">
+    Every release follows a strict four-stage discipline: verify locally (typecheck + prebuild guardrails +
+    disposable-DB pytest), rehearse any new migration on a throwaway production clone, apply the migration,
+    and ship via <code>./scripts/deploy.sh</code>.
+  </p>
+
+  <h3>1. Local Development &amp; Verification Commands</h3>
+  <pre><code><span class="cm"># Frontend local dev server (proxies /api and /papers directly to production study.hawayu.in)</span>
+export PATH="/home/hruaia/.nvm/versions/node/v22.20.0/bin:$PATH"
+cd /home/hruaia/workspace/projects/personal/finna/web
+npm run dev                     <span class="cm"># → http://127.0.0.1:5173/admin</span>
+
+<span class="cm"># Frontend full typecheck + automated guardrails + production bundle</span>
+npx tsc --noEmit &amp;&amp; npm run build
+<span class="cm"># Prebuild automatically runs:</span>
+<span class="cm">#   1. check-dead-links.cjs       (verifies every &lt;Link&gt; resolves against all 61 declared routes)</span>
+<span class="cm">#   2. check-admin-nav.cjs        (verifies all 42 ADMIN_SECTIONS are mapped &amp; dispatched in BankAdmin)</span>
+<span class="cm">#   3. check-guides-and-quest.mjs (verifies 11 guides, 81 chapters, 0 stray LaTeX/raw HTML)</span>
+<span class="cm">#   4. prepare-pdf-assets.mjs     (syncs pdfjs-dist worker assets)</span>
+
+<span class="cm"># Backend automated tests (creates &amp; drops a disposable PostgreSQL DB and applies all 146 migrations)</span>
+cd /home/hruaia/workspace/projects/personal/finna/api
+./.venv/bin/pytest tests/test_control_centre.py tests/test_mobile_companion.py -v</code></pre>
+
+  <h3>2. Safe Database Migration Protocol (<code>scripts/migrate.sh</code>)</h3>
+  <p>Schema changes are always additive numbered SQL files in <code>finna/api/migrations/NNNN_description.sql</code>. Each migration executes inside a single transaction and is checksummed in <code>schema_migrations</code>.</p>
+  <pre><code>cd /home/hruaia/workspace/projects/personal/finna
+
+<span class="kw">./scripts/migrate.sh --status</span>    <span class="cm"># 1. Verify zero checksum drift &amp; inspect pending migrations</span>
+<span class="kw">./scripts/migrate.sh --dry-run</span>   <span class="cm"># 2. Clone mpsc → mpsc_migtest (API stays up), test apply, drop clone</span>
+<span class="kw">./scripts/migrate.sh</span>             <span class="cm"># 3. Apply pending migration(s) for real &amp; record checksum</span></code></pre>
+
+  <h3>3. Standard Production Deployment (<code>scripts/deploy.sh</code>)</h3>
+  <pre><code>export PATH="/home/hruaia/.nvm/versions/node/v22.20.0/bin:$PATH"
+cd /home/hruaia/workspace/projects/personal/finna
+
+<span class="kw">./scripts/deploy.sh web</span>   <span class="cm"># Frontend only: local build → rsync to /srv/study/public</span>
+<span class="kw">./scripts/deploy.sh api</span>   <span class="cm"># Backend only: drains Oracle publishers → rsync /srv/api → restart ism-api → resumes workers</span>
+<span class="kw">./scripts/deploy.sh</span>       <span class="cm"># Full release: api + web + automatic health checks on study.hawayu.in &amp; family.hawayu.in</span></code></pre>
+
+  <h3>4. Post-Deploy Production Smoke Verification</h3>
+  <pre><code>curl -s https://study.hawayu.in/api/health                    <span class="cm"># Expect {"status":"ok","questions":82383,...}</span>
+curl -s -o /dev/null -w '%{http_code}\n' https://study.hawayu.in/admin            <span class="cm"># Expect 200</span>
+curl -s -o /dev/null -w '%{http_code}\n' https://study.hawayu.in/api/admin/cc/search?q=test  <span class="cm"># Expect 401</span>
+curl -s -o /dev/null -w '%{http_code}\n' https://family.hawayu.in/                <span class="cm"># Expect 200/307</span></code></pre>
+
+  <h3>5. Mobile Companion App (<code>india-study-map-mobile</code>)</h3>
+  <div class="card-panel">
+    <p>The Android companion app (Expo / React Native) shares all public/learner APIs on <code>study.hawayu.in</code> using PKCE OAuth tokens and never exposes admin controls. Key build &amp; device-install commands:</p>
+    <pre style="margin-bottom:0"><code>cd /home/hruaia/workspace/projects/personal/india-study-map-mobile
+npm test &amp;&amp; npx jest                                      <span class="cm"># Unit + component test suites</span>
+cd android &amp;&amp; ./gradlew assembleRelease                   <span class="cm"># Build signed finna-beta.apk</span>
+adb install -r ../finna-beta.apk                          <span class="cm"># Install directly onto connected Android device</span></code></pre>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 8: OPERATING CHECKLISTS & INCIDENT PLAYBOOKS                   -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter">
+  <div class="ch-eyebrow">Chapter 08 · Operations &amp; Incident Response</div>
+  <h2 class="ch-title">Owner Operating Checklists &amp; Troubleshooting Playbooks</h2>
+  <p class="ch-lead">
+    Use these lightweight routines to keep Finna fast, accurate, and resilient as a solo owner—and keep
+    the troubleshooting table handy if an alert ever surfaces on <strong>Today</strong> or <strong>System › Jobs</strong>.
+  </p>
+
+  <div class="grid-3">
+    <div class="card">
+      <h4>Daily Check (5 minutes)</h4>
+      <ul class="checklist">
+        <li>Open <strong>Today</strong> (<code>/admin</code>) and clear any red <em>Affects learners now</em> items.</li>
+        <li>Open <strong>Community</strong> and triage open reports or new-user first posts (<span class="kbd">D</span>/<span class="kbd">H</span>/<span class="kbd">A</span>).</li>
+        <li>Glance at <strong>Today › System health</strong>: confirm API/DB OK, backups fresh, and 0 failed workers.</li>
+        <li>Check <strong>Events</strong> to verify today's Daily Five is Live and next 3 days are Scheduled.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Weekly Check (15 minutes)</h4>
+      <ul class="checklist">
+        <li>Open <strong>Events</strong> on Thursday/Friday to preview &amp; theme the weekend <strong>Weekly 25-Q Cup</strong>.</li>
+        <li>Open <strong>Questions › Answer conflicts</strong> &amp; <strong>Reported</strong> to resolve high-exposure questions.</li>
+        <li>Open <strong>Insights</strong> and review <strong>Search with no results (30d)</strong> to spot missing guides/topics.</li>
+        <li>Check <strong>Content › Calendar &amp; notices</strong> for expired exam notices to unpin or archive.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Monthly Check (30 minutes)</h4>
+      <ul class="checklist">
+        <li>Run the <strong>paired backup restore rehearsal</strong> (alerts turn amber at 40 days in <strong>System › Jobs</strong>).</li>
+        <li>Verify Oracle disk headroom stays well above the <strong>10 GB</strong> publication floor.</li>
+        <li>Verify local hourly recovery pull (<code>~/.local/share/ism-oracle-recovery</code>) has recent snapshots.</li>
+        <li>Review <strong>People &amp; billing › Privacy requests</strong> and staff grants in <strong>Staff access</strong>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Quick Incident &amp; Troubleshooting Playbook</h3>
+  <table>
+    <thead>
+      <tr><th>Symptom / Alert</th><th>Likely Cause</th><th>Safe Resolution Steps</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Learner paid on Razorpay, but still shows Free</strong></td>
+        <td>Webhook missed, delayed, or subscription status mismatch.</td>
+        <td>Open <strong>People &amp; billing</strong> (<code>/admin/people</code>) → search email/handle → check red <strong>Diagnosis banner</strong> &amp; Razorpay payments table → click <strong>Grant Pro days</strong> immediately so learner gets access without touching money records; inspect webhook logs on Oracle if needed.</td>
+      </tr>
+      <tr>
+        <td><strong>Wrong answer spotted in a live Daily Five / Weekly Cup</strong></td>
+        <td>Set already has entries so swaps are locked.</td>
+        <td>1) Open <strong>Events</strong> → select live set → click <strong>Void…</strong> on the broken slot with a ≥ 10-char reason. 2) Open the question in <strong>Questions</strong> via its ID link, fix the answer, and save (official key stays in history).</td>
+      </tr>
+      <tr>
+        <td><strong>Admin save refused with 403 MFA error</strong></td>
+        <td>15-minute staff TOTP authenticator window lapsed.</td>
+        <td>Click <strong>Account security →</strong> in the amber banner, verify a fresh 6-digit TOTP code, and return—your unsaved local browser draft stays preserved automatically.</td>
+      </tr>
+      <tr>
+        <td><strong>Publication worker stalled / failed reassessment</strong></td>
+        <td>Oracle disk &lt; 10 GB, lock contention, or transient error.</td>
+        <td>SSH to Oracle and check: <code>df -h</code> and <code>sudo journalctl -u ism-oracle-bank-review -u ism-paper-publisher -n 50</code>. On <strong>Today</strong>, use <em>Retry stalled reassessments</em> once healthy. Never reset bank hashes.</td>
+      </tr>
+      <tr>
+        <td><strong><code>ism-api</code> unhealthy after deploy</strong></td>
+        <td>Python import/syntax error or missing dependency.</td>
+        <td>Inspect <code>ssh ubuntu@152.67.31.231 'sudo journalctl -u ism-api -n 40 --no-pager'</code>, fix locally, re-run <code>pytest</code>, and re-run <code>./scripts/deploy.sh api</code>. Verify both <code>study.hawayu.in</code> and <code>family.hawayu.in</code>.</td>
+      </tr>
+      <tr>
+        <td><strong><code>migrate.sh</code> reports checksum drift</strong></td>
+        <td>An already-applied SQL file in <code>api/migrations/</code> was edited locally.</td>
+        <td>Restore the original file with <code>git checkout -- api/migrations/NNNN_*.sql</code> and place your schema change in a brand-new numbered migration file instead.</td>
+      </tr>
+      <tr>
+        <td><strong>Chrome shows old Admin UI after deploy</strong></td>
+        <td>Browser cached previous <code>index.html</code> / asset manifest.</td>
+        <td>Hard-refresh with <span class="kbd">Ctrl+Shift+R</span> (or <span class="kbd">⌘+Shift+R</span>) on <code>https://study.hawayu.in/admin</code>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Authoritative Oracle Diagnostics Cheat Sheet</h3>
+  <pre><code><span class="cm"># Connect to Oracle production host</span>
+ssh ubuntu@152.67.31.231
+
+<span class="cm"># Check API &amp; publisher service health</span>
+sudo systemctl status ism-api ism-paper-documents ism-paper-publisher ism-oracle-bank-review.timer finna-leaderboard-picker.timer
+
+<span class="cm"># Verify canonical JSON bank ↔ PostgreSQL sync integrity (read-only)</span>
+sudo bash -c 'cd /srv/study/workshop/india-study-map-app; ISM_DB_TRANSPORT=local ./scripts/sync-bank.sh --check'
+
+<span class="cm"># Check recent logs and disk space</span>
+sudo journalctl -u ism-api -u ism-oracle-bank-review --since '1 hour ago' --no-pager | tail -n 60
+df -h / /srv/study</code></pre>
+
+  <h3>Key Source Files &amp; Operational Scripts Index</h3>
+  <table>
+    <thead>
+      <tr><th>Subsystem</th><th>Primary Files / Paths</th><th>What Lives Here</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Admin Shell &amp; Routes</strong></td>
+        <td><code>finna/web/src/screens/BankAdmin.tsx</code>, <code>lib/adminNavigation.ts</code>, <code>App.tsx</code></td>
+        <td>Clean <code>/admin/*</code> routes, 9-section sidebar, ⌘K palette, and all 42 view dispatches.</td>
+      </tr>
+      <tr>
+        <td><strong>Admin Workspaces</strong></td>
+        <td><code>finna/web/src/components/ControlCentre*.tsx</code>, <code>AdminHome.tsx</code>, <code>AccountViewer.tsx</code></td>
+        <td>3-pane Questions, Banks, Modules, Content, Community, Events, Billing, Data Model &amp; Add-Exam wizard.</td>
+      </tr>
+      <tr>
+        <td><strong>Design Tokens</strong></td>
+        <td><code>finna/web/src/styles/finna-admin.css</code></td>
+        <td>Warm Paper palette, responsive breakpoints (<code>1280</code>/<code>1180</code>/<code>1024px</code>), focus rings, drawers &amp; toasts.</td>
+      </tr>
+      <tr>
+        <td><strong>Backend API &amp; Auth</strong></td>
+        <td><code>finna/api/app/main.py</code>, <code>deps.py</code>, <code>routers/control_centre.py</code></td>
+        <td>Middleware stack, 7 lifespan workers, RBAC/MFA/session auth, and Control Centre APIs.</td>
+      </tr>
+      <tr>
+        <td><strong>Database &amp; Tests</strong></td>
+        <td><code>finna/api/migrations/0001…0146*.sql</code>, <code>finna/api/tests/test_control_centre.py</code></td>
+        <td>Additive checksummed schema ledger and disposable-DB integration test suite.</td>
+      </tr>
+      <tr>
+        <td><strong>Release Scripts</strong></td>
+        <td><code>finna/scripts/migrate.sh</code>, <code>finna/scripts/deploy.sh</code>, <code>finna/web/scripts/check-*.cjs</code></td>
+        <td>Clone dry-run migrator, Oracle rsync/restart deployer, and prebuild link/nav/guide guardrails.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout ok">
+    <strong>Living Documentation Note</strong>
+    This guide reflects the live deployed state of Finna as of <strong>28 November 2026</strong> (Control Centre release,
+    migration <code>0146_control_centre_capabilities</code>, <code>82,383</code> canonical questions, <code>61</code> web routes,
+    <code>42</code> admin views). Its HTML source lives alongside this PDF at
+    <code>finna/docs/Finna-Admin-System-and-Operations-Guide.html</code> and can be re-rendered anytime.
+  </div>
+</section>
+
+</div>
+</body>
+</html>

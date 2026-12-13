@@ -109,10 +109,14 @@ class Store:
                          else 'alternate' if a['paper_id'] in alternate else 'ready')
                 old = self.db.execute('SELECT * FROM targets WHERE canonical_id=?', (cid,)).fetchone()
                 reservation=self.db.execute('''SELECT r.packet_id,p.touched FROM reservations r
-                  JOIN packets p ON p.id=r.packet_id WHERE r.canonical_id=?''',(cid,)).fetchone()if old and old['state']=='submitted'and cid in blocked else None
+                  JOIN packets p ON p.id=r.packet_id WHERE r.canonical_id=?
+                  AND p.state='submitted' ''',(cid,)).fetchone()if old and cid in blocked else None
                 if reservation and float(blocked[cid].get('blocked_at',0))>reservation['touched']:
                     # A final owner publication blocker is the disposition of the
-                    # saved candidate. Retain its immutable result, but schedule
+                    # saved candidate, including when a prior live completion
+                    # left its target ready again. Check the packet's submitted
+                    # state so an active claim can never be released here.
+                    # Retain its immutable result, but schedule
                     # a new source-bound follow-up instead of trapping it forever.
                     self.db.execute('DELETE FROM reservations WHERE canonical_id=?',(cid,))
                     self.event(reservation[0]if reservation else None,'publication_blocked_requeued',
@@ -154,29 +158,50 @@ class Store:
             raise ValueError('Packet is already ' + p['state'])
         return p
 
-    def claim(self, worker, model, lane, size, fetch, packet_id=None, token=None):
+    def claim(self, worker, model, lane, size, fetch, packet_id=None, token=None,
+              canonical_ids=None, rereview_reason=None):
         if not worker.strip() or not model.strip() or not 1 <= size <= 100:
             raise ValueError('Worker/model required; packet size must be 1–100')
         if lane not in ('new', 'followup'):
             raise ValueError('Invalid lane')
+        if canonical_ids is not None:
+            if (not isinstance(canonical_ids, list) or not canonical_ids or
+                len(canonical_ids) > 100 or len(set(canonical_ids)) != len(canonical_ids) or
+                any(not isinstance(v, str) or not v for v in canonical_ids) or
+                len(str(rereview_reason or '').strip()) < 20):
+                raise ValueError('Exact re-review requires 1–100 unique IDs and a specific reason')
         def run():
             if packet_id and self.db.execute('SELECT 1 FROM packets WHERE id=?', (packet_id,)).fetchone():
                 previous = self.owned(packet_id, token, active=False)
                 if previous['worker'] != worker or previous['model'] != model:
                     raise ValueError('Claim retry identity changed')
+                if canonical_ids is not None and {i['canonical_id'] for i in json.loads(previous['payload'])['items']} != set(canonical_ids):
+                    raise ValueError('Claim retry target scope changed')
                 return {'packet': json.loads(previous['payload']), 'token': token,
                         'state': previous['state'], 'idempotent': True}
             if self.db.execute("SELECT 1 FROM packets WHERE worker=? AND state='claimed'", (worker,)).fetchone():
                 raise ValueError('Worker already has an active packet; resume it using its saved token')
-            paper = self.db.execute('''SELECT paper_id FROM targets WHERE present=1 AND
+            if canonical_ids is not None:
+                marks = ','.join('?' for _ in canonical_ids)
+                self.db.execute(f'''DELETE FROM reservations WHERE canonical_id IN ({marks})
+                  AND canonical_id IN (SELECT canonical_id FROM targets WHERE state='completed_live')
+                  AND packet_id IN (SELECT id FROM packets WHERE state='submitted')''', canonical_ids)
+                rows = self.db.execute(f'''SELECT * FROM targets WHERE present=1
+                  AND canonical_id IN ({marks}) AND NOT EXISTS (
+                    SELECT 1 FROM reservations r WHERE r.canonical_id=targets.canonical_id
+                  ) ORDER BY paper_id,appearance_id''', canonical_ids).fetchall()
+                if {r['canonical_id'] for r in rows} != set(canonical_ids):
+                    raise ValueError('Exact targets are absent or reserved; preserve the other worker’s claim')
+            else:
+                paper = self.db.execute('''SELECT paper_id FROM targets WHERE present=1 AND
               state='ready' AND lane=? AND NOT EXISTS (
                 SELECT 1 FROM reservations r WHERE r.canonical_id=targets.canonical_id
               ) ORDER BY
               CASE WHEN json_extract(payload,'$.page') IS NULL THEN 1 ELSE 0 END,
               paper_id,appearance_id LIMIT 1''', (lane,)).fetchone()
-            if not paper:
-                return {'empty': True, 'lane': lane}
-            rows = self.db.execute('''SELECT * FROM targets WHERE present=1 AND state='ready'
+                if not paper:
+                    return {'empty': True, 'lane': lane}
+                rows = self.db.execute('''SELECT * FROM targets WHERE present=1 AND state='ready'
               AND lane=? AND paper_id=? AND NOT EXISTS (
                 SELECT 1 FROM reservations r WHERE r.canonical_id=targets.canonical_id
               ) ORDER BY appearance_id LIMIT ?''',
@@ -191,6 +216,11 @@ class Store:
             packet.update(packet_id=pid, worker=worker, model=model, lane=lane,
                           policy_version='study-tagging-v1', source_inspected=False,
                           publication_authorized=False)
+            if canonical_ids is not None:
+                packet['rereview_reason'] = rereview_reason
+                packet['prior_target_states'] = {r['canonical_id']: r['state'] for r in rows}
+                packet['prior_reviews'] = {r['canonical_id']: json.loads(r['legacy'])
+                                           for r in rows if r['legacy']}
             now = time.time()
             self.db.execute('INSERT INTO packets VALUES(?,?,?,?,?,?,?,?,NULL,NULL)',
                             (pid, worker, model, digest(claim_token), 'claimed', now, now, json.dumps(packet)))

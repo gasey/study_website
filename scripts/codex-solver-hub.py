@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import hashlib
 import os
 import queue
 import re
@@ -57,6 +58,10 @@ HOME = Path.home()
 STATE_DIR = HOME / ".local/share/finna-codex-hub"
 LEDGER_PATH = STATE_DIR / "ledger.sqlite"
 STATE_DIR.mkdir(parents=True, exist_ok=True)
+REPO_ROOT = Path(os.environ.get('FINNA_HUB_REPO') or (
+    Path(sys.executable).resolve().parents[1] if getattr(sys,'frozen',False)
+    else Path(__file__).resolve().parents[1]))
+CROP_PYTHON = (shutil.which('python3') or '/usr/bin/python3') if getattr(sys,'frozen',False) else sys.executable
 
 ACCOUNTS = [
     {"id": "agy1", "label": "Antigravity · Carbon / Neon / Hydrogen", "codex_home": str(HOME / ".gemini"), "backend": "agy"},
@@ -617,6 +622,7 @@ def check_account_status(acct: dict) -> dict:
         return {
             **acct,
             "logged_in": logged_in,
+            "label": (acct["id"] + " · " + ident["email"]) if logged_in else acct["label"],
             "email": ident["email"] if logged_in else "",
             "plan": ident["plan"] if logged_in else "",
             "user_id": ident["user_id"] if logged_in else "",
@@ -2184,430 +2190,133 @@ def clean_explanations_background():
             cleanup_state.update({"status": "error", "error": str(exc)[:1500], "updated_at": now_iso()})
 
 
-# ── AI-assisted diagram crop: fill in missing figureImage for hasDiagram rows ──
-DIAGRAM_BBOX_SCHEMA = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["found", "x", "y", "width", "height"],
-    "properties": {
-        "found": {"type": "boolean"},
-        "x": {"type": "number"},
-        "y": {"type": "number"},
-        "width": {"type": "number"},
-        "height": {"type": "number"},
-    },
-}
+# ── Source-bound crop preparation and explicit inspected publication ─────────
+CROP_CONFIG_PATH = STATE_DIR / 'crop-config.json'
 
 
-def fetch_diagram_crop_candidates() -> list[dict]:
-    """Live or held questions marked hasDiagram with no figureImage yet, joined
-    with the registered source PDF they need a crop from."""
-    return run_oracle_sql(
-        """SELECT q.id AS canonical_id, a.id AS appearance_id, a.paper_id, a.page, a.qnum,
-                  q.question, q.status, qc.subject_id,
-                  rd.id AS document_id, rd.sha256 AS document_sha256, rd.source_file
-             FROM canonical_questions q
-             JOIN appearances a ON a.canonical_id = q.id AND a.is_primary
-             LEFT JOIN question_classifications qc ON qc.question_id = q.id AND qc.review_status = 'approved'
-             LEFT JOIN review_documents rd ON rd.paper_id = a.paper_id AND rd.kind = 'paper'
-            WHERE a.has_diagram AND NULLIF(btrim(a.figure_image), '') IS NULL""",
-        json_result=True,
-    )
+def crop_config(overrides=None):
+    cfg = {'accounts':['acct1'], 'scope':'all', 'limit':10000, 'publish':False}
+    if CROP_CONFIG_PATH.exists():cfg.update(json.loads(CROP_CONFIG_PATH.read_text()))
+    if overrides:cfg.update(overrides)
+    ids = cfg.get('accounts')
+    if not isinstance(ids,list) or not ids or any(i not in {'acct1','acct2','acct3'} for i in ids):
+        raise ValueError('Choose explicit Codex account slots; no automatic account switching')
+    if cfg.get('scope') not in {'all','missing','whole-page','edge-audit'}:
+        raise ValueError('Unknown crop scope')
+    if type(cfg.get('limit')) is not int or not 1 <= cfg['limit'] <= 10000:
+        raise ValueError('Crop limit must be 1–10000')
+    if cfg.get('publish'):
+        raise ValueError('Prepare previews first; publish only an explicitly inspected crop packet')
+    cfg['accounts'] = list(dict.fromkeys(ids))
+    return cfg
 
 
-def _render_remote_page(source_file: str, page: int, local_dest: Path) -> bool:
-    """Render one PDF page (full page, no crop) to a local PNG via Oracle. Returns False
-    if the source is missing/unreadable or the page failed to render."""
-    tag = uuid4().hex[:10]
-    remote_dir = f"/tmp/codex_hub_diagram_{tag}"
-    remote_png = f"{remote_dir}/page"
-    cmd = (
-        f"sudo bash -c 'mkdir -p {remote_dir} && "
-        f"pdftoppm -f {page} -l {page} -singlefile -scale-to 1000 -jpeg -jpegopt quality=75 "
-        f"\"/srv/study/workshop/mpsc-question-bankv2/{source_file}\" {remote_png} && "
-        f"chmod 644 {remote_png}.jpg' 2>&1"
-    )
+def save_crop_config(cfg):
+    cfg = crop_config(cfg)
+    descriptor = os.open(CROP_CONFIG_PATH,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+    with os.fdopen(descriptor,'w') as handle:json.dump(cfg,handle,indent=2)
+    return cfg
+
+
+def current_crop_packet():
+    if not crop_state.get('report_dir'):
+        return None, []
+    report=Path(crop_state['report_dir']).resolve()
+    if not report.is_relative_to((STATE_DIR/'crop-runs').resolve()):
+        raise ValueError('Unexpected crop report directory')
+    ready=report/'ready.json'
+    return report, json.loads(ready.read_text()) if ready.exists() else []
+
+
+def crop_diagrams_background(cfg=None):
+    report = STATE_DIR/'crop-runs'/uuid4().hex
+    report.mkdir(parents=True,mode=0o700)
+    (STATE_DIR/'last-crop-run.json').write_text(json.dumps({'report_dir':str(report)}))
     try:
-        res = subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, cmd], capture_output=True, text=True, timeout=60)
-    except subprocess.TimeoutExpired:
-        olog(f"Diagram render timed out for {source_file} p{page}")
-        return False
-    if res.returncode != 0:
-        olog(f"Diagram render failed for {source_file} p{page}: {(res.stderr or res.stdout)[-400:]}")
-        subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo rm -rf {remote_dir}"], capture_output=True, timeout=15)
-        return False
-    try:
-        scp_res = subprocess.run(
-            ["scp", "-C", "-o", "BatchMode=yes", f"{ORACLE_HOST}:{remote_png}.jpg", str(local_dest)],
-            capture_output=True, text=True, timeout=90,
-        )
-    except subprocess.TimeoutExpired:
-        olog(f"Diagram scp timed out for {source_file} p{page}")
-        subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo rm -rf {remote_dir}"], capture_output=True, timeout=15)
-        return False
-    subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo rm -rf {remote_dir}"], capture_output=True, timeout=15)
-    return scp_res.returncode == 0 and local_dest.exists()
-
-
-def _ask_codex_for_bbox(acct: dict, image_path: Path, question_text: str) -> dict | None:
-    work_dir = Path(tempfile.mkdtemp(prefix="finna-codex-bbox-"))
-    schema_file = work_dir / "schema.json"
-    out_file = work_dir / "result.json"
-    schema_file.write_text(json.dumps(DIAGRAM_BBOX_SCHEMA, indent=2))
-    prompt = (
-        "This image is a full scanned exam page. One question on this page asks the learner to "
-        "interpret a DIAGRAM or FIGURE (not a text-only question). The question text is:\n\n"
-        f"{question_text}\n\n"
-        "Find the single diagram/figure image (not text, not the answer options) that this "
-        "specific question refers to. Return a tight bounding box around just that diagram, as "
-        "fractions of the FULL PAGE image (0.0 to 1.0): x = left edge, y = top edge, width, height. "
-        "Leave a small margin so the figure isn't clipped, but exclude surrounding question text and "
-        "option text where possible. If you cannot clearly identify a single diagram for this "
-        "question on this page, return found=false."
-    )
-    cmd = [
-        CODEX_BIN, "--no-daemon", "-c", 'web_search="disabled"',
-        "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--color", "never",
-        "-i", str(image_path),
-        "-m", "gpt-6.1-sol",
-        "-c", 'model_reasoning_effort="medium"',
-        "--output-schema", str(schema_file),
-        "-o", str(out_file),
-        "-C", str(work_dir),
-        "-",
-    ]
-    try:
-        proc = subprocess.run(
-            cmd, input=prompt, text=True, capture_output=True, timeout=120, env=codex_env(acct["codex_home"]),
-        )
-        if proc.returncode != 0 or not out_file.exists():
-            olog(f"Diagram bbox call failed: {(proc.stderr or proc.stdout)[-400:]}")
-            return None
-        result = json.loads(out_file.read_text())
-        if not result.get("found"):
-            return None
-        x, y, w, h = result.get("x"), result.get("y"), result.get("width"), result.get("height")
-        if not all(isinstance(v, (int, float)) for v in (x, y, w, h)):
-            return None
-        x, y, w, h = float(x), float(y), float(w), float(h)
-        if not (0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 - x + 1e-6 and 0 < h <= 1 - y + 1e-6):
-            return None
-        # Tight-crop guardrail: reject whole-page or near-whole-page crops
-        if h > 0.70 or (w * h) > 0.65:
-            olog(f"Rejected loose/whole-page crop bbox (w={w:.2f}, h={h:.2f}, area={w*h:.2f})")
-            return None
-        return {"x": max(0.0, x), "y": max(0.0, y), "width": min(w, 1 - x), "height": min(h, 1 - y)}
-    except Exception as exc:
-        olog(f"Diagram bbox call exception: {exc}")
-        return None
-    finally:
-        shutil.rmtree(work_dir, ignore_errors=True)
-
-
-def _apply_remote_crop(source_file: str, page: int, bbox: dict) -> dict | None:
-    """Crop the bbox from the source PDF page on Oracle, save it under the bank's
-    images/page-renders/ convention, and return {relative_path, sha256}."""
-    tag = uuid4().hex[:10]
-    remote_dir = f"/tmp/codex_hub_cropstage_{tag}"
-    remote_crop = f"{remote_dir}/crop"
-    script = f"""
-import json, subprocess, hashlib, struct, os, shutil
-from pathlib import Path
-work = Path("{remote_dir}"); work.mkdir(parents=True, exist_ok=True)
-src = "/srv/study/workshop/mpsc-question-bankv2/{source_file}"
-info = subprocess.run(["pdfinfo", src], capture_output=True, text=True, timeout=20).stdout
-import re
-m = re.search(r"Page size:\\s+([\\d.]+) x ([\\d.]+)", info)
-full = work / "full.png"
-subprocess.run(["pdftoppm","-f","{page}","-l","{page}","-singlefile","-scale-to","1600","-png", src, str(full.with_suffix(''))], check=True, timeout=60)
-header = full.read_bytes()[:24]
-width, height = struct.unpack(">II", header[16:24])
-x = int({bbox["x"]} * width); y = int({bbox["y"]} * height)
-w = max(1, int({bbox["width"]} * width)); h = max(1, int({bbox["height"]} * height))
-dest = work / "cropped"
-subprocess.run(["pdftoppm","-f","{page}","-l","{page}","-singlefile","-scale-to","1600","-x",str(x),"-y",str(y),"-W",str(w),"-H",str(h),"-png", src, str(dest)], check=True, timeout=60)
-cropped_png = dest.with_suffix(".png")
-sha = hashlib.sha256(cropped_png.read_bytes()).hexdigest()
-final_dir = Path("/srv/study/workshop/mpsc-question-bankv2/images/page-renders")
-final_dir.mkdir(parents=True, exist_ok=True)
-final_path = final_dir / (sha + ".png")
-if not final_path.exists():
-    shutil.copy(cropped_png, final_path)
-    os.chmod(final_path, 0o640)
-print(json.dumps({{"relative_path": "images/page-renders/" + sha + ".png", "sha256": sha}}))
-"""
-    subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"cat > {remote_dir}.py"], input=script, text=True, check=True, timeout=15)
-    res = subprocess.run(
-        ["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"sudo python3 {remote_dir}.py; rc=$?; sudo rm -rf {remote_dir} {remote_dir}.py; exit $rc"],
-        capture_output=True, text=True, timeout=90,
-    )
-    if res.returncode != 0:
-        olog(f"Diagram crop apply failed for {source_file} p{page}: {(res.stderr or res.stdout)[-500:]}")
-        return None
-    lines = res.stdout.strip().splitlines()
-    if not lines:
-        return None
-    try:
-        return json.loads(lines[-1])
-    except Exception:
-        return None
-
-
-DIAGRAM_CROP_STAGE_SCRIPT = r"""
-import asyncio, json, sys
-sys.path.insert(0, '/srv/api')
-from app.db import open_pool, close_pool, cursor
-from app.services import bank_review as review
-from app.services import operator_maintenance as om
-
-REASON = (
-    "AI-assisted diagram crop: this question was marked hasDiagram with no figureImage. A "
-    "vision model identified the figure's bounding box on the registered source page; the crop "
-    "was rendered deterministically from the same registered PDF and page already on file. No "
-    "answer, explanation, classification or provenance change."
-)
-AUTHORIZATION = (
-    "Owner explicitly authorized via Finna Codex Hub 'Auto-Crop Diagrams' action to fill in a "
-    "missing figureImage from the already-registered source PDF; no answer/content changes."
-)
-
-
-async def get_owner_id(cur):
-    await cur.execute(
-        "SELECT user_id FROM review_grants WHERE role='owner' AND subject_id IS NULL AND revoked_at IS NULL "
-        "ORDER BY created_at LIMIT 1"
-    )
-    row = await cur.fetchone()
-    if not row:
-        raise RuntimeError("No active global owner grant found")
-    return row["user_id"]
-
-
-async def build_item(cur, entry):
-    qid = entry["canonical_id"]
-    aid = entry["appearance_id"]
-    current = await review.snapshot(cur, qid, aid)
-    proposal = {
-        "kind": "transcription",
-        "canonical_id": qid,
-        "appearance_id": aid,
-        "subject_id": entry["subject_id"],
-        "title": "AI diagram crop: " + str(current["record"].get("question", ""))[:80],
-        "patch": {"figureImage": entry["figure_image"]},
-        "rationale": REASON,
-        "evidence": [
-            {
-                "kind": "paper",
-                "document_id": entry["document_id"],
-                "sha256": entry["document_sha256"],
-                "page": entry["page"],
-                "note": "Existing registered source page; AI-identified diagram crop, no new source claim.",
-            }
-        ],
-    }
-    return {
-        "paper_id": entry["paper_id"],
-        "source_sha": entry["document_sha256"],
-        "reason": REASON,
-        "proposal": proposal,
-        "expected_source": current["record"],
-    }
-
-
-async def main():
-    entries = json.load(sys.stdin)
-    await open_pool()
-    try:
-        async with cursor() as cur:
-            owner_id = await get_owner_id(cur)
-            items = [await build_item(cur, e) for e in entries]
-            result = await om.queue_source_batch(cur, owner_id, items, AUTHORIZATION)
-        print(json.dumps(result))
-    finally:
-        await close_pool()
-
-
-asyncio.run(main())
-"""
-
-
-def _stage_diagram_crop_batch(entries: list[dict]) -> dict:
-    remote_payload = f"/tmp/codex_hub_cropbatch_payload_{uuid4().hex[:10]}.json"
-    remote_script = f"/tmp/codex_hub_cropbatch_stage_{uuid4().hex[:10]}.py"
-    subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"cat > {remote_payload}"], input=json.dumps(entries), text=True, check=True, timeout=25)
-    subprocess.run(["ssh", "-o", "BatchMode=yes", ORACLE_HOST, f"cat > {remote_script}"], input=DIAGRAM_CROP_STAGE_SCRIPT, text=True, check=True, timeout=25)
-    res = subprocess.run(
-        [
-            "ssh", "-o", "BatchMode=yes", ORACLE_HOST,
-            f"sudo bash -c 'set -a; source /etc/mpsc/db.env; set +a; "
-            f"export DATABASE_URL=\"postgresql://${{PGUSER}}:${{PGPASSWORD}}@${{PGHOST:-127.0.0.1}}:5432/${{PGDATABASE}}\"; "
-            f"/srv/api/.venv/bin/python {remote_script} < {remote_payload}; rc=$?; rm -f {remote_script} {remote_payload}; exit $rc'",
-        ],
-        capture_output=True, text=True, timeout=150,
-    )
-    if res.returncode != 0:
-        raise RuntimeError((res.stderr or res.stdout or "Diagram crop staging failed")[-1400:])
-    lines = res.stdout.strip().splitlines()
-    if not lines:
-        raise RuntimeError("Diagram crop staging produced empty output: " + (res.stderr or "")[-800:])
-    return json.loads(lines[-1])
-
-
-def crop_diagrams_background():
-    try:
+        cfg = crop_config(cfg)
+        selected = [check_account_status(a) for a in ACCOUNTS if a['id'] in cfg['accounts']]
+        if len(selected)!=len(cfg['accounts']) or any(not a.get('logged_in') or a.get('cooldown_seconds') for a in selected):
+            raise RuntimeError('A selected account is signed out or on cooldown; no other account will be substituted')
+        users=[a.get('user_id') for a in selected]
+        if len(users)!=len(set(users)):
+            raise RuntimeError('Selected slots refer to the same login; select one slot')
         with state_lock:
-            crop_state.update({"status": "scanning", "message": "Scanning for missing diagram crops…",
-                                "error": "", "updated_at": now_iso()})
-        candidates = fetch_diagram_crop_candidates()
-        total_found = len(candidates)
-
-        # Dedup by OpenAI user_id so two account slots signed into the same login never
-        # double-burn one quota; recomputed fresh each run, so a newly-signed-in account
-        # (e.g. account 3) is automatically picked up next time this is triggered.
-        acct_statuses = [check_account_status(a) for a in ACCOUNTS]
-        seen_uids: set[str] = set()
-        usable_accts: list[dict] = []
-        for a in acct_statuses:
-            if not a.get("logged_in") or a.get("provider") == "agy" or a.get("id") == "acct1":
-                continue
-            uid = a.get("user_id") or a["id"]
-            if uid in seen_uids:
-                continue
-            seen_uids.add(uid)
-            usable_accts.append(a)
-        if not usable_accts:
-            raise RuntimeError("No signed-in Codex account available for the vision crop step")
-
-        with state_lock:
-            crop_state.update({
-                "status": "running", "total_found": total_found, "processed": 0, "cropped": 0, "skipped": 0,
-                "chunks_done": 0, "chunks_total": 0, "published": 0,
-                "message": f"Found {total_found} question(s) needing a diagram crop; "
-                           f"processing with {len(usable_accts)} account(s) in parallel…",
-                "updated_at": now_iso(),
-            })
-
-        work_q: queue.Queue = queue.Queue()
-        for cand in candidates:
-            work_q.put(cand)
-
-        ready: list[dict] = []
-        skipped = 0
-        processed = 0
-        result_lock = threading.Lock()
-
-        def worker(acct: dict):
-            nonlocal skipped, processed
-            while not stop_event.is_set():
-                try:
-                    cand = work_q.get_nowait()
-                except queue.Empty:
-                    return
-                try:
-                    with result_lock:
-                        processed += 1
-                        idx = processed
-                    with state_lock:
-                        crop_state["processed"] = idx
-                        crop_state["message"] = (
-                            f"[{acct['label']}] Cropping {idx}/{total_found}: {cand['canonical_id']}…"
-                        )
-                        crop_state["updated_at"] = now_iso()
-                    if not cand.get("document_id") or not cand.get("subject_id"):
-                        with result_lock:
-                            skipped += 1
-                        continue
-                    local_png = Path(tempfile.mkdtemp(prefix="finna-diagram-")) / "page.png"
+            crop_state.update({'status':'running','report_dir':str(report),'accounts':cfg['accounts'],
+                               'processed':0,'cropped':0,'published':0,'error':'',
+                               'message':'Preparing source-bound crops for inspection','updated_at':now_iso()})
+        command=[CROP_PYTHON,str(REPO_ROOT/'scripts/tight-crop-diagrams.py'),
+                 '--dry-run','--accounts',','.join(cfg['accounts']),'--scope',cfg['scope'],
+                 '--limit',str(cfg['limit']),'--report-dir',str(report),'--stop-file',str(report/'stop')]
+        with (report/'worker.log').open('w') as log:
+            process=subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,text=True,
+                                     cwd=str(REPO_ROOT))
+            while process.poll() is None:
+                if stop_event.is_set():(report/'stop').touch()
+                status_path=report/'status.json'
+                if status_path.exists():
                     try:
-                        if not _render_remote_page(cand["source_file"], cand["page"], local_png):
-                            with result_lock:
-                                skipped += 1
-                            continue
-                        bbox = _ask_codex_for_bbox(acct, local_png, cand["question"])
-                        if not bbox:
-                            with result_lock:
-                                skipped += 1
-                            continue
-                        crop_result = _apply_remote_crop(cand["source_file"], cand["page"], bbox)
-                        if not crop_result:
-                            with result_lock:
-                                skipped += 1
-                            continue
-                        cand["figure_image"] = crop_result["relative_path"]
-                        with result_lock:
-                            ready.append(cand)
-                            with state_lock:
-                                crop_state["cropped"] = len(ready)
-                    finally:
-                        shutil.rmtree(local_png.parent, ignore_errors=True)
-                finally:
-                    work_q.task_done()
-
-        threads = [threading.Thread(target=worker, args=(acct,), daemon=True) for acct in usable_accts]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-
-        chunk_size = 100
-        chunks = [ready[i : i + chunk_size] for i in range(0, len(ready), chunk_size)]
+                        status=json.loads(status_path.read_text())
+                        with state_lock:
+                            crop_state.update({'total_found':status['total'],'processed':status['processed'],
+                              'cropped':status['ready'],'skipped':status['healthy']+status['needs_review'],
+                              'message':f"{status['processed']}/{status['total']} inspected · {status['ready']} crops ready for visual review",
+                              'updated_at':now_iso()})
+                    except (OSError,ValueError,KeyError):pass
+                time.sleep(1)
+        if process.returncode:
+            tail=(report/'worker.log').read_text()[-1500:]
+            raise RuntimeError('Crop preparation stopped; completed previews are retained. '+tail)
+        summary=json.loads((report/'status.json').read_text())
         with state_lock:
-            crop_state.update({"skipped": skipped, "chunks_total": len(chunks),
-                                "message": f"Cropped {len(ready)}/{total_found} ({skipped} skipped); publishing…",
-                                "updated_at": now_iso()})
-
-        total_published = 0
-        for ci, chunk in enumerate(chunks, 1):
-            with state_lock:
-                crop_state["message"] = f"Publishing crop wave {ci}/{len(chunks)} ({len(chunk)} items)…"
-                crop_state["updated_at"] = now_iso()
-            try:
-                stage_result = _stage_diagram_crop_batch(chunk)
-            except Exception as exc:
-                olog(f"Diagram crop chunk {ci} staging failed: {exc}")
-                continue
-            pub_ids = [p["id"] for p in stage_result.get("publications", [])]
-            if not pub_ids:
-                continue
-
-            dry_ok = False
-            last_err = ""
-            for attempt in range(1, 4):
-                dry = _publish_staged_pub_ids(pub_ids, dry_run=True)
-                if dry.returncode == 0:
-                    dry_ok = True
-                    break
-                last_err = (dry.stderr or dry.stdout)[-800:]
-                if "must refer to this exact original bank" in last_err and attempt < 3:
-                    olog(f"Diagram crop chunk {ci}: transient bank-checksum race, retrying ({attempt}/3)…")
-                    time.sleep(5)
-                    continue
-                break
-            if not dry_ok:
-                olog(f"Diagram crop chunk {ci} dry-run failed: {last_err}")
-                continue
-
-            live = _publish_staged_pub_ids(pub_ids, dry_run=False)
-            if live.returncode != 0:
-                olog(f"Diagram crop chunk {ci} live publish failed: {(live.stderr or live.stdout)[-800:]}")
-                continue
-
-            total_published += len(pub_ids)
-            with state_lock:
-                crop_state["chunks_done"] = ci
-                crop_state["published"] = total_published
-                crop_state["updated_at"] = now_iso()
-
-        with state_lock:
-            crop_state.update({
-                "status": "completed",
-                "message": f"Done: {total_published} diagram(s) cropped and published · {skipped} skipped",
-                "updated_at": now_iso(),
-            })
-        _overview_cache["expires"] = 0.0
+            crop_state.update({'status':summary['status'],'total_found':summary['total'],
+                 'processed':summary['processed'],'cropped':summary['ready'],
+                 'skipped':summary['healthy']+summary['needs_review'],
+                 'message':f"{summary['ready']} source-bound crops prepared; inspect before publication",
+                 'updated_at':now_iso()})
     except Exception as exc:
+        with state_lock:crop_state.update({'status':'error','report_dir':str(report),'error':str(exc)[-1500:],'updated_at':now_iso()})
+
+
+def publish_inspected_crops(appearance_ids):
+    try:
+        report,entries=current_crop_packet()
+        if not report:raise ValueError('No prepared crop packet')
+        command=[CROP_PYTHON,str(REPO_ROOT/'scripts/tight-crop-diagrams.py'),
+                 '--publish-reviewed',str(report),'--reviewed-ids',*appearance_ids]
+        with (report/'publication.log').open('a') as log:
+            result=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,cwd=str(REPO_ROOT))
+        if result.returncode:
+            raise RuntimeError((report/'publication.log').read_text()[-1500:])
+        entries=json.loads((report/'ready.json').read_text())
         with state_lock:
-            crop_state.update({"status": "error", "error": str(exc)[:1500], "updated_at": now_iso()})
+            crop_state.update({'status':'completed','cropped':len(entries),'published':sum(bool(e.get('published')) for e in entries),
+                               'message':'Inspected crop publication completed','updated_at':now_iso()})
+        _overview_cache['expires']=0.0
+    except Exception as exc:
+        with state_lock:crop_state.update({'status':'error','error':str(exc)[-1500:],'updated_at':now_iso()})
+
+
+def restore_crop_checkpoint():
+    pointer=STATE_DIR/'last-crop-run.json'
+    if not pointer.exists():return
+    try:
+        report=Path(json.loads(pointer.read_text())['report_dir']).resolve()
+        if not report.is_relative_to((STATE_DIR/'crop-runs').resolve()):return
+        summary=json.loads((report/'status.json').read_text())
+        entries=json.loads((report/'ready.json').read_text())
+        status=summary.get('status','stopped')
+        if status in ('running','scanning'):status='stopped'
+        crop_state.update({'status':status,'report_dir':str(report),'accounts':summary['accounts'],
+             'total_found':summary['total'],'processed':summary['processed'],'cropped':len(entries),
+             'skipped':summary.get('healthy',0)+summary.get('needs_review',0),
+             'published':sum(bool(e.get('published')) for e in entries),
+             'message':'Saved crop checkpoint restored; prepared previews remain available',
+             'updated_at':now_iso()})
+    except (OSError,ValueError,KeyError):return
+
+
+restore_crop_checkpoint()
+
 
 
 # ── Autonomous Parallel Work-Stealing & Pipelined Publisher Controller ───────
@@ -3404,8 +3113,13 @@ UI_HTML = r"""<!DOCTYPE html>
         <button id="btnApproveConflicts" style="display:none;background:var(--warn-bg);color:var(--warn-ink);border-color:#E6B86A;" onclick="bulkSelect('conflicts')">Approve provisional on conflicts</button>
         <button id="btnPublishQueue" class="gold" onclick="publishChecked()">Publish Checked (Atomic Sync)</button>
         <button id="btnCleanExplanations" onclick="cleanExplanations()" title="Strip trailing AI audit/disclaimer boilerplate from live explanations and republish the cleaned wording">🧹 Clean Explanations</button>
-        <button id="btnCropDiagrams" onclick="cropDiagrams()" title="Use a vision model to find and crop the missing diagram image for hasDiagram questions">🖼️ Auto-Crop Diagrams</button>
+        <button id="btnCropDiagrams" onclick="cropDiagrams()" title="Prepare source-bound missing, whole-page and clipped crops with the configured account">🖼️ Prepare Diagram Crops</button>
       </div>
+    </div>
+    <div class="row" style="margin:10px 0;">
+      <label>Crop scope <select id="cropScope"><option value="all">All crop candidates</option><option value="missing">Missing images</option><option value="whole-page">Whole-page images</option><option value="edge-audit">Check existing edges</option></select></label>
+      <label>Maximum questions <input id="cropLimit" type="number" min="1" max="10000" value="50" style="width:90px;"></label>
+      <span style="color:var(--muted);">Uses selected account slots above. Inspect paired previews before publishing.</span>
     </div>
     <div id="publishBanner" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:9px;border:1px solid var(--hairline);background:var(--panel);">
       <div class="row" style="justify-content:space-between;">
@@ -3428,6 +3142,7 @@ UI_HTML = r"""<!DOCTYPE html>
       </div>
       <div class="progress-track"><div id="cropFill" class="progress-fill" style="width:0%;"></div></div>
     </div>
+    <section id="cropReview" style="display:none;margin:12px 0;"><h3>Inspect diagram crops</h3><p>Compare the source region and complete crop, then select the crops you have inspected.</p><div id="cropReviewItems"></div><button onclick="publishInspectedCrops()">Publish inspected crops</button></section>
     <div id="queueList" style="max-height:560px;overflow:auto;"></div>
   </div>
 </div>
@@ -3435,7 +3150,8 @@ UI_HTML = r"""<!DOCTYPE html>
 <script>
 const LETTERS = ['A','B','C','D','E','F','G','H'];
 let state = null;
-let selectedAccounts = new Set(['acct1','acct2','acct3']);
+let selectedAccounts = new Set(['acct1']);
+let cropConfigLoaded = false;
 let activeTab = 'ready';
 let pollTimer = null;
 
@@ -3454,6 +3170,12 @@ async function refreshAll(force=false) {
   const lane = document.getElementById('lane').value;
   try {
     state = await api('/api/state?lane=' + encodeURIComponent(lane) + (force ? '&force=1' : ''));
+    if (!cropConfigLoaded && state.crop_config) {
+      selectedAccounts = new Set(state.crop_config.accounts);
+      document.getElementById('cropScope').value = state.crop_config.scope;
+      document.getElementById('cropLimit').value = state.crop_config.limit;
+      cropConfigLoaded = true;
+    }
     renderAccounts();
     renderOverview();
     renderOrchestrator();
@@ -3771,7 +3493,7 @@ function renderCropState() {
     btn.textContent = cs.status === 'scanning' ? 'Scanning…' : `Cropping (${cs.processed || 0}/${cs.total_found || 0})…`;
   } else {
     btn.disabled = false;
-    btn.textContent = '🖼️ Auto-Crop Diagrams';
+    btn.textContent = '🖼️ Prepare Diagram Crops';
     if (cs.status === 'completed' || cs.status === 'error') {
       banner.style.display = '';
       document.getElementById('cropSummary').textContent = cs.message || cs.error || 'Finished';
@@ -3783,6 +3505,25 @@ function renderCropState() {
       banner.style.display = 'none';
     }
   }
+  if (cs.report_dir && !['running','scanning'].includes(cs.status)) loadCropReview().catch(() => {});
+}
+
+let loadedCropReview = '';
+async function loadCropReview() {
+  const signature = (state.crop_state.report_dir || '') + ':' + (state.crop_state.published || 0);
+  if (signature === loadedCropReview) return;
+  const result = await api('/api/crop-review');
+  const section = document.getElementById('cropReview');
+  section.style.display = result.items.length ? '' : 'none';
+  document.getElementById('cropReviewItems').innerHTML = result.items.map(item => `<article style="border:1px solid var(--hairline);padding:12px;margin:10px 0;"><p>${esc(item.question)}</p><div style="display:flex;flex-wrap:wrap;gap:12px;"><a href="${item.source_url}" target="_blank" rel="noreferrer"><img loading="lazy" src="${item.source_url}" alt="Original source region" style="max-width:360px;max-height:440px;object-fit:contain;"></a><a href="${item.crop_url}" target="_blank" rel="noreferrer"><img loading="lazy" src="${item.crop_url}" alt="Proposed complete crop" style="max-width:360px;max-height:440px;object-fit:contain;"></a></div><label><input type="checkbox" data-crop-id="${esc(item.appearance_id)}" ${item.published ? 'disabled' : ''}> ${item.published ? 'Published' : 'I inspected this crop'}</label></article>`).join('');
+  loadedCropReview = signature;
+}
+
+async function publishInspectedCrops() {
+  const ids = Array.from(document.querySelectorAll('[data-crop-id]:checked')).map(input => input.dataset.cropId);
+  if (!ids.length) return;
+  try { await api('/api/publish-crops', {appearance_ids:ids}); loadedCropReview=''; await refreshAll(); ensurePolling(); }
+  catch (error) { alert(error.message); }
 }
 
 function setTab(t) {
@@ -3980,7 +3721,7 @@ async function cleanExplanations() {
 
 async function cropDiagrams() {
   try {
-    await api('/api/crop-diagrams', {});
+    await api('/api/crop-diagrams', {accounts:Array.from(selectedAccounts),scope:document.getElementById('cropScope').value,limit:Number(document.getElementById('cropLimit').value)});
     await refreshAll();
     ensurePolling();
   } catch (e) {
@@ -4042,6 +3783,36 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
             return
 
+        if path in ('/api/crop-review','/api/crop-preview'):
+            try:
+                report,entries=current_crop_packet()
+                if path=='/api/crop-review':
+                    items=[]
+                    for entry in entries:
+                        query=urllib.parse.urlencode({'appearance_id':entry['appearance_id']})
+                        items.append({'appearance_id':entry['appearance_id'],'question':entry['expected_snapshot']['record']['question'],
+                          'published':bool(entry.get('published')),'crop_url':'/api/crop-preview?'+query+'&kind=crop',
+                          'source_url':'/api/crop-preview?'+query+'&kind=source'})
+                    self._send_json({'items':items})
+                else:
+                    aid=(qs.get('appearance_id') or [''])[0]
+                    kind=(qs.get('kind') or ['crop'])[0]
+                    entry=next((e for e in entries if e['appearance_id']==aid),None)
+                    if not entry or kind not in ('source','crop'):
+                        raise ValueError('Unknown crop preview')
+                    image=(report/(aid+'_candidate.jpg')).resolve() if kind=='source' else Path(entry['preview_path']).resolve()
+                    if not image.is_relative_to(report):raise ValueError('Unexpected preview path')
+                    raw=image.read_bytes()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header('Content-Type','image/jpeg' if kind=='source' else 'image/png')
+                    self.send_header('Cache-Control','private, no-store')
+                    self.send_header('X-Content-Type-Options','nosniff')
+                    self.send_header('Content-Length',str(len(raw)))
+                    self.end_headers();self.wfile.write(raw)
+            except (OSError,ValueError,KeyError) as exc:
+                self._send_json({'error':str(exc)},HTTPStatus.BAD_REQUEST)
+            return
+
         if path == "/api/state":
             lane = (qs.get("lane") or [None])[0]
             force = (qs.get("force") or ["0"])[0] == "1"
@@ -4077,6 +3848,7 @@ class Handler(BaseHTTPRequestHandler):
                     "publish_state": pub_copy,
                     "cleanup_state": cleanup_copy,
                     "crop_state": crop_copy,
+                    "crop_config": crop_config(),
                     "ledger": ledger_snapshot(lane),
                 }
             )
@@ -4102,14 +3874,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/start":
                 with state_lock:
-                    if orchestrator["status"] == "running":
-                        raise ValueError("An autonomous run is already active")
+                    if orchestrator['status'] in ('running','stopping') or any(s['status'] in ('scanning','running') for s in (publish_state,cleanup_state,crop_state)):
+                        raise ValueError('Finish the active operation before starting a solver run')
+                    orchestrator['status']='running' 
                 threading.Thread(target=autopilot_worker, args=(body,), daemon=True).start()
                 self._send_json({"started": True})
                 return
             if path == "/api/recover":
                 with state_lock:
-                    if orchestrator['status'] in ('running', 'stopping') or any(s['status'] == 'running' for s in (publish_state, cleanup_state, crop_state)):
+                    if orchestrator['status'] in ('running', 'stopping') or any(s['status'] in ('scanning','running') for s in (publish_state, cleanup_state, crop_state)):
                         raise ValueError('Finish the active run or publication before recovery')
                     orchestrator['status'] = 'running'
                     orchestrator['lane'] = 'missing-explanation'
@@ -4164,8 +3937,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/publish-checked":
                 with state_lock:
-                    if publish_state["status"] == "running":
-                        raise ValueError("A publish batch is already running — watch the progress bar below")
+                    if any(s['status'] in ('scanning','running') for s in (publish_state,cleanup_state,crop_state)):
+                        raise ValueError('Finish the active publication, cleanup or crop operation first')
                 lane = str(body.get("lane") or "")
                 release_holds = bool(body.get("release_holds"))
                 rows = ledger_all_solved(lane)
@@ -4211,6 +3984,10 @@ class Handler(BaseHTTPRequestHandler):
                         )
                 if not checked_items:
                     raise ValueError("No checked items to publish")
+                with state_lock:
+                    if any(s['status'] in ('scanning','running') for s in (publish_state,cleanup_state,crop_state)):
+                        raise ValueError('Finish the active operation first')
+                    publish_state['status']='running'
                 threading.Thread(
                     target=publish_checked_background,
                     args=(lane, checked_items, release_holds),
@@ -4226,17 +4003,37 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/clean-explanations":
                 with state_lock:
-                    if cleanup_state["status"] in ("scanning", "running"):
-                        raise ValueError("A cleanup pass is already running — watch the progress bar below")
+                    if orchestrator['status'] in ('running','stopping') or any(s['status'] in ('scanning','running') for s in (publish_state,cleanup_state,crop_state)):
+                        raise ValueError('Finish the active operation before cleanup')
+                    cleanup_state['status']='scanning' 
                 threading.Thread(target=clean_explanations_background, daemon=True).start()
                 self._send_json({"started": True})
                 return
+            if path == "/api/crop-config":
+                self._send_json(save_crop_config(body))
+                return
             if path == "/api/crop-diagrams":
+                cfg=crop_config(body)
                 with state_lock:
-                    if crop_state["status"] in ("scanning", "running"):
-                        raise ValueError("A crop pass is already running — watch the progress bar below")
-                threading.Thread(target=crop_diagrams_background, daemon=True).start()
-                self._send_json({"started": True})
+                    if orchestrator['status'] in ('running','stopping') or any(s['status'] in ('scanning','running') for s in (publish_state,cleanup_state,crop_state)):
+                        raise ValueError('Finish the active solve/publication/cleanup/crop operation first')
+                    save_crop_config(cfg)
+                    crop_state.update({'status':'scanning','error':'','message':'Preparing crop inventory','updated_at':now_iso()})
+                    stop_event.clear()
+                threading.Thread(target=crop_diagrams_background,args=(cfg,),daemon=True).start()
+                self._send_json({'started':True,'config':cfg})
+                return
+            if path == "/api/publish-crops":
+                ids=body.get('appearance_ids')
+                if not isinstance(ids,list) or any(not isinstance(i,str) for i in ids):
+                    raise ValueError('Supply exact inspected appearance_ids')
+                with state_lock:
+                    if orchestrator['status'] in ('running','stopping') or any(s['status'] in ('scanning','running') for s in (publish_state,cleanup_state,crop_state)):
+                        raise ValueError('Finish the active operation before publishing inspected crops')
+                    if not crop_state.get('report_dir'):raise ValueError('Prepare and inspect a crop run first')
+                    crop_state.update({'status':'running','error':'','message':'Publishing inspected crops','updated_at':now_iso()})
+                threading.Thread(target=publish_inspected_crops,args=(ids,),daemon=True).start()
+                self._send_json({'started':True,'count':len(ids)})
                 return
 
             self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)

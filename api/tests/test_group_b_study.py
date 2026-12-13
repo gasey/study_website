@@ -76,6 +76,36 @@ def test_group_b_progress_uses_actual_recruitment(client,actor,database):
     assert safe_route('/group-b?study_area=gk-gs&collection=group-b-gazetted&view=practice&paper=test&status=unseen')
 
 
+def test_exam_source_set_narrows_questions_facets_and_provenance(client,actor,database):
+    actor('author')
+    ids,common,technical,_=seed(database[1])
+    selection=[('source_papers',common)]
+    for area,expected in [('common',{ids[1],ids[3]}),('technical',set())]:
+        params=[('collection_id','group-b-non-gazetted'),('study_area',area),('q','Synthetic Group B'),*selection]
+        result=client.get('/api/questions',params=params)
+        assert result.status_code==200,result.text
+        selected={q['id'] for q in result.json()['items']} & set(ids)
+        assert selected==expected
+        assert all(q['source_appearance']['paper_id']==common for q in result.json()['items'])
+        facets=client.get('/api/questions/facets',params=[('collection_id','group-b-non-gazetted'),('study_area',area),*selection])
+        assert facets.status_code==200,facets.text
+        assert facets.json()['total']>=len(expected)
+    all_result=client.get('/api/questions',params=[('collection_id','group-b-non-gazetted'),('q','Synthetic Group B'),('source_papers',technical)])
+    assert all_result.status_code==200,all_result.text
+    assert {q['id'] for q in all_result.json()['items']} & set(ids)=={ids[0],ids[4],ids[5]}
+    assert all(q['source_appearance']['paper_id']==technical for q in all_result.json()['items'])
+    reviewed=client.get('/api/questions',params={'collection_id':'group-b-non-gazetted','study_area':'reviewed-common','q':'Synthetic Group B','limit':100})
+    assert reviewed.status_code==200,reviewed.text
+    assert {q['id'] for q in reviewed.json()['items']} & set(ids)=={ids[1],ids[3]}
+    assert all(q['source_appearance']['paper_id']==common for q in reviewed.json()['items'])
+    reviewed_facets=client.get('/api/questions/facets',params={'collection_id':'group-b-non-gazetted','study_area':'reviewed-common'})
+    assert reviewed_facets.status_code==200,reviewed_facets.text
+    assert client.get('/api/questions',params=[('collection_id','group-b-non-gazetted'),('source_papers','')]).status_code==422
+    links=client.get('/api/collections/group-b/related-modules')
+    assert links.status_code==200,links.text
+    assert all(item['hub_id'] in ('group-b-non-gazetted','group-b-gazetted') for item in links.json())
+
+
 def test_common_science_respects_printed_section_and_source_appearance(client,actor,database):
     actor('author');conn=database[1]
     role=next(r for r in PAPER_ROLES['rules'] if r.get('qnum_to')==75)

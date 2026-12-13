@@ -93,6 +93,7 @@ async def tag_issues(actor:Annotated[Actor,Depends(identity)],
     subtopic:str=Query('',max_length=200),path:Literal['primary','related','any']='primary',
     period:Literal['all','legacy','current','unknown']='all',region:str=Query('',max_length=160),
     time_behavior:Literal['all','unknown','static','dated-event','changes-over-time']='all',
+    current_affairs_relevance:Literal['all','relevant','irrelevant','not-reviewed']='all',
     bank:str=Query('all',max_length=100),module:str=Query('',max_length=100),paper:str=Query('',max_length=600),
     year:int|None=Query(None,ge=1900,le=2100),sort:Literal['priority','paper','reported']='priority',
     offset:int=Query(0,ge=0,le=1000000),limit:int=Query(20,ge=1,le=100)):
@@ -123,6 +124,7 @@ async def tag_issues(actor:Annotated[Actor,Depends(identity)],
           a.id AS appearance_id,a.paper_id,a.qnum,a.page,a.qnum_seq,p.exam_name AS paper_title,p.year,
           '''+provider_expression()+''' AS bank,
           COALESCE(bp.period,'unknown') AS period,ctx.payload->>'region' AS region,ctx.payload->>'time_behavior' AS time_behavior,
+          ctx.current_affairs_relevance,
           EXISTS(SELECT 1 FROM question_topic_links l WHERE l.question_id=c.id AND l.review_status='approved') AS has_related,
           qc.subject_id IS NULL AS no_subject,(qc.subject_id IS NOT NULL AND qc.topic_id IS NULL AND NOT EXISTS(SELECT 1 FROM bank_tag_resolutions br JOIN appearances ra ON ra.id=br.appearance_id JOIN papers rp ON rp.id=ra.paper_id WHERE br.question_id=c.id
             AND br.source_signature='''+signature_sql('ra','c','rp')+'''
@@ -145,11 +147,14 @@ async def tag_issues(actor:Annotated[Actor,Depends(identity)],
             AND (%s='any' OR fp.is_primary=(%s='primary'))
             AND (%s='' OR fp.subject_id=%s OR (%s='gk-gs' AND fp.subject_id IN ('general-knowledge','general-studies')))
             AND (%s='' OR fp.topic_id=%s) AND (%s='' OR fp.subtopic_id=%s)))
-          AND (%s='' OR ctx.payload->>'region'=%s) AND (%s='all' OR COALESCE(ctx.payload->>'time_behavior','unknown')=%s)) SELECT * FROM candidates WHERE '''
+          AND (%s='' OR ctx.payload->>'region'=%s) AND (%s='all' OR COALESCE(ctx.payload->>'time_behavior','unknown')=%s)
+          AND (%s='all' OR (qc.topic_id='general-studies/current-affairs'
+            AND COALESCE(ctx.current_affairs_relevance,'not-reviewed')=%s))) SELECT * FROM candidates WHERE '''
         predicate={'attention':'(invalid OR report_count>0 OR no_subject OR no_topic)','reported':'report_count>0',
           'no-subject':'no_subject','no-topic':'no_topic','invalid':'invalid','all':'TRUE'}[issue]
         args=(paper,paper,bank,bank,period,period,year,year,module,module,actor.id,q.strip(),q.strip(),q.strip(),
-          subject,topic,subtopic,path,path,path,subject,subject,subject,topic,topic,subtopic,subtopic,region,region,time_behavior,time_behavior)
+          subject,topic,subtopic,path,path,path,subject,subject,subject,topic,topic,subtopic,subtopic,region,region,time_behavior,time_behavior,
+          current_affairs_relevance,current_affairs_relevance)
         # Identical predicates for count and rows; no answer-bearing values leave this endpoint.
         query=common+predicate
         order={'priority':'invalid DESC,(report_count>0) DESC,no_subject DESC,no_topic DESC,reported_at NULLS LAST,id',

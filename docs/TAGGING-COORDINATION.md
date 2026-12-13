@@ -118,3 +118,12 @@ returns an older submitted reservation to the follow-up lane. The blocker must b
 newer than the submission timestamp; a fresh submission after that blocker remains
 submitted until its next disposition. This prevents repeated requeueing and retains
 the original candidate, publication reason and audit event. No active claim is stolen.
+
+30 November reconciliation also checks the reservation packet's submitted state:
+after a live completion later becomes stale, its target may already say `ready`
+while the older submitted reservation remains. A newer genuine owner-publication
+blocker disposes that reservation through normal sync. Immutable saved results
+remain, and a packet in `claimed` state is never released by this reconciliation.
+Use normal source-bound preflight/recorded outcomes; never manufacture blockers
+or delete queue reservations directly. See the Prelims continuation handoff for
+the actual 50-target reconciliation and subsequent fresh claim.

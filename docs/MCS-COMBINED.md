@@ -583,6 +583,8 @@ Grouped the 42 stored unresolved reasons into **14 evidence issues** for the nex
 Oracle export queue is empty; protected bank/taxonomy sync matches, publisher timer active, wakeup inactive, API healthy and Study HTTP 200. Recorded MCS statuses are **91 held / 2910 live**; this continuation did not create those holds and the counts do not certify all keys/sources. Unlimited owner access remains active; staff maintenance uncapped and learner allowance unchanged at 30/day. All **45 focused tests pass**.
 
 The 2023 I A Q11 appointment still has the incorrect Financial Rules/Public Works Accounts path. A separately reserved intentional taxonomy re-review remains necessary; do not bypass the coordinator. Historical source/option/key mapping remains; keep 2012/2013 deferred and original simulation gated. No application/schema deployment was needed for this read-only handoff. Receipt: `docs/sources/mcs-checkpoint-20261125.json`.
+
+
 ## 7 December — physical PDF page locator repairs
 
 - [x] Correct hash-verified registered scan locators: 2025 Paper-I Series A Q87/Q88 → physical page 14; Paper-II Series A Q28 → physical page 7.
@@ -591,6 +593,8 @@ The 2023 I A Q11 appointment still has the incorrect Financial Rules/Public Work
 - [ ] Continue checked explanations and historical source/option/key mapping; keep 2012/2013 recovery deferred and original-paper simulation gated.
 
 Receipt: `docs/sources/mcs-source-locators-20261207.json`.
+
+
 ### Shared queue handoff — 7 December
 
 Fresh shared queue snapshot: 661 published, 494 not-needed, 1,457 pending, 197 unresolved, 6 checked and 1 publishing. Another reviewer's ten-item packet remains active (1 published, 1 publishing, 6 checked, 2 unresolved); left untouched. Re-check packet ownership before resuming explanation work.

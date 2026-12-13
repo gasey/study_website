@@ -111,6 +111,7 @@ class LearningContext(Strict):
     region_detail:str=Field(default='',max_length=160)
     language:Literal['','en','lus','hi','other']=''
     time_behavior:Literal['unknown','static','dated-event','changes-over-time']='unknown'
+    current_affairs_relevance:Literal['','relevant','irrelevant','not-reviewed']=''
     reference_period:str=Field(default='',max_length=160)
     reference_basis:Literal['unknown','printed','exam-date','reviewed-source']='unknown'
     source_url:str=Field(default='',max_length=2000)
@@ -221,6 +222,6 @@ async def readiness(cur,pid):
 
 def safe_filters(filters):
     allowed={'tag_issue','tag_q','tag_bank','tag_module','tag_subject','tag_topic','tag_subtopic','tag_path','tag_paper','tag_year',
-      'tag_period','tag_region','tag_time','tag_sort','tag_offset','tag_selected','tag_appearance'}
+      'tag_period','tag_region','tag_time','tag_ca_relevance','tag_sort','tag_offset','tag_selected','tag_appearance'}
     if any(k not in allowed or not isinstance(v,str) or len(v)>600 or any(ord(c)<32 for c in v) for k,v in filters.items()):raise HTTPException(422,'Choose supported cleanup filters')
     return filters

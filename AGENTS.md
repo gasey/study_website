@@ -1,5 +1,30 @@
 # Instructions for agents
 
+## Group B tagging — required continuation handoff
+
+Before continuing Group B Gazetted or Non-Gazetted tag cleanup, read
+`reports/group-b-refinement-20261130/README.md`,
+`docs/GROUP-B-CLASSIFICATION-GUIDE.md` and the current tagging policy.
+The completed 478-target pass is source-bound and must not be replayed.
+Fresh exact claims and actual source review are required for new work;
+UI study groups do not establish learning tags, recruitment or answer verification.
+
+
+## MCS Prelims tagging — required continuation handoff
+
+Before continuing Prelims tagging, read `reports/prelims-tagging-20261130/HANDOFF.md`
+and `docs/QUESTION-TAGGING-RULES.md`. The final primary-paper checkpoint supersedes
+its earlier partial checkpoints. Alternate booklets and source/answer defects are
+separate scope; never replay completed publication runs or infer variant coverage.
+
+## UDC tagging work — required handoff
+
+Before auditing or changing UDC tags, read [docs/UDC-TAGGING-HANDOFF.md](docs/UDC-TAGGING-HANDOFF.md)
+and the single current policy `docs/QUESTION-TAGGING-RULES.md`. The handoff records
+the completed cleanup, common misclassification patterns and the fresh-source,
+guarded publication workflow. Historical scopes and receipts are not authorization
+to replay work or publish new batches.
+
 21 November IST — private writing and saved-link retention staged locally.
 New migration 0133 adds a separate completion marker and bounded cleanup for
 essay_drafts, user_question_bookmarks, material_bookmarks and user_calendar_saved.

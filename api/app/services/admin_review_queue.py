@@ -4,10 +4,16 @@ async def page(cur,where,params,paper_id,exam_id,year,task,ordering,limit,offset
     # appearances; counts never multiply a canonical question by its appearances.
     candidate_sql='SELECT * FROM filtered' if paper_id else 'SELECT * FROM filtered ORDER BY id LIMIT %s OFFSET %s'
     page_limit=' LIMIT %s OFFSET %s' if paper_id else ''
-    query="""WITH bank_status AS MATERIALIZED (SELECT * FROM v_bank_answer_status), latest_kind AS MATERIALIZED (
-      SELECT DISTINCT ON (canonical_id,kind) canonical_id,kind,id,state,updated_at
-      FROM bank_contributions WHERE canonical_id IS NOT NULL AND state<>'draft'
-      ORDER BY canonical_id,kind,updated_at DESC,id DESC
+    query="""WITH pending_cids AS (
+      SELECT DISTINCT canonical_id
+      FROM bank_contributions
+      WHERE canonical_id IS NOT NULL AND state IN ('accepted','publishing','publication_failed')
+    ), latest_kind AS MATERIALIZED (
+      SELECT DISTINCT ON (bc.canonical_id,bc.kind) bc.canonical_id,bc.kind,bc.id,bc.state,bc.updated_at
+      FROM pending_cids pc
+      JOIN bank_contributions bc ON bc.canonical_id=pc.canonical_id
+      WHERE bc.state<>'draft'
+      ORDER BY bc.canonical_id,bc.kind,bc.updated_at DESC,bc.id DESC
     ), outstanding AS MATERIALIZED (
       SELECT DISTINCT ON (canonical_id) canonical_id,id,state,kind
       FROM latest_kind WHERE state IN ('accepted','publishing','publication_failed')
@@ -20,7 +26,7 @@ async def page(cur,where,params,paper_id,exam_id,year,task,ordering,limit,offset
           OR (bs.answer_status='needs-review' AND q.answer_source IN ('official','key')) THEN 'source'
         WHEN bs.answer_status IN ('needs-review','unsolved') THEN 'answer'
         ELSE 'other' END AS review_task
-      FROM canonical_questions q JOIN bank_status bs ON bs.id=q.id
+      FROM canonical_questions q JOIN bank_answer_status_cache bs ON bs.id=q.id
       LEFT JOIN question_classifications c ON c.question_id=q.id AND c.review_status='approved'
       LEFT JOIN outstanding w ON w.canonical_id=q.id WHERE """+where+"""
     ), filtered AS MATERIALIZED (
