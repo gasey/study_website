@@ -11,8 +11,7 @@ import {
   listTaxonomy,
   type TaxonomyFacet,
 } from "../lib/api";
-import { SITE_MAP, destinationPath } from "../lib/siteMap";
-import MaterialDiscovery from "../components/MaterialDiscovery";
+import { destinationPath } from "../lib/siteMap";
 import ConceptBook, { bookToneFor } from "../components/ConceptBook";
 import SubjectBookshelf from "../components/SubjectBookshelf";
 
@@ -66,10 +65,6 @@ const FEATURED_STUDY_TOOLS = [
     image: "/images/discover/stats.webp",
   },
 ] as const;
-
-const SUBJECT_TOOLS = SITE_MAP.filter((d) =>
-  ["practice", "revise", "exams", "desk"].includes(d.id),
-);
 
 export default function Library() {
   const [params, setParams] = useSearchParams();
@@ -184,9 +179,6 @@ export default function Library() {
           </p>
         </div>
         <div className="av-hero-actions">
-          <Link to="/guides" className="cr-glass-btn cr-glass-btn--accent">
-            Open Guides →
-          </Link>
           <nav aria-label="Library views" className="av-tabs">
             {VIEWS.map(([id, label]) => (
               <button
@@ -223,7 +215,38 @@ export default function Library() {
             </p>
           )}
 
-          {/* Subject-Wise Exam Bookshelf (Cross-Exam Volumes) */}
+          {/* 1. Interactive Reference Rooms */}
+          <section className="bk-pocket-section" aria-labelledby="study-tools-gallery">
+            <div className="bk-shelf-head">
+              <div>
+                <span className="cr-eyebrow">Interactive reference rooms</span>
+                <h2 id="study-tools-gallery">Guides, maps, timelines &amp; data</h2>
+              </div>
+            </div>
+            <div className="xwb-grid">
+              {FEATURED_STUDY_TOOLS.map((tool) => (
+                <Link key={tool.href} to={tool.href} className="xwb-card">
+                  <img
+                    src={tool.image}
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    decoding="async"
+                    className="xwb-bg"
+                  />
+                  <span className="xwb-scrim" aria-hidden="true" />
+                  <span className="xwb-content">
+                    <span className="xwb-tag">{tool.tag}</span>
+                    <strong className="xwb-title">{tool.title}</strong>
+                    <span className="xwb-copy">{tool.label}</span>
+                    <span className="xwb-cta">{tool.cta}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* 2. Subject-Wise Exam Bookshelf (5 Cross-Exam Volumes) */}
           {subjectModules.length > 0 && (
             <SubjectBookshelf
               subjects={subjectModules}
@@ -239,13 +262,13 @@ export default function Library() {
             />
           )}
 
-          {/* Main Concept Bookshelf (vYaeadj + xrRPRL + oNxEBXj) */}
+          {/* 3. GK & GS Topic Volumes */}
           {shelves.length > 0 && (
-            <section aria-label="Subject library" className="bk-shelf-wrap">
+            <section aria-label="GK and GS topic volumes" className="bk-shelf-wrap">
               <div className="bk-shelf-head">
                 <div>
-                  <span className="cr-eyebrow">Core concept shelves</span>
-                  <h2>Pull a volume to open</h2>
+                  <span className="cr-eyebrow">GK &amp; GS topic shelves</span>
+                  <h2>Explore by GK topic</h2>
                 </div>
                 <span className="finna-st-pill finna-st-pill--teal">
                   {shelves.length} volumes ·{" "}
@@ -281,80 +304,7 @@ export default function Library() {
             </section>
           )}
 
-          {/* Tall Hover-Reveal Photographic Study Tools Gallery (XWbWKwL inspiration) */}
-          <section className="bk-pocket-section" aria-labelledby="study-tools-gallery">
-            <div className="bk-shelf-head">
-              <div>
-                <span className="cr-eyebrow">Interactive reference rooms</span>
-                <h2 id="study-tools-gallery">Guides, maps, timelines &amp; data</h2>
-              </div>
-            </div>
-            <div className="xwb-grid">
-              {FEATURED_STUDY_TOOLS.map((tool) => (
-                <Link key={tool.href} to={tool.href} className="xwb-card">
-                  <img
-                    src={tool.image}
-                    alt=""
-                    aria-hidden="true"
-                    loading="lazy"
-                    decoding="async"
-                    className="xwb-bg"
-                  />
-                  <span className="xwb-scrim" aria-hidden="true" />
-                  <span className="xwb-content">
-                    <span className="xwb-tag">{tool.tag}</span>
-                    <strong className="xwb-title">{tool.title}</strong>
-                    <span className="xwb-copy">{tool.label}</span>
-                    <span className="xwb-cta">{tool.cta}</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          {/* Related surfaces */}
-          <section className="bk-pocket-section" aria-labelledby="guided-tools">
-            <div className="bk-shelf-head">
-              <div>
-                <span className="cr-eyebrow">Study surfaces</span>
-                <h2 id="guided-tools">Related surfaces</h2>
-              </div>
-            </div>
-            <div className="at-sec-grid">
-              {SUBJECT_TOOLS.map((t) => (
-                <Link key={t.id} to={t.path} className="at-sec-tile">
-                  <strong>{t.label}</strong>
-                  <span>{t.blurb}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          {/* Community & Saved split */}
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-            <MaterialDiscovery title="From the community" compact />
-            <section className="at-card mt-5 lg:mt-6">
-              <div className="at-card-head">
-                <div>
-                  <h2>Saved &amp; revision</h2>
-                  <p>Jump straight to your bookmarked items.</p>
-                </div>
-                <Link to={destinationPath("desk")} className="at-link">
-                  Desk →
-                </Link>
-              </div>
-              <div className="at-btn-row">
-                <Link to={destinationPath("revise")} className="finna-st-btn">
-                  Revise questions &amp; mistakes →
-                </Link>
-                <Link to={destinationPath("exams")} className="finna-st-btn">
-                  My exams →
-                </Link>
-              </div>
-            </section>
-          </div>
-
-          {/* All Subject Categories Index Drawer */}
+          {/* 4. All Subject Categories Index Drawer */}
           <details className="at-card">
             <summary className="cursor-pointer text-base font-bold">
               Browse all subject categories ({subjects.length || facets.length})
