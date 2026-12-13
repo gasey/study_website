@@ -579,6 +579,7 @@ function Syllabus({
             <h3>{s.name}</h3>
             <span className="fexam-muted">{s.detail}</span>
           </div>
+          {s.syllabusSummary && <p className="fexam-syl-summary">{s.syllabusSummary}</p>}
           {s.topics.length === 0 && <p className="fexam-muted">No topics are mapped for this section yet.</p>}
           {s.topics.map((t) => {
             const key = revisedKey(c.id, s, t.id)

@@ -31,6 +31,8 @@ export interface SyllabusSection {
   code: string
   name: string
   detail: string
+  /** Concise official MPSC syllabus coverage note shown above past-paper topic counts. */
+  syllabusSummary?: string
   paper: 'I' | 'II'
   /** study-topics subject id; absent for written sections (not practisable). */
   subjectId?: string
@@ -50,12 +52,60 @@ export interface ExamConfig {
 }
 
 const UDC_SECTIONS: SyllabusSection[] = [
-  { code: 'I·GK', name: 'General Knowledge', detail: '50 MCQs · 100 marks', paper: 'I', subjectId: 'gk-gs', marks: 100 },
-  { code: 'I·EN', name: 'General English', detail: '25 MCQs · 50 marks', paper: 'I', subjectId: 'english', marks: 50 },
-  { code: 'I·WR', name: 'Written English', detail: 'Précis 10 · essay 20 · comprehension 20', paper: 'I', staticTopics: ['Précis', 'Essay', 'Comprehension'], marks: 50 },
-  { code: 'II·CS', name: 'Basic Computer Knowledge', detail: '35 MCQs · 70 marks', paper: 'II', subjectId: 'computer-science', marks: 70 },
-  { code: 'II·AR', name: 'Simple Arithmetic', detail: '30 MCQs · 60 marks', paper: 'II', subjectId: 'mathematics', marks: 60 },
-  { code: 'II·RE', name: 'General Intelligence & Reasoning', detail: '35 MCQs · 70 marks', paper: 'II', subjectId: 'reasoning-and-aptitude', marks: 70 },
+  {
+    code: 'I·GK',
+    name: 'General Knowledge',
+    detail: '50 MCQs · 100 marks',
+    syllabusSummary: 'Official syllabus: General awareness, current events, Indian history, culture, geography, economy, polity, everyday science & Mizoram awareness. Topic counts below reflect tagged past papers.',
+    paper: 'I',
+    subjectId: 'gk-gs',
+    marks: 100,
+  },
+  {
+    code: 'I·EN',
+    name: 'General English',
+    detail: '25 MCQs · 50 marks',
+    syllabusSummary: 'Official syllabus: Grammar, vocabulary, usage, synonyms & antonyms, idioms & phrases, and sentence structure.',
+    paper: 'I',
+    subjectId: 'english',
+    marks: 50,
+  },
+  {
+    code: 'I·WR',
+    name: 'Written English',
+    detail: 'Précis 10 · essay 20 · comprehension 20',
+    syllabusSummary: 'Official syllabus: Descriptive paper testing précis writing (10), essay writing (20), and comprehension (20).',
+    paper: 'I',
+    staticTopics: ['Précis', 'Essay', 'Comprehension'],
+    marks: 50,
+  },
+  {
+    code: 'II·CS',
+    name: 'Basic Computer Knowledge',
+    detail: '35 MCQs · 70 marks',
+    syllabusSummary: 'Official syllabus: Computer fundamentals, operating systems, MS Word, Excel, PowerPoint, internet basics & keyboard shortcuts.',
+    paper: 'II',
+    subjectId: 'computer-science',
+    marks: 70,
+  },
+  {
+    code: 'II·AR',
+    name: 'Simple Arithmetic',
+    detail: '30 MCQs · 60 marks',
+    syllabusSummary: 'Official syllabus: Number system, simplification, percentage, ratio & proportion, average, profit & loss, interest, time & work, speed & distance.',
+    paper: 'II',
+    subjectId: 'mathematics',
+    marks: 60,
+  },
+  {
+    code: 'II·RE',
+    name: 'General Intelligence & Reasoning',
+    detail: '35 MCQs · 70 marks',
+    syllabusSummary: 'Official syllabus: Verbal & non-verbal reasoning, analogies, series, coding-decoding, blood relations, puzzles & syllogism.',
+    paper: 'II',
+    subjectId: 'reasoning-and-aptitude',
+    marks: 70,
+  },
 ]
 
 const UDC_CONFIG: ExamConfig = {
@@ -375,6 +425,14 @@ export interface ResolvedSection extends SyllabusSection {
   questions: number
 }
 
+function orderTopicsForSection(subjectId: string | undefined, items: { id: string; title: string; questions: number }[]) {
+  if (subjectId !== 'gk-gs') return items
+  // Keep Mizoram GK prominent on MPSC exams instead of burying it at the bottom by raw count.
+  const idx = items.findIndex((t) => t.id === 'mizoram' || /\bmizoram\b/i.test(t.title))
+  if (idx <= 0) return items
+  return [items[idx], ...items.slice(0, idx), ...items.slice(idx + 1)]
+}
+
 export function resolveSections(cfg: ExamConfig, topics: ExamStudyTopics | null): ResolvedSection[] {
   const subjects = topics?.subjects || []
   if (cfg.sections) {
@@ -384,7 +442,7 @@ export function resolveSections(cfg: ExamConfig, topics: ExamStudyTopics | null)
         ...s,
         questions: subj?.questions || 0,
         topics: subj
-          ? subj.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions }))
+          ? orderTopicsForSection(s.subjectId, subj.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions })))
           : (s.staticTopics || []).map((t) => ({ id: 'static:' + t, title: t, questions: 0 })),
       }
     })
@@ -399,7 +457,7 @@ export function resolveSections(cfg: ExamConfig, topics: ExamStudyTopics | null)
       paper: 'I' as const,
       subjectId: s.id,
       questions: s.questions,
-      topics: s.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions })),
+      topics: orderTopicsForSection(s.id, s.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions }))),
     }))
 }
 
