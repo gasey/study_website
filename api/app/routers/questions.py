@@ -516,7 +516,7 @@ async def current_affairs_meta_for(cur, rows: list[dict]) -> dict[str, CurrentAf
 
     updates: dict[str, dict] = {}
     await cur.execute(
-        """SELECT l.canonical_id, e.id AS entity_id, r.payload
+        """SELECT l.canonical_id, e.id AS entity_id, e.name AS entity_name, r.payload
              FROM current_affairs_links l
              JOIN current_affairs_entities e ON e.live_revision = l.revision_id
              JOIN current_affairs_revisions r ON r.id = e.live_revision AND r.state = 'published'
@@ -525,15 +525,33 @@ async def current_affairs_meta_for(cur, rows: list[dict]) -> dict[str, CurrentAf
     )
     for u in await cur.fetchall():
         cid = u["canonical_id"]
-        slot = updates.setdefault(cid, {"entities": set(), "latest_label": None, "latest_sort": ""})
+        slot = updates.setdefault(
+            cid,
+            {
+                "entities": set(),
+                "latest_label": None,
+                "latest_sort": "",
+                "latest_value": None,
+                "latest_entity_name": None,
+                "latest_source_url": None,
+                "latest_source_title": None,
+            },
+        )
         slot["entities"].add(u["entity_id"])
         facts = (u.get("payload") or {}).get("facts") or []
         for f in facts:
-            sort_key = str(f.get("period_end") or f.get("period_start") or f.get("effective_on") or f.get("source_date") or "")
-            label = f.get("period_label") or (sort_key[:4] if len(sort_key) >= 4 else None)
-            if sort_key >= slot["latest_sort"] and label:
+            # Prefer open-ended current facts (effective_until is None) when dates tie.
+            is_open = "1" if not f.get("effective_until") else "0"
+            raw_date = str(f.get("period_end") or f.get("period_start") or f.get("effective_on") or f.get("source_date") or "")
+            sort_key = f"{is_open}:{raw_date}"
+            label = f.get("period_label") or (raw_date[:4] if len(raw_date) >= 4 else None)
+            if sort_key >= slot["latest_sort"] and f.get("value"):
                 slot["latest_sort"] = sort_key
-                slot["latest_label"] = str(label)[:32]
+                slot["latest_label"] = str(label)[:32] if label else slot["latest_label"]
+                slot["latest_value"] = str(f["value"])[:400]
+                slot["latest_entity_name"] = str(u.get("entity_name") or "")[:160] or None
+                slot["latest_source_url"] = str(f.get("source_url") or "")[:500] or None
+                slot["latest_source_title"] = str(f.get("source_title") or "")[:160] or None
 
     today_year = date.today().year
     out: dict[str, CurrentAffairsMeta] = {}
@@ -547,6 +565,7 @@ async def current_affairs_meta_for(cur, rows: list[dict]) -> dict[str, CurrentAf
             continue
         ref_year = row.get("source_year") or row.get("last_year") or row.get("first_year")
         is_historical = bool(ref_year and ref_year < today_year)
+        show_updated_fact = bool(has_update and is_historical and upd and upd["latest_value"])
         out[qid] = CurrentAffairsMeta(
             is_current_affairs=is_ca,
             time_behavior=tb,
@@ -555,6 +574,10 @@ async def current_affairs_meta_for(cur, rows: list[dict]) -> dict[str, CurrentAf
             has_published_update=has_update,
             latest_update_label=upd["latest_label"] if upd else None,
             published_entity_count=len(upd["entities"]) if upd else 0,
+            latest_entity_name=upd["latest_entity_name"] if show_updated_fact else None,
+            latest_fact_value=upd["latest_value"] if show_updated_fact else None,
+            latest_source_url=upd["latest_source_url"] if show_updated_fact else None,
+            latest_source_title=upd["latest_source_title"] if show_updated_fact else None,
         )
     return out
 

@@ -34,6 +34,10 @@ export interface CurrentAffairsMeta {
   has_published_update: boolean
   latest_update_label: string | null
   published_entity_count: number
+  latest_entity_name?: string | null
+  latest_fact_value?: string | null
+  latest_source_url?: string | null
+  latest_source_title?: string | null
 }
 
 export interface Question {

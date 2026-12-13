@@ -37,6 +37,12 @@ class CurrentAffairsMeta(BaseModel):
     has_published_update: bool = False
     latest_update_label: str | None = None
     published_entity_count: int = 0
+    # Populated only in practice/browse when a historical question has a newer
+    # published superseding fact, so learners don't have to guess outdated options.
+    latest_entity_name: str | None = None
+    latest_fact_value: str | None = None
+    latest_source_url: str | None = None
+    latest_source_title: str | None = None
 
 
 class QuestionBase(BaseModel):

@@ -2,7 +2,7 @@ import QuestionReport from './QuestionReport'
 import AtlasQuestionLinks from './AtlasQuestionLinks'
 import {answerStatus} from '../lib/answerStatus'
 import PracticeAnswerPanel from './PracticeAnswerPanel'
-import { CurrentAffairsBadge } from './CurrentAffairsBadge'
+import { CurrentAffairsBadge, CurrentAffairsPreAnswerCard } from './CurrentAffairsBadge'
 import { ZoomableFigure } from './ZoomableFigure'
 import {questionTopicLabel} from '../lib/questionLabels'
 import {formatQuestionSource, resolveQuestionGuide} from '../lib/questionGuideLink'
@@ -148,6 +148,13 @@ export default function QuestionCard({ q, num, onAnswered, onNext, submit }: { q
 
       {q.key_disputed && <p className="qc-indent qc-warn qc-warn--wrong">Answer disputed.{q.dispute_note ? ` ${q.dispute_note}` : ''}</p>}
       {sourceNote && <p className="qc-indent qc-warn">{sourceNote}{q.source_defect === 'diagram-not-embedded' && sourceInfo.pdfUrl && <>{' '}<a href={sourceInfo.pdfUrl} target="_blank" rel="noreferrer" className="font-semibold text-link underline">Open PDF ↗</a></>}</p>}
+      {!revealed && (
+        <CurrentAffairsPreAnswerCard
+          meta={q.current_affairs_meta}
+          year={source?.year ?? q.last_year ?? q.first_year}
+          className="qc-indent mb-3"
+        />
+      )}
 
       {q.options.length > 0 && (
         <AnswerOptions className="qc-options">

@@ -105,10 +105,12 @@ export default function ExamPractice({
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [jumpInput, setJumpInput] = useState('')
+  const [focusedId, setFocusedId] = useState<string | null>(null)
   const [answered, setAnswered] = useState({ n: 0, right: 0 })
   const [account, setAccount] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const top = useRef<HTMLDivElement>(null)
+  const itemsHostRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const fetchGen = useRef(0)
   const loadingMoreRef = useRef(false)
@@ -274,6 +276,28 @@ export default function ExamPractice({
     obs.observe(el)
     return () => obs.disconnect()
   }, [hasMore, loading, loadMore])
+
+  // Spotlight the card centered in the viewport as the learner scrolls.
+  useEffect(() => {
+    const host = itemsHostRef.current
+    if (!host || !page?.items.length) return
+    setFocusedId((prev) => (prev && page.items.some((x) => x.id === prev) ? prev : page.items[0].id))
+    if (typeof IntersectionObserver === 'undefined') return
+    const cards = Array.from(host.querySelectorAll<HTMLElement>('[data-q-focus-id]'))
+    if (!cards.length) return
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const best = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+        const id = best?.target.getAttribute('data-q-focus-id')
+        if (id) setFocusedId(id)
+      },
+      { rootMargin: '-32% 0px -38% 0px', threshold: [0.1, 0.4, 0.7] },
+    )
+    cards.forEach((c) => obs.observe(c))
+    return () => obs.disconnect()
+  }, [page?.items.length, offset])
 
   // Preserve resume checkpoint so Home's "Continue" stays synced.
   useEffect(() => {
@@ -756,28 +780,35 @@ export default function ExamPractice({
               </button>
             </div>
           )}
-          <div className={'fprac-items' + (loading && page ? ' fprac-dim' : '')}>
+          <div ref={itemsHostRef} className={'fprac-items' + (loading && page ? ' fprac-dim' : '')}>
             {page?.items.map((item, i) => (
-              <QuestionCard
+              <div
                 key={item.id}
-                q={item}
-                num={offset + i + 1}
-                submit={(index) =>
-                  submitAnswer(
-                    item.id,
-                    index,
-                    'practice',
-                    collectionId,
-                    ['udc', 'ldc', 'assistant'].includes(collectionId)
-                      ? item.source_appearance?.paper_id || undefined
-                      : undefined,
-                    section || undefined,
-                  )
-                }
-                onAnswered={(r) =>
-                  r && setAnswered((a) => ({ n: a.n + 1, right: a.right + (r.correct ? 1 : 0) }))
-                }
-              />
+                data-q-focus-id={item.id}
+                onMouseEnter={() => setFocusedId(item.id)}
+                onFocusCapture={() => setFocusedId(item.id)}
+                className={'fprac-item' + (focusedId === item.id ? ' is-focused' : '')}
+              >
+                <QuestionCard
+                  q={item}
+                  num={offset + i + 1}
+                  submit={(index) =>
+                    submitAnswer(
+                      item.id,
+                      index,
+                      'practice',
+                      collectionId,
+                      ['udc', 'ldc', 'assistant'].includes(collectionId)
+                        ? item.source_appearance?.paper_id || undefined
+                        : undefined,
+                      section || undefined,
+                    )
+                  }
+                  onAnswered={(r) =>
+                    r && setAnswered((a) => ({ n: a.n + 1, right: a.right + (r.correct ? 1 : 0) }))
+                  }
+                />
+              </div>
             ))}
           </div>
           {page && !page.items.length && (

@@ -80,6 +80,56 @@ export function CurrentAffairsBadge({
 }
 
 /**
+ * Pre-answer callout shown directly above historical MCQ options when a
+ * published superseding Current Affairs fact exists, so learners immediately
+ * see the updated answer without having to click an outdated choice.
+ */
+export function CurrentAffairsPreAnswerCard({
+  meta,
+  year,
+  className = '',
+}: {
+  meta?: CurrentAffairsMeta | null
+  year?: number | null
+  className?: string
+}) {
+  if (!meta?.has_published_update || !meta.latest_fact_value) return null
+  const refYear = meta.reference_year ?? year
+  return (
+    <div
+      className={`rounded-[12px] border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-sm ${className}`.trim()}
+      role="note"
+      aria-label="Updated current affairs fact"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-emerald-800 dark:text-emerald-300">
+          🔄 Updated{meta.latest_update_label ? ` · ${meta.latest_update_label}` : ' for today'}
+        </span>
+        {refYear && (
+          <span className="font-mono text-[11px] text-secondary">
+            Asked in {refYear} · options below are historical
+          </span>
+        )}
+      </div>
+      <p className="mt-1 font-semibold leading-snug text-ink">{meta.latest_fact_value}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary">
+        {meta.latest_entity_name && <span>{meta.latest_entity_name}</span>}
+        {meta.latest_source_url && (
+          <a
+            href={meta.latest_source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-link underline"
+          >
+            {meta.latest_source_title || 'Primary source'} ↗
+          </a>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
  * Post-answer / explanation callout showing historical context and auto-loading
  * the latest verified published update ("Then vs Now") when available.
  */
