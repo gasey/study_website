@@ -211,6 +211,21 @@ const GROUP_B_GAZ_CONFIG: ExamConfig = {
   mockIntro: 'Timed practice from eligible Group B Gazetted MCQs. Official provisional-key notices are preserved.',
 }
 
+const MCS_MAINS_CONFIG: ExamConfig = {
+  facts: [
+    { v: 'Written', l: 'Descriptive papers (Essay, English, GS & Optional)' },
+    { v: 'Merit', l: 'Written marks + Personality Test decide final rank' },
+    { v: 'After Prelims', l: 'Open to candidates who clear MCS Prelims' },
+    { v: 'Past prompts', l: 'Browse essay & GS prompts in Past papers' },
+  ],
+  paperCards: [
+    { kicker: 'Compulsory papers', h: 'General English, Essay & GS I–IV', text: 'Descriptive written papers covering Indian & Mizoram polity, history, geography, economy, ethics and essay writing.', paper: 'I' },
+    { kicker: 'Optional & Language', h: 'Optional subjects & Mizo', text: 'Subject-specific descriptive papers and qualifying Mizo language paper where applicable.', paper: 'II' },
+  ],
+  mockIntro: 'MCS Mains is primarily descriptive written papers. Timed MCQ practice covers objective questions only; open Past papers to practise essay and GS writing prompts.',
+  syllabusNote: 'MPSC Combined Competitive Mains (written descriptive stage for MCS, MPS, MFAS & allied Group A/B Gazetted services).',
+}
+
 const CONFIGS: Record<string, ExamConfig> = {
   udc: UDC_CONFIG,
   assistant: UDC_CONFIG,
@@ -218,7 +233,9 @@ const CONFIGS: Record<string, ExamConfig> = {
   'combined-non-gazetted': UDC_CONFIG,
   'aao-t-w-aaao-field-facilitator-2': UDC_CONFIG,
   'si-receptionist-combined': UDC_CONFIG,
+  'sub-inspector-fcs-ca': UDC_CONFIG,
   'combined-prelims': PRELIMS_CONFIG,
+  'mcs-main': MCS_MAINS_CONFIG,
   ldc: LDC_CONFIG,
   'group-b-non-gazetted': GROUP_B_NG_CONFIG,
   'group-b-gazetted': GROUP_B_GAZ_CONFIG,
@@ -244,6 +261,10 @@ export interface ExamFamily {
 export const HIDDEN_WRAPPER_EXAMS = new Set<string>([
   'assistant-udc-combined',
   'combined-non-gazetted',
+  'si-receptionist-combined',
+  'non-gazetted-technical-shared',
+  'combined-gazetted',
+  'cgsle',
 ])
 
 const CLERICAL_COMBINED_CORE = [
@@ -260,6 +281,7 @@ const CLERICAL_SOURCE_LABELS: Record<string, string> = {
   'combined-non-gazetted': 'Combined NG',
   'aao-t-w-aaao-field-facilitator-2': 'AAO',
   'si-receptionist-combined': 'SI / Rec.',
+  'sub-inspector-fcs-ca': 'SI (FCS&CA)',
 }
 
 export function examFamily(collectionId: string): ExamFamily | null {
@@ -273,7 +295,18 @@ export function examFamily(collectionId: string): ExamFamily | null {
       note: 'Same 2026 combined exam & syllabus (posts allotted by rank). Practice and past papers combine UDC, Assistant & Combined Non-Gazetted papers.',
     }
   }
-  if (collectionId === 'aao-t-w-aaao-field-facilitator-2' || collectionId === 'si-receptionist-combined') {
+  if (collectionId === 'sub-inspector-fcs-ca' || collectionId === 'si-receptionist-combined') {
+    const pool = ['sub-inspector-fcs-ca', 'si-receptionist-combined', ...CLERICAL_COMBINED_CORE]
+    return {
+      id: 'mpsc-clerical-combined',
+      label: 'Combined Non-Gazetted · SI (FCS&CA)',
+      sharedPoolIds: pool,
+      companionPaperIds: ['si-receptionist-combined', 'assistant-udc-combined', 'combined-non-gazetted', 'udc', 'assistant'].filter((x) => x !== collectionId),
+      sourceLabels: CLERICAL_SOURCE_LABELS,
+      note: 'Conducted alongside MPSC Combined Non-Gazetted & Receptionist papers. Practice combines SI (FCS&CA) papers with shared common papers.',
+    }
+  }
+  if (collectionId === 'aao-t-w-aaao-field-facilitator-2') {
     const pool = [collectionId, ...CLERICAL_COMBINED_CORE]
     return {
       id: 'mpsc-clerical-combined',
@@ -294,6 +327,8 @@ export function examConfig(c: CollectionDetail): ExamConfig {
   const years = c.paper_list.map((p) => p.year).filter((y): y is number => typeof y === 'number')
   const span = years.length ? (Math.min(...years) === Math.max(...years) ? String(years[0]) : Math.min(...years) + '–' + Math.max(...years)) : '—'
   const numbers = Array.from(new Set(c.paper_list.map((p) => p.paper_number).filter(Boolean)))
+  const isLde = /\b(departmental|lde)\b/i.test(c.id.replace(/-/g, ' ') + ' ' + c.title)
+  const mostlyDescriptive = c.questions >= 50 && c.scorable / c.questions < 0.45
   return {
     facts: [
       { v: String(c.paper_list.length), l: c.paper_list.length === 1 ? 'past paper' : 'past papers' },
@@ -304,7 +339,12 @@ export function examConfig(c: CollectionDetail): ExamConfig {
     paperCards: numbers.length >= 2
       ? (numbers.slice(0, 2) as string[]).map((n) => ({ kicker: 'Paper ' + n, h: 'Paper ' + n, text: 'Past papers and practice for Paper ' + n + '.', paper: (n === 'II' ? 'II' : 'I') as 'I' | 'II' }))
       : [],
-    mockIntro: "Timed practice with this exam's past questions. Each paper keeps the marking rule printed on it.",
+    mockIntro: mostlyDescriptive
+      ? 'This exam includes mostly descriptive written papers. Timed MCQ practice covers its objective questions; open Past papers for written prompts.'
+      : "Timed practice with this exam's past questions. Each paper keeps the marking rule printed on it.",
+    syllabusNote: isLde
+      ? 'Limited Departmental Examination (Promotion) for serving Mizoram government staff. Direct recruitment aspirants should use the direct exam module.'
+      : undefined,
   }
 }
 
