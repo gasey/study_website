@@ -17,6 +17,7 @@ import "../styles/flagship-modules.css";
 import { MasonryCheckboxFilter } from "../components/flagship/MasonryCheckboxFilter";
 import FlagshipExamPanels from "../components/FlagshipExamPanels";
 import { HIDDEN_WRAPPER_EXAMS } from "../lib/examModule";
+import { cadreLabel, examCadre, isLdeExam } from "../lib/examCadre";
 import { pageNumber, scrollToResults } from "../lib/pagination";
 import {
   getExamBookmarks,
@@ -31,7 +32,7 @@ import {
   type ExamProgressSummary,
 } from "../lib/api";
 
-type Filter = "featured" | "all" | "subjects" | "saved";
+type Filter = "featured" | "all" | "gazetted" | "non-gazetted" | "lde" | "subjects" | "saved";
 type CatalogEntry =
   | { type: "collection"; collection: Collection }
   | { type: "guide"; id: "mes" };
@@ -170,7 +171,13 @@ export default function Exams() {
 
   const rawFilter = params.get("exam_filter");
   const filter: Filter =
-    rawFilter === "all" || rawFilter === "subjects" || rawFilter === "saved" || rawFilter === "featured"
+    rawFilter === "all" ||
+    rawFilter === "gazetted" ||
+    rawFilter === "non-gazetted" ||
+    rawFilter === "lde" ||
+    rawFilter === "subjects" ||
+    rawFilter === "saved" ||
+    rawFilter === "featured"
       ? rawFilter
       : "all";
   const rawCategory = (params.get("exam_cat") || "all") as ExamCategoryId;
@@ -280,39 +287,65 @@ export default function Exams() {
     [examCollections, subjectCollections],
   );
 
+  const directExams = useMemo(
+    () => examCollections.filter((c) => !isLdeExam(c.id, c.title)),
+    [examCollections],
+  );
+  const gazettedExams = useMemo(
+    () => directExams.filter((c) => examCadre(c.id, c.title) === "gazetted"),
+    [directExams],
+  );
+  const nonGazettedExams = useMemo(
+    () => directExams.filter((c) => examCadre(c.id, c.title) === "non-gazetted"),
+    [directExams],
+  );
+  const ldeExams = useMemo(
+    () => examCollections.filter((c) => isLdeExam(c.id, c.title)),
+    [examCollections],
+  );
+
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: examCollections.length };
-    for (const c of examCollections) {
+    const counts: Record<string, number> = { all: directExams.length };
+    for (const c of directExams) {
       const cat = examCategory(c.id, c.title);
       counts[cat] = (counts[cat] || 0) + 1;
     }
     return counts;
-  }, [examCollections]);
+  }, [directExams]);
 
   const mesVisible =
-    (filter === "featured" || filter === "all" || hasQuery) &&
+    (filter === "featured" || filter === "all" || filter === "gazetted" || hasQuery) &&
     filter !== "saved" &&
     filter !== "subjects" &&
+    filter !== "non-gazetted" &&
+    filter !== "lde" &&
     (category === "all" || category === "engineering-tech" || hasQuery) &&
     !examCollections.some((c) => c.id === "mes") &&
     matches(MES_GUIDE.title + " " + MES_GUIDE.search, query);
 
   const shown = useMemo<CatalogEntry[]>(() => {
     let pool: Collection[];
+    const wantsLdeSearch = /\b(lde|departmental|promotion)\b/i.test(query);
     if (filter === "saved") {
       pool = allCollections.filter((c) => bookmarks.includes(c.id));
     } else if (filter === "subjects") {
       pool = subjectCollections;
+    } else if (filter === "lde") {
+      pool = ldeExams;
+    } else if (filter === "gazetted") {
+      pool = gazettedExams;
+    } else if (filter === "non-gazetted") {
+      pool = nonGazettedExams;
     } else if (filter === "featured" && !hasQuery) {
-      pool = examCollections.filter((c) => FLAGSHIP_SET.has(c.id));
+      pool = directExams.filter((c) => FLAGSHIP_SET.has(c.id));
     } else if (hasQuery) {
-      // Searching searches across ALL exams + cross-exam subject modules so nothing is missed.
-      pool = allCollections;
+      // Searching searches direct exams + subjects; includes LDE only if explicitly searched.
+      pool = wantsLdeSearch ? allCollections : [...directExams, ...subjectCollections];
     } else {
       pool =
         category === "all"
-          ? examCollections
-          : examCollections.filter((c) => examCategory(c.id, c.title) === category);
+          ? directExams
+          : directExams.filter((c) => examCategory(c.id, c.title) === category);
     }
 
     const entries: CatalogEntry[] = pool
@@ -320,12 +353,13 @@ export default function Exams() {
         if (!hasQuery) return true;
         const cat = examCategory(c.id, c.title);
         const catLabel = EXAM_CATEGORIES.find((x) => x.id === cat)?.label || "";
-        return matches(`${c.title} ${c.id} ${c.kind} ${catLabel}`, query);
+        const cadre = cadreLabel(examCadre(c.id, c.title));
+        return matches(`${c.title} ${c.id} ${c.kind} ${catLabel} ${cadre}`, query);
       })
       .map((collection) => ({ type: "collection", collection }));
 
     return mesVisible ? [{ type: "guide", id: "mes" }, ...entries] : entries;
-  }, [allCollections, examCollections, subjectCollections, bookmarks, filter, category, query, hasQuery, mesVisible]);
+  }, [allCollections, directExams, gazettedExams, nonGazettedExams, ldeExams, subjectCollections, bookmarks, filter, category, query, hasQuery, mesVisible]);
 
   const pages = Math.max(1, Math.ceil(shown.length / pageSize));
   const visible = shown.slice(page * pageSize, (page + 1) * pageSize);
@@ -407,8 +441,6 @@ export default function Exams() {
     allCollections.some((c) => c.id === id),
   ).length;
   const extraGuideCount = examCollections.some((c) => c.id === "mes") ? 0 : 1;
-  const featuredCount =
-    examCollections.filter((c) => FLAGSHIP_SET.has(c.id)).length + extraGuideCount;
 
   return (
     <div className="ex-shell" data-screen="exams">
@@ -462,9 +494,10 @@ export default function Exams() {
             <div className="av-tabs" role="group" aria-label="Filter catalog">
               {(
                 [
-                  ["all", "All exams", examCollections.length + extraGuideCount],
-                  ["featured", "Featured", featuredCount],
-                  ["subjects", "Subjects", subjectCollections.length],
+                  ["all", "All direct", directExams.length + extraGuideCount],
+                  ["gazetted", "Gazetted", gazettedExams.length + extraGuideCount],
+                  ["non-gazetted", "Non-Gazetted", nonGazettedExams.length],
+                  ["lde", "LDE (Promotion)", ldeExams.length],
                   ["saved", "Saved", savedCount],
                 ] as const
               ).map(([key, label, count]) => (
@@ -528,11 +561,17 @@ export default function Exams() {
                 ? "Your saved exams"
                 : filter === "subjects"
                   ? "Cross-exam subject sets"
-                  : filter === "featured"
-                    ? "Featured exam booklets"
-                    : category === "all"
-                      ? "All exam booklets"
-                      : EXAM_CATEGORIES.find((x) => x.id === category)?.label || "Exam booklets"}
+                  : filter === "gazetted"
+                    ? "Gazetted exam booklets"
+                    : filter === "non-gazetted"
+                      ? "Non-Gazetted exam booklets"
+                      : filter === "lde"
+                        ? "Promotion · Departmental & LDE exams"
+                        : filter === "featured"
+                          ? "Featured exam booklets"
+                          : category === "all"
+                            ? "All direct recruitment exams"
+                            : EXAM_CATEGORIES.find((x) => x.id === category)?.label || "Exam booklets"}
           </h2>
           <span role="status" className="finna-st-pill finna-st-pill--gray">
             {loading ? "Loading…" : `${shown.length} available`}
@@ -611,7 +650,7 @@ export default function Exams() {
                       <span className="ex-series-stamp">{identity.short}</span>
                       <div className="ex-series-meta">
                         <span className="ex-series-code">
-                          {isSubject ? "SUBJECT" : "BOOKLET"} · {identity.short}
+                          {isSubject ? "SUBJECT" : cadreLabel(examCadre(c.id, c.title)).toUpperCase()} · {identity.short}
                         </span>
                         <span className="ex-series-cat">
                           {identity.category}

@@ -25,6 +25,7 @@ import {
 import { addLocalTrackedExam, removeLocalTrackedExam } from '../lib/trackedExams'
 import { groupSourceBooklets, representativeBooklet, sourceBookletIdentity } from '../lib/sourceBooklets'
 import { categoryLabel, examCard } from '../lib/examBoard'
+import { cadreLabel, examCadre } from '../lib/examCadre'
 import {
   EXAM_TABS,
   RELATED_NOTE,
@@ -252,7 +253,7 @@ export default function ExamModule() {
           <div className="fexam-id">
             <span className="fexam-stamp" style={{ background: `var(--subj-${card.slot}-bg)`, color: `var(--subj-${card.slot}-ink)` }}>{card.short}</span>
             <div className="fexam-titles">
-              <span className="fexam-eyebrow">MPSC · {categoryLabel(card.category)}</span>
+              <span className="fexam-eyebrow">MPSC · {categoryLabel(card.category)} · {cadreLabel(examCadre(c.id, c.title))}</span>
               <h1>{c.title}</h1>
               {rel.lead && leadTitle && (
                 <span className="fexam-lead">

@@ -36,6 +36,7 @@ import {
   useBoard,
   type ExamCard,
 } from '../lib/examBoard'
+import { cadreLabel, examCadre, type ExamCadre } from '../lib/examCadre'
 
 /** Simplified Home (design_handoff_finna_redesign → "Finna Home Simplified").
  *  It asks one question: which exam? Everything else is secondary. */
@@ -81,6 +82,7 @@ export default function FinnaHome() {
   const [rewards, setRewards] = useState<Rewards | null>(null)
   const [brief, setBrief] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [cadreFilter, setCadreFilter] = useState<'direct' | ExamCadre>('direct')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [mobOpen, setMobOpen] = useState<Record<string, boolean>>({ clerical: true, 'civil-services': true })
   const [lastLoadedAt, setLastLoadedAt] = useState<number | null>(null)
@@ -193,7 +195,21 @@ export default function FinnaHome() {
   const liveBoards = useMemo(() => boardsWithExams(exams), [exams])
   const cards = useMemo(() => exams.filter((e) => boardOfExam(e) === board).map(examCard), [exams, board])
   const q = query.trim()
-  const filtered = useMemo(() => cards.filter((c) => examMatches(c, q)), [cards, q])
+  const filtered = useMemo(() => {
+    const wantsLdeSearch = /\b(lde|departmental|promotion)\b/i.test(q)
+    return cards.filter((c) => {
+      const cadre = examCadre(c.exam.id, c.exam.title)
+      if (!q) {
+        if (cadreFilter === 'direct' && cadre === 'lde') return false
+        if (cadreFilter !== 'direct' && cadre !== cadreFilter) return false
+      } else if (cadreFilter === 'direct' && cadre === 'lde' && !wantsLdeSearch) {
+        return false
+      } else if (cadreFilter !== 'direct' && cadre !== cadreFilter) {
+        return false
+      }
+      return examMatches(c, q)
+    })
+  }, [cards, q, cadreFilter])
   const groups = useMemo(() => groupExamCards(filtered), [filtered])
   const tracked = useMemo(() => new Set(trackedIds), [trackedIds])
   const mine = useMemo(
@@ -321,6 +337,26 @@ export default function FinnaHome() {
             </button>
           )}
         </label>
+        <div className="fhome-cadres" role="group" aria-label="Filter by cadre">
+          {(
+            [
+              ['direct', 'All direct'],
+              ['gazetted', 'Gazetted'],
+              ['non-gazetted', 'Non-Gazetted'],
+              ['lde', 'LDE (Promotion)'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={cadreFilter === id}
+              className={'fhome-cadre-pill' + (cadreFilter === id ? ' is-active' : '') + (id === 'lde' ? ' is-lde' : '')}
+              onClick={() => setCadreFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </section>
 
       {mine.length > 0 && (
@@ -372,15 +408,21 @@ export default function FinnaHome() {
               </button>
               <div className="fhome-cat-body">
                 <div className="fhome-grid">
-                  {shown.map((c) => (
-                    <Link key={c.exam.id} to={examHref(c.exam)} className="fhome-card">
-                      <span className={'fh-stamp fhome-stamp fh-slot-' + c.slot}>{c.short}</span>
-                      <span className="fhome-card-body">
-                        <span className="fhome-card-title">{c.exam.title}</span>
-                        {signedIn && tracked.has(c.exam.id) && <span className="fhome-tracking">✓ Tracking</span>}
-                      </span>
-                    </Link>
-                  ))}
+                  {shown.map((c) => {
+                    const cadre = examCadre(c.exam.id, c.exam.title)
+                    return (
+                      <Link key={c.exam.id} to={examHref(c.exam)} className="fhome-card">
+                        <span className={'fh-stamp fhome-stamp fh-slot-' + c.slot}>{c.short}</span>
+                        <span className="fhome-card-body">
+                          <span className="fhome-card-title">{c.exam.title}</span>
+                          <span className="fhome-card-sub">
+                            <span className={'fhome-cadre-tag is-' + cadre}>{cadreLabel(cadre)}</span>
+                            {signedIn && tracked.has(c.exam.id) && <span className="fhome-tracking">✓ Tracking</span>}
+                          </span>
+                        </span>
+                      </Link>
+                    )
+                  })}
                 </div>
                 {g.cards.length > GROUP_ROWS && !q && (
                   <button
