@@ -558,6 +558,26 @@ function Syllabus({
 
   return (
     <div className="fexam-stack is-tight">
+      {cfg.officialSyllabus && (
+        <div className="fexam-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '14px 18px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <strong style={{ fontSize: 14.5 }}>{cfg.officialSyllabus.label}</strong>
+            <span className="fexam-muted" style={{ fontSize: 12.5 }}>
+              Published by MPSC Mizoram{cfg.officialSyllabus.checkedOn ? ` · Checked ${cfg.officialSyllabus.checkedOn}` : ''}
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <a href={cfg.officialSyllabus.pdfUrl} target="_blank" rel="noreferrer" className="fexam-btn is-primary" style={{ textDecoration: 'none' }}>
+              Open Syllabus PDF ↗
+            </a>
+            {cfg.officialSyllabus.noticeUrl && (
+              <a href={cfg.officialSyllabus.noticeUrl} target="_blank" rel="noreferrer" className="fexam-link-btn">
+                MPSC Notice ↗
+              </a>
+            )}
+          </div>
+        </div>
+      )}
       {cfg.syllabusNote && <p className="fexam-muted" style={{ margin: 0 }}>{cfg.syllabusNote}</p>}
       <div className="fexam-toolbar">
         {papers.length > 1 && cfg.sections ? (

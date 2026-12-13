@@ -40,6 +40,12 @@ export interface SyllabusSection {
   staticTopics?: string[]
   marks?: number
 }
+export interface OfficialSyllabusLink {
+  label: string
+  pdfUrl: string
+  noticeUrl?: string
+  checkedOn?: string
+}
 export interface ExamConfig {
   facts: Fact[]
   paperCards: PaperCardCfg[]
@@ -48,6 +54,7 @@ export interface ExamConfig {
   marking?: { right: number; wrong: number }
   gate?: { paper: 'II'; pct: number; of: number }
   syllabusNote?: string
+  officialSyllabus?: OfficialSyllabusLink
   currentPatternFromYear?: number
 }
 
@@ -123,6 +130,12 @@ const UDC_CONFIG: ExamConfig = {
   mockIntro: 'Timed and scored like the real exam: +2 for a right answer, −⅔ for a wrong one, 0 for a blank.',
   marking: { right: 2, wrong: 2 / 3 },
   syllabusNote: '2026 combined Assistant / UDC syllabus (plus Mizo Language Proficiency where applicable). Earlier papers remain included for shared-subject practice.',
+  officialSyllabus: {
+    label: 'Official 2026 Assistant / UDC Syllabus (PDF)',
+    pdfUrl: 'https://mpsc.mizoram.gov.in/uploads/attachments/2026/05/f74b4d6652a90a741cd5907be6fad00d/syllabus-for-assistant-udc-combined.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/post/advertisement-no13-of-2026-27-assistant-udccombined',
+    checkedOn: 'Nov 2026',
+  },
   currentPatternFromYear: 2026,
 }
 

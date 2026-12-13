@@ -22,7 +22,7 @@ export default function PaperViewer() {
   const { id = '' } = useParams()
   const [search,setSearch] = useSearchParams()
   const paperId = search.get('paper') || ''
-  const [readiness,setReadiness]=useState<PaperReadiness|null>(null),[readinessError,setReadinessError]=useState('')
+  const [readiness,setReadiness]=useState<PaperReadiness|null>(null)
   const [collection,setCollection]=useState<CollectionDetail|null>(null)
   const [items,setItems]=useState<PaperQuestion[]>([])
   const [total,setTotal]=useState(0),[practiceCount,setPracticeCount]=useState(0)
@@ -33,7 +33,6 @@ export default function PaperViewer() {
   const [picked,setPicked]=useState<Record<string,number>>({})
   const [flags,setFlags]=useState<Set<string>>(new Set())
   const [notes,setNotes]=useState<Record<string,string>>({})
-  const [showAllTranscriptions,setShowAllTranscriptions]=useState(false)
   const [error,setError]=useState<string|null>(null),[questionError,setQuestionError]=useState('')
   const [answerErrors,setAnswerErrors]=useState<Record<string,string>>({})
   const [busy,setBusy]=useState<Set<string>>(new Set()),pending=useRef(new Set<string>())
@@ -42,7 +41,7 @@ export default function PaperViewer() {
   const query=search.get('q')||'',kind=search.get('kind')||'',status=search.get('status')||'',subject=search.get('subject')||''
   const selected=search.get('appearance')||''
   function update(values:Record<string,string>){setSearch(previous=>{const next=new URLSearchParams(previous);for(const [key,value]of Object.entries(values)){if(value)next.set(key,value);else next.delete(key)}return next},{replace:true})}
-  useEffect(()=>{setItems([]);setTotal(0);setPracticeCount(0);setOffset(0);setAnswers({});setViewed({});setPicked({});setFlags(new Set());setNotes({});setAnswerErrors({});setShowAllTranscriptions(false);pending.current.clear();setBusy(new Set())},[id,paperId])
+  useEffect(()=>{setItems([]);setTotal(0);setPracticeCount(0);setOffset(0);setAnswers({});setViewed({});setPicked({});setFlags(new Set());setNotes({});setAnswerErrors({});pending.current.clear();setBusy(new Set())},[id,paperId])
   useEffect(()=>{
     let live=true;identity.current=id+':'+paperId
     setCollection(null);setError(null)
@@ -59,12 +58,12 @@ export default function PaperViewer() {
   },[id,paperId,pageRetry])
   useEffect(()=>{const clear=()=>{setAnswers({});setViewed({});setPicked({});setNotes({});setFlags(new Set());setAnswerErrors({})};window.addEventListener('ism-auth-change',clear);return()=>window.removeEventListener('ism-auth-change',clear)},[])
   useEffect(()=>setOffset(0),[query,kind,status,subject])
-  useEffect(()=>{let live=true;setReadiness(null);setReadinessError('');if(paperId)getPaperReadiness(id,paperId).then(r=>{if(live)setReadiness(r)}).catch(e=>{if(live)setReadinessError(e.message)});return()=>{live=false}},[id,paperId,pageRetry])
+  useEffect(()=>{let live=true;setReadiness(null);if(paperId)getPaperReadiness(id,paperId).then(r=>{if(live)setReadiness(r)}).catch(()=>{});return()=>{live=false}},[id,paperId,pageRetry])
   const orderedItems=useMemo(()=>{if(!readiness?.appearance_order.length)return items;const order=new Map(readiness.appearance_order.map((id,i)=>[id,i]));return [...items].sort((a,b)=>(order.get(a.appearance_id)??Number.MAX_SAFE_INTEGER)-(order.get(b.appearance_id)??Number.MAX_SAFE_INTEGER))},[items,readiness])
   const sectionLabels=useMemo(()=>new Map(Object.entries(readiness?.section_appearances||{}).flatMap(([key,ids])=>ids.map(aid=>[aid,readiness?.scheme?.paper.sections.find(s=>s.key===key)?.title||key] as const))),[readiness])
   const paper=collection?.paper_list.find(p=>p.id===paperId)
   const duplicateGroups=useMemo(()=>paperDuplicateGroups(paperId,items),[paperId,items])
-  const indexed=useMemo(()=>paperPresentationItems(orderedItems,duplicateGroups,showAllTranscriptions||status==='flagged',selected).map((q,index)=>({q,index})),[orderedItems,duplicateGroups,showAllTranscriptions,selected,status])
+  const indexed=useMemo(()=>paperPresentationItems(orderedItems,duplicateGroups,status==='flagged',selected).map((q,index)=>({q,index})),[orderedItems,duplicateGroups,selected,status])
   const filtered=indexed.filter(({q})=>matchesPaperSearch(q,query)&&(!kind||q.type===kind)&&(!subject||paperLearningSubjects(q,id).some(s=>s.id===subject))&&(!status||(status==='flagged'?flags.has(q.appearance_id):status==='unchecked'?!answers[q.appearance_id]:status==='checked'?!!answers[q.appearance_id]:q.answer_status===status)))
   const active=filtered.find(({q})=>q.appearance_id===selected)||filtered[0]
   const activeIndex=active?filtered.indexOf(active):-1
@@ -93,31 +92,31 @@ export default function PaperViewer() {
   return <main className="exam-booklet mx-auto w-full px-3 pb-24 pt-5 sm:px-4">
     <Link to={GROUP_B_COLLECTIONS.some(group=>group===id)?groupBLink(id,'papers'):`/exams/${id}?view=papers`} className="inline-flex min-h-11 items-center text-sm text-link">← {collection.title} · Papers</Link>
     <header className="booklet-masthead rounded-[14px] border border-hairline bg-exams-soft p-4 sm:p-6">
-      <div className="font-mono text-xs uppercase tracking-[0.1em] text-exams-dark">Original examination paper · {paper.year??'Year not listed'}</div>
-      <h1 className="mt-2 max-w-5xl break-words font-display text-[clamp(26px,3vw,38px)] font-medium leading-tight">{printedIdentity.title}</h1>
-      {printedIdentity.exam&&<p className="mt-3 max-w-5xl break-words text-sm leading-relaxed text-secondary">{printedIdentity.exam}</p>}
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-secondary"><span>{!questionsLoading&&!questionError&&duplicateGroups.hidden?`${duplicateGroups.printedCount} printed questions · ${items.length} stored transcriptions`:`${paper.questions.toLocaleString('en-IN')} questions${paper.descriptive>0?` · ${paper.descriptive} written`:''}`}</span>{paper.source_pdf_url&&<a href={sourcePageUrl(paper.source_pdf_url,null)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold text-link underline">Open original PDF ↗</a>}</div>
-      {duplicateGroups.hidden>0&&<div className="mt-2 text-xs text-secondary"><p>{duplicateGroups.hidden} duplicate extractions of the same printed questions are grouped. Every stored record remains available.</p><button type="button" aria-pressed={showAllTranscriptions} onClick={()=>{setShowAllTranscriptions(value=>!value);setOffset(0)}} className="min-h-11 font-semibold text-link underline">{showAllTranscriptions?'Group duplicate transcriptions':'Show all stored transcriptions'}</button></div>}
-      {readiness&&<details className="mt-3 rounded-lg border border-hairline bg-card p-3"><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">{readiness.full_simulation_ready?'Full original-paper simulation ready':readiness.practice_eligible?'Original paper · practice subset available':'Original paper · scoring readiness'}{readiness.scheme?' · '+readiness.scheme.edition:' · scheme not confirmed'}</summary><p className="mt-2 text-sm text-secondary">{readiness.appearances} stored positions{readiness.expected_questions!==null?' / '+readiness.expected_questions+' expected':''} · {readiness.official_eligible} scorable MCQs.</p>{readiness.scheme&&<p className="mt-2 text-sm">{readiness.scheme.title} · {readiness.scheme.paper.title} · {readiness.scheme.state}</p>}{readiness.instructions&&<p className="mt-2 whitespace-pre-line text-sm">{readiness.instructions}</p>}{readiness.blockers.map(b=><p key={b} className="mt-1 text-xs text-secondary">• {b}</p>)}{readiness.full_simulation_ready&&paper.allow_timed_test&&<Link to={`/exams/${id}/mock?paper=${encodeURIComponent(paper.id)}&simulation=full`} className={control+' mt-3 inline-flex items-center'}>Start full original-paper simulation →</Link>}</details>}{readinessError&&<p className="mt-2 text-xs text-secondary">Paper readiness could not load. <button className="min-h-11 underline" onClick={()=>setPageRetry(n=>n+1)}>Retry readiness</button></p>}
-      <details className="mt-2 border-t border-hairline pt-1"><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Instructions, coverage &amp; timed practice</summary>
-        <p className="mb-3 text-sm font-semibold">{paper.paper_label||paper.title}</p>
-        {paper.instructions?<section aria-label="Paper instructions" className="mt-2 rounded-[10px] border border-hairline bg-card p-4"><h2 className="font-semibold text-sm">Paper instructions</h2><p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-secondary">{paper.instructions}</p></section>:<p className="text-sm text-secondary">Read the original PDF for printed instructions; a complete instruction transcript is not available here.</p>}
-        <p className="mt-3 break-words text-xs text-secondary">{paper.title} · {paper.id.split('/').pop()}</p>
-        <p className="mt-3 text-sm text-secondary">{paper.answerable_count || paper.scorable} checkable MCQs · {paper.needs_review} under review · {paper.missing_explanations} without explanations.</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {paper.allow_timed_test && paper.scorable >= 20 ? (
-            <Link to={`/exams/${id}/mock?paper=${encodeURIComponent(paper.id)}`} className={control+' border-ink bg-ink text-paper'}>
-              Start Full-Paper Mock · {paper.scorable} Qs →
-            </Link>
-          ) : paper.allow_practice && practiceCount > 0 ? (
-            <Link to={`/exams/${id}/mock?paper=${encodeURIComponent(paper.id)}&mode=derived`} className={control+' border-ink bg-ink text-paper'}>
-              Start Full-Paper Mock · {practiceCount} Qs →
-            </Link>
-          ) : null}
-        </div>
-        <p className="mt-3 text-xs text-secondary">Timed sets use eligible MCQs, not every printed question. Written questions remain available to read.</p>
-        {paper.rule_source==='platform-default'&&<p className="mt-2 text-xs text-secondary">Original timing and marks are not confirmed; timed sets use practice rules.</p>}
-      </details>
+      <div className="font-mono text-xs uppercase tracking-[0.1em] text-exams-dark">{collection.title} · {paper.year ?? 'Past paper'}</div>
+      <h1 className="mt-2 max-w-5xl break-words font-display text-[clamp(24px,2.8vw,34px)] font-medium leading-tight">{printedIdentity.title}</h1>
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-secondary">
+        <span>{(!questionsLoading && !questionError && duplicateGroups.hidden ? duplicateGroups.printedCount : paper.questions).toLocaleString('en-IN')} questions{paper.descriptive > 0 ? ` · ${paper.descriptive} written` : ''}</span>
+        {paper.allow_timed_test && paper.scorable >= 20 ? (
+          <Link to={`/exams/${id}/mock?paper=${encodeURIComponent(paper.id)}`} className={control + ' border-ink bg-ink text-paper'}>
+            Start timed mock · {paper.scorable} Qs →
+          </Link>
+        ) : paper.allow_practice && practiceCount > 0 ? (
+          <Link to={`/exams/${id}/mock?paper=${encodeURIComponent(paper.id)}&mode=derived`} className={control + ' border-ink bg-ink text-paper'}>
+            Start timed mock · {practiceCount} Qs →
+          </Link>
+        ) : null}
+        {paper.source_pdf_url && (
+          <a href={sourcePageUrl(paper.source_pdf_url, null)} target="_blank" rel="noreferrer" className={control + ' inline-flex items-center font-semibold text-link'}>
+            Open original PDF ↗
+          </a>
+        )}
+      </div>
+      {(paper.instructions || readiness?.instructions) && (
+        <details className="mt-3 border-t border-hairline pt-1">
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Paper instructions</summary>
+          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-secondary">{paper.instructions || readiness?.instructions}</p>
+        </details>
+      )}
     </header>
     <section aria-label="Explore this paper" className="booklet-tools mt-4 rounded-[14px] border border-hairline bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div role="group" aria-label="Paper view" className="flex flex-wrap gap-2">{[['paper','Paper'],['focus','Focus'],['source','Question + PDF']].map(([value,label])=><button key={value} type="button" aria-pressed={view===value} disabled={value==='source'&&!paper.source_pdf_url} onClick={()=>update({view:value})} className={control+(view===value?' border-ink bg-ink text-paper':'')}>{label}</button>)}</div><p className="text-xs text-secondary">This visit: {Object.keys(answers).length} checked · {flags.size} flagged</p></div>
@@ -125,7 +124,7 @@ export default function PaperViewer() {
       <div className="mt-3 flex flex-wrap items-center gap-3"><details className="min-w-0 flex-1"><summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Question map{subject?' · subject filtered':''}</summary><label className="block max-w-sm text-xs font-semibold">Learning subject<select aria-label="Paper learning subject" value={subject} onChange={e=>update({subject:e.target.value})} className={control+' my-2 w-full'}><option value="">All subjects</option>{subject&&!subjects.some(([id])=>id===subject)&&<option value={subject}>{subject}</option>}{subjects.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><p className="mb-2 text-xs text-secondary">Jump to a printed question. ✓ Checked · ⚑ Flagged. Search and filters also narrow this map.</p><nav aria-label="Printed question map" className="flex max-h-64 flex-wrap gap-2 overflow-y-auto py-1">{filtered.map(({q,index})=><button type="button" key={q.appearance_id} aria-label={'Go to '+printedQuestionLabel(q,index)+(q.page?' · PDF page '+q.page:'')} aria-current={active?.q.appearance_id===q.appearance_id?'true':undefined} onClick={()=>focusQuestion(q.appearance_id)} className={control+' min-w-12 '+(selected===q.appearance_id?'border-ink bg-paper':'')}>{printedQuestionLabel(q,index)}{answers[q.appearance_id]?' ✓':''}{flags.has(q.appearance_id)?' ⚑':''}</button>)}</nav></details>{(query||kind||status||subject)&&<button type="button" onClick={()=>update({q:'',kind:'',status:'',subject:''})} className="min-h-11 text-sm font-semibold text-link underline">Clear filters</button>}<button type="button" disabled={!filtered.some(({q})=>q.type==='mcq'&&!answers[q.appearance_id])} onClick={()=>{const ordered=[...filtered.slice(activeIndex+1),...filtered.slice(0,activeIndex+1)];const next=ordered.find(({q})=>q.type==='mcq'&&!answers[q.appearance_id]);if(next)focusQuestion(next.q.appearance_id)}} className={control}>Next unchecked →</button></div>
     </section>
     {questionError&&<p role="alert" className="mt-4 rounded-[10px] border border-mypick bg-mypick-soft p-3 text-sm text-mypick">The complete paper could not load: {questionError}. Search currently covers {items.length} loaded questions. <button type="button" onClick={()=>setPageRetry(n=>n+1)} className="min-h-11 font-semibold underline">Retry paper</button></p>}
-    <div className="booklet-section-heading mb-3 mt-5 flex flex-wrap items-center justify-between gap-3"><h2 ref={contentHeading} tabIndex={-1} className="scroll-mt-40 font-display text-lg outline-none">{query||kind||status||subject?'Matching questions':showAllTranscriptions?'Stored transcriptions':'Printed questions'}</h2><p role="status" className="text-xs text-secondary">{questionsLoading?`Loading paper · ${items.length} questions ready…`:duplicateGroups.hidden?`${filtered.length} shown · ${duplicateGroups.printedCount} printed · ${total} stored`:`${filtered.length} of ${total} questions`}</p></div>
+    <div className="booklet-section-heading mb-3 mt-5 flex flex-wrap items-center justify-between gap-3"><h2 ref={contentHeading} tabIndex={-1} className="scroll-mt-40 font-display text-lg outline-none">{query||kind||status||subject?'Matching questions':'Questions'}</h2><p role="status" className="text-xs text-secondary">{questionsLoading?`Loading paper · ${items.length} questions ready…`:`${filtered.length} of ${duplicateGroups.hidden ? duplicateGroups.printedCount : total} questions`}</p></div>
     {view!=='paper'&&active&&<nav aria-label="Focus question navigation" className="mb-3 flex flex-wrap items-center justify-between gap-2"><button type="button" disabled={activeIndex<=0} onClick={()=>focusQuestion(filtered[activeIndex-1].q.appearance_id)} className={control}>← Previous question</button><span className="text-xs text-secondary">{activeIndex+1} / {filtered.length} · {printedQuestionLabel(active.q,active.index)}</span><button type="button" disabled={activeIndex+1>=filtered.length} onClick={()=>focusQuestion(filtered[activeIndex+1].q.appearance_id)} className={control}>Next question →</button></nav>}
     <div className={view==='source'?'grid items-start gap-4 lg:grid-cols-2':'mx-auto max-w-4xl'}>
     <section aria-label="Paper questions" className="min-w-0 space-y-4">
