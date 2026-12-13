@@ -26,7 +26,7 @@ test('clearing an in-flight read cannot repopulate stale cache; zero TTL coalesc
 })
 const {routeModule,warmRoute}=await load('routeModules')
 test('route intent resolves exams, mock, source paper and question destinations',()=>{
-  for(const [path,name] of [['/','StudyHome'],['/exams','Exams'],['/exams/ldc','ExamPage'],['/exams/ldc/paper','PaperViewer'],['/exams/ldc/mock','MockRunner'],['/results/run','Results'],['/bank/id','QuestionDetail'],['/library/subjects/english','LibrarySubject']])assert.equal(routeModule(path),name)
+  for(const [path,name] of [['/','StudyHome'],['/exams','Exams'],['/exams/ldc','ExamModule'],['/exams/ldc/paper','PaperViewer'],['/exams/ldc/mock','MockRunner'],['/results/run','Results'],['/bank/id','QuestionDetail'],['/library/subjects/english','LibrarySubject']])assert.equal(routeModule(path),name)
   assert.equal(routeModule('/unknown'),null)
 })
 test('prefetch skips data-saving connections and external links',()=>{
