@@ -1,7 +1,8 @@
 import '../styles/finna-garden.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ApiError, getExamBookmarks, getGarden, startSectionReview, type Garden as GardenData, type GardenSection } from '../lib/api'
+import { ApiError, getExamBookmarks, getGarden, getLearnerCard, saveProfileVisibility, startSectionReview, type Garden as GardenData, type GardenSection } from '../lib/api'
+import { reviewRequest } from '../lib/review'
 import { GARDEN_EXAMS, gardenExamFor } from '../lib/examModule'
 
 /** Finna Garden (design_handoff_finna_redesign → "Finna Garden"). Each exam
@@ -52,6 +53,8 @@ export default function Garden() {
   const [error, setError] = useState('')
   const [needsAccount, setNeedsAccount] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [showGarden, setShowGarden] = useState<boolean | null>(null)
+  const [shareBusy, setShareBusy] = useState(false)
   const keys = useRef(new Map<string, string>())
 
   const examId = GARDEN_EXAMS.some((e) => e.id === params.get('exam')) ? params.get('exam')! : gardenExamFor(primary)
@@ -62,6 +65,10 @@ export default function Garden() {
   useEffect(() => {
     let live = true
     getExamBookmarks().then((b) => { if (live) setPrimary(b.primary_collection_id) }).catch(() => {})
+    reviewRequest<{ id: string }>('/creators/settings')
+      .then((c) => getLearnerCard(c.id))
+      .then((card) => { if (live) setShowGarden(Boolean(card.visibility?.show_garden)) })
+      .catch(() => {})
     return () => { live = false }
   }, [])
 
@@ -94,6 +101,23 @@ export default function Garden() {
       setError((e as Error).message)
     } finally {
       setBusy(null)
+    }
+  }
+
+  async function toggleShareGarden() {
+    if (shareBusy || showGarden === null) return
+    const next = !showGarden
+    setShareBusy(true)
+    setShowGarden(next)
+    setError('')
+    try {
+      const updated = await saveProfileVisibility({ show_garden: next })
+      setShowGarden(updated.show_garden)
+    } catch (e) {
+      setShowGarden(!next)
+      setError((e as Error).message)
+    } finally {
+      setShareBusy(false)
     }
   }
 
@@ -197,6 +221,26 @@ export default function Garden() {
                   Only answers checked against an official or verified key count. A section is shared by every exam that has it.
                 </p>
               </section>
+
+              {showGarden !== null && (
+                <section className="fgd-card fgd-share">
+                  <span className="fgd-share-copy">
+                    <b>Show garden on my profile</b>
+                    <span>Others see plant stages only, not scores.</span>
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showGarden}
+                    aria-label="Show garden on my profile"
+                    disabled={shareBusy}
+                    className={'fgd-switch' + (showGarden ? ' is-on' : '')}
+                    onClick={() => void toggleShareGarden()}
+                  >
+                    <span />
+                  </button>
+                </section>
+              )}
             </aside>
           </div>
         )}

@@ -70,6 +70,14 @@ html[data-theme="night"] .fgd-rule.is-wilt > span:first-child { color: var(--fgd
 .fgd-empty h2 { margin: 0; font-size: 22px; font-weight: 700; }
 .fgd-empty p { margin: 0; color: var(--text-secondary); font-size: 15px; }
 .fgd-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.fgd-share { flex-direction: row; align-items: center; gap: 12px; }
+.fgd-share-copy { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.fgd-share-copy b { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.fgd-share-copy span { font-size: 13px; color: var(--text-secondary); }
+.fgd-switch { width: 44px; height: 26px; flex: none; border-radius: 99px; border: 0; padding: 3px; background: #C4CEE7; cursor: pointer; display: flex; justify-content: flex-start; transition: background .2s; }
+.fgd-switch.is-on { background: #1F4BE0; justify-content: flex-end; }
+.fgd-switch > span { width: 20px; height: 20px; border-radius: 99px; background: #fff; box-shadow: 0 1px 2px rgba(14,19,48,.2); }
+.fgd-switch:disabled { opacity: .6; cursor: progress; }
 
 @media (max-width: 640px) {
   .fgd-wrap { padding: 20px 16px 64px; }

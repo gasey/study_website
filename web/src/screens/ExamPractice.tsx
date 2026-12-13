@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import QuestionCard from '../components/QuestionCard'
 import { getAccountSession, getQuestionFacets, listQuestions, submitAnswer, type CollectionSection, type Question, type QuestionFacets } from '../lib/api'
@@ -50,6 +51,7 @@ export default function ExamPractice({ collectionId, sections, title }: { collec
   const [loading, setLoading] = useState(true)
   const [answered, setAnswered] = useState({ n: 0, right: 0 })
   const [account, setAccount] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const top = useRef<HTMLDivElement>(null)
 
   function set(change: Record<string, string>, keepOffset = false) {
@@ -117,12 +119,109 @@ export default function ExamPractice({ collectionId, sections, title }: { collec
     return c
   }, [section, subjectId, topicId, status, year, answerStatus, written, q, subject, sections]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!sheetOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetOpen(false) }
+    document.addEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+    }
+  }, [sheetOpen])
+
   const clearAll = () => set({ section: '', subject_id: '', topic_id: '', status: 'all', year: '', answer_status: written ? 'written' : '', q: '' })
   const total = page?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE))
   const current = Math.floor(offset / PAGE) + 1
   const go = (n: number) => { set({ offset: n > 1 ? String((n - 1) * PAGE) : '' }, true); top.current?.scrollIntoView({ block: 'start' }) }
   const heading = topicId ? chips.find((c) => 'topic_id' in c.clear && !('subject_id' in c.clear))?.label : subject ? subjectName(subject.id, subject.title) : 'All ' + title + ' questions'
+  const repeatedFirst = order === 'repeated'
+
+  const filterControls = (
+    <>
+      {sections.length > 1 && (
+        <div className="fprac-group">
+          <span className="fprac-label">Paper</span>
+          <div className="fprac-seg is-full">
+            <button type="button" aria-pressed={!section} className={!section ? 'is-on' : ''} onClick={() => set({ section: '', subject_id: '', topic_id: '' })}>All</button>
+            {sections.map((s) => (
+              <button key={s.path} type="button" aria-pressed={section === s.path} className={section === s.path ? 'is-on' : ''} title={s.title}
+                onClick={() => set({ section: s.path, subject_id: '', topic_id: '' })}>{shortSection(s.title)}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {(facets?.subjects.length ?? 0) > 1 && (
+        <div className="fprac-group is-list">
+          <span className="fprac-label">Section</span>
+          {facets!.subjects.map((s) => {
+            const on = subjectId === s.id
+            return (
+              <button key={s.id} type="button" className="fprac-check" aria-pressed={on} onClick={() => set({ subject_id: on ? '' : s.id, topic_id: '' })}>
+                <span className={'fprac-box' + (on ? ' is-on' : '')} aria-hidden="true">{on ? '✓' : ''}</span>
+                <span className="fprac-grow">{subjectName(s.id, s.title)}</span>
+                <span className="fprac-n">{s.questions.toLocaleString('en-IN')}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {subject && subject.topics.length > 0 && (
+        <div className="fprac-group">
+          <span className="fprac-label">Topic</span>
+          <div className="fprac-pills">
+            {subject.topics.map((t) => (
+              <button key={t.id} type="button" aria-pressed={topicId === t.id} className={'fprac-pill' + (topicId === t.id ? ' is-on' : '')} onClick={() => set({ topic_id: topicId === t.id ? '' : t.id })}>{t.title} · {t.questions}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="fprac-group is-list" role="radiogroup" aria-label="Your status">
+        <span className="fprac-label">Your status</span>
+        {STATUS.map(([id, label]) => (
+          <button key={id} type="button" role="radio" aria-checked={status === id} className="fprac-check" onClick={() => set({ status: id })}>
+            <span className={'fprac-radio' + (status === id ? ' is-on' : '')} aria-hidden="true"><i /></span>{label}
+          </button>
+        ))}
+      </div>
+      {(facets?.years.length ?? 0) > 0 && (
+        <div className="fprac-group">
+          <span className="fprac-label">Exam year</span>
+          <div className="fprac-pills">
+            {facets!.years.map((y) => (
+              <button key={y.year} type="button" aria-pressed={year === y.year} className={'fprac-pill is-mono' + (year === y.year ? ' is-on' : '')} onClick={() => set({ year: year === y.year ? '' : String(y.year) })}>{y.year}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {!written && (
+        <div className="fprac-group is-list">
+          <span className="fprac-label">Answer key</span>
+          {KEYS.map(([id, label, help]) => {
+            const on = answerStatus === id
+            return (
+              <button key={id} type="button" className="fprac-check" aria-pressed={on} onClick={() => set(on ? { answer_status: '' } : { answer_status: id, pool: 'all' })}>
+                <span className={'fprac-box' + (on ? ' is-on' : '')} aria-hidden="true">{on ? '✓' : ''}</span>
+                <span className="fprac-grow fprac-two"><b>{label}</b><small>{help}</small></span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={repeatedFirst}
+        className="fprac-switch-row"
+        onClick={() => set({ order: repeatedFirst ? 'mixed' : 'repeated' })}
+      >
+        <span className={'fprac-switch' + (repeatedFirst ? ' is-on' : '')} aria-hidden="true"><i /></span>
+        <span>Asked more than once first</span>
+      </button>
+    </>
+  )
 
   return (
     <div className="fprac" ref={top}>
@@ -132,6 +231,13 @@ export default function ExamPractice({ collectionId, sections, title }: { collec
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search question text" aria-label="Search question text" />
           </label>
+          <button
+            type="button"
+            className={'fprac-mob-btn' + (chips.length > 0 ? ' is-on' : '')}
+            onClick={() => setSheetOpen(true)}
+          >
+            {chips.length > 0 ? `Filters · ${chips.length}` : 'Filters'}
+          </button>
           <div role="group" aria-label="Question type" className="fprac-seg">
             {([['all', 'All'], ['mcq', 'MCQ'], ['written', 'Written']] as const).map(([id, label]) => (
               <button key={id} type="button" aria-pressed={kind === id} className={kind === id ? 'is-on' : ''}
@@ -155,75 +261,7 @@ export default function ExamPractice({ collectionId, sections, title }: { collec
 
       <div className="fprac-grid">
         <aside className="fprac-rail" aria-label="Filters">
-          {sections.length > 1 && (
-            <div className="fprac-group">
-              <span className="fprac-label">Paper</span>
-              <div className="fprac-seg is-full">
-                <button type="button" aria-pressed={!section} className={!section ? 'is-on' : ''} onClick={() => set({ section: '', subject_id: '', topic_id: '' })}>All</button>
-                {sections.map((s) => (
-                  <button key={s.path} type="button" aria-pressed={section === s.path} className={section === s.path ? 'is-on' : ''} title={s.title}
-                    onClick={() => set({ section: s.path, subject_id: '', topic_id: '' })}>{shortSection(s.title)}</button>
-                ))}
-              </div>
-            </div>
-          )}
-          {(facets?.subjects.length ?? 0) > 1 && (
-            <div className="fprac-group is-list">
-              <span className="fprac-label">Section</span>
-              {facets!.subjects.map((s) => {
-                const on = subjectId === s.id
-                return (
-                  <button key={s.id} type="button" className="fprac-check" aria-pressed={on} onClick={() => set({ subject_id: on ? '' : s.id, topic_id: '' })}>
-                    <span className={'fprac-box' + (on ? ' is-on' : '')} aria-hidden="true">{on ? '✓' : ''}</span>
-                    <span className="fprac-grow">{subjectName(s.id, s.title)}</span>
-                    <span className="fprac-n">{s.questions.toLocaleString('en-IN')}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-          {subject && subject.topics.length > 0 && (
-            <div className="fprac-group">
-              <span className="fprac-label">Topic</span>
-              <div className="fprac-pills">
-                {subject.topics.map((t) => (
-                  <button key={t.id} type="button" aria-pressed={topicId === t.id} className={'fprac-pill' + (topicId === t.id ? ' is-on' : '')} onClick={() => set({ topic_id: topicId === t.id ? '' : t.id })}>{t.title} · {t.questions}</button>
-                ))}
-              </div>
-            </div>
-          )}
-          <div className="fprac-group is-list" role="radiogroup" aria-label="Your status">
-            <span className="fprac-label">Your status</span>
-            {STATUS.map(([id, label]) => (
-              <button key={id} type="button" role="radio" aria-checked={status === id} className="fprac-check" onClick={() => set({ status: id })}>
-                <span className={'fprac-radio' + (status === id ? ' is-on' : '')} aria-hidden="true"><i /></span>{label}
-              </button>
-            ))}
-          </div>
-          {(facets?.years.length ?? 0) > 0 && (
-            <div className="fprac-group">
-              <span className="fprac-label">Exam year</span>
-              <div className="fprac-pills">
-                {facets!.years.map((y) => (
-                  <button key={y.year} type="button" aria-pressed={year === y.year} className={'fprac-pill is-mono' + (year === y.year ? ' is-on' : '')} onClick={() => set({ year: year === y.year ? '' : String(y.year) })}>{y.year}</button>
-                ))}
-              </div>
-            </div>
-          )}
-          {!written && (
-            <div className="fprac-group is-list">
-              <span className="fprac-label">Answer key</span>
-              {KEYS.map(([id, label, help]) => {
-                const on = answerStatus === id
-                return (
-                  <button key={id} type="button" className="fprac-check" aria-pressed={on} onClick={() => set(on ? { answer_status: '' } : { answer_status: id, pool: 'all' })}>
-                    <span className={'fprac-box' + (on ? ' is-on' : '')} aria-hidden="true">{on ? '✓' : ''}</span>
-                    <span className="fprac-grow fprac-two"><b>{label}</b><small>{help}</small></span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
+          {filterControls}
         </aside>
 
         <div className="fprac-list">
@@ -255,6 +293,31 @@ export default function ExamPractice({ collectionId, sections, title }: { collec
           )}
         </div>
       </div>
+
+      {sheetOpen && createPortal(
+        <div className="fprac-scrim" role="presentation" onClick={() => setSheetOpen(false)}>
+          <div
+            className="fprac-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Practice filters"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="fprac-grabber" aria-hidden="true" />
+            <div className="fprac-sheet-head">
+              <strong>Filters</strong>
+              {chips.length > 0 && <button type="button" className="fprac-clear" onClick={clearAll}>Clear all</button>}
+            </div>
+            <div className="fprac-sheet-body">{filterControls}</div>
+            <div className="fprac-sheet-foot">
+              <button type="button" className="fprac-sheet-apply" onClick={() => setSheetOpen(false)}>
+                Show {page ? total.toLocaleString('en-IN') : '…'} questions
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

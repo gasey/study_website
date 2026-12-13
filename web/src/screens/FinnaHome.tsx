@@ -82,6 +82,7 @@ export default function FinnaHome() {
   const [brief, setBrief] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [mobOpen, setMobOpen] = useState<Record<string, boolean>>({ clerical: true, 'civil-services': true })
   const [lastLoadedAt, setLastLoadedAt] = useState<number | null>(null)
   // Salvaged from the old Home: per-exam progress and the next dated event, shown on "Your exams".
   const [examProgress, setExamProgress] = useState<ExamProgressSummary[]>([])
@@ -355,30 +356,43 @@ export default function FinnaHome() {
         {groups.map((g) => {
           const open = !!q || expanded[g.id]
           const shown = open ? g.cards : g.cards.slice(0, GROUP_ROWS)
+          const accOpen = !!q || !!mobOpen[g.id]
           return (
-            <div key={g.id} className="fhome-section">
-              <h2 className="fhome-eyebrow">{g.label}</h2>
-              <div className="fhome-grid">
-                {shown.map((c) => (
-                  <Link key={c.exam.id} to={examHref(c.exam)} className="fhome-card">
-                    <span className={'fh-stamp fhome-stamp fh-slot-' + c.slot}>{c.short}</span>
-                    <span className="fhome-card-body">
-                      <span className="fhome-card-title">{c.exam.title}</span>
-                      {signedIn && tracked.has(c.exam.id) && <span className="fhome-tracking">✓ Tracking</span>}
-                    </span>
-                  </Link>
-                ))}
+            <div key={g.id} className={'fhome-section fhome-cat' + (accOpen ? ' is-open' : '')}>
+              <h2 className="fhome-eyebrow fhome-cat-desk">{g.label}</h2>
+              <button
+                type="button"
+                className="fhome-cat-mob"
+                aria-expanded={accOpen}
+                onClick={() => setMobOpen((prev) => ({ ...prev, [g.id]: !accOpen }))}
+              >
+                <span>{g.label}</span>
+                <span className="fhome-cat-count">{g.cards.length}</span>
+                <span className="fhome-cat-chev" aria-hidden="true">›</span>
+              </button>
+              <div className="fhome-cat-body">
+                <div className="fhome-grid">
+                  {shown.map((c) => (
+                    <Link key={c.exam.id} to={examHref(c.exam)} className="fhome-card">
+                      <span className={'fh-stamp fhome-stamp fh-slot-' + c.slot}>{c.short}</span>
+                      <span className="fhome-card-body">
+                        <span className="fhome-card-title">{c.exam.title}</span>
+                        {signedIn && tracked.has(c.exam.id) && <span className="fhome-tracking">✓ Tracking</span>}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+                {g.cards.length > GROUP_ROWS && !q && (
+                  <button
+                    type="button"
+                    className="fhome-more"
+                    aria-expanded={open}
+                    onClick={() => setExpanded((prev) => ({ ...prev, [g.id]: !prev[g.id] }))}
+                  >
+                    {open ? 'Show fewer' : 'Show all ' + g.cards.length + ' ' + g.label.toLowerCase() + ' exams'}
+                  </button>
+                )}
               </div>
-              {g.cards.length > GROUP_ROWS && !q && (
-                <button
-                  type="button"
-                  className="fhome-more"
-                  aria-expanded={open}
-                  onClick={() => setExpanded((prev) => ({ ...prev, [g.id]: !prev[g.id] }))}
-                >
-                  {open ? 'Show fewer' : 'Show all ' + g.cards.length + ' ' + g.label.toLowerCase() + ' exams'}
-                </button>
-              )}
             </div>
           )
         })}
