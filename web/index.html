@@ -14,15 +14,15 @@
     <script>
       try {
         document.documentElement.setAttribute('data-design', 'finna');
-        var t = localStorage.getItem('ism-study-theme-v2');
+        var t = localStorage.getItem('ism-study-theme-v3');
         if (!t) {
-          var legacy = localStorage.getItem('ism-study-theme');
-          t = legacy === 'night' ? 'night' : 'library';
+          var prev = localStorage.getItem('ism-study-theme-v2') || localStorage.getItem('ism-study-theme');
+          t = prev === 'night' ? 'night' : 'paper';
         }
-        if (t !== 'library' && t !== 'paper' && t !== 'night') t = 'library';
+        if (t !== 'paper' && t !== 'library' && t !== 'night') t = 'paper';
         document.documentElement.setAttribute('data-theme', t);
         if (t === 'night') document.documentElement.classList.add('dark');
-        var bg = localStorage.getItem('ism-study-bg') || 'library';
+        var bg = localStorage.getItem('ism-study-bg-v2') || 'none';
         document.documentElement.setAttribute('data-bg', bg);
       } catch (e) {}
     </script>

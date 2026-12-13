@@ -60,9 +60,10 @@ export const STUDY_BACKGROUNDS: readonly {
   },
 ] as const
 
-const STORAGE_KEY = 'ism-study-theme-v2'
+const STORAGE_KEY = 'ism-study-theme-v3'
+const LEGACY_V2_KEY = 'ism-study-theme-v2'
 const LEGACY_KEY = 'ism-study-theme'
-const BG_STORAGE_KEY = 'ism-study-bg'
+const BG_STORAGE_KEY = 'ism-study-bg-v2'
 const EVENT_NAME = 'ism-theme-change'
 const BG_EVENT_NAME = 'ism-bg-change'
 
@@ -70,18 +71,18 @@ export function getStudyTheme(): StudyTheme {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const saved = window.localStorage.getItem(STORAGE_KEY)
-      if (saved === 'library' || saved === 'paper' || saved === 'night') return saved
-      const legacy = window.localStorage.getItem(LEGACY_KEY)
+      if (saved === 'paper' || saved === 'library' || saved === 'night') return saved
+      const legacy = window.localStorage.getItem(LEGACY_V2_KEY) || window.localStorage.getItem(LEGACY_KEY)
       if (legacy === 'night') return 'night'
     }
     if (typeof document !== 'undefined' && document.documentElement) {
       const attr = document.documentElement.getAttribute('data-theme')
-      if (attr === 'library' || attr === 'paper' || attr === 'night') return attr
+      if (attr === 'paper' || attr === 'library' || attr === 'night') return attr
     }
   } catch {
     // Ignore storage access errors in restricted or test environments
   }
-  return 'library'
+  return 'paper'
 }
 
 export function applyStudyTheme(theme: StudyTheme): void {
@@ -165,7 +166,7 @@ export function getStudyBackground(): StudyBackground {
   } catch {
     /* ignore */
   }
-  return 'library'
+  return 'none'
 }
 
 export function applyStudyBackground(bg: StudyBackground): void {
