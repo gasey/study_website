@@ -25,15 +25,9 @@ html[data-theme="night"] .fgd {
 .fgd-plot { background: var(--bg-panel); border: 1.5px solid var(--line); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .fgd-plot.is-loading { min-height: 268px; opacity: .55; }
 .fgd-plot.is-wilting { background: var(--fgd-wilt-bg); border-color: var(--fgd-wilt-border); }
-.fgd-soil { height: 120px; border-radius: 14px; background: var(--fgd-soil); display: flex; align-items: flex-end; justify-content: center; gap: 6px; padding-bottom: 14px; position: relative; overflow: hidden; box-sizing: border-box; }
+.fgd-soil { height: 120px; border-radius: 14px; background: var(--fgd-soil); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 0; position: relative; overflow: hidden; box-sizing: border-box; }
 .is-wilting .fgd-soil { background: var(--fgd-wilt-soil); }
-.fgd-leaf { width: 14px; border-radius: 99px 99px 4px 4px; background: var(--fgd-leaf-light); transition: height .5s, background .5s; }
-.fgd-leaf.is-current { background: var(--fgd-leaf); }
-.fgd-leaf.is-empty { background: var(--fgd-empty); }
-.is-wilting .fgd-leaf { background: var(--fgd-wilt-light); }
-.is-wilting .fgd-leaf.is-current { background: var(--fgd-wilt-leaf); }
-.is-wilting .fgd-leaf.is-empty { background: var(--fgd-empty); }
-@media (prefers-reduced-motion: reduce) { .fgd-leaf { transition: none; } }
+.fgd-art { width: 96px; height: 96px; display: block; pointer-events: none; user-select: none; }
 .fgd-stage { position: absolute; top: 10px; left: 12px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--fgd-leaf); }
 .is-wilting .fgd-stage { color: var(--fgd-wilt-ink); }
 .fgd-plot-text { display: flex; flex-direction: column; gap: 2px; }

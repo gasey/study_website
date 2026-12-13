@@ -13,8 +13,6 @@ import { GARDEN_EXAMS, gardenExamFor } from '../lib/examModule'
 const STAGE_LABEL: Record<GardenSection['stage'], string> = {
   seed: 'Seed', sprout: 'Sprout', growing: 'Growing', blooming: 'Blooming',
 }
-const STAGE_INDEX: Record<GardenSection['stage'], number> = { seed: 0, sprout: 1, growing: 2, blooming: 3 }
-const LEAF_HEIGHTS = [26, 46, 70, 92]
 const RULES: [string, string][] = [
   ['Seed', 'Start answering this section.'],
   ['Sprout', '25% mastery.'],
@@ -23,16 +21,17 @@ const RULES: [string, string][] = [
 ]
 
 function Plant({ plot }: { plot: GardenSection }) {
-  const st = STAGE_INDEX[plot.stage]
+  const art = plot.wilting ? 'wilting' : plot.stage
   return (
     <div className="fgd-soil" aria-hidden="true">
-      {LEAF_HEIGHTS.map((h, i) => (
-        <span
-          key={i}
-          className={'fgd-leaf' + (i > st ? ' is-empty' : i === st ? ' is-current' : '')}
-          style={{ height: i <= st ? Math.round(h * (plot.wilting ? 0.7 : 1)) : 8 }}
-        />
-      ))}
+      <img
+        src={`/images/garden/${art}.svg`}
+        alt=""
+        width={96}
+        height={96}
+        className="fgd-art"
+        draggable={false}
+      />
       <span className="fgd-stage">{plot.wilting ? 'Wilting' : STAGE_LABEL[plot.stage]}</span>
     </div>
   )

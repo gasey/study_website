@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" fill="none">
+  <!-- Bottom pair of leaves (largest) -->
+  <path d="M77 149 C55 147 35 134 26 113 C42 108 62 114 73 129 C77 135 78 142 77 149 Z" fill="#7CCBA5"/>
+  <path d="M83 145 C105 143 125 130 134 109 C118 104 98 110 87 125 C83 131 82 138 83 145 Z" fill="#7CCBA5"/>
+  <!-- Middle pair of leaves -->
+  <path d="M77 121 C59 119 42 108 35 90 C48 86 65 91 74 104 C77 109 78 115 77 121 Z" fill="#7CCBA5"/>
+  <path d="M83 116 C101 114 118 103 125 85 C112 81 95 86 86 99 C83 104 82 110 83 116 Z" fill="#7CCBA5"/>
+  <!-- Top pair of leaves -->
+  <path d="M77 95 C63 93 50 84 45 69 C56 66 69 71 75 81 C77 86 78 90 77 95 Z" fill="#7CCBA5"/>
+  <path d="M83 90 C97 88 110 79 115 64 C104 61 91 66 85 76 C83 81 82 85 83 90 Z" fill="#7CCBA5"/>
+  <!-- Upright stem -->
+  <path d="M76.2 160 L77.2 58 L82.8 58 L83.8 160 Z" fill="#0F7A57"/>
+  <!-- 8-petal marigold flower -->
+  <g fill="#FFC83D">
+    <circle cx="80" cy="24" r="9.5"/>
+    <circle cx="92.7" cy="29.3" r="9.5"/>
+    <circle cx="98" cy="42" r="9.5"/>
+    <circle cx="92.7" cy="54.7" r="9.5"/>
+    <circle cx="80" cy="60" r="9.5"/>
+    <circle cx="67.3" cy="54.7" r="9.5"/>
+    <circle cx="62" cy="42" r="9.5"/>
+    <circle cx="67.3" cy="29.3" r="9.5"/>
+    <circle cx="80" cy="42" r="15"/>
+  </g>
+  <!-- Warm marigold center -->
+  <circle cx="80" cy="42" r="8.2" fill="#F2A91D"/>
+</svg>
