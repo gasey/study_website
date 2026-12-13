@@ -75,7 +75,7 @@ export default function PracticeAnswerPanel({qid,paperId,options,question,year,t
   await flushDesk()
   const sync=getDeskSync()
   if(sync.status==='error'||sync.status==='conflict')throw new Error(sync.error||'Saved on this device. Open Study desk to finish saving to your account.')
-  setRevisionMessage(forLater?'Saved for later revision.':saved?'Removed from saved revision.':'Saved for revision.')
+  setRevisionMessage(forLater?'Added to Revise for later.':saved?'Removed from Revise.':'✓ In Revise · Shaky · back tomorrow.')
   if(forLater)await next()
  }
  async function action(task:()=>Promise<void>){if(actionBusy)return;setActionBusy(true);setError('');try{await task()}catch(e){if(active.current)setError((e as Error).message)}finally{if(active.current)setActionBusy(false)}}
@@ -91,14 +91,14 @@ export default function PracticeAnswerPanel({qid,paperId,options,question,year,t
   {!result&&viewed&&viewedHidden&&<div className="flex flex-wrap items-center gap-2">{remaining===0&&onRetry?<button type="button" onClick={retry} className={control+' text-link'}>↺ Try again</button>:<button type="button" onClick={()=>setViewedHidden(false)} className={control+' text-link'}>Show answer again</button>}<p className="text-xs text-muted">Answer hidden{remaining>0?` · retry in ${remaining} ${remaining===1?'minute':'minutes'}`:' · ready to retry'}.</p>{secondaryActions}</div>}
   {error&&<p role="alert" className="mt-2 text-sm text-mypick">{error}</p>}
   {answer&&<section aria-label="Answer and explanation" className="border-t border-hairline pt-2 text-sm">
-   <div className="practice-answer-outcome flex flex-wrap items-baseline gap-x-2"><strong>{result?answerFeedbackLabel(result,context):'Answer'}</strong><span>{answerLetter?` · ${answerLetter}. `:' · '}<SourceQuestionText text={answer.answer_text}/></span>{result&&onRetry&&<button type="button" onClick={retry} className="ml-auto inline-flex min-h-9 items-center rounded-pill border border-hairline bg-canvas px-3 text-xs font-semibold text-secondary hover:border-ink hover:text-ink">↺ Hide &amp; try again</button>}{!result&&viewed&&<button type="button" onClick={()=>setViewedHidden(true)} className="ml-auto inline-flex min-h-9 items-center rounded-pill border border-hairline bg-canvas px-3 text-xs font-semibold text-secondary hover:border-ink hover:text-ink">Hide answer</button>}</div>
+   <div className="practice-answer-outcome flex flex-wrap items-baseline gap-x-2"><strong>{result?answerFeedbackLabel(result,context):'Answer'}</strong><span>{answerLetter?` · ${answerLetter}. `:' · '}<SourceQuestionText text={answer.answer_text}/></span>{result&&onRetry&&<button type="button" onClick={retry} className="ml-auto inline-flex min-h-9 items-center rounded-pill border border-hairline bg-canvas px-3 text-xs font-semibold text-secondary hover:border-ink hover:text-ink">↺ Try again</button>}{!result&&viewed&&<button type="button" onClick={()=>setViewedHidden(true)} className="ml-auto inline-flex min-h-9 items-center rounded-pill border border-hairline bg-canvas px-3 text-xs font-semibold text-secondary hover:border-ink hover:text-ink">Hide</button>}</div>
    <QuestionStats stats={answer.stats} answerText={answer.answer_text} chosenText={chosenText}/>
    {!result&&<div className="flex flex-wrap items-center gap-x-2 text-xs text-muted"><p>No attempt recorded{remaining>0?` · retry in ${remaining} ${remaining===1?'minute':'minutes'}`:''}.</p>{remaining===0&&onRetry&&<button type="button" onClick={retry} className="min-h-11 px-1 font-semibold text-link">Retry now</button>}</div>}
    <QuestionCurrentness variant="summary" revealed question={question} year={year} topic={topic}/>
    <CurrentAffairsUpdateCallout qid={qid} paperId={paperId} meta={currentAffairsMeta} taxonomyTopicId={taxonomyTopicId} year={year} onExposure={()=>{setDeadline(Date.now()+30*60*1000);setNow(Date.now())}}/>
    <AnswerComparison options={options} qid={qid} paperId={paperId} revealed answer={answer} answerReviewed={answerStatus(answer.answer_source,context).status==='verified'} explanation={answer.explanation} actions={
    <nav aria-label="Continue studying" className="flex flex-wrap gap-2 has-[details[open]]:basis-full">
-    <button type="button" disabled={actionBusy||getDeskSync().loading} aria-pressed={saved} aria-label={saved?'Remove from saved revision':'Save for revision'} onClick={()=>void action(()=>save())} className="min-h-11 py-2 text-sm font-semibold text-secondary disabled:opacity-40">{saved?'Saved':'Save'}</button>
+    <button type="button" disabled={actionBusy||getDeskSync().loading} aria-pressed={saved} aria-label={saved?'Remove from Revise':'Add to Revise'} onClick={()=>void action(()=>save())} className={control}>{saved?'✓ In Revise':'＋ Add to Revise'}</button>
     {showNext&&<button type="button" disabled={actionBusy} onClick={()=>void action(next)} className={control+' text-link'}>{nextLabel}</button>}
     {secondaryActions}
    </nav>
@@ -110,7 +110,7 @@ export default function PracticeAnswerPanel({qid,paperId,options,question,year,t
     </div>}>
     <QuestionExplanation inline explanation={answer.explanation} source={answer.answer_source} context={context}/>
    </AnswerComparison>
-   {revisionMessage&&<p role="status" className="mt-2 text-xs text-secondary">{revisionMessage} <Link to={scopeLink('/desk?tab=bookmarks')} className="text-link underline">Saved questions</Link></p>}
+   {revisionMessage&&<p role="status" className="mt-2 text-xs text-secondary">{revisionMessage} <Link to={scopeLink('/vault')} className="text-link underline">Open Revise →</Link></p>}
   </section>}
  </div>
 }
