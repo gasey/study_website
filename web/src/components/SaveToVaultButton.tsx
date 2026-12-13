@@ -6,7 +6,6 @@ import {
   removeBankQuestionFromVault,
   saveBankQuestionToVault,
 } from '../lib/vault'
-import VaultSafeIllustration from './VaultSafeIllustration'
 
 export default function SaveToVaultButton({
   question,
@@ -38,7 +37,7 @@ export default function SaveToVaultButton({
         await saveBankQuestionToVault(question)
         setSaved(true)
         setJustSaved(true)
-        window.setTimeout(() => setJustSaved(false), 1800)
+        window.setTimeout(() => setJustSaved(false), 2200)
       }
     } finally {
       setBusy(false)
@@ -51,16 +50,16 @@ export default function SaveToVaultButton({
         type="button"
         disabled={busy}
         aria-pressed={saved}
+        aria-label={saved ? 'Remove from Revise' : 'Add to Revise'}
         onClick={() => void toggle()}
         className={`vs-save-btn${saved ? ' is-saved' : ''}${compact ? ' is-compact' : ''}`}
-        title={saved ? 'Saved in your Personal Vault (click to remove)' : 'Save to your Personal Question Vault'}
+        title={saved ? 'In your Revise collection (click to remove)' : 'Add to Revise (returns tomorrow)'}
       >
-        <VaultSafeIllustration size="mini" isOpen={saved} spinning={justSaved} interactive={false} />
-        <span>{saved ? 'In Vault' : 'Save to Vault'}</span>
+        <span>{saved ? '✓ In Revise' : '＋ Add to Revise'}</span>
       </button>
       {justSaved && (
         <Link to="/vault" className="vs-save-toast-link">
-          Open Vault →
+          Open Revise →
         </Link>
       )}
     </span>
