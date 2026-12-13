@@ -15,8 +15,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import Pagination from "../components/Pagination";
 import "../styles/flagship-modules.css";
 import { MasonryCheckboxFilter } from "../components/flagship/MasonryCheckboxFilter";
-import SubjectBookshelf from "../components/SubjectBookshelf";
 import FlagshipExamPanels from "../components/FlagshipExamPanels";
+import { HIDDEN_WRAPPER_EXAMS } from "../lib/examModule";
 import { pageNumber, scrollToResults } from "../lib/pagination";
 import {
   getExamBookmarks,
@@ -95,7 +95,7 @@ const examShort = (id: string, fallback: string) =>
     "radiotherapy-under-h-fw-april-20": "Radiotherapy Technologist",
     "jr-grade-of-mah-and-vety-science": "Veterinary Officer",
     "surveyor-under-land-revenue-sett": "Surveyor",
-    "aao-t-w-aaao-field-facilitator-2": "AAO, AAAO & Field Facilitator",
+    "aao-t-w-aaao-field-facilitator-2": "Assistant Accounts Officer (AAO)",
     "assistant-tourist-officer-ato-un": "Assistant Tourist Officer (ATO)",
     "medical-record-technician-un-mim": "Medical Record Technician",
     "assistant-controller-of-mines-ma": "Assistant Controller of Mines",
@@ -240,7 +240,7 @@ export default function Exams() {
           return i >= 0 ? i : 100;
         };
         const availableExams = all
-          .filter((c) => c.kind === "exam" && !isLaterExamCollection(c))
+          .filter((c) => c.kind === "exam" && !isLaterExamCollection(c) && !HIDDEN_WRAPPER_EXAMS.has(c.id))
           .sort((a, b) => {
             const ra = rank(a);
             const rb = rank(b);
@@ -445,10 +445,8 @@ export default function Exams() {
         </div>
       )}
 
-      {/* Center Stage: All Exam Booklets + Right-Side Reading Room Subject Bookshelf */}
-      <div className="rr-library-layout mt-5">
-        <div className="rr-library-main">
-      <section aria-labelledby="exam-library-heading" className="ex-section" style={{ marginTop: 0 }}>
+      {/* Center Stage: All Exam Booklets */}
+      <section aria-labelledby="exam-library-heading" className="ex-section mt-5">
         <div className="ex-toolbar">
           <label className="at-field ex-search">
             <span className="sr-only">Search all exams and subjects</span>
@@ -784,39 +782,6 @@ export default function Exams() {
           label="Exam collection pages"
         />
       </section>
-        </div>
-
-        {!loading && subjectCollections.length > 0 && !hasQuery && (
-          <div className="rr-library-side">
-            <SubjectBookshelf
-              subjects={subjectCollections}
-              progress={progress}
-              variant="reading-room"
-              eyebrow="Reading room · All-exam"
-              heading="Subject-wise bookshelf"
-              action={
-                filter !== "subjects" ? (
-                  <button
-                    type="button"
-                    onClick={() => setFilter("subjects")}
-                    className="finna-inline-pill-btn"
-                  >
-                    Open subject cards →
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setFilter("all")}
-                    className="finna-inline-pill-btn"
-                  >
-                    Show all exams →
-                  </button>
-                )
-              }
-            />
-          </div>
-        )}
-      </div>
 
       {comparison.length > 0 && (
         <section

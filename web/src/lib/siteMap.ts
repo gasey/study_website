@@ -58,13 +58,13 @@ export const SITE_MAP: readonly Destination[] = [
   {
     id: 'library',
     path: '/library',
-    label: 'Subjects',
+    label: 'Library',
     section: 'study',
-    blurb: 'Subject-wise exam books and concept shelves across English, GK/GS, Math, Reasoning and Mizo.',
+    blurb: 'Guides, Atlas, Chronicle, Vocabulary, Stats, subject-wise books and GK topic shelves.',
     surfaces: ['nav', 'tabs', 'index', 'quickfind'],
     menu: 'subjects',
     icon: 'library',
-    keywords: 'english arithmetic reasoning mizo gk subjects taxonomy books',
+    keywords: 'library english arithmetic reasoning mizo gk subjects taxonomy books guides',
   },
   {
     id: 'practice',

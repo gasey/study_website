@@ -128,7 +128,7 @@ export const GROUP_B_EXAM_MODULES:Record<string,string>={
 }
 
 export const GROUP_B_MODULE_TITLES:Record<string,string>={
-  "aao-t-w-aaao-field-facilitator-2": "Accounts Officers & Field Facilitator \u00b7 Combined",
+  "aao-t-w-aaao-field-facilitator-2": "Assistant Accounts Officer (AAO)",
   "assistant": "Assistant Grade",
   "assistant-udc-combined": "Assistant Grade & UDC \u00b7 Combined",
   "circle-officer": "Circle Officer",

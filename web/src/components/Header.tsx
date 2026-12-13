@@ -49,11 +49,14 @@ const LIBRARY_GROUPS: { label: string; items: { t: string; d: string; to: string
       { t: 'Question bank', d: 'Every question, filter by exam and topic', to: '/bank' },
       { t: 'Build a test', d: 'Pick subjects and length, start practising', to: '/practice/build' },
       { t: 'Revise', d: 'Saved questions and mistakes due today', to: '/revise' },
+      { t: 'Finna Garden', d: 'Grow each exam section with daily practice', to: '/garden' },
     ],
   },
   {
     label: 'Guides',
     items: [
+      { t: 'Concept guides', d: 'Edited study guides linked to past questions', to: '/guides' },
+      { t: 'Vocabulary', d: 'Exam words, idioms and spaced review decks', to: '/vocabulary' },
       { t: 'Exam calendar', d: 'Notifications, dates and deadlines', to: '/calendar' },
       { t: 'Atlas', d: 'Maps for geography questions', to: '/atlas' },
       { t: 'Chronicle', d: 'Timeline of dates and events', to: '/chronicle' },
@@ -71,7 +74,8 @@ const LIBRARY_GROUPS: { label: string; items: { t: string; d: string; to: string
 
 const ACCOUNT_LINKS: { label: string; to: string }[] = [
   { label: 'Profile & progress', to: PROFILE_PATH },
-  { label: 'Saved questions', to: '/vault' },
+  { label: 'Revise & saved', to: '/revise' },
+  { label: 'Finna Garden', to: '/garden' },
   { label: 'Mock history', to: '/tests' },
   { label: 'Leaderboard', to: '/board' },
   { label: 'Study desk', to: '/desk' },

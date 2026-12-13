@@ -254,11 +254,6 @@ export default function Library() {
               eyebrow="All-exam subject books"
               heading="Subject-wise exam bookshelf"
               subtitle="Five combined books pulling past questions from UDC, LDC, MCS, Group B and every MPSC exam into one subject volume."
-              action={
-                <Link to="/exams?exam_filter=subjects" className="finna-inline-pill-btn">
-                  Open in Exams →
-                </Link>
-              }
             />
           )}
 
@@ -359,11 +354,11 @@ export default function Library() {
           <section className="at-card">
             <div className="at-card-head">
               <div>
-                <h2>Your saved questions</h2>
-                <p>Bookmarks are kept in your personal Desk.</p>
+                <h2>Your saved questions &amp; revision queue</h2>
+                <p>Questions you add to Revise appear here alongside your mistakes with spaced review.</p>
               </div>
-              <Link className="cr-primary-btn" to={destinationPath("desk")}>
-                Open saved questions →
+              <Link className="cr-primary-btn" to={destinationPath("revise")}>
+                Open Revise →
               </Link>
             </div>
           </section>
