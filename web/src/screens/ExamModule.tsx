@@ -45,6 +45,7 @@ import {
 import ConceptBook from '../components/ConceptBook'
 import OfflineBanner from '../components/OfflineBanner'
 import { accountContext } from '../lib/accountContext'
+import { readLatestExamBookmark } from '../lib/moduleBookmark'
 
 const ExamPractice = lazy(() => import('./ExamPractice'))
 
@@ -419,18 +420,28 @@ function Overview({
   // CSAT: 2.5 marks a question, a third lost for a wrong answer.
   const gatePct = gateMock && gateMock.total ? Math.max(0, ((gateMock.n_correct || 0) - (gateMock.n_wrong || 0) / 3) / gateMock.total) : null
   const hasBooks = sections.some((s) => s.subjectId)
+  const localBookmark = useMemo(() => readLatestExamBookmark(c.id), [c.id])
 
   return (
     <div className="fexam-stack">
-      {signedIn && progress && progress.answered > 0 && (
+      {((signedIn && progress && progress.answered > 0) || localBookmark) && (
         <div className="fexam-card fexam-continue">
           <span className="fexam-continue-text">
             <span className="fexam-kicker is-link">Continue</span>
             <strong>
-              {progress.answered.toLocaleString('en-IN')} answered · {Math.round((progress.correct / Math.max(1, progress.answered)) * 100)}% right
+              {localBookmark
+                ? `Left off at #${(localBookmark.index + 1).toLocaleString('en-IN')}` +
+                  (signedIn && progress && progress.answered > 0
+                    ? ` · ${progress.answered.toLocaleString('en-IN')} answered`
+                    : '')
+                : `${progress!.answered.toLocaleString('en-IN')} answered · ${Math.round((progress!.correct / Math.max(1, progress!.answered)) * 100)}% right`}
             </strong>
           </span>
-          <button type="button" className="fexam-btn" onClick={() => setTab('practice')}>Keep practising →</button>
+          <button type="button" className="fexam-btn" onClick={() => setTab('practice')}>
+            {localBookmark
+              ? `Resume at #${(localBookmark.index + 1).toLocaleString('en-IN')} →`
+              : 'Keep practising →'}
+          </button>
         </div>
       )}
 

@@ -20,6 +20,12 @@ import {
 } from '../lib/questionBrowse'
 import { learningSubjectTitle } from '../lib/groupBStudy'
 import { examFamily } from '../lib/examModule'
+import {
+  buildModuleBookmarkKey,
+  clearModuleBookmark,
+  readModuleBookmark,
+  saveModuleBookmark,
+} from '../lib/moduleBookmark'
 
 /** Exam module → Practice (design_handoff_finna_redesign → Finna Exam Module
  *  v2): search bar with type and order switches, a multi-select left filter
@@ -31,9 +37,9 @@ import { examFamily } from '../lib/examModule'
 const PAGE = 20
 const STATUS: [StudyStatus, string][] = [
   ['all', 'All'],
-  ['unseen', 'Not answered'],
-  ['wrong', 'Got wrong'],
-  ['answered', 'Answered'],
+  ['unseen', 'Unattempted'],
+  ['wrong', 'Missed'],
+  ['answered', 'Attempted'],
 ]
 const KEYS: ['official' | 'verified' | 'needs-review', string, string][] = [
   ['official', 'Official key', 'From the MPSC answer key'],
@@ -93,9 +99,10 @@ export default function ExamPractice({
   const pool: 'all' | 'practice' =
     written || url.get('pool') === 'all' || selectedKeys.length > 0 ? 'all' : 'practice'
   const kind = written ? 'written' : url.get('pool') === 'all' ? 'all' : 'mcq'
-  const status: StudyStatus = url.get('status') ? readStudyStatus(url.get('status')) : 'unseen'
+  const status: StudyStatus = url.get('status') ? readStudyStatus(url.get('status')) : 'all'
   const order = readQuestionOrder(url.get('order'))
   const seed = url.get('seed') || ''
+  const hasExplicitOffset = url.has('offset')
   const offset = Math.max(0, Math.min(100000, Number(url.get('offset')) || 0))
 
   const [search, setSearch] = useState(q)
@@ -106,6 +113,7 @@ export default function ExamPractice({
   const [loadingMore, setLoadingMore] = useState(false)
   const [jumpInput, setJumpInput] = useState('')
   const [focusedId, setFocusedId] = useState<string | null>(null)
+  const [resumedAt, setResumedAt] = useState<{ num: number; questionId: string } | null>(null)
   const [answered, setAnswered] = useState({ n: 0, right: 0 })
   const [account, setAccount] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -114,6 +122,8 @@ export default function ExamPractice({
   const sentinelRef = useRef<HTMLDivElement>(null)
   const fetchGen = useRef(0)
   const loadingMoreRef = useRef(false)
+  const restoredScopeRef = useRef('')
+  const scrolledResumeRef = useRef('')
 
   function set(change: Record<string, string>, keepOffset = false) {
     setURL(
@@ -152,6 +162,48 @@ export default function ExamPractice({
   const topicsKey = selectedTopics.join(',')
   const yearsKey = selectedYears.join(',')
   const keysKey = selectedKeys.join(',')
+
+  const isBookmarkableView =
+    status === 'all' &&
+    !q &&
+    selectedYears.length === 0 &&
+    selectedKeys.length === 0 &&
+    !repeatsOnly
+
+  const bookmarkKey = useMemo(
+    () =>
+      buildModuleBookmarkKey({
+        collectionId,
+        includeFamily,
+        section,
+        subjects: selectedSubjects,
+        topics: selectedTopics,
+        order,
+        kind,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [collectionId, includeFamily, section, subjectsKey, topicsKey, order, kind],
+  )
+
+  // Auto-restore the hidden per-module bookmark in stable `All` mode when no explicit offset is in URL.
+  useEffect(() => {
+    if (!isBookmarkableView) {
+      setResumedAt(null)
+      return
+    }
+    if (hasExplicitOffset) return
+    if (restoredScopeRef.current === bookmarkKey) return
+    restoredScopeRef.current = bookmarkKey
+    const bm = readModuleBookmark(bookmarkKey)
+    if (bm && bm.index > 0) {
+      const targetOffset = Math.max(0, bm.index - 1)
+      setResumedAt({ num: bm.index + 1, questionId: bm.questionId })
+      scrolledResumeRef.current = ''
+      set({ offset: String(targetOffset) }, true)
+    } else {
+      setResumedAt(null)
+    }
+  }, [isBookmarkableView, hasExplicitOffset, bookmarkKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let live = true
@@ -299,9 +351,39 @@ export default function ExamPractice({
     return () => obs.disconnect()
   }, [page?.items.length, offset])
 
+  // Scroll smoothly to the exact bookmarked card once its page loads.
+  useEffect(() => {
+    if (!resumedAt || !page?.items.length) return
+    if (scrolledResumeRef.current === resumedAt.questionId) return
+    const host = itemsHostRef.current
+    if (!host) return
+    const target = host.querySelector<HTMLElement>(`[data-q-focus-id="${CSS.escape(resumedAt.questionId)}"]`)
+    if (target) {
+      scrolledResumeRef.current = resumedAt.questionId
+      setFocusedId(resumedAt.questionId)
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+  }, [resumedAt, page?.items])
+
+  // Silently save the hidden bookmark as the learner scrolls or answers in `All` mode.
+  const focusedGlobalIndex = useMemo(() => {
+    if (!focusedId || !page?.items.length) return -1
+    const idx = page.items.findIndex((x) => x.id === focusedId)
+    return idx >= 0 ? offset + idx : -1
+  }, [focusedId, page?.items, offset])
+
+  useEffect(() => {
+    if (!isBookmarkableView || !focusedId || focusedGlobalIndex < 0) return
+    const t = window.setTimeout(() => {
+      saveModuleBookmark(bookmarkKey, focusedGlobalIndex, focusedId)
+    }, 350)
+    return () => window.clearTimeout(t)
+  }, [isBookmarkableView, bookmarkKey, focusedId, focusedGlobalIndex])
+
   // Preserve resume checkpoint so Home's "Continue" stays synced.
   useEffect(() => {
     if (!account || !page) return
+    const syncOffset = isBookmarkableView && focusedGlobalIndex >= 0 ? focusedGlobalIndex : offset
     const t = window.setTimeout(() => {
       reviewRequest('/me/exam-checkpoint/' + collectionId, {
         section,
@@ -314,13 +396,13 @@ export default function ExamPractice({
         subject_id: selectedSubjects[0] || '',
         topic_id: selectedTopics[0] || '',
         subtopic_id: '',
-        offset,
+        offset: syncOffset,
       })
         .then(() => window.dispatchEvent(new Event('ism-study-checkpoint')))
         .catch(() => {})
     }, 700)
     return () => window.clearTimeout(t)
-  }, [account, page, collectionId, section, q, pool, order, seed, status, subjectsKey, topicsKey, offset]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [account, page, collectionId, section, q, pool, order, seed, status, subjectsKey, topicsKey, offset, isBookmarkableView, focusedGlobalIndex]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!sheetOpen) return
@@ -410,7 +492,7 @@ export default function ExamPractice({
       c.push({
         key: 'status-' + status,
         label: STATUS.find(([id]) => id === status)?.[1] || status,
-        clear: () => set({ status: 'all' }),
+        clear: () => set({ status: '' }),
       })
     }
     for (const y of selectedYears) {
@@ -444,14 +526,15 @@ export default function ExamPractice({
     return c
   }, [section, selectedSubjects, selectedTopics, selectedYears, selectedKeys, repeatsOnly, status, q, facets, sections, availableTopics]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const clearAll = () =>
+  const clearAll = () => {
+    setResumedAt(null)
     set({
       section: '',
       secs: '',
       subject_id: '',
       topics: '',
       topic_id: '',
-      status: 'all',
+      status: '',
       years: '',
       year: '',
       keys: '',
@@ -459,6 +542,7 @@ export default function ExamPractice({
       repeat: '',
       q: '',
     })
+  }
 
   const total = page?.total ?? 0
   const jumpToNumber = (rawNum: number) => {
@@ -583,7 +667,10 @@ export default function ExamPractice({
             role="radio"
             aria-checked={status === id}
             className="fprac-check"
-            onClick={() => set({ status: id })}
+            onClick={() => {
+              if (id === 'all') restoredScopeRef.current = ''
+              set({ status: id === 'all' ? '' : id })
+            }}
           >
             <span className={'fprac-radio' + (status === id ? ' is-on' : '')} aria-hidden="true">
               <i />
@@ -769,6 +856,44 @@ export default function ExamPractice({
             </p>
           )}
           {!page && loading && <div className="fexam-skel" style={{ height: 300 }} />}
+          {resumedAt && isBookmarkableView && offset > 0 && page && (
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                marginBottom: 12,
+                padding: '10px 14px',
+                borderRadius: 12,
+                border: '1px solid var(--hairline)',
+                background: 'var(--paper)',
+                fontSize: 13,
+              }}
+            >
+              <span>
+                Picked up where you left off at <strong>#{resumedAt.num.toLocaleString('en-IN')}</strong>
+              </span>
+              <button
+                type="button"
+                className="fexam-link-btn"
+                onClick={() => {
+                  clearModuleBookmark(bookmarkKey)
+                  setResumedAt(null)
+                  set({ offset: '' }, true)
+                  top.current?.scrollIntoView({ block: 'start' })
+                }}
+              >
+                Start from #1
+              </button>
+            </div>
+          )}
+          {status === 'unseen' && page && page.items.length > 0 && (
+            <p className="fexam-muted" style={{ fontSize: 12.5, margin: '0 0 10px' }}>
+              Showing next unattempted questions — answered items clear automatically while your <strong>All</strong> reading place stays saved.
+            </p>
+          )}
           {offset > 0 && page && (
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
               <button
