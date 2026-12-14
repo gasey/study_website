@@ -11,18 +11,18 @@ export const STUDY_THEMES: readonly {
   description: string
 }[] = [
   {
-    id: 'library',
-    label: 'Library',
-    shortLabel: 'Library',
-    icon: '❦',
-    description: 'Warm cream paper & deep navy',
-  },
-  {
     id: 'paper',
     label: 'Light',
     shortLabel: 'Light',
     icon: '☀',
     description: 'Crisp Finna daylight',
+  },
+  {
+    id: 'library',
+    label: 'Library',
+    shortLabel: 'Library',
+    icon: '❦',
+    description: 'Warm cream paper & deep navy',
   },
   {
     id: 'night',
@@ -60,7 +60,8 @@ export const STUDY_BACKGROUNDS: readonly {
   },
 ] as const
 
-const STORAGE_KEY = 'ism-study-theme-v3'
+const STORAGE_KEY = 'ism-study-theme-v4'
+const LEGACY_V3_KEY = 'ism-study-theme-v3'
 const LEGACY_V2_KEY = 'ism-study-theme-v2'
 const LEGACY_KEY = 'ism-study-theme'
 const BG_STORAGE_KEY = 'ism-study-bg-v2'
@@ -72,7 +73,7 @@ export function getStudyTheme(): StudyTheme {
     if (typeof window !== 'undefined' && window.localStorage) {
       const saved = window.localStorage.getItem(STORAGE_KEY)
       if (saved === 'paper' || saved === 'library' || saved === 'night') return saved
-      const legacy = window.localStorage.getItem(LEGACY_V2_KEY) || window.localStorage.getItem(LEGACY_KEY)
+      const legacy = window.localStorage.getItem(LEGACY_V3_KEY) || window.localStorage.getItem(LEGACY_V2_KEY) || window.localStorage.getItem(LEGACY_KEY)
       if (legacy === 'night') return 'night'
     }
     if (typeof document !== 'undefined' && document.documentElement) {
@@ -107,7 +108,7 @@ export function applyStudyTheme(theme: StudyTheme): void {
 
 export function cycleStudyTheme(current?: StudyTheme): StudyTheme {
   const active = current ?? getStudyTheme()
-  const order: Exclude<StudyTheme, 'focus'>[] = ['library', 'paper', 'night']
+  const order: Exclude<StudyTheme, 'focus'>[] = ['paper', 'library', 'night']
   const idx = order.indexOf(active === 'focus' ? 'paper' : active)
   const next = order[(idx + 1) % order.length]
   applyStudyTheme(next)

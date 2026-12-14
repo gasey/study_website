@@ -14,9 +14,9 @@
     <script>
       try {
         document.documentElement.setAttribute('data-design', 'finna');
-        var t = localStorage.getItem('ism-study-theme-v3');
+        var t = localStorage.getItem('ism-study-theme-v4');
         if (!t) {
-          var prev = localStorage.getItem('ism-study-theme-v2') || localStorage.getItem('ism-study-theme');
+          var prev = localStorage.getItem('ism-study-theme-v3') || localStorage.getItem('ism-study-theme-v2') || localStorage.getItem('ism-study-theme');
           t = prev === 'night' ? 'night' : 'paper';
         }
         if (t !== 'paper' && t !== 'library' && t !== 'night') t = 'paper';
