@@ -798,7 +798,7 @@ export default function ExamPractice({
                       index,
                       'practice',
                       collectionId,
-                      ['udc', 'ldc', 'assistant'].includes(collectionId)
+                      !(includeFamily && family) && ['udc', 'ldc', 'assistant'].includes(collectionId)
                         ? item.source_appearance?.paper_id || undefined
                         : undefined,
                       section || undefined,
