@@ -132,9 +132,9 @@ const UDC_CONFIG: ExamConfig = {
   syllabusNote: '2026 combined Assistant / UDC syllabus (plus Mizo Language Proficiency where applicable). Earlier papers remain included for shared-subject practice.',
   officialSyllabus: {
     label: 'Official 2026 Assistant / UDC Syllabus (PDF)',
-    pdfUrl: 'https://mpsc.mizoram.gov.in/uploads/attachments/2026/05/f74b4d6652a90a741cd5907be6fad00d/syllabus-for-assistant-udc-combined.pdf',
+    pdfUrl: '/syllabi/udc-assistant-2026.pdf',
     noticeUrl: 'https://mpsc.mizoram.gov.in/post/advertisement-no13-of-2026-27-assistant-udccombined',
-    checkedOn: 'Nov 2026',
+    checkedOn: 'Dec 2026',
   },
   currentPatternFromYear: 2026,
 }
@@ -333,10 +333,141 @@ export function examFamily(collectionId: string): ExamFamily | null {
   return null
 }
 
+/** Verified official MPSC Mizoram syllabus PDFs hosted locally in /public/syllabi/. */
+const OFFICIAL_SYLLABI: Record<string, OfficialSyllabusLink> = {
+  'combined-prelims': {
+    label: 'Official MCS Combined Competitive Exam Rules & Syllabus 2025 (PDF)',
+    pdfUrl: '/syllabi/mcs-cce-2025.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'mcs-main': {
+    label: 'Official MCS Combined Competitive Exam Rules & Syllabus 2025 (PDF)',
+    pdfUrl: '/syllabi/mcs-cce-2025.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  ldc: {
+    label: 'Official MPSC LDC Direct Recruitment Syllabus (PDF)',
+    pdfUrl: '/syllabi/ldc-mpsc.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/post/syllabus-for-direct-recruitment-to-ther-post-of-ldc-under-mizoram-public-service-commission',
+    checkedOn: 'Dec 2026',
+  },
+  'group-b-gazetted': {
+    label: 'Official MPSC Gazetted Posts Syllabus 2026 (PDF)',
+    pdfUrl: '/syllabi/group-b-gazetted-2026.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'group-b-non-gazetted': {
+    label: 'Official MPSC Non-Gazetted Posts Syllabus 2025 (PDF)',
+    pdfUrl: '/syllabi/group-b-non-gazetted-2025.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  mes: {
+    label: 'Official Mizoram Engineering Service (MES) Regulations & Syllabus (PDF)',
+    pdfUrl: '/syllabi/mes-regulations.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'junior-engineer': {
+    label: 'Official Junior Engineer (Civil) Syllabus (PDF)',
+    pdfUrl: '/syllabi/junior-engineer-civil.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'mizoram-health-service': {
+    label: 'Official Mizoram Health Service (Jr. Grade) Syllabus (PDF)',
+    pdfUrl: '/syllabi/mhs-jr-grade.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'iti-instructor-2026': {
+    label: 'Official ITI Instructor (LESDE) Syllabus (PDF)',
+    pdfUrl: '/syllabi/iti-instructor.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'motor-vehicle-inspector': {
+    label: 'Official Motor Vehicle Inspector (MVI) Syllabus (PDF)',
+    pdfUrl: '/syllabi/mvi-transport.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'staff-nurse': {
+    label: 'Official Nursing Officer / Staff Nurse Syllabus (PDF)',
+    pdfUrl: '/syllabi/staff-nurse.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'tourist-officer-2012': {
+    label: 'Official Tourist Officer Syllabus (PDF)',
+    pdfUrl: '/syllabi/tourist-officer.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'assistant-controller-of-mines-ma': {
+    label: 'Official Assistant Controller of Mines Syllabus (PDF)',
+    pdfUrl: '/syllabi/asst-controller-mines.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'geologist-junior': {
+    label: 'Official Geologist Junior Syllabus (PDF)',
+    pdfUrl: '/syllabi/geologist-junior.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'junior-accounts-officer': {
+    label: 'Official Junior Accounts Officer (JAO) Syllabus (PDF)',
+    pdfUrl: '/syllabi/jao-transport.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'junior-scientific-officer-chemis': {
+    label: 'Official Junior Scientific Officer (Forensic) Syllabus (PDF)',
+    pdfUrl: '/syllabi/jso-forensic.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'sr-horticulture-demonstrator-und': {
+    label: 'Official Senior Horticulture Demonstrator Syllabus (PDF)',
+    pdfUrl: '/syllabi/sr-horticulture-demonstrator.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  stenographer: {
+    label: 'Official Stenographer Grade-III Syllabus (PDF)',
+    pdfUrl: '/syllabi/stenographer.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'primary-school-teacher': {
+    label: 'Official Primary School Teacher Syllabus (PDF)',
+    pdfUrl: '/syllabi/primary-school-teacher.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'middle-school-teacher': {
+    label: 'Official Middle School Teacher Syllabus (PDF)',
+    pdfUrl: '/syllabi/middle-school-teacher.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'high-school-teacher-science-math': {
+    label: 'Official High School Teacher Syllabus (PDF)',
+    pdfUrl: '/syllabi/high-school-teacher.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+}
+
 /** Exams without a written config: facts come from the collection itself. */
 export function examConfig(c: CollectionDetail): ExamConfig {
   const known = CONFIGS[c.id]
-  if (known) return known
+  const officialSyllabus = OFFICIAL_SYLLABI[c.id]
+  if (known) return officialSyllabus && !known.officialSyllabus ? { ...known, officialSyllabus } : known
   const years = c.paper_list.map((p) => p.year).filter((y): y is number => typeof y === 'number')
   const span = years.length ? (Math.min(...years) === Math.max(...years) ? String(years[0]) : Math.min(...years) + '–' + Math.max(...years)) : '—'
   const numbers = Array.from(new Set(c.paper_list.map((p) => p.paper_number).filter(Boolean)))
@@ -358,6 +489,7 @@ export function examConfig(c: CollectionDetail): ExamConfig {
     syllabusNote: isLde
       ? 'Limited Departmental Examination (Promotion) for serving Mizoram government staff. Direct recruitment aspirants should use the direct exam module.'
       : undefined,
+    officialSyllabus,
   }
 }
 
