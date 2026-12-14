@@ -1,6 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { getReviewQueue, startSmartReview, type ReviewQueue } from '../lib/api'
+import { estimateAverageRetention } from '../lib/fsrs'
+import { useVaultState } from '../lib/vault'
 import UdcStudySessions from '../components/UdcStudySessions'
 
 const Mistakes = lazy(() => import('./Mistakes'))
@@ -10,6 +12,16 @@ const SavedSession = lazy(() => import('./DailyRevision'))
 export default function Revise() {
   const [params, setParams] = useSearchParams()
   const nav = useNavigate()
+  const { items: vaultItems, summary: vaultSummary } = useVaultState()
+  const vaultRecall = useMemo(() => estimateAverageRetention(vaultItems), [vaultItems])
+  const vaultBoxes = useMemo(() => {
+    const b = { 1: 0, 2: 0, 3: 0, 4: 0 }
+    for (const it of vaultItems) {
+      const k = (it.mastery_box >= 1 && it.mastery_box <= 4 ? it.mastery_box : 1) as 1 | 2 | 3 | 4
+      b[k] += 1
+    }
+    return b
+  }, [vaultItems])
   const [queue, setQueue] = useState<ReviewQueue | null>(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -141,19 +153,19 @@ export default function Revise() {
       {!sid && (
         <header className="av-hero rv-hero print:hidden">
           <div className="av-hero-copy">
-            <span className="cr-eyebrow">Spaced repetition · Revisit &amp; remember</span>
+            <span className="cr-eyebrow">FSRS-5 Adaptive Memory · Revisit &amp; remember</span>
             <h1>Revise</h1>
             <p>
-              Clear your scheduled spaced-review queue, re-test past mistakes, and build lasting
-              recall across every exam and subject.
+              Powered by FSRS-5 memory stability: easy recalls stretch out naturally while shaky
+              mistakes and saved cards resurface right before recall drops.
             </p>
           </div>
           <div className="av-hero-actions">
-            <Link to="/practice" className="cr-glass-btn">
-              New practice →
+            <Link to="/vault" className="cr-glass-btn">
+              Personal Vault ({vaultSummary.due} due) →
             </Link>
-            <Link to="/bank?study_status=ever_wrong" className="cr-glass-btn">
-              Missed questions
+            <Link to="/practice" className="cr-glass-btn">
+              New practice
             </Link>
           </div>
         </header>
@@ -334,6 +346,61 @@ export default function Revise() {
                       Practise new questions →
                     </Link>
                   )}
+                </div>
+              </section>
+            )}
+
+            {tab === 'review' && (
+              <section className="finna-card mt-5 print:hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="finna-eyebrow">Personal Vault</span>
+                    <span className="rounded-pill bg-practice-soft px-2.5 py-0.5 font-mono text-xs font-bold text-link">
+                      FSRS-5
+                    </span>
+                    {vaultRecall !== null && (
+                      <span className="rounded-pill bg-exams-soft px-2.5 py-0.5 font-mono text-xs font-bold text-exams-dark">
+                        {vaultRecall}% recall
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs text-secondary">
+                    {vaultSummary.total} saved &amp; crafted cards
+                  </span>
+                </div>
+
+                <h2 className="mt-2 font-reading text-xl font-semibold text-ink">
+                  {vaultSummary.total === 0
+                    ? 'Save or craft tricky questions into your FSRS Vault'
+                    : vaultSummary.due > 0
+                      ? `${vaultSummary.due} Vault ${vaultSummary.due === 1 ? 'card' : 'cards'} due today`
+                      : 'All Vault cards caught up'}
+                </h2>
+
+                {vaultSummary.total > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-4 text-xs text-secondary">
+                    <span>
+                      <strong className="text-wrong-dark">{vaultBoxes[1]}</strong> Shaky
+                    </span>
+                    <span>
+                      <strong className="text-ink">{vaultBoxes[2]}</strong> Learning
+                    </span>
+                    <span>
+                      <strong className="text-link">{vaultBoxes[3]}</strong> Solid
+                    </span>
+                    <span>
+                      <strong className="text-practice-dark">{vaultBoxes[4]}</strong> Locked in
+                    </span>
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Link to="/vault" className="finna-btn">
+                    {vaultSummary.due > 0 ? 'Drill due Vault cards →' : 'Open Personal Vault →'}
+                  </Link>
+                  <Link to="/bank?study_status=ever_wrong" className="finna-btn finna-btn-quiet">
+                    Browse missed bank questions
+                  </Link>
                 </div>
               </section>
             )}

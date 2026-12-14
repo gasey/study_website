@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { deviceId } from './device'
 import { getProfile, type Question } from './api'
+import { scheduleFsrs, type FsrsRating } from './fsrs'
 
 export type VaultItemKind = 'saved' | 'custom'
 export type VaultQuestionType = 'mcq' | 'flashcard'
@@ -79,7 +80,6 @@ const PRO_PREVIEW_KEY = 'finna.personal_vault.pro_preview.v1'
 const SHARES_KEY = 'finna.personal_vault.shares.v1'
 const VAULT_EVENT = 'finna-vault-change'
 
-const LEITNER_DAYS: Record<number, number> = { 1: 1, 2: 3, 3: 7, 4: 14 }
 const HTTPS_IMAGE_RE = /^https:\/\/[^\s"'<>]{4,1000}$/i
 const DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i
 
@@ -492,24 +492,32 @@ export async function deleteVaultItem(itemId: string): Promise<void> {
 export async function recordVaultReview(
   itemId: string,
   correct: boolean,
-  rating?: 1 | 2 | 3 | 4,
+  rating?: FsrsRating,
   examDate?: string,
 ): Promise<VaultItem | null> {
   const existing = readLocalVault()
   const target = existing.find((i) => i.id === itemId)
   if (!target) return null
-  const grade = rating ?? (correct ? 3 : 1)
+  const grade: FsrsRating = rating ?? (correct ? 3 : 1)
   const isCorrect = grade >= 2
-  const nextBox = (isCorrect ? Math.min(4, target.mastery_box + 1) : 1) as 1 | 2 | 3 | 4
   const now = new Date()
-  const nextDue = new Date(now.getTime() + LEITNER_DAYS[nextBox] * 86_400_000)
+  const fsrs = scheduleFsrs(target, {
+    rating: grade,
+    nowMs: now.getTime(),
+    examDate,
+  })
   const updated: VaultItem = {
     ...target,
-    mastery_box: nextBox,
+    mastery_box: fsrs.vaultBox,
     review_count: target.review_count + 1,
     correct_count: target.correct_count + (isCorrect ? 1 : 0),
     last_reviewed_at: now.toISOString(),
-    next_review_at: nextDue.toISOString(),
+    next_review_at: fsrs.nextReviewAt,
+    fsrs_stability: fsrs.stability,
+    fsrs_difficulty: fsrs.difficulty,
+    fsrs_reps: fsrs.reps,
+    fsrs_lapses: fsrs.lapses,
+    fsrs_state: fsrs.state,
     updated_at: now.toISOString(),
   }
   writeLocalVault(existing.map((i) => (i.id === itemId ? updated : i)))
@@ -519,7 +527,7 @@ export async function recordVaultReview(
       method: 'POST',
       body: JSON.stringify({
         correct: isCorrect,
-        ...(rating ? { rating } : {}),
+        rating: grade,
         ...(examDate ? { exam_date: examDate } : {}),
       }),
     },

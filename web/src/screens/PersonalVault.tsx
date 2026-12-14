@@ -9,6 +9,13 @@ import {
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import VaultSafeIllustration from '../components/VaultSafeIllustration'
 import {
+  estimateAverageRetention,
+  formatScheduleLabel,
+  previewFsrsRatings,
+  scheduleFsrs,
+  type FsrsRating,
+} from '../lib/fsrs'
+import {
   FREE_VAULT_LIMIT,
   cloneVaultSharePack,
   compressImageFileToDataUrl,
@@ -114,6 +121,7 @@ export default function PersonalVault() {
   const [testItems, setTestItems] = useState<VaultItem[]>([])
   const [testIdx, setTestIdx] = useState(0)
   const [testAnswers, setTestAnswers] = useState<Record<string, number | boolean>>({})
+  const [testRatings, setTestRatings] = useState<Record<string, FsrsRating>>({})
   const [testFlipped, setTestFlipped] = useState(false)
   const [testSubmitted, setTestSubmitted] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(600)
@@ -385,6 +393,7 @@ export default function PersonalVault() {
     setSecondsLeft(minutes * 60)
     setTestIdx(0)
     setTestAnswers({})
+    setTestRatings({})
     setTestFlipped(false)
     setTestSubmitted(false)
     setStreak(0)
@@ -398,18 +407,29 @@ export default function PersonalVault() {
     setTestAnswers((prev) => ({ ...prev, [item.id]: optionIdx }))
     if (testSetupMode === 'practice' && item.answer_index !== null) {
       const ok = optionIdx === item.answer_index
+      const rating: FsrsRating = ok ? 3 : 1
+      setTestRatings((prev) => ({ ...prev, [item.id]: rating }))
       setStreak((s) => (ok ? s + 1 : 0))
       if (items.some((x) => x.id === item.id)) {
-        await recordVaultReview(item.id, ok)
+        await recordVaultReview(item.id, ok, rating)
       }
     }
   }
 
-  async function gradeFlashcard(item: VaultItem, ok: boolean) {
+  async function refineMcqPace(item: VaultItem, rating: FsrsRating) {
+    setTestRatings((prev) => ({ ...prev, [item.id]: rating }))
+    if (items.some((x) => x.id === item.id)) {
+      await recordVaultReview(item.id, rating >= 2, rating)
+    }
+  }
+
+  async function gradeFlashcard(item: VaultItem, rating: FsrsRating) {
+    const ok = rating >= 2
     setTestAnswers((prev) => ({ ...prev, [item.id]: ok }))
+    setTestRatings((prev) => ({ ...prev, [item.id]: rating }))
     setStreak((s) => (ok ? s + 1 : 0))
     if (items.some((x) => x.id === item.id)) {
-      await recordVaultReview(item.id, ok)
+      await recordVaultReview(item.id, ok, rating)
     }
     if (testIdx < testItems.length - 1) {
       setTestIdx((i) => i + 1)
@@ -605,14 +625,14 @@ export default function PersonalVault() {
               <p className="text-sm text-secondary">
                 Choose how you want to drill the{' '}
                 <strong>{filteredItems.length || items.length}</strong> questions
-                currently in view. Every answer updates your Leitner mastery box!
+                currently in view. Every answer updates your <strong>FSRS-5</strong> memory schedule!
               </p>
               <div className="vs-mode-grid">
                 {(
                   [
-                    ['practice', '⚡ Quick Drill', 'Instant answer feedback, streak fire & Leitner updates.'],
+                    ['practice', '⚡ Quick Drill', 'Instant answer feedback, streak fire & FSRS-5 adaptive pacing.'],
                     ['timed', '⏱ Timed Mock', 'Real exam countdown, question palette & final score sheet.'],
-                    ['flashcards', '🃏 3D Flashcards', 'Tap to flip each card & self-grade Got it / Shaky.'],
+                    ['flashcards', '🃏 3D Flashcards', 'Tap to flip each card & rate Again / Hard / Good / Easy.'],
                   ] as const
                 ).map(([m, title, desc]) => (
                   <button
@@ -670,8 +690,7 @@ export default function PersonalVault() {
                 </span>
               </div>
               <p className="text-sm text-secondary">
-                Your Vault Leitner boxes have been updated so shaky questions stay front
-                and center next time you spin the dial.
+                Your Vault FSRS-5 memory stability has been updated — easy cards stretch further out while shaky questions return right before recall drops.
               </p>
               <div className="vs-review-list">
                 {testItems.map((it, idx) => {
@@ -770,22 +789,30 @@ export default function PersonalVault() {
                       )}
                     </div>
                   </button>
-                  <div className="vs-modal-actions">
-                    <button
-                      type="button"
-                      className="finna-st-btn"
-                      onClick={() => void gradeFlashcard(cur, false)}
-                    >
-                      ↻ Shaky (Box 1)
-                    </button>
-                    <button
-                      type="button"
-                      className="cr-primary-btn"
-                      onClick={() => void gradeFlashcard(cur, true)}
-                    >
-                      ✓ Got it! (Level up)
-                    </button>
-                  </div>
+                  {(() => {
+                    const previews = previewFsrsRatings(cur)
+                    return (
+                      <div className="vs-modal-actions flex flex-wrap gap-2">
+                        {(
+                          [
+                            [1, '↻ Again', 'finna-st-btn'],
+                            [2, '• Hard', 'finna-st-btn'],
+                            [3, '✓ Good', 'cr-primary-btn'],
+                            [4, '⚡ Easy', 'finna-st-btn'],
+                          ] as const
+                        ).map(([r, label, cls]) => (
+                          <button
+                            key={r}
+                            type="button"
+                            className={cls}
+                            onClick={() => void gradeFlashcard(cur, r)}
+                          >
+                            {label} · <span className="font-mono text-xs opacity-85">{previews[r].short}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  })()}
                 </div>
               ) : (
                 <div className="vs-drill-card">
@@ -844,6 +871,38 @@ export default function PersonalVault() {
 
                   {testSetupMode === 'practice' && testAnswers[cur.id] !== undefined && (
                     <div className="vs-drill-feedback">
+                      {(() => {
+                        const activeRating = testRatings[cur.id] ?? (testAnswers[cur.id] === cur.answer_index ? 3 : 1)
+                        const previews = previewFsrsRatings(cur)
+                        const scheduled = scheduleFsrs(cur, { rating: activeRating })
+                        const isRight = activeRating >= 2
+                        return (
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-paper px-3 py-2 text-xs">
+                            <span className="font-semibold text-ink">
+                              FSRS-5 · {formatScheduleLabel(scheduled.intervalDays)} ({BOX_LABELS[scheduled.vaultBox]})
+                            </span>
+                            {isRight && (
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-secondary">Pace:</span>
+                                {([2, 3, 4] as const).map((r) => (
+                                  <button
+                                    key={r}
+                                    type="button"
+                                    onClick={() => void refineMcqPace(cur, r)}
+                                    className={`rounded-pill border px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                                      activeRating === r
+                                        ? 'border-link bg-practice-soft text-link'
+                                        : 'border-hairline text-secondary hover:text-ink'
+                                    }`}
+                                  >
+                                    {r === 2 ? 'Hard' : r === 3 ? 'Good' : 'Easy'} · {previews[r].short}
+                                  </button>
+                                ))}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })()}
                       {cur.explanation && <p>{cur.explanation}</p>}
                       {cur.mnemonic && (
                         <div className="vs-sticky-note">
@@ -927,6 +986,13 @@ export default function PersonalVault() {
         <div className="vs-hero-copy">
           <div className="vs-hero-pills">
             <span className="vs-eyebrow">Personal Question Vault</span>
+            <span className="vs-tier-pill">FSRS-5</span>
+            {(() => {
+              const recall = estimateAverageRetention(items)
+              return recall !== null ? (
+                <span className="vs-tier-pill vs-tier-gold">{recall}% recall</span>
+              ) : null
+            })()}
             <span className={`vs-tier-pill vs-tier-${tier.id}`}>{tier.label}</span>
             {serverPro ? (
               <span className="vs-pro-pill">★ Pro Unlocked</span>
