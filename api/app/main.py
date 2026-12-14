@@ -252,3 +252,6 @@ app.include_router(blocks.router)
 
 from .routers import ai_solver
 app.include_router(ai_solver.router)
+
+from .routers import user_blocks
+app.include_router(user_blocks.router)
