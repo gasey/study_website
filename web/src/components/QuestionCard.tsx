@@ -38,6 +38,9 @@ export default function QuestionCard({ q, num, onAnswered, onNext, submit }: { q
   const [reportOpen, setReportOpen] = useState(false)
   const [vaulted, setVaulted] = useState(() => isQuestionInLocalVault(q.id))
   const [vaultBusy, setVaultBusy] = useState(false)
+  const [heldState, setHeldState] = useState(Boolean(q.held))
+  const [holdBusy, setHoldBusy] = useState(false)
+  const [holdError, setHoldError] = useState('')
   const menuWrap = useRef<HTMLDivElement>(null)
   const menuBtn = useRef<HTMLButtonElement>(null)
 
@@ -85,6 +88,34 @@ export default function QuestionCard({ q, num, onAnswered, onNext, submit }: { q
       if (vaulted) { await removeBankQuestionFromVault(q.id); setVaulted(false) }
       else { await saveBankQuestionToVault(q); setVaulted(true) }
     } finally { setVaultBusy(false); setMenuOpen(false) }
+  }
+
+  async function toggleReviewHold() {
+    if (holdBusy) return
+    setHoldBusy(true)
+    setHoldError('')
+    try {
+      const endpoint = heldState
+        ? `/api/admin/bank/questions/${encodeURIComponent(q.id)}/release`
+        : `/api/admin/bank/questions/${encodeURIComponent(q.id)}/hold`
+      const reason = heldState ? 'Released from card by admin' : 'Marked for review by admin'
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      if (!res.ok) {
+        const msg = await res.text().catch(() => '')
+        throw new Error(msg || `Request failed (${res.status})`)
+      }
+      setHeldState(!heldState)
+    } catch (err) {
+      setHoldError(err instanceof Error ? err.message : 'Could not update review hold.')
+    } finally {
+      setHoldBusy(false)
+      setMenuOpen(false)
+    }
   }
 
   const source = q.source_appearance
@@ -138,6 +169,11 @@ export default function QuestionCard({ q, num, onAnswered, onNext, submit }: { q
               </button>
               <Link role="menuitem" className="qc-menu-item" to={scopeLink(`/bank/${q.id}`)} onClick={() => setMenuOpen(false)}>Open question page</Link>
               <button type="button" role="menuitem" className="qc-menu-item" onClick={() => { setReportOpen(true); setMenuOpen(false) }}>Report a problem</button>
+              {isStaff && (
+                <button type="button" role="menuitem" className="qc-menu-item" disabled={holdBusy} onClick={() => void toggleReviewHold()}>
+                  {heldState ? '✓ Marked for review (Release)' : '⚑ Mark for review'}
+                </button>
+              )}
               {isStaff && <Link role="menuitem" className="qc-menu-item" to={adminFixHref} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>✎ Fix in admin ↗</Link>}
             </div>
           )}
@@ -146,7 +182,15 @@ export default function QuestionCard({ q, num, onAnswered, onNext, submit }: { q
 
       {reportOpen && <div className="qc-indent"><QuestionReport key={q.id+String(source?.paper_id)} qid={q.id} paperId={source?.paper_id} initialOpen/></div>}
 
+      {isStaff && heldState && (
+        <p className="qc-indent qc-warn">
+          ⚑ Marked for review (admin hold active).{' '}
+          <button type="button" className="font-semibold underline" disabled={holdBusy} onClick={() => void toggleReviewHold()}>Release</button>
+        </p>
+      )}
+      {holdError && <p role="alert" className="qc-indent text-sm text-mypick">{holdError}</p>}
       {q.key_disputed && <p className="qc-indent qc-warn qc-warn--wrong">Answer disputed.{q.dispute_note ? ` ${q.dispute_note}` : ''}</p>}
+      {!q.key_disputed && revealed && q.dispute_note && <p className="qc-indent qc-warn">⚠ Key note: {q.dispute_note}</p>}
       {sourceNote && <p className="qc-indent qc-warn">{sourceNote}{q.source_defect === 'diagram-not-embedded' && sourceInfo.pdfUrl && <>{' '}<a href={sourceInfo.pdfUrl} target="_blank" rel="noreferrer" className="font-semibold text-link underline">Open PDF ↗</a></>}</p>}
       {!revealed && (
         <CurrentAffairsPreAnswerCard
