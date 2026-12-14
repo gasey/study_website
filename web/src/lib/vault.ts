@@ -29,6 +29,11 @@ export interface VaultItem {
   correct_count: number
   last_reviewed_at?: string | null
   next_review_at?: string | null
+  fsrs_stability?: number | null
+  fsrs_difficulty?: number | null
+  fsrs_reps?: number
+  fsrs_lapses?: number
+  fsrs_state?: 'new' | 'learning' | 'review' | 'relearning'
   source_meta?: {
     exam?: string | null
     year?: number | null
@@ -487,18 +492,22 @@ export async function deleteVaultItem(itemId: string): Promise<void> {
 export async function recordVaultReview(
   itemId: string,
   correct: boolean,
+  rating?: 1 | 2 | 3 | 4,
+  examDate?: string,
 ): Promise<VaultItem | null> {
   const existing = readLocalVault()
   const target = existing.find((i) => i.id === itemId)
   if (!target) return null
-  const nextBox = (correct ? Math.min(4, target.mastery_box + 1) : 1) as 1 | 2 | 3 | 4
+  const grade = rating ?? (correct ? 3 : 1)
+  const isCorrect = grade >= 2
+  const nextBox = (isCorrect ? Math.min(4, target.mastery_box + 1) : 1) as 1 | 2 | 3 | 4
   const now = new Date()
   const nextDue = new Date(now.getTime() + LEITNER_DAYS[nextBox] * 86_400_000)
   const updated: VaultItem = {
     ...target,
     mastery_box: nextBox,
     review_count: target.review_count + 1,
-    correct_count: target.correct_count + (correct ? 1 : 0),
+    correct_count: target.correct_count + (isCorrect ? 1 : 0),
     last_reviewed_at: now.toISOString(),
     next_review_at: nextDue.toISOString(),
     updated_at: now.toISOString(),
@@ -508,7 +517,11 @@ export async function recordVaultReview(
     `/items/${encodeURIComponent(itemId)}/review`,
     {
       method: 'POST',
-      body: JSON.stringify({ correct }),
+      body: JSON.stringify({
+        correct: isCorrect,
+        ...(rating ? { rating } : {}),
+        ...(examDate ? { exam_date: examDate } : {}),
+      }),
     },
   )
   if (remote?.item) {

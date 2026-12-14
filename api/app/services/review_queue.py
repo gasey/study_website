@@ -1,18 +1,72 @@
-"""Shared canonical question/vocabulary Leitner queue; no award writes."""
-from datetime import timedelta
+"""Shared canonical question/vocabulary FSRS-5 review queue; no award writes."""
+from datetime import datetime, timedelta, timezone
+from .fsrs import FsrsCard, schedule_fsrs, seed_from_legacy_box
 
 INTERVALS = (1,3,7,16,35)
 
 
 def step(old,day,correct,*,vocab=False,spaced=True):
-    """One dated Leitner rule; vocabulary promotions require delayed retrieval."""
-    if not correct:return 1,day+timedelta(days=INTERVALS[0])
-    if not old:return 1,day+timedelta(days=INTERVALS[0])
-    if vocab and old['due_on'] is None:return old['box'],None
-    if vocab and (old['due_on']>day or not spaced):
-        return old['box'],day+timedelta(days=INTERVALS[old['box']-1])
-    box=min(5,old['box']+1)
-    return box,None if old['box']==5 else day+timedelta(days=INTERVALS[box-1])
+    """Legacy dated step signature retained for compatibility."""
+    box, due, _ = step_fsrs(old, day, correct, vocab=vocab, spaced=spaced)
+    return box, due
+
+
+def step_fsrs(old, day, correct, *, vocab=False, spaced=True, now=None):
+    """FSRS-5 adaptive scheduling step with vocab delayed-retrieval guard.
+
+    Returns (box_1_to_5, due_on_or_none, fsrs_meta_dict).
+    """
+    ts = now or datetime.now(timezone.utc)
+    if old and vocab and old.get('due_on') is None:
+        return old['box'], None, {
+            'stability': old.get('fsrs_stability'),
+            'difficulty': old.get('fsrs_difficulty'),
+            'reps': old.get('fsrs_reps') or 0,
+            'lapses': old.get('fsrs_lapses') or 0,
+            'state': old.get('fsrs_state') or 'review',
+        }
+    if old and vocab and correct and (old['due_on'] > day or not spaced):
+        # Delayed-retrieval guard: don't promote vocabulary before due / 24h spacing
+        ivl = INTERVALS[max(0, min(4, old['box'] - 1))]
+        return old['box'], day + timedelta(days=ivl), {
+            'stability': old.get('fsrs_stability'),
+            'difficulty': old.get('fsrs_difficulty'),
+            'reps': old.get('fsrs_reps') or 0,
+            'lapses': old.get('fsrs_lapses') or 0,
+            'state': old.get('fsrs_state') or 'review',
+        }
+
+    if old:
+        if old.get('fsrs_stability') is not None and old.get('fsrs_difficulty') is not None:
+            card = FsrsCard(
+                stability=float(old['fsrs_stability']),
+                difficulty=float(old['fsrs_difficulty']),
+                reps=int(old.get('fsrs_reps') or 0),
+                lapses=int(old.get('fsrs_lapses') or 0),
+                state=str(old.get('fsrs_state') or 'review'),
+                last_reviewed_at=old.get('last_reviewed_at') or old.get('updated_at'),
+            )
+        else:
+            card = seed_from_legacy_box(
+                int(old.get('box') or 1),
+                is_queue=True,
+                review_count=max(1, int(old.get('box') or 1)),
+                last_reviewed_at=old.get('last_reviewed_at') or old.get('updated_at'),
+            )
+    else:
+        card = FsrsCard()
+
+    res = schedule_fsrs(card, correct=correct, now=ts)
+    # Graduate cards with strong long-term stability (>= 90d after 5+ reps)
+    graduated = correct and res.stability >= 90.0 and res.reps >= 5
+    due_on = None if graduated else day + timedelta(days=res.interval_days)
+    return res.queue_box, due_on, {
+        'stability': res.stability,
+        'difficulty': res.difficulty,
+        'reps': res.reps,
+        'lapses': res.lapses,
+        'state': res.state,
+    }
 
 
 async def attempt_input(cur, attempt):
@@ -62,11 +116,27 @@ async def apply_attempt(cur, attempt):
         exposed=(await cur.fetchone())['exposed']
         spaced=not exposed or a['at']-exposed>=timedelta(hours=24)
     # A changed source cannot inherit graduation or a promotion from its old key.
-    box,due=step(None if vocab and source['stale'] else old,day,correct,vocab=vocab,spaced=spaced)
-    await cur.execute('''INSERT INTO review_items(user_id,item_type,item_id,canonical_id,box,due_on,last_result,last_attempt_id)
-      VALUES(%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(user_id,item_type,item_id) DO UPDATE SET
-      box=EXCLUDED.box,due_on=EXCLUDED.due_on,last_result=EXCLUDED.last_result,last_attempt_id=EXCLUDED.last_attempt_id,updated_at=clock_timestamp()''',
-      (a['user_id'],kind,a['canonical_id'],a['canonical_id'],box,due,correct,attempt))
+    box, due, fsrs = step_fsrs(
+        None if vocab and source['stale'] else old,
+        day,
+        correct,
+        vocab=vocab,
+        spaced=spaced,
+        now=a['at'],
+    )
+    await cur.execute('''INSERT INTO review_items(
+        user_id,item_type,item_id,canonical_id,box,due_on,last_result,last_attempt_id,
+        fsrs_stability,fsrs_difficulty,fsrs_reps,fsrs_lapses,fsrs_state,last_reviewed_at)
+      VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+      ON CONFLICT(user_id,item_type,item_id) DO UPDATE SET
+        box=EXCLUDED.box,due_on=EXCLUDED.due_on,last_result=EXCLUDED.last_result,
+        last_attempt_id=EXCLUDED.last_attempt_id,
+        fsrs_stability=EXCLUDED.fsrs_stability,fsrs_difficulty=EXCLUDED.fsrs_difficulty,
+        fsrs_reps=EXCLUDED.fsrs_reps,fsrs_lapses=EXCLUDED.fsrs_lapses,
+        fsrs_state=EXCLUDED.fsrs_state,last_reviewed_at=EXCLUDED.last_reviewed_at,
+        updated_at=clock_timestamp()''',
+      (a['user_id'],kind,a['canonical_id'],a['canonical_id'],box,due,correct,attempt,
+       fsrs['stability'],fsrs['difficulty'],fsrs['reps'],fsrs['lapses'],fsrs['state'],a['at']))
     if vocab:
         # Invalidate older open recognition presentations after every real answer,
         # including Bank, games and Smart Review. Legacy fields are projections;
@@ -178,4 +248,4 @@ async def queue(cur,user,limit=50,offset=0,include_curated=True,deck=None):
       count(*) FILTER(WHERE curated)::int AS curated_scheduled_count FROM items''',args)
     counts=await cur.fetchone()
     from .curated_release import enabled
-    return {**counts,'curated_writes_enabled':enabled(),'items':items,'has_more':offset+len(items)<counts['scheduled_count'],'interval_days':list(INTERVALS),'max_session_size':20}
+    return {**counts,'scheduler':'fsrs-5','curated_writes_enabled':enabled(),'items':items,'has_more':offset+len(items)<counts['scheduled_count'],'interval_days':list(INTERVALS),'max_session_size':20}

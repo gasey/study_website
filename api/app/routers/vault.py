@@ -6,7 +6,7 @@ favorites (Pro), crafting custom MCQ/flashcard questions with optional images
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import re
 import secrets
@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..db import cursor
 from ..deps import current_user, require_account
+from ..services.fsrs import FsrsCard, schedule_fsrs, seed_from_legacy_box
 
 router = APIRouter(prefix="/api/vault", tags=["personal vault"])
 
@@ -97,6 +98,8 @@ class VaultItemPatch(StrictModel):
 
 class VaultReviewIn(StrictModel):
     correct: bool
+    rating: Literal[1, 2, 3, 4] | None = None
+    exam_date: str | None = Field(default=None, max_length=16)
 
 
 class VaultShareCreate(StrictModel):
@@ -143,6 +146,7 @@ async def list_vault(
                       question, options, answer_index, answer_text, explanation, mnemonic,
                       image_url, image_alt, difficulty, tags, is_favorite, mastery_box,
                       review_count, correct_count, last_reviewed_at, next_review_at,
+                      fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state,
                       source_meta, created_at, updated_at
                  FROM personal_vault_items
                 WHERE user_id = %s
@@ -203,6 +207,7 @@ async def list_vault(
 
     return {
         "is_pro": pro,
+        "scheduler": "fsrs-5",
         "limits": {
             "saved_max": None if pro else FREE_SAVED_LIMIT,
             "favorites_enabled": pro,
@@ -444,17 +449,51 @@ async def review_vault_item(
     body: VaultReviewIn,
     user_id: Annotated[str, Depends(require_account)],
 ) -> dict:
+    parsed_exam_date: date | None = None
+    if body.exam_date:
+        try:
+            parsed_exam_date = date.fromisoformat(body.exam_date.strip()[:10])
+        except ValueError:
+            parsed_exam_date = None
+
     async with cursor() as cur:
         await cur.execute(
-            "SELECT mastery_box, review_count, correct_count FROM personal_vault_items WHERE id=%s AND user_id=%s",
+            """SELECT mastery_box, review_count, correct_count, last_reviewed_at,
+                      fsrs_stability, fsrs_difficulty, fsrs_reps, fsrs_lapses, fsrs_state
+                 FROM personal_vault_items
+                WHERE id=%s AND user_id=%s""",
             (item_id, user_id),
         )
         row = await cur.fetchone()
         if not row:
             raise HTTPException(404, "Vault item not found")
 
-        new_box = min(4, row["mastery_box"] + 1) if body.correct else 1
-        next_due = datetime.now(timezone.utc) + timedelta(days=LEITNER_DAYS[new_box])
+        if row.get("fsrs_stability") is not None and row.get("fsrs_difficulty") is not None:
+            card = FsrsCard(
+                stability=float(row["fsrs_stability"]),
+                difficulty=float(row["fsrs_difficulty"]),
+                reps=int(row.get("fsrs_reps") or row.get("review_count") or 0),
+                lapses=int(row.get("fsrs_lapses") or 0),
+                state=str(row.get("fsrs_state") or "review"),
+                last_reviewed_at=row.get("last_reviewed_at"),
+            )
+        else:
+            card = seed_from_legacy_box(
+                int(row["mastery_box"]),
+                is_queue=False,
+                review_count=int(row.get("review_count") or 0),
+                last_reviewed_at=row.get("last_reviewed_at"),
+            )
+
+        grade = body.rating if body.rating is not None else (3 if body.correct else 1)
+        is_correct = grade >= 2 if body.rating is not None else body.correct
+        res = schedule_fsrs(
+            card,
+            rating=grade,
+            now=datetime.now(timezone.utc),
+            exam_date=parsed_exam_date,
+        )
+
         await cur.execute(
             """UPDATE personal_vault_items
                   SET mastery_box=%s,
@@ -462,13 +501,33 @@ async def review_vault_item(
                       correct_count=correct_count+%s,
                       last_reviewed_at=now(),
                       next_review_at=%s,
+                      fsrs_stability=%s,
+                      fsrs_difficulty=%s,
+                      fsrs_reps=%s,
+                      fsrs_lapses=%s,
+                      fsrs_state=%s,
                       updated_at=now()
                 WHERE id=%s AND user_id=%s
                 RETURNING *""",
-            (new_box, 1 if body.correct else 0, next_due, item_id, user_id),
+            (
+                res.vault_box,
+                1 if is_correct else 0,
+                res.next_review_at,
+                res.stability,
+                res.difficulty,
+                res.reps,
+                res.lapses,
+                res.state,
+                item_id,
+                user_id,
+            ),
         )
         updated = await cur.fetchone()
-    return {"item": updated}
+    return {
+        "item": updated,
+        "scheduler": "fsrs-5",
+        "interval_days": res.interval_days,
+    }
 
 
 @router.post("/shares")
