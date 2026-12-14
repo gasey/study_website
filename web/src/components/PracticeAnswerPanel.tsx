@@ -110,7 +110,7 @@ export default function PracticeAnswerPanel({qid,paperId,options,question,year,t
     </div>}>
     <QuestionExplanation inline explanation={answer.explanation} source={answer.answer_source} context={context}/>
    </AnswerComparison>
-   {revisionMessage&&<p role="status" className="mt-2 text-xs text-secondary">{revisionMessage} <Link to={scopeLink('/vault')} className="text-link underline">Open Revise →</Link></p>}
+   {revisionMessage&&<p role="status" className="mt-2 text-xs text-secondary">{revisionMessage} <Link to={scopeLink('/revise')} className="text-link underline">Open Revise →</Link></p>}
   </section>}
  </div>
 }
