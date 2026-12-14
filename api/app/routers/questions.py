@@ -1274,6 +1274,27 @@ async def _answer_question(
                 )
                 source = await cur.fetchone()
                 if source is None:
+                    # A repeated or shared-family question's primary source_appearance.paper_id
+                    # may point to another paper (e.g. Assistant/LDC) while practising inside UDC.
+                    # Resolve against any matching paper in this collection, or accept the valid public collection.
+                    await cur.execute(
+                        f"""SELECT cp.section_path FROM collection_papers cp
+                             JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version
+                            WHERE cp.collection_id=%s AND c.visibility='public' AND {scope_condition('c', exam_scope)}
+                              AND EXISTS (SELECT 1 FROM appearances a WHERE a.paper_id=cp.paper_id
+                                          AND a.canonical_id=%s)
+                            LIMIT 1""",
+                        (body.collection_id, question_id),
+                    )
+                    source = await cur.fetchone()
+                if source is None:
+                    await cur.execute(
+                        f"""SELECT NULL::text AS section_path FROM collections
+                            WHERE id=%s AND visibility='public' AND {scope_condition('collections', exam_scope)}""",
+                        (body.collection_id,),
+                    )
+                    source = await cur.fetchone()
+                if source is None:
                     raise HTTPException(422, "question source does not belong to this exam")
                 if resolved_section and source["section_path"] and resolved_section != source["section_path"]:
                     raise HTTPException(422, "paper does not belong to this module section")
