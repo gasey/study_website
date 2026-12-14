@@ -3,6 +3,19 @@ from urllib.parse import urlencode
 from . import mastery,review_queue
 
 
+CORE_SUBJECT_IDS = (
+    'english',
+    'general-studies',
+    'general-knowledge',
+    'mathematics',
+    'reasoning-and-aptitude',
+    'computer-science',
+    'science',
+    'mizo',
+    'mizoram-administration-and-law',
+)
+
+
 async def saved_exam(cur,user):
     await cur.execute('''SELECT c.id,c.title,b.is_primary FROM user_exam_bookmarks b JOIN collections c
       ON c.id=b.collection_id AND c.visibility='public' AND c.kind='exam'
@@ -10,19 +23,128 @@ async def saved_exam(cur,user):
     return await cur.fetchone()
 
 
-async def focus_subjects(cur,user,exam=None):
-    await cur.execute('''SELECT s.id,s.label,EXISTS(SELECT 1 FROM user_focus_subjects f
-      WHERE f.user_id=%(user)s AND f.subject_id=s.id) AS selected FROM review_taxonomy s
-      WHERE s.active AND s.level='subject' AND (%(exam)s::text IS NULL OR EXISTS(
-        SELECT 1 FROM question_classifications qc JOIN appearances a ON a.canonical_id=qc.question_id
-        JOIN collection_papers cp ON cp.paper_id=a.paper_id JOIN collections c ON c.id=cp.collection_id
-        AND c.live_version=cp.version AND c.visibility='public'
-        WHERE cp.collection_id=%(exam)s AND qc.subject_id=s.id AND qc.review_status='approved')) ORDER BY s.label,s.id''',
-      {'user':user,'exam':exam['id'] if exam else None})
-    available=await cur.fetchall()
+async def resolve_exam(cur, user, exam_id=None):
+    if exam_id:
+        await cur.execute(
+            "SELECT id, title, false AS is_primary FROM collections WHERE id=%s AND visibility='public' AND kind='exam'",
+            (exam_id.strip(),),
+        )
+        found = await cur.fetchone()
+        if found:
+            return found
+    return await saved_exam(cur, user)
+
+
+async def focus_subjects(cur, user, exam=None, *, include_all=False):
+    exam_id = exam['id'] if exam else None
+
+    # Gather per-subject signals for this user: selected, due reviews, attempted mastery, and exam question counts.
+    await cur.execute(
+        '''WITH due_by_subj AS (
+             SELECT qc.subject_id, count(DISTINCT r.canonical_id)::int AS due_count
+               FROM review_items r
+               JOIN question_classifications qc
+                 ON qc.question_id = r.canonical_id AND qc.review_status = 'approved'
+              WHERE r.user_id = %(user)s
+                AND r.item_type = 'question'
+                AND r.due_on IS NOT NULL
+                AND r.due_on <= (now() AT TIME ZONE 'Asia/Kolkata')::date
+              GROUP BY qc.subject_id
+           ),
+           att_by_subj AS (
+             SELECT m.subject_id, COALESCE(sum(m.distinct_attempted), 0)::int AS attempted_count
+               FROM user_topic_mastery m
+              WHERE m.user_id = %(user)s
+              GROUP BY m.subject_id
+           ),
+           exam_by_subj AS (
+             SELECT qc.subject_id, count(DISTINCT qc.question_id)::int AS exam_q_count
+               FROM question_classifications qc
+               JOIN appearances a ON a.canonical_id = qc.question_id
+               JOIN collection_papers cp ON cp.paper_id = a.paper_id
+               JOIN collections c ON c.id = cp.collection_id
+                AND c.live_version = cp.version AND c.visibility = 'public'
+              WHERE %(exam)s::text IS NOT NULL
+                AND cp.collection_id = %(exam)s
+                AND qc.review_status = 'approved'
+              GROUP BY qc.subject_id
+           )
+           SELECT s.id,
+                  s.label,
+                  EXISTS(
+                    SELECT 1 FROM user_focus_subjects f
+                     WHERE f.user_id = %(user)s AND f.subject_id = s.id
+                  ) AS selected,
+                  COALESCE(d.due_count, 0)::int AS due_count,
+                  COALESCE(a.attempted_count, 0)::int AS attempted_count,
+                  COALESCE(e.exam_q_count, 0)::int AS exam_q_count
+             FROM review_taxonomy s
+             LEFT JOIN due_by_subj d ON d.subject_id = s.id
+             LEFT JOIN att_by_subj a ON a.subject_id = s.id
+             LEFT JOIN exam_by_subj e ON e.subject_id = s.id
+            WHERE s.active AND s.level = 'subject'
+            ORDER BY selected DESC,
+                     (COALESCE(d.due_count, 0) > 0) DESC,
+                     COALESCE(d.due_count, 0) DESC,
+                     COALESCE(a.attempted_count, 0) DESC,
+                     COALESCE(e.exam_q_count, 0) DESC,
+                     s.label,
+                     s.id''',
+        {'user': user, 'exam': exam_id},
+    )
+    all_rows = await cur.fetchall()
+
+    if include_all:
+        available = all_rows
+        scope = 'all'
+    elif exam_id:
+        # Filter out stray 1-2 question misclassifications unless the exam itself has very few subjects
+        substantial = [r for r in all_rows if r['exam_q_count'] >= 3]
+        min_q = 3 if len(substantial) >= 3 else 1
+        available = [
+            r for r in all_rows
+            if r['selected'] or r['due_count'] > 0 or r['attempted_count'] > 0 or r['exam_q_count'] >= min_q
+        ]
+        scope = 'exam'
+    else:
+        activity = [
+            r for r in all_rows
+            if r['selected'] or r['due_count'] > 0 or r['attempted_count'] > 0
+        ]
+        if len(activity) >= 4:
+            available = activity
+            scope = 'activity'
+        else:
+            core_set = set(CORE_SUBJECT_IDS)
+            available = [
+                r for r in all_rows
+                if r['selected'] or r['due_count'] > 0 or r['attempted_count'] > 0 or r['id'] in core_set
+            ]
+            scope = 'core'
+
+    # Strip internal exam_q_count helper key before returning
+    clean_available = [
+        {
+            'id': r['id'],
+            'label': r['label'],
+            'selected': r['selected'],
+            'due_count': r['due_count'],
+            'attempted_count': r['attempted_count'],
+        }
+        for r in available
+    ]
+
     await cur.execute('''SELECT f.subject_id,s.label FROM user_focus_subjects f JOIN review_taxonomy s
       ON s.id=f.subject_id AND s.active AND s.level='subject' WHERE user_id=%s ORDER BY position''',(user,))
-    return {'items':await cur.fetchall(),'available':available,'limit':5}
+    return {
+        'items': await cur.fetchall(),
+        'available': clean_available,
+        'limit': 5,
+        'scope': scope,
+        'exam_id': exam_id,
+        'exam_title': exam['title'] if exam else None,
+        'total_catalog_count': len(all_rows),
+    }
 
 
 async def weak_target(cur,user,exam):

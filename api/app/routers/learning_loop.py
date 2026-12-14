@@ -69,10 +69,15 @@ async def my_review_queue(user:Account,request:Request,limit:int=Query(50,ge=1,l
 
 
 @router.get('/api/me/focus-subjects')
-async def my_focus(user:Account):
+async def my_focus(
+    user: Account,
+    exam_id: str | None = Query(None, max_length=120),
+    include_all: bool = Query(False),
+):
     async with cursor() as cur:
-        from ..services.today import focus_subjects,saved_exam
-        return await focus_subjects(cur,user,await saved_exam(cur,user))
+        from ..services.today import focus_subjects, resolve_exam
+        exam = await resolve_exam(cur, user, exam_id)
+        return await focus_subjects(cur, user, exam, include_all=include_all)
 
 
 @router.get('/api/me/today')
