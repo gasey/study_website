@@ -14,13 +14,10 @@ from .browse_allowance import power_filter
 
 
 _PUBLIC_READS = (
-    r'/api/questions',
     r'/api/questions/(?:taxonomy|papers)',
-    r'/api/questions/[^/]+',
-    r'/api/questions/[^/]+/next',
     r'/api/collections',
     r'/api/collections/[^/]+',
-    r'/api/collections/[^/]+/(?:header|study-topics|paper-questions)',
+    r'/api/collections/[^/]+/(?:header|study-topics)',
 )
 _IDENTITY_HEADERS = ('cookie', 'authorization', 'x-device-id')
 _MAX_BODY = 4 * 1024 * 1024

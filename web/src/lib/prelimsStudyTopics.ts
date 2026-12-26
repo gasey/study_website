@@ -28,7 +28,12 @@ export function prelimsStudyTopics(subjects: ExamStudySubject[], section: string
       } else {
         title = subject.id === 'english' ? (tail === 'comprehension' ? 'Comprehension' : 'English usage & vocabulary')
           : ['mathematics', 'statistics'].includes(subject.id) ? 'Numeracy & data interpretation'
-          : subject.id === 'reasoning-and-aptitude' ? (tail === 'data-interpretation' ? 'Numeracy & data interpretation' : 'Logical & analytical reasoning')
+          : subject.id === 'reasoning-and-aptitude' ? (
+              tail === 'data-interpretation' ? 'Numeracy & data interpretation'
+              : ['interpersonal-and-communication', 'decision-making-and-problem-solving'].includes(tail) ? 'Communication & decision-making'
+              : ['series', 'numerical-ability'].includes(tail) ? 'General mental ability'
+              : 'Logical & analytical reasoning'
+            )
           : ['psychology', 'commerce', 'education'].includes(subject.id) ? 'Communication & decision-making'
           : subject.id === 'gk-gs' ? gs[tail] || 'General knowledge'
           : ['science', 'public-health', 'computer-science'].includes(subject.id) ? 'Science'
@@ -41,6 +46,6 @@ export function prelimsStudyTopics(subjects: ExamStudySubject[], section: string
   }
   const order = section === 'gs'
     ? ['History', 'Geography', 'Polity & governance', 'Economy', 'Environment', 'Science', 'Current affairs', 'Mizo', 'General knowledge', 'Sports', 'Numeracy & data interpretation']
-    : ['Comprehension', 'English usage & vocabulary', 'Logical & analytical reasoning', 'Communication & decision-making', 'Numeracy & data interpretation', 'Geography', 'Environment', 'Polity & governance', 'Science', 'Governance & administration', 'Applied science', 'General knowledge']
+    : ['Comprehension', 'English usage & vocabulary', 'Logical & analytical reasoning', 'Communication & decision-making', 'General mental ability', 'Numeracy & data interpretation', 'Geography', 'Environment', 'Polity & governance', 'Science', 'Governance & administration', 'Applied science', 'General knowledge']
   return [...groups].map(([title, routes]) => ({ title, routes })).sort((a, b) => (order.indexOf(a.title) < 0 ? order.length : order.indexOf(a.title)) - (order.indexOf(b.title) < 0 ? order.length : order.indexOf(b.title)))
 }

@@ -56,6 +56,25 @@
 .stats-ring-sub { margin-top:3px; font-family:var(--font-mono); font-size:10px; font-weight:700; color:rgba(226,232,240,.85); }
 .stats-ring.is-compact .stats-ring-val { font-size:12.5px; font-weight:850; color:var(--text-primary); }
 
+/* Live Automation Status Bar & Quick Compare Chips */
+.stats-auto-bar {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px;
+  margin-top:16px; padding:10px 16px; border-radius:16px;
+  border:1px solid var(--line); background:var(--bg-panel);
+}
+.stats-auto-pills { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; font-size:12.5px; color:var(--text-secondary); min-width:0; }
+.stats-auto-pill { display:inline-flex; align-items:center; gap:6px; }
+.stats-auto-pill strong { color:var(--text-primary); font-weight:800; }
+.stats-quick-compare { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; }
+.stats-quick-label { font-family:var(--font-mono); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--text-secondary); }
+.stats-quick-chip {
+  display:inline-flex; align-items:center; padding:6px 11px; border-radius:999px;
+  border:1px solid var(--line); background:var(--bg-panel);
+  font-size:12px; font-weight:700; color:var(--text-primary);
+  transition:border-color .14s ease, background .14s ease, color .14s ease;
+}
+.stats-quick-chip:hover { border-color:var(--finna-primary); color:var(--stats-blue); background:var(--bg-panel-elev); }
+
 /* Indicator Grid & Color-Coded Metric Cards */
 .stats-section { margin-top:28px; scroll-margin-top:180px; }
 .stats-section .finna-section-top h2 { font-size:24px; }
@@ -242,7 +261,7 @@ html[data-theme="night"] .stats-inspector-item em.is-down { color:#FCA5A5; }
   .stats-hero { grid-template-columns:minmax(0,1fr) 260px; gap:22px; }
 }
 @media(max-width:650px) {
-  .stats-hero { grid-template-columns:1fr; padding:22px; gap:20px; }
+  .stats-hero { grid-template-columns:minmax(0, 1fr); padding:22px; gap:20px; }
   .stats-hero h2 { font-size:27px; }
   .stats-hero-aside { padding:18px 0 0; border-left:0; border-top:1px solid rgba(255,255,255,.18); }
   .stats-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }

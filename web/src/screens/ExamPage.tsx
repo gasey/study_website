@@ -16,6 +16,7 @@ import {pageNumber,scrollToResults} from '../lib/pagination'
 import '../styles/legacy-udc-ldc.css'
 import '../styles/legacy-combined-prelims.css'
 import '../styles/legacy-learning-dashboard.css'
+import '../styles/finna-exam.css'
 import { lazy,Suspense,useEffect, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
 import { getCollection, getCollectionHeader, getExamStudyTopics, getProgress, getExamBookmarks, isLaterExamCollection, isSubjectModule, prefetchQuestionPage, removeExamBookmark, resolveModuleCollectionId, saveExamBookmark, type CollectionDetail, type CollectionHeader, type ExamStudyTopics, type ListParams } from '../lib/api'
@@ -37,6 +38,7 @@ const UdcSubjects=lazy(()=>import('../components/UdcSubjects'))
 const MaterialDiscovery=lazy(()=>import('../components/MaterialDiscovery'))
 const ModuleQuestionBrowser=lazy(()=>import('./ModuleStudy').then(m=>({default:m.ModuleQuestionBrowser})))
 const ModuleProgressPanel=lazy(()=>import('./ModuleStudy').then(m=>({default:m.ModuleProgressPanel})))
+const ExamPractice=lazy(()=>import('./ExamPractice'))
 
 /** One exam's landing page — the prototype's `module` screen, line 1700.
  *  See docs/DESIGN-FIDELITY.md: "module" is the old name, and the
@@ -276,7 +278,7 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
         <Link
           to={
             mcsSection === 'aptitude'
-              ? '/exams/combined-prelims/mock?section=aptitude&count=80&minutes=120&neg=0.33'
+              ? '/exams/combined-prelims/mock?section=aptitude&count=100&minutes=120&neg=0.33'
               : '/exams/combined-prelims/mock?section=gs&count=100&minutes=120&neg=0.33'
           }
           className="inline-flex min-h-8 items-center rounded-full bg-exams-soft px-3 text-xs font-bold text-exams-dark hover:underline"
@@ -445,6 +447,21 @@ export default function ExamPage({ isSubjectRoute = false }: { isSubjectRoute?: 
       {(view === 'browse' || (view === 'practice' && !legacySavedSession)) && (!groupB||ready) && (!groupB||!searchParams.has('exam_group')||groupBSelected) && (() => {
         const subjectExamFilter = isSubject && SUBJECT_BOOK_MAP[c.id] ? (searchParams.get('exam_filter') || '') : ''
         const browseCollectionId = subjectExamFilter || c.id
+        if (isSubject && c.id !== 'subject-current-affairs') {
+          return (
+            <div className="mt-4">
+              <Suspense fallback={<p className="mt-4 text-sm text-muted">Loading practice…</p>}>
+                <ExamPractice
+                  key={`${browseCollectionId}:${subjectExamFilter}`}
+                  collectionId={browseCollectionId}
+                  sections={[]}
+                  title={c.title}
+                  hasWritten={c.id === 'subject-english' || c.id === 'subject-mizo'}
+                />
+              </Suspense>
+            </div>
+          )
+        }
         return (
           <ModuleQuestionBrowser
             key={`${browseCollectionId}:${view}:${groupB?groupBScope:''}:${searchParams.get('exam_group')||''}:${subjectExamFilter}`}

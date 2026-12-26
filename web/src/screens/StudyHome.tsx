@@ -924,19 +924,9 @@ export default function StudyHome() {
                     </p>
                   )}
                 </div>
-                {data.exams.length > 0 ? (
-                  <button
-                    type="button"
-                    className="finna-hero-change"
-                    onClick={() => setPickerOpen(true)}
-                  >
-                    {trackedExams.length > 1 ? 'Manage' : '+ Exams'}
-                  </button>
-                ) : (
-                  <Link className="finna-hero-change" to="/exams">
-                    Find
-                  </Link>
-                )}
+                <Link className="finna-hero-change" to="/exams">
+                  All exams →
+                </Link>
               </div>
 
               {/* Quick switcher pills for students tracking multiple exams */}
@@ -1219,10 +1209,24 @@ export default function StudyHome() {
                               : s.answered > 0
                                 ? `${s.answered.toLocaleString('en-IN')} Q`
                                 : 'Start →'
+                          const subjectDest =
+                            s.subject_id === 'english'
+                              ? '/subjects/english'
+                              : s.subject_id === 'mathematics'
+                                ? '/subjects/mathematics'
+                                : s.subject_id === 'reasoning-and-aptitude'
+                                  ? '/subjects/reasoning'
+                                  : s.subject_id === 'gk-gs' ||
+                                      s.subject_id === 'general-studies' ||
+                                      s.subject_id === 'general-knowledge'
+                                    ? '/subjects/gk-gs'
+                                    : s.subject_id === 'mizo'
+                                      ? '/subjects/mizo'
+                                      : '/bank?subject_id=' + encodeURIComponent(s.subject_id)
                           return (
                             <Link
                               key={s.subject_id}
-                              to={'/bank?subject_id=' + encodeURIComponent(s.subject_id)}
+                              to={subjectDest}
                               className="finna-subjects-row"
                             >
                               <span
@@ -1424,18 +1428,19 @@ export default function StudyHome() {
                       )
                     })}
                   </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-hairline pt-4">
+                    <button
+                      type="button"
+                      onClick={() => setPickerOpen(true)}
+                      className="finna-btn"
+                    >
+                      + Track another exam
+                    </button>
+                    <Link to="/exams" className="finna-btn finna-btn-quiet">
+                      Browse all MPSC exams →
+                    </Link>
+                  </div>
                 </section>
-
-                <ExamPickerDialog
-                  inline
-                  exams={data.exams}
-                  trackedIds={trackedIds}
-                  activeExamId={exam?.id ?? null}
-                  examProgress={data.examProgress}
-                  busyId={busyExamId}
-                  onToggleTrack={(id) => void toggleTrackExam(id)}
-                  onSetPrimary={(id) => void choosePrimaryExam(id)}
-                />
 
                 {!data.mock && <QuickStudy initialExam={exam?.id} />}
               </>

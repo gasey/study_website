@@ -1,5 +1,5 @@
 """Fixed official public-page collectors; no search API or arbitrary URL fetching."""
-import re
+import re,time
 from datetime import datetime,timezone
 from html import escape
 from html.parser import HTMLParser
@@ -67,22 +67,27 @@ def approved_url(value,feed_id,listing=False):
 
 def get_page(url,feed_id,listing=False):
  approved_url(url,feed_id,listing)
- try:
-  with requests.get(url,timeout=(5,20),stream=True,allow_redirects=False,headers={'User-Agent':'Finna-Current-Affairs/1.0 (public official releases)'}) as response:
-   if response.status_code!=200:raise yt.PipelineError('Official page returned HTTP '+str(response.status_code))
-   data=[];size=0
-   for chunk in response.iter_content(16384):
-    size+=len(chunk)
-    if size>LIMIT:raise yt.PipelineError('Official page exceeds the byte limit')
-    data.append(chunk)
-   return b''.join(data)
- except requests.RequestException:raise yt.PipelineError('Official page is unavailable') from None
+ for attempt in range(2):
+  try:
+   with requests.get(url,timeout=(5,20),stream=True,allow_redirects=False,headers={'User-Agent':'Finna-Current-Affairs/1.0 (public official releases)'}) as response:
+    if response.status_code in {500,502,503,504} and attempt==0:
+     time.sleep(1.5);continue
+    if response.status_code!=200:raise yt.PipelineError('Official page returned HTTP '+str(response.status_code))
+    data=[];size=0
+    for chunk in response.iter_content(16384):
+     size+=len(chunk)
+     if size>LIMIT:raise yt.PipelineError('Official page exceeds the byte limit')
+     data.append(chunk)
+    return b''.join(data)
+  except requests.RequestException:
+   if attempt==0:time.sleep(1.5);continue
+   raise yt.PipelineError('Official page is unavailable') from None
 
 def discover(raw,feed_id):
  tree=Tree(raw);links=[]
  for node in tree.root.walk():
   href=node.attrs.get('href','')
-  if node.tag!='a' or not (href.startswith('/post/') if feed_id=='mizoram-dipr' else 'PressReleaseDetail.aspx?' in href):continue
+  if node.tag!='a' or not (href.startswith('/post/') if feed_id=='mizoram-dipr' else ('PressReleaseDetail.aspx?' in href or 'PressReleasePage.aspx?' in href)):continue
   try:url=approved_url(urljoin(PAGES[feed_id]['url'],href),feed_id)
   except yt.PipelineError:continue
   if url not in links:links.append(url)
@@ -112,7 +117,12 @@ def parse_article(raw,url,feed_id):
  return {'title':title,'source_url':url,'published_at':published.replace(tzinfo=ZoneInfo('Asia/Kolkata')).astimezone(timezone.utc),'publication_raw':stamp,'timezone_basis':'Publisher omitted timezone; normalized using Asia/Kolkata (assumption recorded)','language':language,'cues':cues}
 
 def fetch_articles(feed_id):
- links=discover(get_page(PAGES[feed_id]['url'],feed_id,listing=True),feed_id);rows=[]
+ try:
+  links=discover(get_page(PAGES[feed_id]['url'],feed_id,listing=True),feed_id)
+ except yt.PipelineError:
+  time.sleep(1.5)
+  links=discover(get_page(PAGES[feed_id]['url'],feed_id,listing=True),feed_id)
+ rows=[]
  for url in links:
   try:
    target=url.replace('/PressReleaseDetail.aspx?','/PressReleasePage.aspx?') if feed_id=='pib-releases' else url

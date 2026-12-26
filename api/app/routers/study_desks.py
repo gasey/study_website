@@ -390,8 +390,11 @@ async def rooms(user: Account):
             (user, user, user),
         )
         invites = await cur.fetchall()
-        await cur.execute("SELECT account_has_pro(%s) AS pro", (user,))
-        pro = (await cur.fetchone())["pro"]
+        if settings.free_for_all:
+            pro = True
+        else:
+            await cur.execute("SELECT account_has_pro(%s) AS pro", (user,))
+            pro = (await cur.fetchone())["pro"]
     return {
         "items": rows,
         "invitations": invites,
@@ -423,12 +426,13 @@ async def create_room(
                     409, "This create key was used for a different desk"
                 )
             return {"id": did}
-        await cur.execute("SELECT account_has_pro(%s) AS pro", (user,))
-        if not (await cur.fetchone())["pro"]:
-            raise HTTPException(
-                403,
-                "Creating a shared desk requires Pro. Joining an invited desk is free.",
-            )
+        if not settings.free_for_all:
+            await cur.execute("SELECT account_has_pro(%s) AS pro", (user,))
+            if not (await cur.fetchone())["pro"]:
+                raise HTTPException(
+                    403,
+                    "Creating a shared desk requires Pro. Joining an invited desk is free.",
+                )
         await cur.execute(
             "SELECT count(*) AS n FROM study_desks WHERE owner_id=%s AND closed_at IS NULL",
             (user,),
@@ -1061,11 +1065,12 @@ async def transfer(did: str, body: Member, request: Request, user: Account):
         await member(cur, did, body.user_id)
         if body.user_id == user or await blocked(cur, user, body.user_id):
             raise HTTPException(422, "Choose another active member")
-        await cur.execute("SELECT account_has_pro(%s) AS pro", (body.user_id,))
-        if not (await cur.fetchone())["pro"]:
-            raise HTTPException(
-                409, "The new owner needs Pro to maintain the shared desk"
-            )
+        if not settings.free_for_all:
+            await cur.execute("SELECT account_has_pro(%s) AS pro", (body.user_id,))
+            if not (await cur.fetchone())["pro"]:
+                raise HTTPException(
+                    409, "The new owner needs Pro to maintain the shared desk"
+                )
         await cur.execute(
             "UPDATE study_desks SET owner_id=%s,version=version+1 WHERE id=%s",
             (body.user_id, did),

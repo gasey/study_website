@@ -741,3 +741,897 @@ async def triage_questions(
         "limit": limit,
         "has_more": offset + len(items) < total,
     }
+
+
+def _find_answer_index(options: list, answer_text: str | None) -> int | None:
+    if not answer_text or not isinstance(options, list):
+        return None
+    for i, opt in enumerate(options):
+        if opt == answer_text:
+            return i
+    needle = answer_text.strip().lower()
+    for i, opt in enumerate(options):
+        if isinstance(opt, str) and opt.strip().lower() == needle:
+            return i
+    return None
+
+
+async def _fetch_triage_item(
+    cur,
+    canonical_id: str,
+    appearance_id: str | None,
+    actor_id: str,
+) -> dict:
+    from ..source_files import figure_image_url, source_pdf_url
+
+    await cur.execute(
+        """SELECT q.id, q.type, q.question, q.question_markup, q.direction, q.passage,
+                  q.options, q.options_markup,
+                  q.answer_text, q.answer_source,
+                  COALESCE(bs.answer_status, 'unsolved') AS answer_status,
+                  q.explanation, q.status, q.source_defect,
+                  q.key_disputed, q.dispute_note,
+                  qc.subject_id, qc.subject_label, qc.topic_id, qc.topic_label,
+                  qc.subtopic_id, qc.subtopic_label,
+                  a.id AS appearance_id, a.paper_id, a.qnum, a.page,
+                  a.has_diagram, a.figure_image,
+                  p.exam_name AS paper_title, p.year, p.source_file, p.pdf_url
+             FROM canonical_questions q
+             LEFT JOIN bank_answer_status_cache bs ON bs.id = q.id
+             LEFT JOIN question_classifications qc
+               ON qc.question_id = q.id AND qc.review_status = 'approved'
+             LEFT JOIN LATERAL (
+               SELECT ap.id, ap.paper_id, ap.qnum, ap.page, ap.has_diagram, ap.figure_image
+                 FROM appearances ap
+                WHERE ap.canonical_id = q.id
+                ORDER BY (ap.id = %(appearance_id)s) DESC, ap.is_primary DESC, ap.id
+                LIMIT 1
+             ) a ON TRUE
+             LEFT JOIN papers p ON p.id = a.paper_id
+            WHERE q.id = %(canonical_id)s""",
+        {"canonical_id": canonical_id, "appearance_id": appearance_id},
+    )
+    r = await cur.fetchone()
+    if not r:
+        raise HTTPException(404, "Question not found")
+
+    await cur.execute(
+        """SELECT cr.id, cr.canonical_id, cr.kind, cr.note, cr.status,
+                  cr.reporter_id, cr.created_at,
+                  u.email AS reporter_email
+             FROM content_reports cr
+             LEFT JOIN users u ON u.id = cr.reporter_id
+            WHERE cr.canonical_id = %s
+              AND cr.status IN ('open', 'confirmed')
+            ORDER BY cr.created_at DESC, cr.id DESC""",
+        (canonical_id,),
+    )
+    markers = [
+        {
+            "id": m["id"],
+            "kind": m["kind"],
+            "note": m["note"],
+            "status": m["status"],
+            "is_mine": m["reporter_id"] == actor_id,
+            "reporter_email": m["reporter_email"],
+            "created_at": m["created_at"].isoformat() if m["created_at"] else None,
+        }
+        for m in await cur.fetchall()
+    ]
+    return {
+        "id": r["id"],
+        "type": r["type"],
+        "question": r["question"],
+        "question_markup": r["question_markup"],
+        "direction": r["direction"],
+        "passage": r["passage"],
+        "options": r["options"] if isinstance(r["options"], list) else [],
+        "options_markup": r["options_markup"] if isinstance(r["options_markup"], list) else None,
+        "answer_text": r["answer_text"],
+        "answer_source": r["answer_source"],
+        "answer_status": r["answer_status"],
+        "explanation": r["explanation"],
+        "status": r["status"],
+        "source_defect": r["source_defect"],
+        "key_disputed": bool(r["key_disputed"]),
+        "dispute_note": r["dispute_note"],
+        "subject_id": r["subject_id"],
+        "subject_label": r["subject_label"],
+        "topic_id": r["topic_id"],
+        "topic_label": r["topic_label"],
+        "subtopic_id": r["subtopic_id"],
+        "subtopic_label": r["subtopic_label"],
+        "appearance_id": r["appearance_id"],
+        "paper_id": r["paper_id"],
+        "paper_title": r["paper_title"],
+        "year": r["year"],
+        "qnum": r["qnum"],
+        "page": r["page"],
+        "has_diagram": bool(r["has_diagram"]),
+        "figure_image_url": figure_image_url(r["figure_image"]),
+        "source_pdf_url": source_pdf_url(r["source_file"], r["pdf_url"]),
+        "markers": markers,
+    }
+
+
+class QuickFixIn(StrictModel):
+    appearance_id: str | None = Field(default=None, max_length=200)
+    question: str | None = Field(default=None, min_length=1, max_length=10000)
+    direction: str | None = Field(default=None, max_length=4000)
+    passage: str | None = Field(default=None, max_length=25000)
+    options: list[str] | None = Field(default=None, max_length=8)
+    answer_index: int | None = Field(default=None, ge=0, le=7)
+    clear_answer: bool = False
+    answer_source: Literal["official", "key", "derived", "none"] | None = None
+    explanation: str | None = Field(default=None, max_length=12000)
+    subject_id: str | None = Field(default=None, max_length=100)
+    topic_id: str | None = Field(default=None, max_length=160)
+    subtopic_id: str | None = Field(default=None, max_length=200)
+    status: Literal["live", "held"] | None = None
+    key_disputed: bool | None = None
+    dispute_note: str | None = Field(default=None, max_length=2000)
+    resolve_open_reports: bool = True
+    reason: str = Field(default="", max_length=1000)
+
+
+class RevertRevisionIn(StrictModel):
+    revision_no: int = Field(ge=1, le=100000)
+    appearance_id: str | None = Field(default=None, max_length=200)
+    reason: str = Field(default="Reverted quick fix", max_length=1000)
+
+
+async def _sync_appearances(
+    cur,
+    canonical_id: str,
+    *,
+    appearance_id: str | None,
+    old_options: list,
+    new_question: str,
+    question_changed: bool,
+    new_options: list,
+    options_changed: bool,
+    new_direction: str | None,
+    new_passage: str | None,
+    new_ans_idx: int | None,
+    new_ans_text: str | None,
+    new_ans_src: str | None,
+    new_subject_label: str | None,
+) -> None:
+    await cur.execute(
+        "SELECT id, options FROM appearances WHERE canonical_id = %s FOR UPDATE",
+        (canonical_id,),
+    )
+    apps = await cur.fetchall()
+    for ap in apps:
+        ap_opts = ap["options"] if isinstance(ap["options"], list) else []
+        same_layout = (ap["id"] == appearance_id) or (ap_opts == old_options)
+        if same_layout:
+            ap_new_opts = new_options
+            ap_new_idx = new_ans_idx
+        else:
+            ap_new_opts = ap_opts
+            ap_new_idx = _find_answer_index(ap_opts, new_ans_text)
+
+        sets = [
+            "question = %s",
+            "direction = %s",
+            "passage = %s",
+            "answer_index = %s",
+            "answer_source = %s",
+        ]
+        vals: list[object] = [
+            new_question,
+            new_direction,
+            new_passage,
+            ap_new_idx,
+            new_ans_src,
+        ]
+        if question_changed:
+            sets.append("question_markup = NULL")
+        if options_changed and same_layout:
+            sets.append("options = %s::jsonb")
+            sets.append("options_markup = NULL")
+            vals.append(json.dumps(ap_new_opts, ensure_ascii=False))
+            if ap_new_opts:
+                sets.append("option_order = %s::int[]")
+                vals.append(list(range(len(ap_new_opts))))
+        if new_subject_label is not None:
+            sets.append("subject = %s")
+            vals.append(new_subject_label)
+        vals.append(ap["id"])
+        await cur.execute(f"UPDATE appearances SET {', '.join(sets)} WHERE id = %s", vals)
+
+
+@router.get("/questions/{canonical_id}/quick-fix")
+async def get_quick_fix_question(
+    canonical_id: str,
+    actor: Staff,
+    appearance_id: str | None = Query(None, max_length=120),
+) -> dict:
+    """Fetch a single question in editable Quick Fix shape for inline editing on exam pages."""
+    if not canonical_id or len(canonical_id) > 100:
+        raise HTTPException(404, "Question not found")
+    async with cursor() as cur:
+        item = await _fetch_triage_item(cur, canonical_id, appearance_id, actor.id)
+        if item["status"] == "merged":
+            raise HTTPException(404, "Question not found")
+        await require_role(cur, actor.id, item["subject_id"], roles=("owner", "publisher"))
+    return {"item": item}
+
+
+@router.post("/questions/{canonical_id}/quick-fix")
+async def quick_fix_question(
+    canonical_id: str,
+    body: QuickFixIn,
+    actor: Staff,
+) -> dict:
+    """Direct, immediate, revision-backed question & answer fix for owner/publisher admins."""
+    if not canonical_id or len(canonical_id) > 100:
+        raise HTTPException(404, "Question not found")
+
+    async with cursor() as cur:
+        await cur.execute(
+            """SELECT q.*, qc.subject_id AS cur_subject_id, qc.subject_label AS cur_subject_label
+                 FROM canonical_questions q
+                 LEFT JOIN question_classifications qc
+                   ON qc.question_id = q.id AND qc.review_status = 'approved'
+                WHERE q.id = %s
+                FOR UPDATE OF q""",
+            (canonical_id,),
+        )
+        q = await cur.fetchone()
+        if not q or q["status"] == "merged":
+            raise HTTPException(404, "Question not found")
+
+        await require_role(cur, actor.id, q["cur_subject_id"], roles=("owner", "publisher"), lock=True)
+        if body.subject_id is not None and body.subject_id != q["cur_subject_id"]:
+            await require_role(cur, actor.id, body.subject_id, roles=("owner", "publisher"), lock=True)
+
+        old_opts = q["options"] if isinstance(q["options"], list) else []
+        old_ans_idx = _find_answer_index(old_opts, q["answer_text"])
+
+        # Snapshot original state into question_revisions if this is the first revision
+        await cur.execute(
+            "SELECT COALESCE(MAX(revision_no), 0)::int AS max_no FROM question_revisions WHERE canonical_id = %s",
+            (canonical_id,),
+        )
+        max_no = int((await cur.fetchone())["max_no"] or 0)
+        if max_no == 0:
+            await cur.execute(
+                """INSERT INTO question_revisions
+                     (canonical_id, revision_no, stem, options, answer_index, explanation, basis, reason, actor_id)
+                   VALUES (%s, 1, %s, %s::jsonb, %s, %s, 'baseline', 'Original state before first quick fix', %s)""",
+                (
+                    canonical_id,
+                    q["question"],
+                    json.dumps(old_opts, ensure_ascii=False),
+                    old_ans_idx,
+                    q["explanation"] or "",
+                    actor.id,
+                ),
+            )
+            max_no = 1
+        previous_revision_no = max_no
+
+        new_question = body.question if body.question is not None else q["question"]
+        question_changed = new_question != q["question"]
+
+        new_direction = (body.direction or None) if body.direction is not None else q["direction"]
+        new_passage = (body.passage or None) if body.passage is not None else q["passage"]
+
+        new_opts = body.options if body.options is not None else old_opts
+        if q["type"] == "mcq":
+            if len(new_opts) < 2:
+                raise HTTPException(422, "An MCQ must have at least 2 options")
+            if any(not isinstance(o, str) or not o.strip() for o in new_opts):
+                raise HTTPException(422, "Every MCQ option must have non-empty text")
+        options_changed = new_opts != old_opts
+
+        if q["type"] == "mcq":
+            if body.clear_answer:
+                new_ans_idx = None
+                new_ans_text = None
+                new_ans_src = "none"
+            elif body.answer_index is not None:
+                if body.answer_index >= len(new_opts):
+                    raise HTTPException(422, "Selected answer option is out of range")
+                new_ans_idx = body.answer_index
+                new_ans_text = new_opts[new_ans_idx]
+                if body.answer_source and body.answer_source != "none":
+                    new_ans_src = body.answer_source
+                elif q["answer_source"] in ("official", "key", "derived"):
+                    new_ans_src = q["answer_source"]
+                else:
+                    new_ans_src = "key"
+            else:
+                # Preserve existing answer by index when options were edited (e.g., typo fix inside correct option)
+                if old_ans_idx is not None and old_ans_idx < len(new_opts):
+                    new_ans_idx = old_ans_idx
+                    new_ans_text = new_opts[old_ans_idx]
+                    new_ans_src = body.answer_source or q["answer_source"] or "key"
+                else:
+                    new_ans_idx = None
+                    new_ans_text = q["answer_text"] if not options_changed else None
+                    new_ans_src = body.answer_source or q["answer_source"] or "none"
+            if new_ans_text is None:
+                new_ans_src = "none"
+        else:
+            new_ans_idx = None
+            new_ans_text = q["answer_text"]
+            new_ans_src = q["answer_source"] or "none"
+
+        new_explanation = body.explanation if body.explanation is not None else (q["explanation"] or "")
+        new_status = body.status if body.status is not None else q["status"]
+        new_disputed = body.key_disputed if body.key_disputed is not None else bool(q["key_disputed"])
+        new_dispute_note = (body.dispute_note or None) if body.dispute_note is not None else q["dispute_note"]
+
+        # Validate & update subject / topic classification if supplied
+        new_subject_label: str | None = None
+        if body.subject_id is not None:
+            sid = body.subject_id.strip()
+            await cur.execute(
+                "SELECT id, label FROM review_taxonomy WHERE id = %s AND level = 'subject' AND active",
+                (sid,),
+            )
+            subj_row = await cur.fetchone()
+            if not subj_row:
+                raise HTTPException(422, f"Unknown active subject: {sid}")
+            new_subject_label = subj_row["label"]
+
+            tid: str | None = None
+            tlabel: str | None = None
+            if body.topic_id is not None and body.topic_id.strip():
+                tid_val = body.topic_id.strip()
+                await cur.execute(
+                    "SELECT id, label FROM review_taxonomy WHERE id = %s AND level = 'topic' AND parent_id = %s AND active",
+                    (tid_val, sid),
+                )
+                topic_row = await cur.fetchone()
+                if not topic_row:
+                    raise HTTPException(422, f"Topic {tid_val} does not belong to subject {sid}")
+                tid, tlabel = topic_row["id"], topic_row["label"]
+
+            stid: str | None = None
+            stlabel: str | None = None
+            if tid and body.subtopic_id is not None and body.subtopic_id.strip():
+                stid_val = body.subtopic_id.strip()
+                await cur.execute(
+                    "SELECT id, label FROM review_taxonomy WHERE id = %s AND level = 'subtopic' AND parent_id = %s AND active",
+                    (stid_val, tid),
+                )
+                sub_row = await cur.fetchone()
+                if not sub_row:
+                    raise HTTPException(422, f"Subtopic {stid_val} does not belong to topic {tid}")
+                stid, stlabel = sub_row["id"], sub_row["label"]
+
+            await cur.execute(
+                """INSERT INTO question_classifications
+                     (question_id, subject_id, subject_label, topic_id, topic_label,
+                      subtopic_id, subtopic_label, taxonomy_version, source, review_status, is_primary, updated_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, '2.3', 'manual', 'approved', true, now())
+                   ON CONFLICT (question_id) DO UPDATE SET
+                     subject_id = EXCLUDED.subject_id,
+                     subject_label = EXCLUDED.subject_label,
+                     topic_id = EXCLUDED.topic_id,
+                     topic_label = EXCLUDED.topic_label,
+                     subtopic_id = EXCLUDED.subtopic_id,
+                     subtopic_label = EXCLUDED.subtopic_label,
+                     source = 'manual',
+                     review_status = 'approved',
+                     is_primary = true,
+                     updated_at = now()""",
+                (canonical_id, subj_row["id"], subj_row["label"], tid, tlabel, stid, stlabel),
+            )
+
+        cq_sets = [
+            "question = %s",
+            "direction = %s",
+            "passage = %s",
+            "options = %s::jsonb",
+            "answer_text = %s",
+            "answer_source = %s",
+            "explanation = %s",
+            "status = %s",
+            "key_disputed = %s",
+            "dispute_note = %s",
+            "updated_at = now()",
+        ]
+        cq_vals: list[object] = [
+            new_question,
+            new_direction,
+            new_passage,
+            json.dumps(new_opts, ensure_ascii=False),
+            new_ans_text,
+            new_ans_src,
+            new_explanation or None,
+            new_status,
+            new_disputed,
+            new_dispute_note,
+        ]
+        if question_changed:
+            cq_sets.append("question_markup = NULL")
+        if options_changed:
+            cq_sets.append("options_markup = NULL")
+        if new_subject_label is not None:
+            cq_sets.append("subject = %s")
+            cq_vals.append(new_subject_label)
+        cq_vals.append(canonical_id)
+        await cur.execute(f"UPDATE canonical_questions SET {', '.join(cq_sets)} WHERE id = %s", cq_vals)
+
+        await _sync_appearances(
+            cur,
+            canonical_id,
+            appearance_id=body.appearance_id,
+            old_options=old_opts,
+            new_question=new_question,
+            question_changed=question_changed,
+            new_options=new_opts,
+            options_changed=options_changed,
+            new_direction=new_direction,
+            new_passage=new_passage,
+            new_ans_idx=new_ans_idx,
+            new_ans_text=new_ans_text,
+            new_ans_src=new_ans_src,
+            new_subject_label=new_subject_label,
+        )
+
+        resolved_reports = 0
+        if body.resolve_open_reports:
+            await cur.execute(
+                """UPDATE content_reports
+                      SET status = 'fixed', resolved_by = %s, resolved_at = now()
+                    WHERE canonical_id = %s AND status IN ('open', 'confirmed')""",
+                (actor.id, canonical_id),
+            )
+            resolved_reports = cur.rowcount or 0
+
+        next_no = max_no + 1
+        await cur.execute(
+            """INSERT INTO question_revisions
+                 (canonical_id, revision_no, stem, options, answer_index, explanation, basis, reason, actor_id)
+               VALUES (%s, %s, %s, %s::jsonb, %s, %s, 'admin-quick-fix', %s, %s)""",
+            (
+                canonical_id,
+                next_no,
+                new_question,
+                json.dumps(new_opts, ensure_ascii=False),
+                new_ans_idx,
+                new_explanation,
+                body.reason or "Admin quick fix",
+                actor.id,
+            ),
+        )
+
+        item = await _fetch_triage_item(cur, canonical_id, body.appearance_id, actor.id)
+
+    return {
+        "item": item,
+        "revision_no": next_no,
+        "previous_revision_no": previous_revision_no,
+        "resolved_reports": resolved_reports,
+    }
+
+
+@router.post("/questions/{canonical_id}/revert-revision")
+async def revert_question_revision(
+    canonical_id: str,
+    body: RevertRevisionIn,
+    actor: Staff,
+) -> dict:
+    """Restore a canonical question to a prior question_revisions snapshot (append-only history)."""
+    async with cursor() as cur:
+        await cur.execute(
+            """SELECT q.*, qc.subject_id AS cur_subject_id
+                 FROM canonical_questions q
+                 LEFT JOIN question_classifications qc
+                   ON qc.question_id = q.id AND qc.review_status = 'approved'
+                WHERE q.id = %s
+                FOR UPDATE OF q""",
+            (canonical_id,),
+        )
+        q = await cur.fetchone()
+        if not q or q["status"] == "merged":
+            raise HTTPException(404, "Question not found")
+        await require_role(cur, actor.id, q["cur_subject_id"], roles=("owner", "publisher"), lock=True)
+
+        await cur.execute(
+            """SELECT revision_no, stem, options, answer_index, explanation
+                 FROM question_revisions
+                WHERE canonical_id = %s AND revision_no = %s""",
+            (canonical_id, body.revision_no),
+        )
+        rev = await cur.fetchone()
+        if not rev:
+            raise HTTPException(404, f"Revision #{body.revision_no} not found")
+
+        old_opts = q["options"] if isinstance(q["options"], list) else []
+        rev_opts = rev["options"] if isinstance(rev["options"], list) else []
+        rev_idx = rev["answer_index"]
+        rev_ans_text = (
+            rev_opts[rev_idx]
+            if rev_idx is not None and 0 <= rev_idx < len(rev_opts)
+            else None
+        )
+        rev_ans_src = q["answer_source"] if (rev_ans_text and q["answer_source"] in ("official", "key", "derived")) else ("key" if rev_ans_text else "none")
+
+        await cur.execute(
+            """UPDATE canonical_questions
+                  SET question = %s,
+                      question_markup = NULL,
+                      options = %s::jsonb,
+                      options_markup = NULL,
+                      answer_text = %s,
+                      answer_source = %s,
+                      explanation = %s,
+                      updated_at = now()
+                WHERE id = %s""",
+            (
+                rev["stem"],
+                json.dumps(rev_opts, ensure_ascii=False),
+                rev_ans_text,
+                rev_ans_src,
+                rev["explanation"] or None,
+                canonical_id,
+            ),
+        )
+        await _sync_appearances(
+            cur,
+            canonical_id,
+            appearance_id=body.appearance_id,
+            old_options=old_opts,
+            new_question=rev["stem"],
+            question_changed=True,
+            new_options=rev_opts,
+            options_changed=True,
+            new_direction=q["direction"],
+            new_passage=q["passage"],
+            new_ans_idx=rev_idx,
+            new_ans_text=rev_ans_text,
+            new_ans_src=rev_ans_src,
+            new_subject_label=None,
+        )
+
+        await cur.execute(
+            "SELECT COALESCE(MAX(revision_no), 0)::int + 1 AS next_no FROM question_revisions WHERE canonical_id = %s",
+            (canonical_id,),
+        )
+        next_no = int((await cur.fetchone())["next_no"])
+        await cur.execute(
+            """INSERT INTO question_revisions
+                 (canonical_id, revision_no, stem, options, answer_index, explanation, basis, reason, actor_id)
+               VALUES (%s, %s, %s, %s::jsonb, %s, %s, 'admin-revert', %s, %s)""",
+            (
+                canonical_id,
+                next_no,
+                rev["stem"],
+                json.dumps(rev_opts, ensure_ascii=False),
+                rev_idx,
+                rev["explanation"] or "",
+                f"Reverted to rev #{body.revision_no}: {body.reason}",
+                actor.id,
+            ),
+        )
+        item = await _fetch_triage_item(cur, canonical_id, body.appearance_id, actor.id)
+
+    return {"item": item, "revision_no": next_no, "restored_from": body.revision_no}
+
+
+@router.get("/paper-answers")
+async def get_paper_answers_for_editor(
+    actor: Staff,
+    paper_id: str = Query(..., min_length=1, max_length=300),
+) -> dict:
+    """Staff-only bulk answer lookup for rapid PDF key verification on PaperViewer."""
+    async with cursor() as cur:
+        await require_role(cur, actor.id, roles=("owner", "publisher"), lock=False)
+        await cur.execute(
+            """SELECT a.id AS appearance_id, a.canonical_id, a.options, a.answer_index,
+                      q.answer_text, COALESCE(q.answer_source, a.answer_source, 'none') AS answer_source,
+                      q.explanation
+                 FROM appearances a
+                 JOIN canonical_questions q ON q.id = a.canonical_id
+                WHERE a.paper_id = %s
+                  AND q.status IN ('live', 'held')""",
+            (paper_id,),
+        )
+        rows = await cur.fetchall()
+
+    answers: dict[str, dict] = {}
+    for r in rows:
+        ap_opts = r["options"] if isinstance(r["options"], list) else []
+        idx = r["answer_index"]
+        if idx is None and r["answer_text"]:
+            idx = _find_answer_index(ap_opts, r["answer_text"])
+        answers[r["appearance_id"]] = {
+            "canonical_id": r["canonical_id"],
+            "answer_index": idx,
+            "answer_text": r["answer_text"],
+            "answer_source": r["answer_source"],
+            "explanation": r["explanation"],
+        }
+    return {"paper_id": paper_id, "answers": answers}
+
+
+class FigureUploadIn(StrictModel):
+    appearance_id: str | None = Field(None, max_length=120)
+    image_data_url: str | None = Field(None, max_length=5_500_000)
+    remove: bool = False
+
+
+@router.post("/questions/{canonical_id}/figure")
+async def update_question_figure(
+    canonical_id: str,
+    body: FigureUploadIn,
+    actor: Staff,
+) -> dict:
+    """Upload, replace, or remove a question diagram image (PNG/JPEG/WebP)."""
+    import base64
+    import hashlib
+    import io
+    import os
+    from pathlib import Path
+    from ..source_files import figure_image_url
+
+    if not canonical_id or len(canonical_id) > 100:
+        raise HTTPException(404, "Question not found")
+
+    figures_dir = Path(os.environ.get("FINNA_FIGURES_DIR", "/srv/study/papers/figures"))
+    new_figure_ref: str | None = None
+
+    if not body.remove:
+        raw_url = (body.image_data_url or "").strip()
+        if not raw_url.startswith("data:image/") or ";base64," not in raw_url:
+            raise HTTPException(422, "Please choose a valid PNG, JPEG, or WebP image.")
+        b64_part = raw_url.split(";base64,", 1)[1]
+        try:
+            raw_bytes = base64.b64decode(b64_part, validate=True)
+        except Exception:
+            raise HTTPException(422, "Invalid image encoding.") from None
+        if len(raw_bytes) > 3 * 1024 * 1024:
+            raise HTTPException(422, "Image must be under 3 MB.")
+        try:
+            from PIL import Image
+
+            img = Image.open(io.BytesIO(raw_bytes))
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+            buf = io.BytesIO()
+            img.save(buf, format="PNG", optimize=True)
+            png_bytes = buf.getvalue()
+        except Exception:
+            if not raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise HTTPException(422, "Could not read image. Please upload a PNG or JPEG.") from None
+            png_bytes = raw_bytes
+
+        digest = hashlib.sha256(png_bytes).hexdigest()[:32]
+        filename = f"{digest}.png"
+        figures_dir.mkdir(parents=True, exist_ok=True)
+        (figures_dir / filename).write_bytes(png_bytes)
+        new_figure_ref = f"images/crops/{filename}"
+
+    async with cursor() as cur:
+        await cur.execute(
+            """SELECT q.id, qc.subject_id AS cur_subject_id
+                 FROM canonical_questions q
+                 LEFT JOIN question_classifications qc
+                   ON qc.question_id = q.id AND qc.review_status = 'approved'
+                WHERE q.id = %s
+                FOR UPDATE OF q""",
+            (canonical_id,),
+        )
+        q = await cur.fetchone()
+        if not q:
+            raise HTTPException(404, "Question not found")
+        await require_role(cur, actor.id, q["cur_subject_id"], roles=("owner", "publisher"), lock=True)
+
+        if body.appearance_id:
+            await cur.execute(
+                """UPDATE appearances
+                      SET figure_image = %s,
+                          has_diagram = %s
+                    WHERE id = %s AND canonical_id = %s""",
+                (new_figure_ref, bool(new_figure_ref), body.appearance_id, canonical_id),
+            )
+        else:
+            await cur.execute(
+                """UPDATE appearances
+                      SET figure_image = %s,
+                          has_diagram = %s
+                    WHERE canonical_id = %s""",
+                (new_figure_ref, bool(new_figure_ref), canonical_id),
+            )
+
+    return {
+        "canonical_id": canonical_id,
+        "figure_image_url": figure_image_url(new_figure_ref),
+        "has_diagram": bool(new_figure_ref),
+    }
+
+
+@router.get("/recent-edits")
+async def list_recent_quick_edits(
+    actor: Staff,
+    limit: int = Query(50, ge=1, le=100),
+) -> dict:
+    """Plain-English feed of recent quick fixes & reverts for team review."""
+    async with cursor() as cur:
+        await require_role(cur, actor.id, roles=("owner", "publisher"), lock=False)
+        await cur.execute(
+            """SELECT qr.id, qr.canonical_id, qr.revision_no, qr.stem, qr.answer_index,
+                      qr.basis, qr.reason, qr.created_at,
+                      COALESCE(u.email, u.handle, qr.actor_id) AS actor,
+                      p.exam_name AS paper_title, a.id AS appearance_id, a.qnum,
+                      (SELECT MAX(prev.revision_no)::int
+                         FROM question_revisions prev
+                        WHERE prev.canonical_id = qr.canonical_id
+                          AND prev.revision_no < qr.revision_no) AS prev_revision_no
+                 FROM question_revisions qr
+                 LEFT JOIN users u ON u.id = qr.actor_id
+                 LEFT JOIN LATERAL (
+                   SELECT ap.id, ap.paper_id, ap.qnum
+                     FROM appearances ap
+                    WHERE ap.canonical_id = qr.canonical_id
+                    ORDER BY ap.is_primary DESC, ap.id
+                    LIMIT 1
+                 ) a ON TRUE
+                 LEFT JOIN papers p ON p.id = a.paper_id
+                WHERE qr.basis IN ('admin-quick-fix', 'admin-revert')
+                ORDER BY qr.created_at DESC, qr.id DESC
+                LIMIT %s""",
+            (limit,),
+        )
+        rows = await cur.fetchall()
+    return {
+        "items": [
+            {
+                "id": r["id"],
+                "canonical_id": r["canonical_id"],
+                "appearance_id": r["appearance_id"],
+                "revision_no": r["revision_no"],
+                "prev_revision_no": r["prev_revision_no"],
+                "stem": r["stem"],
+                "answer_index": r["answer_index"],
+                "basis": r["basis"],
+                "reason": r["reason"],
+                "actor": r["actor"],
+                "paper_title": r["paper_title"],
+                "qnum": r["qnum"],
+                "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+class BulkPaperAnswerItem(StrictModel):
+    canonical_id: str = Field(..., min_length=1, max_length=100)
+    appearance_id: str = Field(..., min_length=1, max_length=120)
+    answer_index: int | None = Field(None, ge=0, le=9)
+
+
+class BulkPaperAnswersIn(StrictModel):
+    paper_id: str = Field(..., min_length=1, max_length=300)
+    answer_source: Literal["official", "key", "derived"] = "official"
+    reason: str = Field("Updated from paper answer key grid", max_length=500)
+    updates: list[BulkPaperAnswerItem] = Field(..., min_length=1, max_length=250)
+
+
+@router.post("/paper-answers/bulk")
+async def bulk_update_paper_answers(
+    body: BulkPaperAnswersIn,
+    actor: Staff,
+) -> dict:
+    """Batch-save answer key letters (A/B/C/D) for a paper with full revision history."""
+    updated = 0
+    skipped = 0
+    changed_answers: dict[str, dict] = {}
+
+    async with cursor() as cur:
+        await require_role(cur, actor.id, roles=("owner", "publisher"), lock=True)
+
+        for item in body.updates:
+            await cur.execute(
+                """SELECT q.id, q.type, q.question, q.direction, q.passage, q.options,
+                          q.answer_text, q.answer_source, q.explanation, q.status,
+                          qc.subject_id AS cur_subject_id
+                     FROM canonical_questions q
+                     LEFT JOIN question_classifications qc
+                       ON qc.question_id = q.id AND qc.review_status = 'approved'
+                    WHERE q.id = %s
+                    FOR UPDATE OF q""",
+                (item.canonical_id,),
+            )
+            q = await cur.fetchone()
+            if not q or q["type"] != "mcq" or q["status"] == "merged":
+                skipped += 1
+                continue
+
+            opts = q["options"] if isinstance(q["options"], list) else []
+            old_idx = _find_answer_index(opts, q["answer_text"])
+            new_idx = item.answer_index
+            if new_idx is not None and (new_idx < 0 or new_idx >= len(opts)):
+                skipped += 1
+                continue
+
+            new_ans_text = opts[new_idx] if new_idx is not None else None
+            new_ans_src = body.answer_source if new_idx is not None else "none"
+
+            if new_idx == old_idx and (q["answer_source"] or "none") == new_ans_src:
+                skipped += 1
+                continue
+
+            await cur.execute(
+                "SELECT COALESCE(MAX(revision_no), 0)::int AS max_no FROM question_revisions WHERE canonical_id = %s",
+                (item.canonical_id,),
+            )
+            max_no = int((await cur.fetchone())["max_no"] or 0)
+            if max_no == 0:
+                await cur.execute(
+                    """INSERT INTO question_revisions
+                         (canonical_id, revision_no, stem, options, answer_index, explanation, basis, reason, actor_id)
+                       VALUES (%s, 1, %s, %s::jsonb, %s, %s, 'baseline', 'Original state before key grid edit', %s)""",
+                    (
+                        item.canonical_id,
+                        q["question"],
+                        json.dumps(opts, ensure_ascii=False),
+                        old_idx,
+                        q["explanation"] or "",
+                        actor.id,
+                    ),
+                )
+                max_no = 1
+
+            next_no = max_no + 1
+            await cur.execute(
+                """UPDATE canonical_questions
+                      SET answer_text = %s,
+                          answer_source = %s
+                    WHERE id = %s""",
+                (new_ans_text, new_ans_src, item.canonical_id),
+            )
+            await _sync_appearances(
+                cur,
+                item.canonical_id,
+                appearance_id=item.appearance_id,
+                old_options=opts,
+                new_question=q["question"],
+                question_changed=False,
+                new_options=opts,
+                options_changed=False,
+                new_direction=q["direction"],
+                new_passage=q["passage"],
+                new_ans_idx=new_idx,
+                new_ans_text=new_ans_text,
+                new_ans_src=new_ans_src,
+                new_subject_label=None,
+            )
+            await cur.execute(
+                """INSERT INTO question_revisions
+                     (canonical_id, revision_no, stem, options, answer_index, explanation, basis, reason, actor_id)
+                   VALUES (%s, %s, %s, %s::jsonb, %s, %s, 'admin-quick-fix', %s, %s)""",
+                (
+                    item.canonical_id,
+                    next_no,
+                    q["question"],
+                    json.dumps(opts, ensure_ascii=False),
+                    new_idx,
+                    q["explanation"] or "",
+                    body.reason.strip() or "Updated from paper answer key grid",
+                    actor.id,
+                ),
+            )
+            updated += 1
+            changed_answers[item.appearance_id] = {
+                "canonical_id": item.canonical_id,
+                "answer_index": new_idx,
+                "answer_text": new_ans_text,
+                "answer_source": new_ans_src,
+                "explanation": q["explanation"],
+            }
+
+    return {
+        "paper_id": body.paper_id,
+        "updated": updated,
+        "skipped": skipped,
+        "answers": changed_answers,
+    }

@@ -60,9 +60,27 @@ class Settings(BaseSettings):
     smtp_monthly_limit: int = Field(default=3000,ge=0,le=30000000)
     # Deliberately opt in only after test-mode acceptance. Credentials alone do not enable checkout.
     razorpay_checkout_enabled: bool = False
+    # Open-access mode: lift all Pro/free-tier caps (practice, mocks, combined filters, vault, desks, materials).
+    # Set FREE_FOR_ALL=false in /etc/mpsc/db.env when enabling paid Pro tiers.
+    free_for_all: bool = True
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
+    # Security & anti-scraping shield settings.
+    enable_api_docs: bool = False
+    anti_scrape_enabled: bool = True
+    # Flip to true in /etc/mpsc/db.env after Play Store Production approval to enable the
+    # 20-question guest preview + free sign-in wall across browse, answers, mocks & study sets.
+    anti_scrape_require_login: bool = False
+    anti_scrape_guest_preview_limit: int = 20
+    anti_scrape_guest_daily_questions: int = 50
+    anti_scrape_guest_daily_details: int = 10
+    # 0 = unlimited for signed-in learners (burst/bot velocity limits still protect the bank).
+    anti_scrape_auth_daily_questions: int = 0
+    anti_scrape_auth_daily_reveals: int = 0
+    anti_scrape_max_offset: int = 0
+    anti_scrape_max_page_size: int = 50
+    watermark_secret: str = ""
 
 
 settings = Settings()

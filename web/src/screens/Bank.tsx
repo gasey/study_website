@@ -53,6 +53,11 @@ export default function Bank() {
   const paperId = params.get('paper_id') || ''
   const paperLabel = params.get('paper_label') || ''
   const writtenMode = params.get('mode') === 'written'
+  const rawWrittenKind = params.get('written_kind') || ''
+  const writtenKind: 'objective' | 'structured' | 'composition' | undefined =
+    writtenMode && (rawWrittenKind === 'objective' || rawWrittenKind === 'structured' || rawWrittenKind === 'composition')
+      ? rawWrittenKind
+      : undefined
   const pool = (
     writtenMode
       ? 'all'
@@ -193,6 +198,8 @@ export default function Bank() {
       topic_id: filters.topicId || undefined,
       collection_id: collectionId || undefined,
       paper_id: paperId || undefined,
+      answer_status: writtenMode ? ('written' as const) : undefined,
+      written_kind: writtenMode ? writtenKind : undefined,
       order: order === 'mixed' ? ('mixed' as const) : paperId ? ('paper' as const) : ('repeated' as const),
       seed: order === 'mixed' ? 'bank-mixed-v2' : undefined,
       study_status: studyStatus !== 'all' ? studyStatus : undefined,
@@ -207,6 +214,8 @@ export default function Bank() {
       filters.topicId,
       collectionId,
       paperId,
+      writtenMode,
+      writtenKind,
       order,
       studyStatus,
     ],
@@ -418,13 +427,13 @@ export default function Bank() {
             <Link to="/past-papers">Papers</Link>
             <Link to="/exams">All exams</Link>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-secondary">
+          <label className="flex w-full max-w-full min-w-0 items-center gap-2 text-xs font-semibold text-secondary sm:inline-flex sm:w-auto">
             <span className="sr-only">Filter by exam or subject module</span>
             <select
               value={collectionId}
               onChange={(e) => pickCollection(e.target.value)}
               aria-label="Choose exam or subject module"
-              className="min-h-10 max-w-[260px] rounded-pill border border-hairline bg-card px-3 text-xs font-semibold text-ink"
+              className="min-h-10 w-full min-w-0 max-w-full rounded-pill border border-hairline bg-card px-3 text-xs font-semibold text-ink sm:w-auto sm:max-w-[260px]"
             >
               <option value="">All modules (choose one)</option>
               {subjectModules.length > 0 && (
@@ -473,9 +482,9 @@ export default function Bank() {
       {!hasSelection ? (
         <section
           aria-label="Choose an exam or subject"
-          className="mt-6 grid gap-6"
+          className="mt-6 grid min-w-0 gap-6"
         >
-          <div className="rounded-[16px] border border-hairline bg-card p-6">
+          <div className="min-w-0 overflow-hidden rounded-[16px] border border-hairline bg-card p-4 sm:p-6">
             <p className="font-mono text-xs uppercase tracking-[0.08em] text-muted">
               Start with a focused shelf
             </p>
@@ -584,6 +593,7 @@ export default function Bank() {
                         const n = new URLSearchParams(prev)
                         n.delete('mode')
                         n.set('pool', 'all')
+                        n.delete('written_kind')
                         n.delete('page')
                         return n
                       },
@@ -601,6 +611,7 @@ export default function Bank() {
                       (prev) => {
                         const n = new URLSearchParams(prev)
                         n.delete('mode')
+                        n.delete('written_kind')
                         n.set('pool', 'practice')
                         n.delete('page')
                         return n
@@ -631,6 +642,38 @@ export default function Bank() {
                   ✎ Written
                 </button>
               </div>
+              {writtenMode && (
+                <div className="finna-segments" role="group" aria-label="Written question type">
+                  {(
+                    [
+                      ['', 'All Written'],
+                      ['objective', 'Objective'],
+                      ['structured', 'Mains Notes'],
+                      ['composition', 'Essays & Letters'],
+                    ] as const
+                  ).map(([wk, label]) => (
+                    <button
+                      key={wk || 'all-written'}
+                      type="button"
+                      aria-pressed={(writtenKind || '') === wk}
+                      onClick={() =>
+                        setParams(
+                          (prev) => {
+                            const n = new URLSearchParams(prev)
+                            if (wk) n.set('written_kind', wk)
+                            else n.delete('written_kind')
+                            n.delete('page')
+                            return n
+                          },
+                          { replace: true },
+                        )
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="finna-segments" role="group" aria-label="Your status">
                 {STUDY_STATUSES.map(([k, label]) => (
                   <button

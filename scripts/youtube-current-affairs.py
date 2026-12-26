@@ -77,8 +77,27 @@ def run(conn,limit=3,collect_only=False):
    except Exception as error:
     conn.execute('UPDATE ca_youtube_channels SET last_error=%s WHERE id=%s',(safe_error(error),channel['id']));results.append({'channel':channel['id'],'status':'feed_failed','error':safe_error(error)})
   brief_slot=int(os.environ.get('CA_BRIEFS_ENABLED','1')=='1' and yt.generation_config()['configured'] and not collect_only)
+  if os.environ.get('CA_BRIEFS_ENABLED','1')=='1':
+   results.extend(briefs.prepare(conn))
+   if brief_slot and not provider_deferred:
+    job=conn.execute('''SELECT b.*,i.payload AS inputs FROM ca_briefs b JOIN ca_brief_inputs i ON i.brief_id=b.id AND i.content_hash=b.current_hash
+     WHERE b.status<>'draft_ready' AND b.next_attempt_at<=now() AND b.period_end>=(now() AT TIME ZONE 'Asia/Kolkata')::date-2
+     ORDER BY (SELECT count(*) FROM ca_brief_drafts d WHERE d.brief_id=b.id AND d.status<>'rejected') ASC,b.period_end DESC,CASE WHEN b.cadence='daily' THEN 0 ELSE 1 END,b.id LIMIT 1''').fetchone()
+    if job:
+     calls=[]
+     try:
+      generated,model,_=yt.generate(job['cadence'].title()+' current affairs '+str(job['period_end']),str(job['period_end']),job['inputs']['units'],lambda model:reserve_generation(conn,calls,model,brief_id=job['id'],deadline=deadline),source_kind='multi_source_'+job['cadence']+'_brief')
+      generated=briefs.validate(generated.model_dump(),job['inputs']);draft=briefs.save_draft(conn,job,generated,model);finish_calls(conn,calls,True)
+      results.append({'brief':job['id'],'status':'draft_ready','draft':draft})
+     except Exception as error:
+      finish_calls(conn,calls,False);state='quota_wait' if isinstance(error,yt.ProviderDeferred) else 'needs_configuration' if isinstance(error,yt.ConfigurationError) else 'generation_failed'
+      delay=6 if isinstance(error,yt.ProviderDeferred) else 2
+      conn.execute("UPDATE ca_briefs SET status=%s,last_error=%s,next_attempt_at=now()+(%s * interval '1 hour') WHERE id=%s",(state,safe_error(error),delay,job['id']))
+      sources.event(conn,None,'brief_'+state,{'brief_id':job['id'],'error':safe_error(error)})
+      results.append({'brief':job['id'],'status':state,'error':safe_error(error)})
+      if isinstance(error,yt.ProviderDeferred):provider_deferred=True
   video_slots=max(0,limit-1-brief_slot) if os.environ.get('CA_SOURCE_GENERATION_ENABLED')=='1' else max(0,limit-brief_slot)
-  videos=[] if collect_only or not video_slots else conn.execute("SELECT v.*,c.languages FROM ca_youtube_videos v JOIN ca_youtube_channels c ON c.id=v.channel_id WHERE c.enabled AND v.status<>'draft_ready' AND v.next_attempt_at<=now() ORDER BY v.published_at DESC,v.id LIMIT %s",(video_slots,)).fetchall()
+  videos=[] if collect_only or provider_deferred or not video_slots else conn.execute("SELECT v.*,c.languages FROM ca_youtube_videos v JOIN ca_youtube_channels c ON c.id=v.channel_id WHERE c.enabled AND v.status<>'draft_ready' AND v.next_attempt_at<=now() ORDER BY v.published_at DESC,v.id LIMIT %s",(video_slots,)).fetchall()
   for video in videos:
    vid=video['id'];calls=[];caption_calls=[]
    try:
@@ -133,23 +152,6 @@ def run(conn,limit=3,collect_only=False):
      conn.execute('INSERT INTO ca_source_events(item_id,actor_id,action,detail) VALUES(%s,%s,%s,%s)',(item['id'],'current-affairs-worker',state,Jsonb(sources_event)))
      results.append({'item':item['id'],'status':state,'error':safe_error(error)})
      if isinstance(error,yt.ProviderDeferred):provider_deferred=True;break
-  if os.environ.get('CA_BRIEFS_ENABLED','1')=='1':
-   results.extend(briefs.prepare(conn))
-   if brief_slot and not provider_deferred:
-    job=conn.execute('''SELECT b.*,i.payload AS inputs FROM ca_briefs b JOIN ca_brief_inputs i ON i.brief_id=b.id AND i.content_hash=b.current_hash
-     WHERE b.status<>'draft_ready' AND b.next_attempt_at<=now() AND b.period_end>=(now() AT TIME ZONE 'Asia/Kolkata')::date-1
-     ORDER BY (SELECT max(d.created_at) FROM ca_brief_drafts d WHERE d.brief_id=b.id) ASC NULLS FIRST,b.period_end DESC,b.cadence,b.id LIMIT 1''').fetchone()
-    if job:
-     calls=[]
-     try:
-      generated,model,_=yt.generate(job['cadence'].title()+' current affairs '+str(job['period_end']),str(job['period_end']),job['inputs']['units'],lambda model:reserve_generation(conn,calls,model,brief_id=job['id'],deadline=deadline),source_kind='multi_source_'+job['cadence']+'_brief')
-      generated=briefs.validate(generated.model_dump(),job['inputs']);draft=briefs.save_draft(conn,job,generated,model);finish_calls(conn,calls,True)
-      results.append({'brief':job['id'],'status':'draft_ready','draft':draft})
-     except Exception as error:
-      finish_calls(conn,calls,False);state='quota_wait' if isinstance(error,yt.ProviderDeferred) else 'needs_configuration' if isinstance(error,yt.ConfigurationError) else 'generation_failed'
-      conn.execute("UPDATE ca_briefs SET status=%s,last_error=%s,next_attempt_at=now()+interval '6 hours' WHERE id=%s",(state,safe_error(error),job['id']))
-      sources.event(conn,None,'brief_'+state,{'brief_id':job['id'],'error':safe_error(error)})
-      results.append({'brief':job['id'],'status':state,'error':safe_error(error)})
   status='partial' if any(x['status'] not in {'draft_ready','source_ready','brief_collected'} for x in results) else 'succeeded'
   conn.execute('UPDATE ca_youtube_runs SET status=%s,finished_at=now(),summary=%s WHERE id=%s',(status,Jsonb({'results':results,'generation':yt.generation_config(),'providers':providers.public_config(),'collect_only':collect_only}),run_id))
   return {'status':status,'run_id':run_id,'results':results}

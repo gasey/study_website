@@ -4,6 +4,8 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
+.env.local
+.env.production
 .DS_Store
 *.tsbuildinfo
 # Locally provisioned site-admin bearer token.

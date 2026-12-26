@@ -95,7 +95,8 @@ async def declare(body:Declaration,request:Request,response:Response):
     if session and not hmac.compare_digest(request.headers.get('x-review-csrf',''),csrf_token(request.cookies['ism_session'])):
         raise HTTPException(403,'Refresh the page before saving')
     # Minimal browser flow only; no child name, date of birth, email or account.
-    await mfa.limit('audience:'+digest(request.client.host if request.client else 'unknown'))
+    from ..services.anti_scrape import client_ip
+    await mfa.limit('audience:'+digest(client_ip(request)))
     token=secrets.token_urlsafe(32)
     async with cursor() as cur:
         if session and body.category=='under18':

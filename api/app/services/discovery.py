@@ -20,7 +20,7 @@ async def members(cur,collection):
       AND COALESCE(v.source_defect,'') NOT IN ('duplicate-options','unresolved-source')
       AND EXISTS(SELECT 1 FROM appearances a JOIN collection_papers cp ON cp.paper_id=a.paper_id
         JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version
-        WHERE a.canonical_id=v.id AND cp.collection_id=%(series_collection)s AND c.visibility='public')"""
+        WHERE a.canonical_id=v.id AND cp.collection_id=%(series_collection)s AND cp.allow_browse AND c.visibility='public')"""
     sql=study_series_pool('v_launch_practice',clause,members=True)
     await cur.execute('SELECT id,study_series_key FROM '+sql+' pool',{'series_collection':collection,'series_user':''})
     return await cur.fetchall()

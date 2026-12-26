@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  EXAM_CATEGORIES,
   FLAGSHIP_EXAM_IDS,
-  examCategory,
   examPresentation,
-  type ExamCategoryId,
 } from '../lib/examPresentation'
+import { cadreLabel, examCadre, isLdeExam } from '../lib/examCadre'
+import { isTechnicalExam, readTrackPref, type ExamTrack } from '../lib/examTracks'
+import { HIDDEN_WRAPPER_EXAMS } from '../lib/examModule'
 import type { Collection, ExamProgressSummary } from '../lib/api'
 
-const FLAGSHIP_SET = new Set<string>(FLAGSHIP_EXAM_IDS)
+type PickerCadre = 'all' | 'gazetted' | 'non-gazetted' | 'lde'
 
 interface ExamPickerProps {
   exams: Collection[]
@@ -38,7 +38,8 @@ function PickerBody({
   inline,
 }: ExamPickerProps) {
   const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<ExamCategoryId | 'flagship'>('all')
+  const [track, setTrack] = useState<ExamTrack>(() => readTrackPref().track)
+  const [cadre, setCadre] = useState<PickerCadre>('all')
 
   const progressById = useMemo(
     () => new Map(examProgress.map((p) => [p.collection_id, p])),
@@ -51,35 +52,38 @@ function PickerBody({
       const idx = flagshipOrder.indexOf(c.id as (typeof FLAGSHIP_EXAM_IDS)[number])
       return idx >= 0 ? idx : 100
     }
-    return [...exams].sort((a, b) => {
-      const aTracked = trackedIds.includes(a.id) || a.id === activeExamId ? 0 : 1
-      const bTracked = trackedIds.includes(b.id) || b.id === activeExamId ? 0 : 1
-      if (aTracked !== bTracked) return aTracked - bTracked
-      const ra = rank(a)
-      const rb = rank(b)
-      if (ra !== rb) return ra - rb
-      return b.questions - a.questions || a.title.localeCompare(b.title)
-    })
+    return exams
+      .filter((e) => !HIDDEN_WRAPPER_EXAMS.has(e.id))
+      .sort((a, b) => {
+        const aTracked = trackedIds.includes(a.id) || a.id === activeExamId ? 0 : 1
+        const bTracked = trackedIds.includes(b.id) || b.id === activeExamId ? 0 : 1
+        if (aTracked !== bTracked) return aTracked - bTracked
+        const ra = rank(a)
+        const rb = rank(b)
+        if (ra !== rb) return ra - rb
+        return b.questions - a.questions || a.title.localeCompare(b.title)
+      })
   }, [exams, trackedIds, activeExamId])
-
-  const availableCategories = useMemo(() => {
-    const present = new Set<ExamCategoryId>()
-    for (const e of exams) present.add(examCategory(e.id, e.title))
-    return EXAM_CATEGORIES.filter((c) => c.id === 'all' || present.has(c.id))
-  }, [exams])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return sortedExams.filter((e) => {
-      if (category === 'flagship' && !FLAGSHIP_SET.has(e.id)) return false
-      if (category !== 'all' && category !== 'flagship' && examCategory(e.id, e.title) !== category) {
-        return false
+      if (q) {
+        const pres = examPresentation(e.id, e.title)
+        const cLabel = cadreLabel(examCadre(e.id, e.title))
+        return `${e.id} ${e.title} ${pres.short} ${pres.category} ${cLabel}`.toLowerCase().includes(q)
       }
-      if (!q) return true
-      const pres = examPresentation(e.id, e.title)
-      return `${e.id} ${e.title} ${pres.short} ${pres.category}`.toLowerCase().includes(q)
+      const tech = isTechnicalExam(e.id, e.title)
+      if (track === 'non-technical' && tech) return false
+      if (track === 'technical' && !tech) return false
+      const lde = isLdeExam(e.id, e.title)
+      if (cadre === 'lde') return lde
+      if (lde) return false
+      if (cadre === 'gazetted') return examCadre(e.id, e.title) === 'gazetted'
+      if (cadre === 'non-gazetted') return examCadre(e.id, e.title) === 'non-gazetted'
+      return true
     })
-  }, [sortedExams, query, category])
+  }, [sortedExams, query, track, cadre])
 
   const effectiveTracked = useMemo(() => {
     const set = new Set(trackedIds)
@@ -121,36 +125,42 @@ function PickerBody({
           aria-label="Search exams"
           className="finna-exam-picker-search"
         />
-        <div className="finna-exam-picker-cats" role="group" aria-label="Filter exams by category">
+        <div className="finna-exam-picker-cats" role="group" aria-label="Filter exams by track and cadre">
           <button
             type="button"
-            aria-pressed={category === 'all'}
-            onClick={() => setCategory('all')}
+            aria-pressed={track === 'non-technical'}
+            onClick={() => setTrack('non-technical')}
             className="finna-picker-cat-pill"
           >
-            All ({exams.length})
+            Non-Technical
           </button>
           <button
             type="button"
-            aria-pressed={category === 'flagship'}
-            onClick={() => setCategory('flagship')}
+            aria-pressed={track === 'technical'}
+            onClick={() => setTrack('technical')}
             className="finna-picker-cat-pill"
           >
-            Popular MPSC
+            Technical
           </button>
-          {availableCategories
-            .filter((c) => c.id !== 'all')
-            .map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={category === c.id}
-                onClick={() => setCategory(c.id)}
-                className="finna-picker-cat-pill"
-              >
-                {c.label}
-              </button>
-            ))}
+          <span aria-hidden="true" style={{ width: 1, height: 18, background: 'var(--border-subtle)', margin: '0 4px' }} />
+          {(
+            [
+              ['all', 'All'],
+              ['gazetted', 'Gazetted'],
+              ['non-gazetted', 'Non-Gazetted'],
+              ['lde', 'Departmental (LDE)'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={cadre === id}
+              onClick={() => setCadre(id)}
+              className="finna-picker-cat-pill"
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -163,7 +173,7 @@ function PickerBody({
               className="font-bold text-link underline"
               onClick={() => {
                 setQuery('')
-                setCategory('all')
+                setCadre('all')
               }}
             >
               Reset filters

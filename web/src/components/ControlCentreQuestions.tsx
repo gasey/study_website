@@ -8,6 +8,7 @@ import AdminAnswerDecision, { type AnswerDecisionReceipt } from './AdminAnswerDe
 
 const PaperPdf = lazy(() => import('./PaperPdf'))
 const ControlCentreQuickSolver = lazy(() => import('./ControlCentreQuickSolver'))
+const InlineQuestionFixer = lazy(() => import('./InlineQuestionFixer'))
 
 function extractSingleChatAnswer(
   rawText: string,
@@ -344,6 +345,7 @@ export default function ControlCentreQuestions({
   const [bulkOpen, setBulkOpen] = useState(false)
   const [solverOpen, setSolverOpen] = useState(false)
   const [chatStripOpen, setChatStripOpen] = useState(false)
+  const [simpleFixOpen, setSimpleFixOpen] = useState(false)
   const [chatReplyText, setChatReplyText] = useState('')
   const [singleAiBusy, setSingleAiBusy] = useState(false)
   const [singleAiNote, setSingleAiNote] = useState('')
@@ -1704,6 +1706,16 @@ export default function ControlCentreQuestions({
                   </button>
                 ))}
                 <div className="flex-1" />
+                {canDecide && detail && (
+                  <button
+                    type="button"
+                    onClick={() => setSimpleFixOpen((v) => !v)}
+                    className={`cc-source-toggle${simpleFixOpen ? ' is-active' : ''}`}
+                    title="Open the plain-English inline editor for this question"
+                  >
+                    {simpleFixOpen ? 'Close Quick Fix' : '✎ Simple Quick Fix'}
+                  </button>
+                )}
                 {canDecide && detail?.canonical.type === 'mcq' && (
                   <button
                     type="button"
@@ -1722,6 +1734,27 @@ export default function ControlCentreQuestions({
                   {showSource ? 'Hide source' : 'Show source'}
                 </button>
               </div>
+
+              {simpleFixOpen && canDecide && detail && (
+                <div className="mt-2.5">
+                  <Suspense
+                    fallback={
+                      <div className="rounded-[12px] border border-hairline bg-paper p-3.5 text-xs text-muted">
+                        Opening Simple Quick Fix…
+                      </div>
+                    }
+                  >
+                    <InlineQuestionFixer
+                      canonicalId={detail.canonical.id}
+                      appearanceId={appearance || undefined}
+                      onSaved={() => {
+                        setSimpleFixOpen(false)
+                      }}
+                      onCancel={() => setSimpleFixOpen(false)}
+                    />
+                  </Suspense>
+                </div>
+              )}
 
               {chatStripOpen && canDecide && detail?.canonical.type === 'mcq' && (
                 <div className="mt-2.5 rounded-[9px] border border-[#B8CCF7] bg-[#F3F7FF] p-3 text-xs">

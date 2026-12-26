@@ -10,9 +10,11 @@ import { routeModules, warmRoute } from './lib/routeModules'
 import { RouteNavigation, RouteErrorBoundary, WorkspaceLoading } from './components/RouteWorkspace'
 import { useExamScope, syncExamScope } from './lib/examScope'
 import { hydrateDesk } from './lib/desk'
+import { flushWebAnalyticsEngagement, trackWebPageview } from './lib/webAnalytics'
 import Footer from './components/Footer'
 import Header from './components/Header'
 import RouteBackBar from './components/RouteBackBar'
+import PendingMockBar from './components/PendingMockBar'
 import HelpDrawer from './components/HelpDrawer'
 import { Card } from './components/ui'
 
@@ -27,8 +29,8 @@ const GoogleFinish = lazy(() => import('./screens/GoogleFinish'))
 const AccountHub = lazy(() => import('./screens/AccountHub'))
 const PolicyPages = lazy(() => import('./screens/PolicyPages'))
 const Bank = lazy(routeModules.Bank)
-const ExamPage = lazy(() => import('./screens/ExamPage'))
-const ExamModule = lazy(() => import('./screens/ExamModule'))
+const ExamModule = lazy(routeModules.ExamModule)
+const SubjectModule = lazy(routeModules.SubjectModule)
 const Exams = lazy(routeModules.Exams)
 const Papers = lazy(() => import('./screens/Papers'))
 const Chronicle = lazy(() => import('./screens/Chronicle'))
@@ -200,7 +202,8 @@ const CONTROL_CENTRE_ALIAS: Record<string, string> = {
   community: 'moderation',
   events: 'leaderboard-picker',
   people: 'users',
-  insights: 'quality',
+  insights: 'analytics',
+  analytics: 'analytics',
   system: 'database',
   ops: 'ops',
   users: 'users',
@@ -244,8 +247,8 @@ function ExamSubRoute({ subject = false }: { subject?: boolean }) {
   }
   if (sub === 'paper') return <PaperViewer />
   if (sub === 'mock') return <MockRunner />
-  // Exams use the Dec 2026 exam module; subject routes keep the older page.
-  if (!sub) return subject ? <ExamPage isSubjectRoute /> : <ExamModule />
+  // Both exams and cross-exam subject books use the unified Finna practice workspace.
+  if (!sub) return subject ? <SubjectModule /> : <ExamModule />
   return <NotFound />
 }
 
@@ -323,6 +326,21 @@ export default function App() {
   const { pathname, search, hash } = useLocation()
   const examScope = useExamScope()
   useEffect(() => syncExamScope(search), [search])
+  useEffect(() => {
+    trackWebPageview(pathname, search)
+  }, [pathname, search])
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushWebAnalyticsEngagement()
+    }
+    const onPageHide = () => flushWebAnalyticsEngagement()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+    }
+  }, [])
   const scopedWorkspace =
     (pathname === '/' || /^\/(home|bank|past-papers|library|exams|practice|guides|search|vocabulary)(\/|$)/.test(pathname)) &&
     !pathname.includes('/mock')
@@ -355,6 +373,7 @@ export default function App() {
       <SiteNotice />
       {!hideChrome && <Header />}
       {!hideChrome && <RouteBackBar />}
+      {!hideChrome && <PendingMockBar />}
       <SessionNotice />
       {!authWorkspace && <AudienceNotice />}
       <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-32">

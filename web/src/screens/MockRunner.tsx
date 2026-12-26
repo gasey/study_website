@@ -9,6 +9,7 @@ import QuestionReport from '../components/QuestionReport'
 import { ZoomableFigure } from '../components/ZoomableFigure'
 import { SourceQuestionContext, SourceQuestionText } from '../components/SourceQuestionText'
 import {
+  cancelMock,
   currentMock,
   getMockResult,
   getCollection,
@@ -33,7 +34,8 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
 export default function MockRunner() {
   const { id: collectionId = '',testId } = useParams()
-  const backTo=testId?'/tests/'+encodeURIComponent(testId):'/exams/'+collectionId
+  const isRevisionMock = collectionId === 'revision-mock'
+  const backTo=testId?'/tests/'+encodeURIComponent(testId):isRevisionMock?'/revise':'/exams/'+collectionId
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const sectionPath = searchParams.get('section') || undefined
@@ -58,6 +60,7 @@ export default function MockRunner() {
   const [marked, setMarked] = useState<Record<string, boolean>>({})
   const [left, setLeft] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [loadingSlow, setLoadingSlow] = useState(false)
   const submitted = useRef(false)
@@ -83,7 +86,11 @@ export default function MockRunner() {
         if(dead||run!==generation.current)return
         if(existing){
           if(!matches(existing)){navigate(mockResumePath(existing),{replace:true});return}
-          restore(existing);return
+          restore(existing, existing.collection_id === 'revision-mock' ? 'Revision Mock Test' : undefined);return
+        }
+        if (isRevisionMock) {
+          navigate('/revise?tab=mock', { replace: true })
+          return
         }
         const shared=testId?await getSharedTest(testId):null
         const collection=!testId?await getCollection(collectionId):null
@@ -112,6 +119,7 @@ export default function MockRunner() {
       if(run!==generation.current)return
       if(!matches(m)){navigate(mockResumePath(m),{replace:true});return}
       restore(m,ready.title)
+      window.dispatchEvent(new Event('ism-mock-change'))
     }catch(e){if(run===generation.current)setError((e as Error).message)}
     finally{if(run===generation.current){starting.current=false;setBusy(false)}}
   }
@@ -139,6 +147,7 @@ export default function MockRunner() {
       const saved=await submitMock(mock.id,Object.entries(picks).map(([question_id,chosen_index])=>({question_id,chosen_index}))).catch(async error=>{try{return await getMockResult(mock.id)}catch{throw error}})
       if(run!==generation.current)return
       setResult(saved)
+      window.dispatchEvent(new Event('ism-mock-change'))
       navigate('/results/'+saved.id,{replace:true})
     } catch (e) {
       if(run===generation.current){setError((e as Error).message);submitted.current=false}
@@ -146,6 +155,20 @@ export default function MockRunner() {
       if(run===generation.current)setBusy(false)
     }
   }, [mock, picks,navigate])
+
+  async function discardOpenMock() {
+    if (!mock || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await cancelMock(mock.id)
+      window.dispatchEvent(new Event('ism-mock-change'))
+      navigate(backTo, { replace: true })
+    } catch (e) {
+      setError((e as Error).message || 'Could not cancel this mock.')
+      setBusy(false)
+    }
+  }
 
   // Tick for display, and auto-submit at zero so an abandoned tab still
   // produces a result rather than an orphaned open session.
@@ -212,6 +235,36 @@ export default function MockRunner() {
           <Link to={backTo} className="text-sm font-medium text-[#D9D0BF]">
             ← Exit
           </Link>
+          {!confirmCancel ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirmCancel(true)}
+              className="rounded-md border border-white/25 px-2.5 py-1 text-xs font-semibold text-[#E5DEC9] hover:border-rose-400 hover:text-white disabled:opacity-50"
+            >
+              Cancel mock
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-950/90 px-2.5 py-1 text-xs text-white border border-rose-400/50">
+              <span>Discard?</span>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void discardOpenMock()}
+                className="rounded bg-rose-600 px-2 py-0.5 font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                Yes
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmCancel(false)}
+                className="rounded border border-white/30 px-2 py-0.5 font-semibold"
+              >
+                No
+              </button>
+            </span>
+          )}
           <span className="fmock-mark" aria-hidden="true">Finna<i>.</i></span>
           <div className="min-w-0 flex-[1_1_280px]">
             <div className="font-display text-md font-medium">{paperTitle}</div>
@@ -240,7 +293,7 @@ export default function MockRunner() {
       {!!mock.excluded_presentations&&<p className="mx-auto mt-3 max-w-shell rounded-[8px] border border-hairline bg-paper px-4 py-2 text-sm">{mock.excluded_presentations} source appearances were excluded because their options or context could not be safely mapped. This test scores only the displayed questions.</p>}
 
       <main className="exam-session-layout mx-auto flex max-w-shell flex-wrap items-start gap-10 px-6 pb-24 pt-8">
-        <section className="exam-sheet exam-active-sheet min-w-0 flex-[999_1_560px]" aria-label="Current question">
+        <section data-protected-content="true" className="exam-sheet exam-active-sheet min-w-0 flex-[999_1_560px]" aria-label="Current question">
           <div className="flex justify-between gap-2.5 border-b border-ink pb-2.5 font-mono text-xs text-muted">
             <span>Question {at + 1} of {mock.questions.length}</span>
             <span>{marked[q.id] ? 'Marked to revisit in this test' : ''}</span>

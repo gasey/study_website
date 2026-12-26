@@ -1,3 +1,4 @@
+import '../styles/vault.css'
 import {
   useEffect,
   useMemo,
@@ -995,7 +996,7 @@ export default function PersonalVault() {
             })()}
             <span className={`vs-tier-pill vs-tier-${tier.id}`}>{tier.label}</span>
             {serverPro ? (
-              <span className="vs-pro-pill">★ Pro Unlocked</span>
+              <span className="vs-pro-pill">★ Unlimited Access</span>
             ) : proPreview ? (
               <span className="vs-pro-pill">★ Pro Preview (Local)</span>
             ) : (

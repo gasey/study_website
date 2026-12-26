@@ -111,6 +111,9 @@ class VaultShareCreate(StrictModel):
 
 
 async def _is_pro(cur, user_id: str) -> bool:
+    from ..config import settings
+    if settings.free_for_all:
+        return True
     await cur.execute(
         "SELECT account_has_pro(id) AS pro, role FROM users WHERE id=%s",
         (user_id,),

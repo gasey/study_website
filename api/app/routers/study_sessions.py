@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from psycopg.types.json import Jsonb
 from ..db import cursor
 from ..deps import current_user
+from ..services.anti_scrape import question_actor
 from ..exam_scope import DEFAULT_SCOPE, pool_view
 from ..schemas import AnswerSubmission
 from ..services.bank_review import protect_answer
@@ -18,6 +19,7 @@ from ..source_files import figure_image_url
 from .questions import list_questions, question_items, _COLS, _answer_question
 
 User = Annotated[str, Depends(current_user)]
+StudyActor = Annotated[str, Depends(question_actor)]
 router = APIRouter(prefix='/api/study-sessions', tags=['study sessions'])
 
 class Filters(BaseModel):
@@ -178,11 +180,11 @@ async def state(cur, row, include_items=False):
         result['items'] = [by_id[qid] for qid in row['question_ids'] if qid in by_id]
     return result
 
-async def candidates(body, user):
+async def candidates(body, user, request=None):
     # Explicit values are required when reusing a FastAPI handler: Query defaults
     # are parameter declarations, not usable Python default arguments.
     f = body.filters
-    return await list_questions(pool=f.pool,answer_status=f.answer_status,q=f.q,
+    return await list_questions(request=request,pool=f.pool,answer_status=f.answer_status,q=f.q,
       year_from=f.year_from,year_to=f.year_to,source=None,subject_id=f.subject_id,topic_id=f.topic_id,
       study_area=None,shelf_id=None,learning_entry=None,subtopic_id=f.subtopic_id,collection_id=body.collection_id,
       section_path=f.section_path,paper_id=f.paper_id,essay_kind=None,
@@ -190,7 +192,7 @@ async def candidates(body, user):
       limit=body.size,offset=f.offset,user_id=user,exam_scope=DEFAULT_SCOPE)
 
 @router.post('')
-async def start(body:Start,user:User,request:Request):
+async def start(body:Start,user:StudyActor,request:Request):
     async with cursor() as cur:
         await cur.execute("SELECT 1 FROM collections WHERE id=%s AND visibility='public' AND exam_scope_id=%s",(body.collection_id,DEFAULT_SCOPE))
         if not await cur.fetchone():
@@ -219,7 +221,7 @@ async def start(body:Start,user:User,request:Request):
         filters = {**parent['filters'],'study_status':'all','offset':0,'review_session_id':parent['id']}
         filters.pop('onboarding_version',None);filters.pop('exam_title',None)
     else:
-        page = await candidates(body,user)
+        page = await candidates(body,user,request)
         items = [item for item in page.items if item.type=='mcq' and item.source_appearance]
         ids = [item.id for item in items]
         papers = [item.source_appearance.paper_id for item in items]

@@ -20,7 +20,7 @@ def group_expression(alias='x', aptitude=False):
         cases = [
             (f"{subject}='english'", f"CASE WHEN {topic}='english/comprehension' THEN 'Comprehension' ELSE 'English usage & vocabulary' END"),
             (f"{subject} IN ('mathematics','statistics')", "'Numeracy & data interpretation'"),
-            (f"{subject}='reasoning-and-aptitude'", f"CASE WHEN {topic}='reasoning-and-aptitude/data-interpretation' THEN 'Numeracy & data interpretation' ELSE 'Logical & analytical reasoning' END"),
+            (f"{subject}='reasoning-and-aptitude'", f"CASE WHEN {topic}='reasoning-and-aptitude/data-interpretation' THEN 'Numeracy & data interpretation' WHEN {topic} IN ('reasoning-and-aptitude/interpersonal-and-communication','reasoning-and-aptitude/decision-making-and-problem-solving') THEN 'Communication & decision-making' WHEN {topic} IN ('reasoning-and-aptitude/series','reasoning-and-aptitude/numerical-ability') THEN 'General mental ability' ELSE 'Logical & analytical reasoning' END"),
             (f"{subject} IN ('psychology','commerce','education')", "'Communication & decision-making'"),
             (f"{subject} IN ('science','public-health','computer-science')", "'Science'"),
             (f"{subject}='financial-rules-and-accounts'", "'Governance & administration'"),

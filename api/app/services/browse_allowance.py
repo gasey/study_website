@@ -51,6 +51,12 @@ def query_key(query):
 
 
 async def allowance(cur, user, *, request_key=None):
+    from ..config import settings
+    if settings.free_for_all:
+        await cur.execute("SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS today")
+        today = (await cur.fetchone())['today']
+        return {'tier': 'pro', 'ist_date': today.isoformat(), 'used': 0,
+                'limit': None, 'remaining': None, 'unlimited': True}
     await cur.execute("""SELECT email IS NOT NULL AS account, account_has_pro(id) AS pro,
         (now() AT TIME ZONE 'Asia/Kolkata')::date AS today FROM users WHERE id=%s""", (user,))
     profile = await cur.fetchone()

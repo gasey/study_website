@@ -6,28 +6,61 @@ from zoneinfo import ZoneInfo
 from psycopg.types.json import Jsonb
 from . import youtube_current_affairs as yt
 
-PROMPT_VERSION='brief-ca-1'
+PROMPT_VERSION='brief-ca-2'
 MAX_SOURCES=8
 MAX_CHARS=80000
-TOPICS=[('Mizoram',r'mizoram|aizawl|ropuiliani|lalduhoma'),('Economy',r'inflat|price index|gdp|budget|bank|monetary|fiscal|econom'),('Schemes and governance',r'scheme|policy|act\b|bill\b|cabinet|mission|yojana|constitution'),('Science and technology',r'science|space|satellite|research|technology|genome'),('Environment',r'climate|environment|forest|wildlife|biodiversity'),('International',r'international|bilateral|summit|united nations|treaty'),('Awards and sport',r'award|sports?|championship|medal')]
+TOPICS=[
+ ('Mizoram',r'mizoram|aizawl|lunglei|champhai|serchhip|kolasib|mamit|lawngtlai|siaha|saitual|khawzawl|hnahthial|ropuiliani|lalduhoma|mizo'),
+ ('Economy',r'inflat|price index|gdp|budget|bank|monetary|fiscal|econom|repo rate|rbi|sebi|export|import|gst|trade deficit|forex'),
+ ('Schemes and governance',r'scheme|policy|act\b|bill\b|cabinet|mission|yojana|constitution|parliament|supreme court|governor|election|commission|ordinance|ministry'),
+ ('Defence and security',r'defence|defense|military|isro|drdo|missile|navy|army|air force|border|security force|exercise'),
+ ('Science and technology',r'science|space|satellite|research|technology|genome|artificial intelligence|semiconductor|digital|quantum'),
+ ('Environment',r'climate|environment|forest|wildlife|biodiversity|national park|ramsar|wetland|renewable|solar|emissions'),
+ ('International',r'international|bilateral|summit|united nations|treaty|mou\b|foreign minister|embassy|g20|brics|asean|bimstec'),
+ ('Awards and sport',r'award|sports?|championship|medal|padma|bharat ratna|olympic|cricket|football|hockey|chess'),
+]
+
+def _source_bucket(source):
+ if source.get('kind')=='video':return 'video'
+ fid=source.get('feed_id') or ''
+ if fid.startswith('air-'):return 'air'
+ if fid.startswith('rbi-'):return 'rbi'
+ return fid or 'official'
 
 def relevance(source):
  text=source['title']+' '+source['cues'][0]['text'][:1200]
  topics=[name for name,pattern in TOPICS if re.search(pattern,text,re.I)]
  if source.get('feed_id')=='mizoram-dipr' and 'Mizoram' not in topics:topics.insert(0,'Mizoram')
- routine=bool(re.search(r'money market operations|reference rate|auction result|liquidity adjustment|traffic sp',source['title'],re.I))
+ routine=bool(re.search(r'money market operations|reference rate|auction result|liquidity adjustment|traffic sp|condolence|felicitation|transfer and posting|holiday notice|greetings on the occasion',source['title'],re.I))
  return {'topics':topics or ['General current affairs'],'priority':1 if routine else 5+min(len(topics),3),'basis':'Transparent keyword triage; source review still required','routine':routine}
+
+def _ordered_candidates(candidates):
+ """Interleave candidates across agency buckets so one noisy feed cannot crowd out DIPR/PIB/AIR/RBI."""
+ scored=[(source,relevance(source)) for source in candidates]
+ def sort_key(pair):
+  source,rel=pair
+  return (-rel['priority'],-source['published_at'].timestamp(),source['id'])
+ ordered=[]
+ for routine_flag in (False,True):
+  buckets={}
+  for pair in sorted((p for p in scored if p[1]['routine']==routine_flag),key=sort_key):
+   buckets.setdefault(_source_bucket(pair[0]),[]).append(pair)
+  while buckets:
+   for bucket_name in sorted(buckets.keys(),key=lambda name:sort_key(buckets[name][0])):
+    ordered.append(buckets[bucket_name].pop(0))
+    if not buckets[bucket_name]:del buckets[bucket_name]
+ return ordered
 
 def snapshot(candidates):
  selected=[];omitted=[];characters=0
- for source in sorted(candidates,key=lambda s:(-relevance(s)['priority'],-s['published_at'].timestamp(),s['id'])):
+ for source,rel in _ordered_candidates(candidates):
   size=sum(len(c['text']) for c in source['cues'])
   if len(selected)>=MAX_SOURCES or characters+size>MAX_CHARS:
    omitted.append({'id':source['id'],'kind':source['kind'],'reason':'Source-count or complete-evidence character limit'});continue
-  selected.append(source);characters+=size
+  selected.append((source,rel));characters+=size
  units=[];seen={};sources=[]
- for source in selected:
-  sources.append({key:source.get(key) for key in ['id','kind','title','source_url','content_hash','language','evidence_kind']}|{'published_at':source['published_at'].isoformat(),'relevance':relevance(source)})
+ for source,rel in selected:
+  sources.append({key:source.get(key) for key in ['id','kind','feed_id','title','source_url','content_hash','language','evidence_kind'] if key!='feed_id' or source.get(key) is not None}|{'published_at':source['published_at'].isoformat(),'relevance':rel})
   for cue in source['cues']:
    ref={'kind':source['kind'],'id':source['id'],'local_id':cue['id']}
    if 'start' in cue:ref['start']=cue['start']
@@ -38,12 +71,15 @@ def snapshot(candidates):
    if match is None:
     match=len(units);units.append({'id':match,'text':cue['text'],'source_refs':[]});seen.setdefault(normalized,[]).append(match)
    units[match]['source_refs'].append(ref)
- return {'sources':sources,'units':units,'coverage':{'available_sources':len(candidates),'selected_sources':len(selected),'omitted':omitted,'exact_duplicate_passages':sum(len(s['cues']) for s in selected)-len(units),'selection_policy':'Exam-topic keyword triage, then newest publication; at most eight complete sources and 80,000 characters. Publication date does not establish an event/effective date.'}}
+ return {'sources':sources,'units':units,'coverage':{'available_sources':len(candidates),'selected_sources':len(selected),'omitted':omitted,'exact_duplicate_passages':sum(len(s['cues']) for s,_ in selected)-len(units),'selection_policy':'Agency-balanced exam-topic keyword triage, then newest publication; at most eight complete sources and 80,000 characters. Publication date does not establish an event/effective date.'}}
 
 def prepare(conn,now=None):
  today=(now or datetime.now(timezone.utc)).astimezone(ZoneInfo('Asia/Kolkata')).date();results=[]
- for cadence,days in [('daily',1),('weekly',7)]:
-  start=today-timedelta(days=days-1);lower=datetime.combine(start,time.min,ZoneInfo('Asia/Kolkata'));upper=datetime.combine(today+timedelta(days=1),time.min,ZoneInfo('Asia/Kolkata'))
+ # Prepare today's daily + weekly briefs AND catch up yesterday's daily brief
+ # so late-night releases (after the 18:30 IST tick) or a skipped run never leave a day blank.
+ targets=[('daily',today,1),('daily',today-timedelta(days=1),1),('weekly',today,7)]
+ for cadence,period_end,days in targets:
+  start=period_end-timedelta(days=days-1);lower=datetime.combine(start,time.min,ZoneInfo('Asia/Kolkata'));upper=datetime.combine(period_end+timedelta(days=1),time.min,ZoneInfo('Asia/Kolkata'))
   candidates=conn.execute('''SELECT i.id,i.feed_id,'official' AS kind,r.title,r.source_url,r.content_hash,r.published_at,r.cues,r.language,'official_release' AS evidence_kind
    FROM ca_source_items i JOIN ca_source_feeds f ON f.id=i.feed_id AND f.enabled JOIN ca_source_revisions r ON r.item_id=i.id AND r.content_hash=i.current_hash
    WHERE i.published_at>=%s AND i.published_at<%s ORDER BY i.published_at DESC,i.id LIMIT 100''',(lower,upper)).fetchall()
@@ -55,13 +91,13 @@ def prepare(conn,now=None):
   inputs=snapshot(candidates)
   if not inputs['sources']:continue
   inputs['coverage']['candidate_window']='Newest 100 official releases and 30 captured videos in the stated Asia/Kolkata publication-date window. This is not full news coverage.'
-  digest=hashlib.sha256(json.dumps(inputs,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest();brief_id='brief_'+cadence+'_'+today.isoformat()
+  digest=hashlib.sha256(json.dumps(inputs,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest();brief_id='brief_'+cadence+'_'+period_end.isoformat()
   with conn.transaction():
    conn.execute('''INSERT INTO ca_briefs(id,cadence,period_start,period_end,current_hash) VALUES(%s,%s,%s,%s,%s)
     ON CONFLICT(id) DO UPDATE SET current_hash=excluded.current_hash,updated_at=CASE WHEN ca_briefs.current_hash<>excluded.current_hash THEN now() ELSE ca_briefs.updated_at END,
     status=CASE WHEN ca_briefs.current_hash<>excluded.current_hash THEN 'source_ready' ELSE ca_briefs.status END,
     next_attempt_at=CASE WHEN ca_briefs.current_hash<>excluded.current_hash THEN now() ELSE ca_briefs.next_attempt_at END,
-    last_error=CASE WHEN ca_briefs.current_hash<>excluded.current_hash THEN NULL ELSE ca_briefs.last_error END''',(brief_id,cadence,start,today,digest))
+    last_error=CASE WHEN ca_briefs.current_hash<>excluded.current_hash THEN NULL ELSE ca_briefs.last_error END''',(brief_id,cadence,start,period_end,digest))
    conn.execute('INSERT INTO ca_brief_inputs(brief_id,content_hash,payload) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING',(brief_id,digest,Jsonb(inputs)))
   results.append({'brief':brief_id,'status':'brief_collected','sources':len(inputs['sources'])})
  return results

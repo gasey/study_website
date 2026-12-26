@@ -86,6 +86,8 @@ async def locked(cur,mid,user,version,staff=False):
     if row['lock_version']!=version:raise HTTPException(409,'This material changed. Reload before saving')
     return row
 async def readable(cur,row,user):
+    from ..config import settings
+    if settings.free_for_all:return True
     if row['author_id']==user or (user and await owner(cur,user)):return True
     access=row['payload'].get('access','free')
     if access=='free':return True

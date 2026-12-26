@@ -10,6 +10,12 @@ from ..services import scoring_revisions
 
 from ..db import cursor
 from ..deps import current_user
+from ..services.anti_scrape import (
+    enforce_mock_start_quota,
+    is_staff_account,
+    question_actor,
+    watermark_explanation,
+)
 from ..schemas import (
     MockQuestion,
     MockResult,
@@ -19,6 +25,9 @@ from ..schemas import (
     MockSummary,
     MockReviewRow,
     MockAnswerSave,
+    PendingMockSummary,
+    RevisionMockSummary,
+    RevisionSubjectCount,
 )
 from ..source_files import source_pdf_url,figure_image_url
 
@@ -93,11 +102,202 @@ async def _candidate_ids(cur, collection_id: str, section_path: str | None,
     return await distinct_candidates(cur,sorted(candidates))
 
 
+def _revision_subject_filter(alias: str, subject_id: str | None) -> tuple[str, tuple]:
+    if not subject_id:
+        return "", ()
+    if subject_id == "gk-gs":
+        return (
+            f" AND EXISTS (SELECT 1 FROM question_classifications qc WHERE qc.question_id = {alias}.id AND qc.review_status = 'approved' AND qc.subject_id IN ('general-knowledge', 'general-studies'))",
+            (),
+        )
+    return (
+        f" AND EXISTS (SELECT 1 FROM question_classifications qc WHERE qc.question_id = {alias}.id AND qc.review_status = 'approved' AND qc.subject_id = %s)",
+        (subject_id,),
+    )
+
+
+async def _revision_candidate_ids(
+    cur,
+    user_id: str,
+    pool: str,
+    subject_id: str | None,
+    source_view: str,
+) -> list[str]:
+    """Return prioritized scorable question IDs from the learner's revision / attempt history."""
+    subj_sql, subj_args = _revision_subject_filter("v", subject_id)
+    if pool == "due":
+        await cur.execute(
+            f"""SELECT v.id
+                  FROM v_bank_review_items r
+                  JOIN {source_view} v ON v.id = r.canonical_id
+                 WHERE r.user_id = %s
+                   AND r.due_on IS NOT NULL
+                   AND r.due_on <= (now() AT TIME ZONE 'Asia/Kolkata')::date
+                   {subj_sql}
+                 ORDER BY r.due_on ASC, r.box ASC, v.id""",
+            (user_id, *subj_args),
+        )
+    elif pool == "scheduled":
+        await cur.execute(
+            f"""SELECT v.id
+                  FROM v_bank_review_items r
+                  JOIN {source_view} v ON v.id = r.canonical_id
+                 WHERE r.user_id = %s
+                   AND r.due_on IS NOT NULL
+                   {subj_sql}
+                 ORDER BY r.due_on ASC, r.box ASC, v.id""",
+            (user_id, *subj_args),
+        )
+    elif pool == "still_wrong":
+        await cur.execute(
+            f"""WITH latest AS (
+                  SELECT DISTINCT ON (canonical_id) canonical_id, correct, at
+                    FROM attempts
+                   WHERE user_id = %s AND canonical_id IS NOT NULL
+                   ORDER BY canonical_id, at DESC, id DESC
+                )
+                SELECT v.id
+                  FROM latest l
+                  JOIN {source_view} v ON v.id = l.canonical_id
+                 WHERE NOT l.correct
+                   {subj_sql}
+                 ORDER BY l.at DESC, v.id""",
+            (user_id, *subj_args),
+        )
+    elif pool == "ever_wrong":
+        await cur.execute(
+            f"""WITH missed AS (
+                  SELECT canonical_id, MAX(at) AS last_at
+                    FROM attempts
+                   WHERE user_id = %s AND canonical_id IS NOT NULL AND NOT correct
+                   GROUP BY canonical_id
+                )
+                SELECT v.id
+                  FROM missed m
+                  JOIN {source_view} v ON v.id = m.canonical_id
+                 WHERE true
+                   {subj_sql}
+                 ORDER BY m.last_at DESC, v.id""",
+            (user_id, *subj_args),
+        )
+    else:  # all_attempted
+        await cur.execute(
+            f"""WITH seen AS (
+                  SELECT canonical_id, MAX(at) AS last_at, BOOL_OR(NOT correct) AS had_wrong
+                    FROM attempts
+                   WHERE user_id = %s AND canonical_id IS NOT NULL
+                   GROUP BY canonical_id
+                )
+                SELECT v.id
+                  FROM seen s
+                  JOIN {source_view} v ON v.id = s.canonical_id
+                 WHERE true
+                   {subj_sql}
+                 ORDER BY s.had_wrong DESC, s.last_at DESC, v.id""",
+            (user_id, *subj_args),
+        )
+    seen_ids: set[str] = set()
+    out: list[str] = []
+    for row in await cur.fetchall():
+        qid = row["id"]
+        if qid not in seen_ids:
+            seen_ids.add(qid)
+            out.append(qid)
+    return out
+
+
+@router.get("/revision-summary", response_model=RevisionMockSummary)
+async def revision_mock_summary(
+    user_id: Annotated[str, Depends(current_user)],
+) -> RevisionMockSummary:
+    """Live scorable MCQ counts across the learner's revision pools for /revise mock builder."""
+    async with cursor() as cur:
+        await cur.execute(
+            """SELECT
+                 COUNT(*) FILTER (WHERE r.due_on <= (now() AT TIME ZONE 'Asia/Kolkata')::date)::int AS due,
+                 COUNT(*)::int AS scheduled
+               FROM v_bank_review_items r
+               JOIN v_mock_practice v ON v.id = r.canonical_id
+              WHERE r.user_id = %s AND r.due_on IS NOT NULL""",
+            (user_id,),
+        )
+        rq = await cur.fetchone() or {"due": 0, "scheduled": 0}
+
+        await cur.execute(
+            """WITH latest AS (
+                 SELECT DISTINCT ON (canonical_id) canonical_id, correct
+                   FROM attempts
+                  WHERE user_id = %s AND canonical_id IS NOT NULL
+                  ORDER BY canonical_id, at DESC, id DESC
+               ),
+               ever AS (
+                 SELECT canonical_id, BOOL_OR(NOT correct) AS had_wrong
+                   FROM attempts
+                  WHERE user_id = %s AND canonical_id IS NOT NULL
+                  GROUP BY canonical_id
+               )
+               SELECT
+                 COUNT(*) FILTER (WHERE NOT l.correct)::int AS still_wrong,
+                 COUNT(*) FILTER (WHERE e.had_wrong)::int AS ever_wrong,
+                 COUNT(*)::int AS all_attempted
+               FROM ever e
+               JOIN v_mock_practice v ON v.id = e.canonical_id
+               LEFT JOIN latest l ON l.canonical_id = e.canonical_id""",
+            (user_id, user_id),
+        )
+        att = await cur.fetchone() or {"still_wrong": 0, "ever_wrong": 0, "all_attempted": 0}
+
+        await cur.execute(
+            """WITH pool AS (
+                 SELECT DISTINCT canonical_id
+                   FROM attempts
+                  WHERE user_id = %s AND canonical_id IS NOT NULL
+                 UNION
+                 SELECT canonical_id
+                   FROM v_bank_review_items
+                  WHERE user_id = %s AND due_on IS NOT NULL
+               )
+               SELECT
+                 CASE
+                   WHEN qc.subject_id IN ('general-knowledge', 'general-studies') THEN 'gk-gs'
+                   ELSE qc.subject_id
+                 END AS id,
+                 CASE
+                   WHEN qc.subject_id IN ('general-knowledge', 'general-studies') THEN 'General Knowledge & Studies'
+                   ELSE qc.subject_label
+                 END AS title,
+                 COUNT(DISTINCT p.canonical_id)::int AS count
+               FROM pool p
+               JOIN v_mock_practice v ON v.id = p.canonical_id
+               JOIN question_classifications qc ON qc.question_id = v.id AND qc.review_status = 'approved'
+              GROUP BY 1, 2
+              ORDER BY count DESC, title ASC
+              LIMIT 16""",
+            (user_id, user_id),
+        )
+        subjects = [RevisionSubjectCount(**r) for r in await cur.fetchall()]
+
+    return RevisionMockSummary(
+        due=rq["due"] or 0,
+        scheduled=rq["scheduled"] or 0,
+        still_wrong=att["still_wrong"] or 0,
+        ever_wrong=att["ever_wrong"] or 0,
+        all_attempted=att["all_attempted"] or 0,
+        max_questions=200,
+        subjects=subjects,
+    )
+
+
 @router.post("", response_model=MockSession)
 async def start_mock(
-    body: MockStart, user_id: Annotated[str, Depends(current_user)]
-, exam_scope: ExamScope = DEFAULT_SCOPE) -> MockSession:
+    body: MockStart,
+    request: Request,
+    user_id: Annotated[str, Depends(question_actor)],
+    exam_scope: ExamScope = DEFAULT_SCOPE,
+) -> MockSession:
     async with cursor() as cur:
+        staff = await is_staff_account(cur, user_id)
+        enforce_mock_start_quota(request, user_id=user_id, is_staff=staff)
         await cur.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',('learning-session:'+user_id,))
         await cur.execute('SELECT 1 FROM game_members WHERE user_id=%s AND released_at IS NULL',(user_id,))
         if await cur.fetchone():raise HTTPException(409,'Finish or leave your game before starting a mock')
@@ -109,19 +309,29 @@ async def start_mock(
             config=shared_test['payload']['test_config']
             body=body.model_copy(update={'collection_id':'shared-tests','section_path':None,'paper_id':None,'paper_mode':'practice',**config})
         elif body.learning_test_version is not None:raise HTTPException(422,'A test edition needs its test ID')
-        if not shared_test:
+        revision_mode = body.revision_pool is not None
+        if revision_mode:
+            if body.learning_test_id or body.paper_id or body.selection:
+                raise HTTPException(422, "Revision mocks cannot be combined with a paper or shared test")
+            body = body.model_copy(update={"collection_id": "revision-mock", "section_path": None, "paper_id": None, "paper_mode": "practice"})
+        if not shared_test and not revision_mode:
             await cur.execute(f"""SELECT 1 FROM collections WHERE id=%s AND visibility='public' AND {scope_condition('collections', exam_scope)}""",(body.collection_id,))
             if not await cur.fetchone():raise HTTPException(404,'Exam not found in this scope')
-        await cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("mock:" + user_id,))
-        await cur.execute("SELECT account_has_pro(id) AS pro FROM users WHERE id=%s", (user_id,))
-        entitlement=await cur.fetchone()
-        if not shared_test and (not entitlement or not entitlement["pro"]):
-            # An expired/abandoned paper with no answers should not consume
-            # the learner's one monthly free mock. Count only a submission
-            # where they actually answered at least one question.
-            await cur.execute("SELECT count(*)::int AS n FROM mock_sessions WHERE user_id=%s AND learning_test_id IS NULL AND started_at>=date_trunc('month',now()) AND submitted_at IS NOT NULL AND COALESCE(n_correct,0)+COALESCE(n_wrong,0)>0",(user_id,))
-            if (await cur.fetchone())["n"] >= 1:
-                raise HTTPException(429,"Your free plan includes one mock per month. Pro includes unlimited mocks.")
+        elif revision_mode:
+            await cur.execute("SELECT 1 FROM collections WHERE id = 'revision-mock'")
+            if not await cur.fetchone():
+                raise HTTPException(503, "Revision mock collection is not initialized yet")
+        if not shared_test and not settings.free_for_all:
+            await cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("mock:" + user_id,))
+            await cur.execute("SELECT account_has_pro(id) AS pro FROM users WHERE id=%s", (user_id,))
+            entitlement=await cur.fetchone()
+            if not entitlement or not entitlement["pro"]:
+                # An expired/abandoned paper with no answers should not consume
+                # the learner's one monthly free mock. Count only a submission
+                # where they actually answered at least one question.
+                await cur.execute("SELECT count(*)::int AS n FROM mock_sessions WHERE user_id=%s AND learning_test_id IS NULL AND started_at>=date_trunc('month',now()) AND submitted_at IS NOT NULL AND COALESCE(n_correct,0)+COALESCE(n_wrong,0)>0",(user_id,))
+                if (await cur.fetchone())["n"] >= 1:
+                    raise HTTPException(429,"Your free plan includes one mock per month. Pro includes unlimited mocks.")
         await cur.execute(
             "SELECT id FROM mock_sessions WHERE user_id = %s AND submitted_at IS NULL",
             (user_id,),
@@ -139,9 +349,22 @@ async def start_mock(
         duration_minutes = body.duration_minutes
         marks_correct = body.marks_correct
         marks_wrong = body.marks_wrong
-        source_view = pool_view('mock_practice', exam_scope) if body.answer_mode == "derived-practice" else pool_view('scorable', exam_scope)
+        source_view = pool_view('mock_practice', 'all' if revision_mode else exam_scope) if body.answer_mode == "derived-practice" else pool_view('scorable', 'all' if revision_mode else exam_scope)
         if shared_test:
             chosen=shared_test['payload']['question_ids']
+        elif revision_mode:
+            ids = await _revision_candidate_ids(
+                cur,
+                user_id,
+                body.revision_pool or "due",
+                body.revision_subject_id,
+                source_view,
+            )
+            if not ids:
+                raise HTTPException(422, "No eligible questions found in this revision pool yet. Practise a few questions first.")
+            take = min(200, len(ids)) if body.revision_all else min(body.count, len(ids))
+            chosen = ids[:take]
+            random.shuffle(chosen)
         elif body.paper_id:
             if body.section_path:
                 raise HTTPException(422, "choose either a paper or a section mock")
@@ -235,7 +458,7 @@ async def start_mock(
         # hold/publication cannot change the key between eligibility and freeze.
         await cur.execute("SELECT id FROM canonical_questions WHERE id=ANY(%s) ORDER BY id FOR SHARE",(chosen,))
         await cur.fetchall()
-        view=pool_view('mock_practice', 'all' if shared_test else exam_scope) if body.answer_mode=='derived-practice' else pool_view('scorable', 'all' if shared_test else exam_scope)
+        view=pool_view('mock_practice', 'all' if (shared_test or revision_mode) else exam_scope) if body.answer_mode=='derived-practice' else pool_view('scorable', 'all' if (shared_test or revision_mode) else exam_scope)
         await cur.execute('SELECT id FROM '+view+' WHERE id=ANY(%s)',(chosen,))
         if {r['id'] for r in await cur.fetchall()}!=set(chosen):
             raise HTTPException(409,'The bank changed while preparing this mock. Please try again.')
@@ -245,7 +468,7 @@ async def start_mock(
         labels={r['question_id']:r['label'] for r in await cur.fetchall()}
         for item in captured:item['snapshot']['topic_label']=labels.get(item['id'])
         excluded_presentations=len(chosen)-len(captured)
-        if not captured or (excluded_presentations and (paper_items is None or body.paper_mode=='full')):
+        if not captured or (excluded_presentations and not revision_mode and (paper_items is None or body.paper_mode=='full')):
             raise HTTPException(422,'The presented source context or options cannot be safely scored. Browse the paper or request a correction.')
         chosen=[r['id'] for r in captured]
         from ..services.learning_habit import capture_plan
@@ -333,6 +556,60 @@ async def _load_questions(cur, ids: list[str], mock_id: str | None = None) -> li
         for n, i in enumerate(ids)
         if i in by_id
     ]
+
+
+@router.get("/pending", response_model=PendingMockSummary | None)
+async def pending_mock(user_id: Annotated[str, Depends(current_user)]) -> PendingMockSummary | None:
+    """Lightweight 1-row check for an open unsubmitted mock (no question payload)."""
+    async with cursor() as cur:
+        await cur.execute(
+            """SELECT m.id, m.collection_id, m.section_path, m.paper_id, m.answer_mode, m.paper_mode,
+                      m.learning_test_id, m.learning_test_title,
+                      COALESCE(m.learning_test_title, c.title, m.collection_id) AS title,
+                      cardinality(m.question_ids)::int AS total_questions,
+                      (SELECT COUNT(*)::int FROM mock_session_answers a
+                        WHERE a.mock_id = m.id AND a.chosen_index IS NOT NULL) AS answered_count,
+                      GREATEST(0, m.duration_seconds
+                               - EXTRACT(EPOCH FROM (now() - m.started_at)))::int AS remaining
+                 FROM mock_sessions m
+                 LEFT JOIN collections c ON c.id = m.collection_id
+                WHERE m.user_id = %s AND m.submitted_at IS NULL
+                ORDER BY m.started_at DESC
+                LIMIT 1""",
+            (user_id,),
+        )
+        row = await cur.fetchone()
+    if row is None:
+        return None
+    return PendingMockSummary(
+        id=row["id"],
+        collection_id=row["collection_id"],
+        title=row["title"],
+        paper_id=row["paper_id"],
+        section_path=row["section_path"],
+        answer_mode=row["answer_mode"],
+        paper_mode=row["paper_mode"],
+        learning_test_id=row["learning_test_id"],
+        total_questions=row["total_questions"],
+        answered_count=row["answered_count"],
+        seconds_remaining=row["remaining"],
+        expired=row["remaining"] <= 0,
+    )
+
+
+@router.delete("/{mock_id}")
+async def cancel_mock(mock_id: str, user_id: Annotated[str, Depends(current_user)]) -> dict:
+    """Discard an open, unsubmitted mock session so it never traps the learner."""
+    async with cursor() as cur:
+        await cur.execute(
+            "SELECT id FROM mock_sessions WHERE id = %s AND user_id = %s AND submitted_at IS NULL FOR UPDATE",
+            (mock_id, user_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            raise HTTPException(404, "No open mock found to cancel")
+        await cur.execute("DELETE FROM mock_sessions WHERE id = %s AND user_id = %s AND submitted_at IS NULL", (mock_id, user_id))
+    return {"ok": True, "cancelled": mock_id}
 
 
 @router.get("/current", response_model=MockSession | None)
@@ -492,7 +769,7 @@ async def submit_mock(
                 direction=q.get("direction"),question_markup=q.get("question_markup"),passage=q.get("passage"),
                 figure_image_url=figure_image_url(q.get("figure_image")),
                 chosen_text=chosen_text, answer_text=q["answer_text"], correct=correct,
-                explanation=q["explanation"], answer_source=q["answer_source"],
+                explanation=watermark_explanation(q["explanation"], user_id), answer_source=q["answer_source"],
             ))
 
         score = float(n_ok) * float(s["marks_correct"]) - float(n_bad) * float(s["marks_wrong"])
@@ -581,7 +858,7 @@ async def get_mock_result(
                           direction=r.get("direction"),question_markup=r.get("question_markup"),passage=r.get("passage"),
                           figure_image_url=figure_image_url(r.get("figure_image")),
                           chosen_text=r["chosen_text"], answer_text=r["answer_text"],
-                          correct=r["correct"], explanation=r["explanation"], answer_source=r["answer_source"])
+                          correct=r["correct"], explanation=watermark_explanation(r["explanation"], user_id), answer_source=r["answer_source"])
             for i, r in enumerate(result_rows)
         ]
 

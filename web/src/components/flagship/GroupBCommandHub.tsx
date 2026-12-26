@@ -209,7 +209,7 @@ export default function GroupBCommandHub({
                 <p className="fm-card-copy">
                   {isNonGazetted
                     ? 'Start here if you are preparing for combined Group B Non-Gazetted exams. Technical/trade papers are kept out of this common stream.'
-                    : 'Start here for shared General Studies & General English papers across Gazetted posts without mixing in specialist engineering/medical papers.'}
+                    : 'Start here for shared General Studies & General English papers across Gazetted posts without mixing in technical engineering or medical papers.'}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <Link

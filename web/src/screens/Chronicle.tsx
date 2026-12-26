@@ -273,7 +273,8 @@ function TimelineStudio(){
   bankDates(qs).then(result=>{
    if(live&&'items'in result){
     setData(result)
-    setSelected(result.items[0]||null)
+    const isDesktop=typeof window==='undefined'||window.innerWidth>=768
+    setSelected(isDesktop?(result.items[0]||null):null)
    }
   }).catch(e=>{
    if(live)setError(e instanceof Error?e.message:'The timeline could not load.')

@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Finna — Oracle Cloud (OCI) &amp; Server Operations Guide</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #e2e8f0;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --code-bg: #0f172a;
+      --code-ink: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    header {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #fff;
+      border-radius: 16px;
+      padding: 28px 30px;
+      margin-bottom: 24px;
+    }
+    header h1 { margin: 0 0 6px; font-size: 26px; }
+    header p { margin: 0; color: #cbd5e1; font-size: 14.5px; }
+    nav.toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+    nav.toc a {
+      text-decoration: none;
+      background: var(--card);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    h2 { margin: 0 0 12px; font-size: 19px; color: var(--ink); }
+    h3 { margin: 18px 0 8px; font-size: 15px; color: var(--accent); }
+    p, li { font-size: 14.5px; color: var(--muted); }
+    strong { color: var(--ink); }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 13.5px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 700; color: var(--ink); background: #f1f5f9; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+    .code-wrap { position: relative; margin: 10px 0 14px; }
+    pre {
+      margin: 0;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    pre code { background: none; color: inherit; padding: 0; }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.24); }
+    .note {
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      margin: 12px 0;
+    }
+    .note.ok { background: var(--ok-soft); border: 1px solid #a7f3d0; color: #065f46; }
+    .note.warn { background: var(--warn-soft); border: 1px solid #fde68a; color: #92400e; }
+    .note.info { background: var(--accent-soft); border: 1px solid #bfdbfe; color: #1e40af; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Finna — Oracle Cloud (OCI) &amp; Server Operations Guide</h1>
+      <p>Quick reference for <strong>study.hawayu.in</strong> · Region <code>ap-mumbai-1</code> (AD-1) · Reserved IP <code>152.67.31.231</code> · Updated Dec 2026</p>
+    </header>
+
+    <nav class="toc">
+      <a href="#ids">1. Key OCI IDs</a>
+      <a href="#free-limits">2. Always Free ₹0 Rules</a>
+      <a href="#oci-cli">3. OCI CLI Commands</a>
+      <a href="#recovery">4. Recovery &amp; Relaunch</a>
+      <a href="#pg-backup">5. Local Postgres Backups</a>
+      <a href="#deploy">6. Deploy &amp; Service Health</a>
+      <a href="#troubleshoot">7. Troubleshooting</a>
+    </nav>
+
+    <section id="ids">
+      <h2>1. Your Key OCI Resource IDs</h2>
+      <p>Keep these OCIDs handy — they let you inspect, back up, or recreate <code>mpsc-arm</code> without losing data or changing DNS.</p>
+      <table>
+        <tr><th>Resource</th><th>Value / OCID</th></tr>
+        <tr><td><strong>Tenancy / Compartment</strong></td><td><code>ocid1.tenancy.oc1..aaaaaaaatycxamjisd7qz6xlv3u6hbawh4dnev4zycjv3djzvjiy6rl54wqq</code></td></tr>
+        <tr><td><strong>Region / AD</strong></td><td><code>ap-mumbai-1</code> · <code>DyTf:AP-MUMBAI-1-AD-1</code></td></tr>
+        <tr><td><strong>Boot Volume (100 GB)</strong></td><td><code>ocid1.bootvolume.oc1.ap-mumbai-1.abrg6ljrdz5mzbgc4a2qtiimdg5o3wrp4f4nt562fgkwm5xwwo5lsddhlocq</code></td></tr>
+        <tr><td><strong>Safety Backup (85 GB)</strong></td><td><code>ocid1.bootvolumebackup.oc1.ap-mumbai-1.abrg6ljrjsjokvpoomopvylckn4cscrzciggxsb5ucwmpyvb7u3fn2hdj3ha</code></td></tr>
+        <tr><td><strong>Subnet (mpsc-vcn)</strong></td><td><code>ocid1.subnet.oc1.ap-mumbai-1.aaaaaaaa4cig6hepn547f7jbwrhb44fbdbdc7rr75lcvftzznu4mex3sitqa</code></td></tr>
+        <tr><td><strong>Reserved Public IP</strong></td><td><code>152.67.31.231</code> · <code>ocid1.publicip.oc1.ap-mumbai-1.amaaaaaalnwjszyarks3zry5vrktuvctwzriqkkdkrei5llggvdbqn5ldbba</code></td></tr>
+        <tr><td><strong>Private IP / SSH User</strong></td><td><code>10.0.0.5</code> · <code>ubuntu@152.67.31.231</code></td></tr>
+        <tr><td><strong>OCI CLI Path</strong></td><td><code>/home/hruaia/.local/bin/oci</code> (Python venv: <code>/home/hruaia/.local/share/oci-cli-venv/bin/python3</code>)</td></tr>
+      </table>
+    </section>
+
+    <section id="free-limits">
+      <h2>2. Always Free ₹0/month Rules (on Pay-As-You-Go)</h2>
+      <div class="note ok">
+        <strong>Rule of thumb:</strong> Keep <strong>1</strong> Ampere A1 VM (&le;4 OCPUs, &le;24 GB RAM), <strong>1</strong> Reserved IP, and <strong>&le;200 GB</strong> total storage (boot volume + backups) = <strong>₹0.00/month</strong>.
+      </div>
+      <table>
+        <tr><th>Resource</th><th>Always Free Limit</th><th>Finna Usage</th><th>Status</th></tr>
+        <tr><td>Ampere A1 Compute (<code>VM.Standard.A1.Flex</code>)</td><td>4 OCPUs + 24 GB RAM (3,000 OCPU-hrs / 18,000 GB-hrs)</td><td>2 or 4 OCPUs / 12 or 24 GB</td><td><span class="pill">₹0</span></td></tr>
+        <tr><td>Block / Boot Storage (incl. backups)</td><td>200 GB total</td><td>100 GB boot vol (delete temp 85 GB backup once live)</td><td><span class="pill">₹0</span></td></tr>
+        <tr><td>Outbound Bandwidth</td><td>10 TB / month</td><td>&lt; 0.1 TB / month</td><td><span class="pill">₹0</span></td></tr>
+        <tr><td>Reserved Public IPv4</td><td>1 IP</td><td>1 (<code>152.67.31.231</code>)</td><td><span class="pill">₹0</span></td></tr>
+      </table>
+      <div class="note info">
+        <strong>Safety net:</strong> In OCI Console go to <strong>Billing &amp; Cost Management &rarr; Budgets &rarr; Create Budget</strong> and set a <strong>$1</strong> monthly alert so Oracle emails you if anything ever crosses $0.01.
+      </div>
+    </section>
+
+    <section id="oci-cli">
+      <h2>3. Essential OCI CLI Commands</h2>
+
+      <h3>Check running instances &amp; state</h3>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>oci compute instance list \
+  --compartment-id ocid1.tenancy.oc1..aaaaaaaatycxamjisd7qz6xlv3u6hbawh4dnev4zycjv3djzvjiy6rl54wqq \
+  --query 'data[].{name:"display-name",state:"lifecycle-state",ocpus:"shape-config".ocpus,mem:"shape-config"."memory-in-gbs",id:id}'</code></pre></div>
+
+      <h3>Check your Mumbai A1 OCPU &amp; RAM limits</h3>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>oci limits value list --compartment-id ocid1.tenancy.oc1..aaaaaaaatycxamjisd7qz6xlv3u6hbawh4dnev4zycjv3djzvjiy6rl54wqq \
+  --service-name compute --name standard-a1-core-count
+oci limits value list --compartment-id ocid1.tenancy.oc1..aaaaaaaatycxamjisd7qz6xlv3u6hbawh4dnev4zycjv3djzvjiy6rl54wqq \
+  --service-name compute --name standard-a1-memory-count</code></pre></div>
+
+      <h3>Start / Stop / Reboot / Resize an instance</h3>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code># Replace &lt;INSTANCE_OCID&gt; with your current mpsc-arm OCID
+oci compute instance action --instance-id &lt;INSTANCE_OCID&gt; --action START
+oci compute instance action --instance-id &lt;INSTANCE_OCID&gt; --action SOFTSTOP
+oci compute instance action --instance-id &lt;INSTANCE_OCID&gt; --action SOFTRESET
+
+# Resize shape (e.g. 4 OCPU / 24 GB or 2 OCPU / 12 GB)
+oci compute instance update --instance-id &lt;INSTANCE_OCID&gt; \
+  --shape-config '{"ocpus": 4, "memoryInGBs": 24}' --force</code></pre></div>
+
+      <h3>Manage Boot Volume Backups (stay under 200 GB!)</h3>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code># List backups
+oci bv boot-volume-backup list \
+  --compartment-id ocid1.tenancy.oc1..aaaaaaaatycxamjisd7qz6xlv3u6hbawh4dnev4zycjv3djzvjiy6rl54wqq \
+  --query 'data[].{name:"display-name",state:"lifecycle-state",gb:"unique-size-in-gbs",id:id}'
+
+# Delete the temporary 85 GB safety backup once mpsc-arm is back up &amp; backed up locally
+oci bv boot-volume-backup delete \
+  --boot-volume-backup-id ocid1.bootvolumebackup.oc1.ap-mumbai-1.abrg6ljrjsjokvpoomopvylckn4cscrzciggxsb5ucwmpyvb7u3fn2hdj3ha \
+  --force</code></pre></div>
+    </section>
+
+    <section id="recovery">
+      <h2>4. Safe Relaunch from Preserved 100 GB Boot Volume</h2>
+      <div class="note warn">
+        <strong>NEVER delete the boot volume!</strong> Always pass <code>--preserve-boot-volume true</code> if you ever terminate a compute shell.
+      </div>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code># Launch mpsc-arm directly from the existing 100 GB boot volume (zero data loss)
+oci compute instance launch \
+  --compartment-id ocid1.tenancy.oc1..aaaaaaaatycxamjisd7qz6xlv3u6hbawh4dnev4zycjv3djzvjiy6rl54wqq \
+  --availability-domain "DyTf:AP-MUMBAI-1-AD-1" \
+  --display-name "mpsc-arm" \
+  --shape "VM.Standard.A1.Flex" \
+  --shape-config '{"ocpus": 4, "memoryInGBs": 24}' \
+  --source-details '{"sourceType":"bootVolume","bootVolumeId":"ocid1.bootvolume.oc1.ap-mumbai-1.abrg6ljrdz5mzbgc4a2qtiimdg5o3wrp4f4nt562fgkwm5xwwo5lsddhlocq"}' \
+  --subnet-id "ocid1.subnet.oc1.ap-mumbai-1.aaaaaaaa4cig6hepn547f7jbwrhb44fbdbdc7rr75lcvftzznu4mex3sitqa" \
+  --assign-public-ip false \
+  --private-ip "10.0.0.5"
+
+# Re-attach Reserved Public IP 152.67.31.231 to the new instance's primary private IP
+VNIC_ID=$(oci compute vnic-attachment list --compartment-id ocid1.tenancy.oc1..aaaaaaaatycxamjisd7qz6xlv3u6hbawh4dnev4zycjv3djzvjiy6rl54wqq --instance-id &lt;NEW_INSTANCE_OCID&gt; --query 'data[0]."vnic-id"' --raw-output)
+PIP_ID=$(oci network private-ip list --vnic-id "$VNIC_ID" --query 'data[0].id' --raw-output)
+oci network public-ip update \
+  --public-ip-id ocid1.publicip.oc1.ap-mumbai-1.amaaaaaalnwjszyarks3zry5vrktuvctwzriqkkdkrei5llggvdbqn5ldbba \
+  --private-ip-id "$PIP_ID"</code></pre></div>
+    </section>
+
+    <section id="pg-backup">
+      <h2>5. Pull a Local Postgres Backup to Your Laptop</h2>
+      <p>Run this anytime to save a compressed copy (~50–80 MB) of your entire 85k+ question bank, users, and edits onto your laptop:</p>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>mkdir -p ~/backups/finna
+ssh ubuntu@152.67.31.231 "sudo -u postgres pg_dump -Fc mpsc" \
+  &gt; ~/backups/finna/mpsc-$(date +%Y%m%d-%H%M).dump
+ls -lh ~/backups/finna/</code></pre></div>
+      <h3>Restore a backup (if ever needed on a new server)</h3>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>ssh ubuntu@152.67.31.231 "sudo -u postgres pg_restore -d mpsc --clean --if-exists" \
+  &lt; ~/backups/finna/mpsc-YYYYMMDD-HHMM.dump</code></pre></div>
+    </section>
+
+    <section id="deploy">
+      <h2>6. Deploy &amp; Check Live Services</h2>
+      <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code># Deploy from /home/hruaia/workspace/projects/personal/finna
+./scripts/deploy.sh web     # frontend only
+./scripts/deploy.sh api     # backend API only
+./scripts/deploy.sh all     # both API + frontend
+
+# Check health from your laptop
+curl -s https://study.hawayu.in/api/health
+
+# Check services on the server
+ssh ubuntu@152.67.31.231 "sudo systemctl status postgresql ism-api caddy --no-pager -l | head -40"
+
+# Tail live API logs
+ssh ubuntu@152.67.31.231 "sudo journalctl -u ism-api -n 50 --no-pager"</code></pre></div>
+    </section>
+
+    <section id="troubleshoot">
+      <h2>7. Quick Troubleshooting Cheat Sheet</h2>
+      <table>
+        <tr><th>Symptom / Error</th><th>Cause &amp; Fix</th></tr>
+        <tr><td><code>Out of host capacity</code></td><td>Mumbai Free Tier A1 pool is full. Upgrade to Pay-As-You-Go (still ₹0 within Always Free) or retry later.</td></tr>
+        <tr><td><code>Instance is disabled (409)</code></td><td>Free Trial ended and VM exceeded Free Tier quota (e.g. 4 OCPUs vs 2 limit). Upgrade to PAYG or relaunch from preserved boot volume.</td></tr>
+        <tr><td><code>ConnectTimeout</code> on <code>oci</code> CLI</td><td>Intermittent IPv6 / ISP route drop to <code>iaas.ap-mumbai-1.oraclecloud.com</code>. Retry or force IPv4.</td></tr>
+        <tr><td><code>403 Automated scraping is not permitted</code> on <code>curl</code></td><td>Finna's anti-scrape middleware blocks default <code>curl</code> UA. Add <code>-A 'Mozilla/5.0'</code> when testing <code>/api/questions/*</code>.</td></tr>
+        <tr><td><code>Peer authentication failed</code> on Postgres</td><td>Always run <code>psql</code> / Python DB scripts on the server as <code>sudo -u postgres ...</code>.</td></tr>
+      </table>
+    </section>
+  </div>
+  <script>
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const code = btn.parentElement.querySelector('code').innerText;
+        navigator.clipboard.writeText(code).then(() => {
+          btn.textContent = 'Copied!';
+          setTimeout(() => (btn.textContent = 'Copy'), 1400);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

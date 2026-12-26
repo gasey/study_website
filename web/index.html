@@ -2,8 +2,46 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Finna</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F3F5FA" id="finna-theme-color" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta
+      name="description"
+      content="Finna — MPSC Mizoram & competitive exam preparation: past papers, FSRS-5 spaced revision, interactive Study Atlas, Chronicle & timed mocks."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Finna" />
+    <meta property="og:title" content="Finna — MPSC & Competitive Exam Prep" />
+    <meta
+      property="og:description"
+      content="MPSC Mizoram & competitive exam preparation: past papers, FSRS-5 spaced revision, interactive Study Atlas, Chronicle & timed mocks."
+    />
+    <meta property="og:url" content="https://study.hawayu.in/" />
+    <meta property="og:image" content="https://study.hawayu.in/og-finna.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Finna — MPSC & Competitive Exam Prep" />
+    <meta
+      name="twitter:description"
+      content="MPSC Mizoram & competitive exam preparation: past papers, FSRS-5 spaced revision, interactive Study Atlas, Chronicle & timed mocks."
+    />
+    <meta name="twitter:image" content="https://study.hawayu.in/og-finna.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Finna",
+        "url": "https://study.hawayu.in/",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://study.hawayu.in/search?q={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Finna — MPSC & Competitive Exam Prep</title>
     <link
       rel="preload"
       href="/fonts/figtree-latin-wght.woff2"
@@ -22,6 +60,8 @@
         if (t !== 'paper' && t !== 'library' && t !== 'night') t = 'paper';
         document.documentElement.setAttribute('data-theme', t);
         if (t === 'night') document.documentElement.classList.add('dark');
+        var tc = document.getElementById('finna-theme-color');
+        if (tc) tc.setAttribute('content', t === 'night' ? '#0E1330' : t === 'library' ? '#F5F0E6' : '#F3F5FA');
         var bg = localStorage.getItem('ism-study-bg-v2') || 'none';
         document.documentElement.setAttribute('data-bg', bg);
       } catch (e) {}

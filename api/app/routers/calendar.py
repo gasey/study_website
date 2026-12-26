@@ -16,9 +16,11 @@ User = Annotated[str, Depends(current_user)]
 Account = Annotated[str, Depends(require_account)]
 Staff = Annotated[Actor, Depends(identity)]
 Kind = Literal["notification", "deadline", "admit_card", "exam", "answer_key", "result"]
-PUBLIC = "e.id,e.collection_id,c.title AS exam_title,e.title,e.kind,e.starts_on,e.ends_on,e.summary,e.source_url,e.source_reference,e.verification_note,e.verified_on,e.version,e.published_at,e.updated_at,e.state"
+DatePrecision = Literal["exact", "month", "quarter", "tba"]
+PUBLIC = "e.id,e.collection_id,c.title AS exam_title,e.title,e.kind,e.starts_on,e.ends_on,e.date_precision,e.tentative,e.date_label,e.vacancies,e.pinned,e.summary,e.source_url,e.source_reference,e.verification_note,e.verified_on,e.version,e.published_at,e.updated_at,e.state"
 JOIN = " FROM exam_calendar_events e LEFT JOIN collections c ON c.id=e.collection_id "
 TODAY = "(now() AT TIME ZONE 'Asia/Kolkata')::date"
+DEFAULT_SOURCE_URL = "https://mpsc.mizoram.gov.in"
 
 
 class Strict(BaseModel):
@@ -31,51 +33,67 @@ class Event(Strict):
     kind: Kind
     starts_on: date | None = None
     ends_on: date | None = None
+    date_precision: DatePrecision = "exact"
+    tentative: bool = False
+    date_label: str = Field(default="", max_length=80)
+    vacancies: str = Field(default="", max_length=80)
+    pinned: bool = False
     summary: str = Field(default="", max_length=3000)
-    source_url: str = Field(max_length=2000)
-    source_reference: str = Field(min_length=3, max_length=300)
-    verification_note: str = Field(min_length=10, max_length=1000)
-    verified_on: date
+    source_url: str = Field(default=DEFAULT_SOURCE_URL, max_length=2000)
+    source_reference: str = Field(default="MPSC Official Notice", max_length=300)
+    verification_note: str = Field(default="Entered via Exam Dates CMS", max_length=1000)
+    verified_on: date | None = None
     state: Literal["draft", "published", "archived"] = "draft"
 
     @field_validator("source_url")
     @classmethod
     def official(cls, v):
+        if not v:
+            return DEFAULT_SOURCE_URL
         try:
             u = urlsplit(v)
             port = u.port
         except ValueError:
             raise ValueError("Invalid official source URL")
+        host = (u.hostname or "").lower()
+        allowed = host in {"mpsc.mizoram.gov.in", "mpsconline.mizoram.gov.in"} or host.endswith(".mizoram.gov.in")
         if (
             u.scheme != "https"
-            or u.hostname not in {"mpsc.mizoram.gov.in", "mpsconline.mizoram.gov.in"}
+            or not allowed
             or u.username
             or u.password
             or port not in (None, 443)
             or any(ord(x) < 33 for x in v)
         ):
             raise ValueError(
-                "Use an HTTPS source on the official MPSC website or application portal"
+                "Use an HTTPS source on the official MPSC or Mizoram government website"
             )
         return v
 
     @model_validator(mode="after")
     def dates(self):
-        if self.ends_on and (not self.starts_on or self.ends_on < self.starts_on):
-            raise ValueError("End date must follow start date")
-        if self.kind != "notification" and not self.starts_on:
-            raise ValueError("This event needs an official date")
         from zoneinfo import ZoneInfo
         from datetime import datetime
 
-        if self.verified_on > datetime.now(ZoneInfo("Asia/Kolkata")).date():
+        today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        if not self.verified_on:
+            self.verified_on = today_ist
+        if not self.source_reference:
+            self.source_reference = "MPSC Official Notice"
+        if not self.verification_note:
+            self.verification_note = "Entered via Exam Dates CMS"
+        if self.ends_on and (not self.starts_on or self.ends_on < self.starts_on):
+            raise ValueError("End date must follow start date")
+        if self.kind != "notification" and self.date_precision != "tba" and not self.starts_on:
+            raise ValueError("This event needs a date (or choose TBA)")
+        if self.verified_on > today_ist:
             raise ValueError("Verification date cannot be in the future")
         return self
 
 
 class Save(Strict):
     expected_version: int = Field(ge=0)
-    reason: str = Field(min_length=10, max_length=1000)
+    reason: str = Field(default="Updated via Exam Dates CMS", max_length=1000)
     event: Event
 
 
@@ -122,6 +140,40 @@ async def events(
             (*args, limit, offset),
         )
         return {"items": await cur.fetchall(), "total": total}
+
+
+@router.get("/calendar/upcoming")
+async def upcoming_events(
+    response: Response,
+    kind: Kind | None = None,
+    limit: int = Query(20, ge=1, le=60),
+):
+    """Published upcoming MPSC exam dates, tentative schedules & deadlines for Home."""
+    response.headers["Cache-Control"] = "public, max-age=30"
+    async with cursor() as cur:
+        # Include exact/range dates >= today, month/quarter events whose month hasn't ended yet,
+        # and TBA entries — pinned first, then soonest scheduled date.
+        where = (
+            "WHERE (e.collection_id IS NULL OR c.visibility='public') "
+            "AND e.state='published' "
+            "AND ("
+            "  e.date_precision='tba' "
+            "  OR (e.date_precision='month' AND e.starts_on >= date_trunc('month', " + TODAY + ")::date) "
+            "  OR (e.date_precision='quarter' AND e.starts_on >= date_trunc('quarter', " + TODAY + ")::date) "
+            "  OR COALESCE(e.ends_on, e.starts_on) >= " + TODAY + " "
+            ") "
+            "AND (%s::text IS NULL OR e.kind=%s)"
+        )
+        await cur.execute(
+            "SELECT "
+            + PUBLIC
+            + JOIN
+            + where
+            + " ORDER BY e.pinned DESC, (e.starts_on IS NULL) ASC, e.starts_on ASC, e.published_at DESC, e.id LIMIT %s",
+            (kind, kind, limit),
+        )
+        items = await cur.fetchall()
+        return {"items": items, "total": len(items)}
 
 
 @router.get("/calendar/notices")
@@ -274,16 +326,31 @@ async def watch(body: Watch, user: Account, request: Request):
 
 @router.get("/admin/calendar")
 async def admin_list(
-    actor: Staff, response: Response, offset: int = Query(0, ge=0, le=100000)
+    actor: Staff,
+    response: Response,
+    state: Literal["all", "published", "draft", "archived"] = "all",
+    q: str | None = Query(None, max_length=120),
+    offset: int = Query(0, ge=0, le=100000),
 ):
     response.headers["Cache-Control"] = "private, no-store"
     async with cursor() as cur:
-        await require_role(cur, actor.id, roles=("owner",))
+        await require_role(cur, actor.id, roles=("owner", "publisher"))
+        where: list[str] = []
+        args: list[object] = []
+        if state != "all":
+            where.append("e.state=%s")
+            args.append(state)
+        if q and q.strip():
+            like = f"%{q.strip()}%"
+            where.append("(e.title ILIKE %s OR COALESCE(c.title,'') ILIKE %s OR e.date_label ILIKE %s OR e.summary ILIKE %s)")
+            args.extend([like, like, like, like])
+        clause = ("WHERE " + " AND ".join(where) + " ") if where else ""
         await cur.execute(
             "SELECT e.*,c.title AS exam_title"
             + JOIN
-            + "ORDER BY e.updated_at DESC,e.id LIMIT 50 OFFSET %s",
-            (offset,),
+            + clause
+            + "ORDER BY e.pinned DESC, (e.starts_on IS NULL) ASC, e.starts_on DESC, e.updated_at DESC, e.id LIMIT 100 OFFSET %s",
+            (*args, offset),
         )
         return {"items": await cur.fetchall()}
 
@@ -293,7 +360,7 @@ async def save_event(eid: str, body: Save, actor: Staff):
     if len(eid) > 100:
         raise HTTPException(422, "Notice ID too long")
     async with cursor() as cur:
-        await require_role(cur, actor.id, roles=("owner",))
+        await require_role(cur, actor.id, roles=("owner", "publisher"))
         # Serializes creation and updates of the same absent/existing ID.
         await cur.execute(
             "SELECT pg_advisory_xact_lock(hashtext(%s))", ("calendar:" + eid,)
@@ -311,18 +378,15 @@ async def save_event(eid: str, body: Save, actor: Staff):
             )
             if not await cur.fetchone():
                 raise HTTPException(422, "Choose a public exam collection")
-        if old and old["published_at"] is not None and body.event.state == "draft":
-            raise HTTPException(
-                422, "Withdraw a published notice instead of returning it to draft"
-            )
         data = body.event.model_dump(mode="json")
         version = body.expected_version + 1
         columns = list(data)
+        reason = (body.reason or "").strip() or "Updated via Exam Dates CMS"
         if old:
             await cur.execute(
                 "UPDATE exam_calendar_events SET "
                 + ",".join(k + "=%s" for k in columns)
-                + ",version=%s,updated_by=%s,updated_at=now(),published_at=CASE WHEN %s='published' THEN now() ELSE published_at END WHERE id=%s",
+                + ",version=%s,updated_by=%s,updated_at=now(),published_at=CASE WHEN %s='published' THEN COALESCE(published_at, now()) ELSE published_at END WHERE id=%s",
                 (*data.values(), version, actor.id, body.event.state, eid),
             )
         else:
@@ -336,17 +400,30 @@ async def save_event(eid: str, body: Save, actor: Staff):
             )
         await cur.execute(
             "INSERT INTO calendar_history(event_id,actor_id,version,reason,snapshot) VALUES(%s,%s,%s,%s,%s)",
-            (eid, actor.id, version, body.reason, Jsonb(data)),
+            (eid, actor.id, version, reason, Jsonb(data)),
         )
-        await cur.execute("SELECT * FROM exam_calendar_events WHERE id=%s", (eid,))
+        await cur.execute(
+            "SELECT e.*,c.title AS exam_title" + JOIN + "WHERE e.id=%s", (eid,)
+        )
         return await cur.fetchone()
+
+
+@router.post("/admin/calendar/{eid}/delete")
+async def delete_event(eid: str, actor: Staff):
+    async with cursor() as cur:
+        await require_role(cur, actor.id, roles=("owner", "publisher"))
+        await cur.execute("DELETE FROM exam_calendar_events WHERE id=%s RETURNING id", (eid,))
+        row = await cur.fetchone()
+        if not row:
+            raise HTTPException(404, "Notice not found")
+        return {"deleted": True, "id": eid}
 
 
 @router.get("/admin/calendar/{eid}/history")
 async def history(eid: str, actor: Staff, response: Response):
     response.headers["Cache-Control"] = "private, no-store"
     async with cursor() as cur:
-        await require_role(cur, actor.id, roles=("owner",))
+        await require_role(cur, actor.id, roles=("owner", "publisher"))
         await cur.execute(
             "SELECT version,reason,snapshot,created_at,actor_id FROM calendar_history WHERE event_id=%s ORDER BY version DESC LIMIT 100",
             (eid,),

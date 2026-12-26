@@ -876,7 +876,7 @@
 /* ── Dedicated Exam Interactive Tools (Simulators, Typing Sprint, Switcher) ── */
 .fm-dual-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 1.25rem;
   align-items: start;
 }
@@ -1839,7 +1839,7 @@ main:has(.exam-overview[data-exam-tone="amber"]) {
 }
 
 .rr-library-main .ex-grid:not([data-layout="list"]) {
-  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr));
   gap: 16px;
 }
 

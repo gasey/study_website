@@ -72,6 +72,8 @@ class QuestionBase(BaseModel):
     reviewed_derived: bool = False
     held: bool = False
     answer_status: Literal["official","verified","needs-review","unsolved","written"] | None = None
+    written_kind: Literal["objective", "structured", "composition"] | None = None
+    has_written_solution: bool = False
     #: True only for 'official'/'key'. The UI must label everything else as
     #: unverified — see rule 1 in CLAUDE.md.
     verified: bool
@@ -102,6 +104,16 @@ class QuestionListItem(QuestionBase):
 
 class QuestionDetail(QuestionBase):
     appearances: list[Appearance] = Field(default_factory=list)
+
+
+class WrittenModelSolutionOut(BaseModel):
+    canonical_id: str
+    final_answer: str
+    worked_steps: str
+    key_note: str | None = None
+    solution_kind: Literal["objective", "structured"] = "objective"
+    verified: bool = False
+    updated_at: str | None = None
 
 
 class BrowseAllowance(BaseModel):
@@ -362,13 +374,50 @@ class MockSelection(BaseModel):
     answer_status: Literal['official','verified','needs-review','unsolved','written'] | None = None
 
 
+RevisionPool = Literal["due", "scheduled", "still_wrong", "ever_wrong", "all_attempted"]
+
+
+class RevisionSubjectCount(BaseModel):
+    id: str
+    title: str
+    count: int
+
+
+class RevisionMockSummary(BaseModel):
+    due: int = 0
+    scheduled: int = 0
+    still_wrong: int = 0
+    ever_wrong: int = 0
+    all_attempted: int = 0
+    max_questions: int = 200
+    subjects: list[RevisionSubjectCount] = []
+
+
+class PendingMockSummary(BaseModel):
+    id: str
+    collection_id: str
+    title: str
+    paper_id: str | None = None
+    section_path: str | None = None
+    answer_mode: Literal["official", "derived-practice"] = "official"
+    paper_mode: Literal["practice", "full"] = "practice"
+    learning_test_id: str | None = None
+    total_questions: int
+    answered_count: int = 0
+    seconds_remaining: int
+    expired: bool = False
+
+
 class MockStart(BaseModel):
     selection: MockSelection | None = None
     learning_test_id: str | None = Field(default=None,pattern=r"^learn_[0-9a-f]{32}$")
     learning_test_version: int | None = Field(default=None,ge=1)
-    collection_id: str
+    collection_id: str = "revision-mock"
     section_path: str | None = None
     paper_id: str | None = None
+    revision_pool: RevisionPool | None = None
+    revision_subject_id: str | None = Field(default=None, max_length=100)
+    revision_all: bool = False
     answer_mode: Literal["official", "derived-practice"] = "official"
     paper_mode: Literal['practice','full'] = 'practice'
     count: int = Field(20, ge=1, le=200)

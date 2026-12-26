@@ -76,26 +76,74 @@ def world_bank(metric_id,countries):
  rows=[x for x in rows if x['period']<=period]  # drop future null placeholders
  return ReleaseInput(metric_id=metric_id,source_url='https://api.worldbank.org/v2/country/all/indicator/'+m['code'],edition='World Development Indicators',reference_period=period,methodology=m['methodology'],note='Country/economy observations only. Regional and income aggregates are excluded. Revisions to historical values are preserved in separate releases.',rows=rows)
 
-def hdi():
- content=fetch(HDI_URL).content
- # Official CSV contains Latin-1 country names in the current release.
+HDR_CSV_RE = __import__('re').compile(r'^https://hdr\.undp\.org/sites/default/files/(\d{4})_HDR/HDR\d{2}_Composite_indices_complete_time_series\.csv$')
+
+def _latest_hdr_csv():
+ """Auto-discover the newest official UNDP HDR composite time-series CSV from hdr.undp.org."""
+ from urllib.parse import urljoin
+ best_year = 0
+ best_url = HDI_URL
+ m_default = HDR_CSV_RE.match(HDI_URL)
+ if m_default:
+  best_year = int(m_default.group(1))
+ try:
+  html_text = fetch(SOURCES['undp']['url']).text
+  for href in __import__('re').findall(r'href=["\']([^"\']+\.csv)["\']', html_text, __import__('re').I):
+   full = urljoin(SOURCES['undp']['url'], href)
+   match = HDR_CSV_RE.match(full)
+   if match and int(match.group(1)) >= best_year:
+    best_year = int(match.group(1))
+    best_url = full
+ except Exception:
+  pass
+ return best_url, (str(best_year) if best_year else '2026')
+
+def hdr_releases():
+ """Fetch the latest official UNDP HDR CSV once and build HDI, IHDI, GII & PHDI releases."""
+ url, edition_year = _latest_hdr_csv()
+ content = fetch(url).content
+ digest = hashlib.sha256(content).hexdigest()
+ # Official CSV may contain UTF-8 or Latin-1 country names depending on release.
  try:text=content.decode('utf-8-sig')
  except UnicodeDecodeError:text=content.decode('cp1252')
  reader=csv.DictReader(io.StringIO(text));fields=reader.fieldnames or []
- years=[f.removeprefix('hdi_') for f in fields if f.startswith('hdi_') and f[4:].isdigit()]
- if not years:raise SourceError('HDI year columns missing')
- latest=max(years);rank_key='hdi_rank_'+latest;rows=[]
- if rank_key not in fields:raise SourceError('HDI publisher rank missing')
- for x in reader:
-  code=x.get('iso3','')
-  if len(code)!=3 or not code.isupper():continue
-  # Dataset also contains aggregate rows. Only assessed countries have a rank.
-  rank=x.get(rank_key,'').strip()
-  if not rank or rank in {'..','NA'}:continue
-  for year in years:
-   value=x.get('hdi_'+year,'').strip()
-   rows.append(dict(place=code,name=x['country'],period=year,value=float(value) if value and value not in {'..','NA'} else None,rank=int(float(rank)) if year==latest else None))
- return ReleaseInput(upstream_hash=hashlib.sha256(content).hexdigest(),metric_id='hdi',source_url=HDI_URL,edition='Human Development Report 2025',reference_period=latest,methodology=METRICS['hdi']['methodology'],note='Publisher ranks are supplied for the latest reference year only. Historical scores use this edition’s revised series.',rows=rows)
+ records=list(reader)
+ hdi_years=[f.removeprefix('hdi_') for f in fields if f.startswith('hdi_') and f[4:].isdigit()]
+ if not hdi_years:raise SourceError('HDI year columns missing')
+ hdi_latest=max(hdi_years);hdi_rank_key='hdi_rank_'+hdi_latest
+ if hdi_rank_key not in fields:raise SourceError('HDI publisher rank missing')
+ # Assessed countries only (excludes regional/income aggregate rows).
+ assessed=[x for x in records if len(x.get('iso3',''))==3 and x['iso3'].isupper() and x.get(hdi_rank_key,'').strip() not in {'','..','NA'}]
+ if not assessed:raise SourceError('No assessed countries in HDR CSV')
+ edition=f'Human Development Report {edition_year}'
+
+ def build_series(metric_id, prefix, rank_prefix=None, note=''):
+  years=sorted(f.removeprefix(prefix) for f in fields if f.startswith(prefix) and f.removeprefix(prefix).isdigit())
+  if not years:raise SourceError(f'{metric_id.upper()} year columns missing')
+  latest=max(years)
+  rank_col=(rank_prefix+latest) if rank_prefix else None
+  if rank_col and rank_col not in fields:raise SourceError(f'{metric_id.upper()} publisher rank missing')
+  rows=[]
+  for x in assessed:
+   code=x['iso3']
+   rk_raw=x.get(rank_col,'').strip() if rank_col else ''
+   rk_val=int(float(rk_raw)) if rk_raw and rk_raw not in {'..','NA'} else None
+   for year in years:
+    raw=x.get(prefix+year,'').strip()
+    val=float(raw) if raw and raw not in {'..','NA'} else None
+    rows.append(dict(place=code,name=x['country'],period=year,value=val,rank=(rk_val if (year==latest and val is not None) else None)))
+  if not any(r['place']=='IND' and r['value'] is not None for r in rows):raise SourceError(f'India observations missing for {metric_id}')
+  return ReleaseInput(upstream_hash=digest,metric_id=metric_id,source_url=url,edition=edition,reference_period=latest,methodology=METRICS[metric_id]['methodology'],note=note,rows=rows)
+
+ return {
+  'hdi': build_series('hdi','hdi_','hdi_rank_','Publisher ranks are supplied for the latest reference year only. Historical scores use this edition’s revised series.'),
+  'ihdi': build_series('ihdi','ihdi_',None,'Inequality-adjusted HDI from the official UNDP HDR composite time series.'),
+  'gii': build_series('gii','gii_','gii_rank_','Lower GII indicates lower gender inequality. Publisher ranks are supplied for the latest reference year only.'),
+  'phdi': build_series('phdi','phdi_',None,'Planetary Pressures-adjusted HDI from the official UNDP HDR composite time series.'),
+ }
+
+def hdi():
+ return hdr_releases()['hdi']
 
 async def run_import(metric_id,build,automatic=False,bootstrap=False):
  async with cursor() as cur:
@@ -141,7 +189,15 @@ async def refresh(include_hdi=False):
    retry_res=await run_import(mid,lambda i=mid:world_bank(i,countries),True)
    retry_res['retried']=True
    results[idx]=retry_res
- if include_hdi:results.append(await run_import('hdi',hdi,False))
+ if include_hdi:
+  try:
+   bundle=await asyncio.to_thread(hdr_releases)
+   for mid,body in bundle.items():
+    results.append(await run_import(mid,lambda b=body:b,True))
+  except Exception as e:
+   def hdr_failed(err=e):raise err
+   for mid in ('hdi','ihdi','gii','phdi'):
+    results.append(await run_import(mid,hdr_failed,True))
  return results
 
 

@@ -9,6 +9,7 @@ export const EVENT_KINDS = {
   result: "Result",
 } as const;
 export type EventKind = keyof typeof EVENT_KINDS;
+export type DatePrecision = "exact" | "month" | "quarter" | "tba";
 export interface CalendarEvent {
   id: string;
   collection_id: string | null;
@@ -17,6 +18,11 @@ export interface CalendarEvent {
   kind: EventKind;
   starts_on: string | null;
   ends_on: string | null;
+  date_precision?: DatePrecision;
+  tentative?: boolean;
+  date_label?: string;
+  vacancies?: string;
+  pinned?: boolean;
   summary: string;
   source_url: string;
   source_reference: string;
@@ -26,6 +32,30 @@ export interface CalendarEvent {
   published_at: string | null;
   updated_at: string;
   state: "draft" | "published" | "archived";
+}
+export function formatEventSchedule(
+  e: Pick<CalendarEvent, "starts_on" | "ends_on" | "date_precision" | "date_label">,
+): string {
+  if (e.date_label && e.date_label.trim()) return e.date_label.trim();
+  const precision = e.date_precision || "exact";
+  if (precision === "tba" || !e.starts_on) return "Date TBA";
+  if (precision === "month") {
+    return new Date(e.starts_on + "T12:00:00Z").toLocaleDateString("en-IN", {
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Kolkata",
+    });
+  }
+  if (precision === "quarter") {
+    const dt = new Date(e.starts_on + "T12:00:00Z");
+    const q = Math.floor(dt.getUTCMonth() / 3) + 1;
+    return `Q${q} ${dt.getUTCFullYear()}`;
+  }
+  const start = dateLabel(e.starts_on);
+  if (e.ends_on && e.ends_on !== e.starts_on) {
+    return `${start} – ${dateLabel(e.ends_on)}`;
+  }
+  return start;
 }
 export interface CalendarPersonal {
   registered: boolean;
@@ -50,6 +80,10 @@ export async function calendarRead<T>(path: string): Promise<T> {
 }
 export const calendarPersonal = () =>
   calendarRead<CalendarPersonal>("/me/calendar");
+export const calendarUpcoming = (kind?: EventKind, limit = 20) =>
+  calendarRead<{ items: CalendarEvent[]; total: number }>(
+    `/calendar/upcoming?limit=${limit}${kind ? `&kind=${encodeURIComponent(kind)}` : ""}`,
+  );
 export const calendarChange = (
   kind: "reminders" | "follow" | "save",
   body: unknown,

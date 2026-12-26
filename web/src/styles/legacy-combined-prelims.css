@@ -14,7 +14,7 @@
 .cp-stats strong { font-size: 28px; line-height: 1.1; color: var(--cp-green); font-variant-numeric: tabular-nums; }
 .cp-stats span { font-size: 12px; color: var(--text-secondary, #66716e); }
 .cp-callout { border-left: 3px solid var(--cp-gold); border-radius: 7px; padding: 13px 16px; margin: 0 0 18px; background: color-mix(in srgb, var(--cp-gold) 13%, var(--bg-panel, white)); font-size: 13px; line-height: 1.55; }
-.cp-paper-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.cp-paper-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .cp-paper, .cp-question { background: var(--bg-panel, white); border: 1px solid var(--cp-line); border-radius: 14px; padding: 18px; box-shadow: 0 2px 10px #143e2a0b; }
 .cp-paper-top, .cp-question-meta, .cp-question-footer, .cp-paper-actions, .cp-mock-bar, .cp-practice-bar, .cp-pagination, .cp-mock-next { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cp-year { font-size: 13px; font-weight: 800; letter-spacing: .08em; color: var(--cp-green); }

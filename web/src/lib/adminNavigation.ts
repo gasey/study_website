@@ -64,6 +64,7 @@ export const ADMIN_SECTIONS=[
  ['discovery','Practice discovery','authored','owner','Tune discovery pools and practice visibility.'],
 
  // 4. What already happened, and the machinery.
+ ['analytics','Website analytics','system','owner','Inspect live traffic, DAU/WAU/MAU, top pages & exams, referrers, devices, funnel and search demand.'],
  ['publications','Publication history','system','staff','Track your corrections, publication dates and saved before-and-after changes.'],
  ['audit','Audit history','system','owner','Inspect recorded admin actions and their reasons.'],
  ['ops','Operations','system','owner','Check worker receipts, service probes, economy and moderation health.'],
@@ -218,9 +219,10 @@ export const CONTROL_CENTRE_SECTIONS: readonly ControlCentreSection[] = [
  {
   id: 'insights',
   label: 'Insights',
-  description: 'Bank coverage gaps, quality checks, and publication history.',
-  defaultTab: 'quality',
+  description: 'Website & app traffic analytics, bank coverage gaps, quality checks, and publication history.',
+  defaultTab: 'analytics',
   tabs: [
+   { tab: 'analytics', label: 'Website analytics' },
    { tab: 'quality', label: 'Bank quality' },
    { tab: 'publications', label: 'Publications' },
   ],

@@ -1,5 +1,5 @@
 """Bounded official RSS inputs and immutable private evidence revisions."""
-import hashlib,json,re
+import hashlib,json,re,time
 from datetime import timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
@@ -81,16 +81,21 @@ def parse_feed(raw,feed_id=None):
 def fetch_feed(feed_id):
  if feed_id not in FEEDS:raise yt.ConfigurationError('This source feed is not approved')
  if feed_id in PAGES:return fetch_articles(feed_id)
- try:
-  with requests.get(FEEDS[feed_id]['url'],timeout=(5,25),allow_redirects=False,stream=True,headers={'User-Agent':'Finna-Current-Affairs/1.0 (public official releases)'}) as response:
-   if response.status_code!=200:raise yt.PipelineError('Official source feed returned HTTP '+str(response.status_code))
-   chunks=[];size=0
-   for chunk in response.iter_content(16384):
-    size+=len(chunk)
-    if size>1_500_000:raise yt.PipelineError('Official source feed exceeds the byte limit')
-    chunks.append(chunk)
-  return parse_feed(b''.join(chunks),feed_id)
- except requests.RequestException:raise yt.PipelineError('Official source feed is unavailable') from None
+ for attempt in range(2):
+  try:
+   with requests.get(FEEDS[feed_id]['url'],timeout=(5,25),allow_redirects=False,stream=True,headers={'User-Agent':'Finna-Current-Affairs/1.0 (public official releases)'}) as response:
+    if response.status_code in {500,502,503,504} and attempt==0:
+     time.sleep(1.5);continue
+    if response.status_code!=200:raise yt.PipelineError('Official source feed returned HTTP '+str(response.status_code))
+    chunks=[];size=0
+    for chunk in response.iter_content(16384):
+     size+=len(chunk)
+     if size>1_500_000:raise yt.PipelineError('Official source feed exceeds the byte limit')
+     chunks.append(chunk)
+   return parse_feed(b''.join(chunks),feed_id)
+  except requests.RequestException:
+   if attempt==0:time.sleep(1.5);continue
+   raise yt.PipelineError('Official source feed is unavailable') from None
 
 def source_hash(row):
  value={k:row[k] for k in ['title','source_url','publication_raw','timezone_basis','cues']}

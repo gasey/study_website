@@ -24,6 +24,22 @@ class EssayDraftUpdate(BaseModel):
     body: str = Field(max_length=30000)
 
 
+@router.get("/essay-drafts")
+async def list_essay_drafts(user_id: Annotated[str, Depends(require_account)]) -> dict:
+    async with cursor() as cur:
+        await cur.execute(
+            """SELECT canonical_id AS question_id, updated_at,
+                      COALESCE(array_length(regexp_split_to_array(NULLIF(trim(body), ''), '\\s+'), 1), 0)::int AS words
+                 FROM essay_drafts
+                WHERE user_id=%s AND length(trim(body)) > 0
+                ORDER BY updated_at DESC
+                LIMIT 500""",
+            (user_id,),
+        )
+        items = await cur.fetchall()
+    return {"items": items}
+
+
 @router.get("/essay-drafts/{question_id}")
 async def essay_draft(question_id: str, user_id: Annotated[str, Depends(require_account)]) -> dict:
     async with cursor() as cur:
@@ -348,11 +364,13 @@ async def my_mistakes(
     """
     if section_path and not collection_id:
         raise HTTPException(422,"section_path requires collection_id")
-    async with cursor() as cur:
-        await cur.execute("SELECT account_has_pro(id) AS pro FROM users WHERE id=%s",(user_id,))
-        entitlement=await cur.fetchone()
-    if not entitlement or not entitlement["pro"]:
-        limit=min(limit,20)
+    from ..config import settings
+    if not settings.free_for_all:
+        async with cursor() as cur:
+            await cur.execute("SELECT account_has_pro(id) AS pro FROM users WHERE id=%s",(user_id,))
+            entitlement=await cur.fetchone()
+        if not entitlement or not entitlement["pro"]:
+            limit=min(limit,20)
     scope = (" AND collection_id=%s" if collection_id else "") + (" AND section_path=%s" if section_path else "")
     scope_params = ((collection_id,) if collection_id else ()) + ((section_path,) if section_path else ())
     params = (user_id,) + scope_params + (user_id,) + scope_params + (limit,)

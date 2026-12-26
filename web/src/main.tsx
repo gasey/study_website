@@ -1,4 +1,5 @@
 import {accountContext} from './lib/accountContext'
+import {installContentProtection} from './lib/contentProtection'
 import {applyStudyTheme,getStudyTheme} from './lib/theme'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -7,13 +8,12 @@ import App from './App'
 import './styles/index.css'
 import './styles/exam-paper.css'
 import './styles/finna.css'
-import './styles/finna-admin.css'
 import './styles/finna-mobile.css'
 import './styles/finna-home.css'
 import './styles/finna-phone.css'
-import './styles/vault.css'
 
 applyStudyTheme(getStudyTheme())
+installContentProtection()
 // Prime session status in parallel with route chunk loading and public catalog
 // fetches instead of blocking initial React mount on /api/auth/session.
 void accountContext().catch(()=>null)

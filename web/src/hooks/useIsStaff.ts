@@ -2,11 +2,16 @@ import { useEffect, useState } from 'react'
 import { accountContext } from '../lib/accountContext'
 import { reviewSession } from '../lib/review'
 
-let cachedStaff: boolean | null = null
-let pendingCheck: Promise<boolean> | null = null
+interface StaffCapabilities {
+  isStaff: boolean
+  canQuickFix: boolean
+}
+
+let cachedCaps: StaffCapabilities | null = null
+let pendingCheck: Promise<StaffCapabilities> | null = null
 
 function resetStaffCache() {
-  cachedStaff = null
+  cachedCaps = null
   pendingCheck = null
 }
 
@@ -15,21 +20,23 @@ if (typeof window !== 'undefined') {
   window.addEventListener('ism-auth-expired', resetStaffCache)
 }
 
-function checkIsStaff(): Promise<boolean> {
-  if (cachedStaff !== null) return Promise.resolve(cachedStaff)
+function checkStaffCapabilities(): Promise<StaffCapabilities> {
+  if (cachedCaps !== null) return Promise.resolve(cachedCaps)
   if (pendingCheck) return pendingCheck
   pendingCheck = accountContext()
     .then(async (ctx) => {
-      if (!ctx.authenticated) return false
+      if (!ctx.authenticated) return { isStaff: false, canQuickFix: false }
       const session = await reviewSession()
-      const hasStaffGrant = !!session.grants?.some((g) =>
-        ['owner', 'admin', 'editor', 'reviewer', 'moderator', 'curator'].includes(g.role),
+      const grants = session.grants || []
+      const isStaff = grants.some((g) =>
+        ['owner', 'publisher', 'admin', 'editor', 'reviewer', 'moderator', 'curator'].includes(g.role),
       )
-      return hasStaffGrant
+      const canQuickFix = grants.some((g) => g.role === 'owner' || g.role === 'publisher')
+      return { isStaff, canQuickFix }
     })
-    .catch(() => false)
+    .catch(() => ({ isStaff: false, canQuickFix: false }))
     .then((result) => {
-      cachedStaff = result
+      cachedCaps = result
       return result
     })
     .finally(() => {
@@ -38,19 +45,18 @@ function checkIsStaff(): Promise<boolean> {
   return pendingCheck
 }
 
-/** Lightweight cached check — returns true only for signed-in owner/staff accounts. */
-export function useIsStaff(): boolean {
-  const [staff, setStaff] = useState<boolean>(() => cachedStaff === true)
+function useStaffCapabilities(): StaffCapabilities {
+  const [caps, setCaps] = useState<StaffCapabilities>(() => cachedCaps ?? { isStaff: false, canQuickFix: false })
 
   useEffect(() => {
     let live = true
-    void checkIsStaff().then((val) => {
-      if (live) setStaff(val)
+    void checkStaffCapabilities().then((val) => {
+      if (live) setCaps(val)
     })
     const onAuth = () => {
       resetStaffCache()
-      void checkIsStaff().then((val) => {
-        if (live) setStaff(val)
+      void checkStaffCapabilities().then((val) => {
+        if (live) setCaps(val)
       })
     }
     window.addEventListener('ism-auth-change', onAuth)
@@ -60,5 +66,15 @@ export function useIsStaff(): boolean {
     }
   }, [])
 
-  return staff
+  return caps
+}
+
+/** Lightweight cached check — returns true only for signed-in owner/staff accounts. */
+export function useIsStaff(): boolean {
+  return useStaffCapabilities().isStaff
+}
+
+/** Lightweight cached check — returns true only for accounts that can save live inline question fixes. */
+export function useCanQuickFix(): boolean {
+  return useStaffCapabilities().canQuickFix
 }

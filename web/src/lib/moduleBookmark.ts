@@ -10,6 +10,7 @@
 export interface ModuleBookmark {
   index: number
   questionId: string
+  seed?: string
   updatedAt: number
 }
 
@@ -19,12 +20,13 @@ export interface ModuleBookmarkScope {
   section?: string
   subjects?: string[]
   topics?: string[]
+  subtopic?: string
   order?: string
   kind?: string
 }
 
 const STORAGE_KEY = 'finna.module_bookmarks.v1'
-const MAX_ENTRIES = 80
+const MAX_ENTRIES = 120
 
 export function buildModuleBookmarkKey(scope: ModuleBookmarkScope): string {
   const subs = [...(scope.subjects || [])].sort().join(',')
@@ -35,6 +37,7 @@ export function buildModuleBookmarkKey(scope: ModuleBookmarkScope): string {
     scope.section || '',
     subs,
     tops,
+    scope.subtopic || '',
     scope.order || 'repeated',
     scope.kind || 'mcq',
   ].join('|')
@@ -73,10 +76,10 @@ export function readModuleBookmark(key: string): ModuleBookmark | null {
   return entry
 }
 
-export function saveModuleBookmark(key: string, index: number, questionId: string): void {
+export function saveModuleBookmark(key: string, index: number, questionId: string, seed?: string): void {
   if (!key || !questionId || !Number.isFinite(index) || index < 0) return
   const map = readAll()
-  map[key] = { index: Math.floor(index), questionId, updatedAt: Date.now() }
+  map[key] = { index: Math.floor(index), questionId, seed: seed || undefined, updatedAt: Date.now() }
   writeAll(map)
 }
 
@@ -85,6 +88,21 @@ export function clearModuleBookmark(key: string): void {
   if (!(key in map)) return
   delete map[key]
   writeAll(map)
+}
+
+/** Clear all saved reading bookmarks belonging to a collection (e.g. after explicit reshuffle). */
+export function clearCollectionBookmarks(collectionId: string): void {
+  if (!collectionId) return
+  const prefix = `${collectionId}|`
+  const map = readAll()
+  let changed = false
+  for (const k of Object.keys(map)) {
+    if (k.startsWith(prefix)) {
+      delete map[k]
+      changed = true
+    }
+  }
+  if (changed) writeAll(map)
 }
 
 /** Return the most recent hidden bookmark for a given exam collection (if > #1). */

@@ -127,6 +127,50 @@ function agencyGroup(feedId: string): AgencyKey {
   return 'rbi'
 }
 
+function splitSummaryParagraphs(summary: string): string[] {
+  return summary
+    .replace(/\r\n/g, '\n')
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+}
+
+function summaryLead(summary: string, maxLen = 220): string {
+  const first = splitSummaryParagraphs(summary)[0] || summary.trim()
+  const plain = first.replace(/\*\*/g, '')
+  if (plain.length <= maxLen) return plain
+  const cut = plain.lastIndexOf(' ', maxLen - 1)
+  return `${plain.slice(0, cut > 80 ? cut : maxLen - 1).trim()}…`
+}
+
+function estimateReadMinutes(summary: string): number {
+  const words = summary.trim().split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / 180))
+}
+
+function renderSummaryParagraph(paragraph: string) {
+  const cleaned = paragraph.trim()
+  const boldHeading = cleaned.match(/^\*\*([^*]{2,60})\*\*\s*[:—–-]?\s*(.+)$/)
+  if (boldHeading) {
+    return (
+      <>
+        <strong className="font-semibold text-ink">{boldHeading[1]}:</strong>{' '}
+        {boldHeading[2].replace(/\*\*/g, '')}
+      </>
+    )
+  }
+  const colonHeading = cleaned.match(/^([A-Z][A-Za-z &/,-]{2,42}):\s+(.+)$/)
+  if (colonHeading) {
+    return (
+      <>
+        <strong className="font-semibold text-ink">{colonHeading[1]}:</strong>{' '}
+        {colonHeading[2].replace(/\*\*/g, '')}
+      </>
+    )
+  }
+  return cleaned.replace(/\*\*/g, '')
+}
+
 function runDeckTransition(fn: () => void) {
   const doc = document as Document & {
     startViewTransition?: (cb: () => void) => unknown
@@ -162,6 +206,7 @@ export default function DailyBrief() {
   const [factOrder, setFactOrder] = useState<string[]>([])
   const [mcqOrder, setMcqOrder] = useState<string[]>([])
   const [unansweredOnly, setUnansweredOnly] = useState(false)
+  const [summaryOpen, setSummaryOpen] = useState(true)
   const studioRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -181,6 +226,7 @@ export default function DailyBrief() {
         setSelectedTopics([])
         setSelectedAgencies([])
         setUnansweredOnly(false)
+        setSummaryOpen(true)
         setFactOrder((json?.brief?.facts ?? []).map((f, i) => f.id || `f-${i}`))
         setMcqOrder((json?.brief?.mcqs ?? []).map((m, i) => m.id || `m-${i}`))
         if (json) {
@@ -488,6 +534,15 @@ export default function DailyBrief() {
     return slides
   }, [brief, topicOptions, agencyCounts, answeredCount, correctCount])
 
+  const summaryParagraphs = useMemo(
+    () => (brief?.summary ? splitSummaryParagraphs(brief.summary) : []),
+    [brief?.summary],
+  )
+  const summaryMinutes = useMemo(
+    () => (brief?.summary ? estimateReadMinutes(brief.summary) : 1),
+    [brief?.summary],
+  )
+
   const hasActiveFilters = Boolean(
     search.trim() || selectedTopics.length || selectedAgencies.length || unansweredOnly,
   )
@@ -514,8 +569,9 @@ export default function DailyBrief() {
               subtitle={
                 loading
                   ? 'Loading today’s verified Mizoram DIPR, PIB, AIR & RBI current affairs edition…'
-                  : brief?.summary ||
-                    `Official Mizoram DIPR, PIB, RBI & AIR News dispatches captured on ${fmtDate(selectedDate)}.`
+                  : brief?.summary
+                    ? summaryLead(brief.summary)
+                    : `Official Mizoram DIPR, PIB, RBI & AIR News dispatches captured on ${fmtDate(selectedDate)}.`
               }
               accent="#d97706"
               backgroundImage="/images/discover/chronicle.webp"
@@ -711,6 +767,107 @@ export default function DailyBrief() {
               </div>
             </section>
           </div>
+
+          {/* ── READ FIRST: Structured Multi-Paragraph Executive Summary ── */}
+          {!loading && brief && summaryParagraphs.length > 0 && (
+            <section
+              className="fm-card db-panel min-w-0"
+              aria-label="Executive brief summary"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="fm-card-kicker">
+                    📖 Read First · {summaryMinutes} min read
+                    {brief.sources.length > 0 ? ` · ${brief.sources.length} official sources` : ''}
+                  </span>
+                  <h2 className="fm-card-title mt-0.5">
+                    {brief.cadence === 'weekly'
+                      ? `Weekly Synthesis (${fmtDate(brief.period_start)} – ${fmtDate(brief.period_end)})`
+                      : `Today’s Executive Summary · ${fmtDate(brief.period_end || selectedDate)}`}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSummaryOpen((open) => !open)}
+                  aria-expanded={summaryOpen}
+                  className="shrink-0 rounded-full border border-hairline bg-paper px-3 py-1 font-mono text-xs font-semibold text-secondary transition hover:border-ink hover:text-ink"
+                >
+                  {summaryOpen ? '▾ Hide summary' : '▸ Read summary'}
+                </button>
+              </div>
+
+              {summaryOpen && (
+                <div className="mt-4 min-w-0 space-y-4">
+                  {topicOptions.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {topicOptions.slice(0, 8).map((topic) => (
+                        <button
+                          key={topic.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedTopics([topic.id])
+                            jumpToSection('facts')
+                          }}
+                          className="max-w-full truncate rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-amber-900 transition hover:border-amber-600 dark:text-amber-200"
+                        >
+                          {topic.label} · {topic.count}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="max-w-4xl space-y-3.5 text-[0.96rem] leading-[1.72] text-ink">
+                    {summaryParagraphs.map((para, i) => (
+                      <p key={i} className="break-words [overflow-wrap:anywhere]">
+                        {renderSummaryParagraph(para)}
+                      </p>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-hairline/70 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => jumpToSection('facts')}
+                      className="rounded-lg border border-hairline bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-amber-600"
+                    >
+                      📌 Key Facts ({brief.facts.length})
+                    </button>
+                    {brief.mcqs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => jumpToSection('mcqs')}
+                        className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-amber-700"
+                      >
+                        ✅ Practice {brief.mcqs.length} MCQs →
+                      </button>
+                    )}
+                    {brief.sources.length > 0 && (
+                      <details className="w-full pt-1 text-xs text-secondary">
+                        <summary className="cursor-pointer select-none font-mono font-semibold text-secondary hover:text-ink">
+                          🔗 {brief.sources.length} sources cited in this brief
+                        </summary>
+                        <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                          {brief.sources.map((src, i) => (
+                            <li key={`${src.url}-${i}`} className="min-w-0">
+                              <a
+                                href={src.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block truncate rounded-lg border border-hairline bg-paper px-2.5 py-1.5 text-xs font-medium text-ink transition hover:border-amber-600 hover:text-amber-700 dark:hover:text-amber-300"
+                                title={src.title}
+                              >
+                                {src.title} ↗
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* ── BAND 2: 3D Expanding Accordion Gallery (React Bits inspired) ── */}
           {!loading && (brief || dayReleases.length > 0) && (

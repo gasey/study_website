@@ -26,7 +26,15 @@ export function tabFromView(view: string | null): ExamTab {
 }
 
 export interface Fact { v: string; l: string }
-export interface PaperCardCfg { kicker: string; h: string; text: string; paper: 'I' | 'II'; gate?: boolean }
+export interface PaperCardCfg {
+  kicker: string
+  h: string
+  text: string
+  paper: 'I' | 'II'
+  /** Optional API section_path (e.g. 'gs' | 'aptitude') for paper-scoped Practice/Papers deep links. */
+  sectionPath?: string
+  gate?: boolean
+}
 export interface SyllabusSection {
   code: string
   name: string
@@ -34,8 +42,18 @@ export interface SyllabusSection {
   /** Concise official MPSC syllabus coverage note shown above past-paper topic counts. */
   syllabusSummary?: string
   paper: 'I' | 'II'
+  /** Optional API section_path (e.g. 'gs' | 'aptitude') to scope counts and Practice links to one paper. */
+  sectionPath?: string
   /** study-topics subject id; absent for written sections (not practisable). */
   subjectId?: string
+  /** Multiple subject ids when one official syllabus unit spans more than one bank subject. */
+  subjectIds?: string[]
+  /** Specific topic ids when one official syllabus unit maps to a subset of topics (e.g. MCS Prelims Paper I units). */
+  topicIds?: string[]
+  /** Topic ids to exclude from a whole-subject section (e.g. projected duplicates). */
+  excludeTopicIds?: string[]
+  /** Explicit Practice tab query parameters for the section-level CTA and ConceptBook card. */
+  practiceParams?: Record<string, string>
   /** Topic titles for sections that are not in the topic map (written work). */
   staticTopics?: string[]
   marks?: number
@@ -45,6 +63,11 @@ export interface OfficialSyllabusLink {
   pdfUrl: string
   noticeUrl?: string
   checkedOn?: string
+}
+export interface LegacyArchiveInfo {
+  yearsSpan: string
+  lastYear: number | null
+  note: string
 }
 export interface ExamConfig {
   facts: Fact[]
@@ -56,6 +79,9 @@ export interface ExamConfig {
   syllabusNote?: string
   officialSyllabus?: OfficialSyllabusLink
   currentPatternFromYear?: number
+  /** Present when an exam's stored past papers come from an earlier/legacy scheme
+   *  so learners know all historical Q&As are retained without claiming 2025/2026 rules. */
+  legacyArchive?: LegacyArchiveInfo
 }
 
 const UDC_SECTIONS: SyllabusSection[] = [
@@ -67,6 +93,14 @@ const UDC_SECTIONS: SyllabusSection[] = [
     paper: 'I',
     subjectId: 'gk-gs',
     marks: 100,
+  },
+  {
+    code: 'I·MZ',
+    name: 'Mizo History, Society & Culture',
+    detail: 'Part of Paper I GK · Mizoram history, society & heritage',
+    syllabusSummary: 'Official syllabus (Paper I GK): Questions on Mizo history, society, heritage and culture form part of General Knowledge.',
+    paper: 'I',
+    subjectId: 'mizo',
   },
   {
     code: 'I·EN',
@@ -139,89 +173,532 @@ const UDC_CONFIG: ExamConfig = {
   currentPatternFromYear: 2026,
 }
 
+const PRELIMS_SECTIONS: SyllabusSection[] = [
+  {
+    code: 'I·A',
+    name: 'Current Events',
+    detail: 'Paper I · Merit · Mizoram, national & international',
+    syllabusSummary: 'Official syllabus (1a): Current events of Mizoram, national and international importance.',
+    paper: 'I',
+    sectionPath: 'gs',
+    subjectId: 'gk-gs',
+    topicIds: ['gk-gs:current-affairs'],
+    practiceParams: { section: 'gs', subject_id: 'gk-gs', topic_id: 'gk-gs:current-affairs' },
+  },
+  {
+    code: 'I·B',
+    name: 'History of India & National Movement',
+    detail: 'Paper I · Merit · Ancient, medieval, modern & culture',
+    syllabusSummary: 'Official syllabus (1b): History of India and Indian national movement.',
+    paper: 'I',
+    sectionPath: 'gs',
+    subjectId: 'gk-gs',
+    topicIds: ['gk-gs:indian-history', 'gk-gs:art-and-culture', 'gk-gs:world-history'],
+    practiceParams: { section: 'gs', subject_id: 'gk-gs', topics: 'gk-gs:indian-history,gk-gs:art-and-culture,gk-gs:world-history' },
+  },
+  {
+    code: 'I·C',
+    name: 'Indian & World Geography',
+    detail: 'Paper I · Merit · Physical, social & economic geography',
+    syllabusSummary: 'Official syllabus (1c): Indian and World Geography — physical, social, economic geography of India and the world.',
+    paper: 'I',
+    sectionPath: 'gs',
+    subjectId: 'gk-gs',
+    topicIds: ['gk-gs:geography'],
+    practiceParams: { section: 'gs', subject_id: 'gk-gs', topic_id: 'gk-gs:geography' },
+  },
+  {
+    code: 'I·D',
+    name: 'Indian Polity & Governance',
+    detail: 'Paper I · Merit · Constitution, Panchayati Raj & public policy',
+    syllabusSummary: 'Official syllabus (1d): Indian polity and governance — Constitution, political system, panchayati raj, public policy, rights issues, etc.',
+    paper: 'I',
+    sectionPath: 'gs',
+    subjectId: 'gk-gs',
+    topicIds: ['gk-gs:indian-polity'],
+    practiceParams: { section: 'gs', subject_id: 'gk-gs', topic_id: 'gk-gs:indian-polity' },
+  },
+  {
+    code: 'I·E',
+    name: 'Economic & Social Development',
+    detail: 'Paper I · Merit · Growth, inclusion, demographics & schemes',
+    syllabusSummary: 'Official syllabus (1e): Economic and social development — sustainable development, poverty, inclusion, demographics, social sector initiatives, etc.',
+    paper: 'I',
+    sectionPath: 'gs',
+    subjectId: 'gk-gs',
+    topicIds: ['gk-gs:indian-economy'],
+    practiceParams: { section: 'gs', subject_id: 'gk-gs', topic_id: 'gk-gs:indian-economy' },
+  },
+  {
+    code: 'I·F',
+    name: 'Environment, Biodiversity & Climate',
+    detail: 'Paper I · Merit · Ecology & climate change (general)',
+    syllabusSummary: 'Official syllabus (1f): General issues on environmental ecology, bio-diversity and climate change — that do not require subject specialization.',
+    paper: 'I',
+    sectionPath: 'gs',
+    subjectId: 'gk-gs',
+    topicIds: ['gk-gs:environment'],
+    practiceParams: { section: 'gs', subject_id: 'gk-gs', topic_id: 'gk-gs:environment' },
+  },
+  {
+    code: 'I·G',
+    name: 'General Science',
+    detail: 'Paper I · Merit · Physics, chemistry & biology',
+    syllabusSummary: 'Official syllabus (1g): General Science — Physics, Chemistry, Biology and everyday applied science.',
+    paper: 'I',
+    sectionPath: 'gs',
+    subjectId: 'science',
+    practiceParams: { section: 'gs', subject_id: 'science' },
+  },
+  {
+    code: 'I·H',
+    name: 'Mizo Society, Culture & Heritage',
+    detail: 'Paper I · Merit · Mizoram heritage, society & literature',
+    syllabusSummary: 'Official syllabus (1h): General Awareness on Mizo Society, its culture and heritage.',
+    paper: 'I',
+    sectionPath: 'gs',
+    subjectId: 'mizo',
+    topicIds: ['mizo/society-and-culture', 'mizo/literature', 'gk-gs:mizoram'],
+    practiceParams: { section: 'gs', subject_id: 'mizo' },
+  },
+  {
+    code: 'II·A',
+    name: 'English Comprehension',
+    detail: 'Paper II · 33% Gate · Class X level passages & usage',
+    syllabusSummary: 'Official syllabus (2a): English language comprehension skills (Class X level), including passage inference and vocabulary in context.',
+    paper: 'II',
+    sectionPath: 'aptitude',
+    subjectId: 'english',
+    practiceParams: { section: 'aptitude', subject_id: 'english' },
+  },
+  {
+    code: 'II·B',
+    name: 'Interpersonal & Communication Skills',
+    detail: 'Paper II · 33% Gate · Communication & social judgement',
+    syllabusSummary: 'Official syllabus (2b): Interpersonal skills including communication skills.',
+    paper: 'II',
+    sectionPath: 'aptitude',
+    subjectId: 'reasoning-and-aptitude',
+    topicIds: ['reasoning-and-aptitude/interpersonal-and-communication'],
+    practiceParams: { section: 'aptitude', subject_id: 'reasoning-and-aptitude', topic_id: 'reasoning-and-aptitude/interpersonal-and-communication' },
+  },
+  {
+    code: 'II·C',
+    name: 'Logical Reasoning & Analytical Ability',
+    detail: 'Paper II · 33% Gate · Verbal, non-verbal & assertion-reason',
+    syllabusSummary: 'Official syllabus (2c): Logical reasoning and analytical ability.',
+    paper: 'II',
+    sectionPath: 'aptitude',
+    subjectId: 'reasoning-and-aptitude',
+    topicIds: ['reasoning-and-aptitude/verbal-reasoning', 'reasoning-and-aptitude/non-verbal-reasoning'],
+    practiceParams: { section: 'aptitude', subject_id: 'reasoning-and-aptitude', topics: 'reasoning-and-aptitude/verbal-reasoning,reasoning-and-aptitude/non-verbal-reasoning' },
+  },
+  {
+    code: 'II·D',
+    name: 'Decision Making & Problem Solving',
+    detail: 'Paper II · 33% Gate · Administrative & ethical situations',
+    syllabusSummary: 'Official syllabus (2d): Decision making and problem solving.',
+    paper: 'II',
+    sectionPath: 'aptitude',
+    subjectIds: ['reasoning-and-aptitude', 'commerce'],
+    topicIds: ['reasoning-and-aptitude/decision-making-and-problem-solving', 'commerce/business-management'],
+    practiceParams: { section: 'aptitude', topics: 'reasoning-and-aptitude/decision-making-and-problem-solving,commerce/business-management' },
+  },
+  {
+    code: 'II·E',
+    name: 'General Mental Ability',
+    detail: 'Paper II · 33% Gate · Series, patterns & numerical aptitude',
+    syllabusSummary: 'Official syllabus (2e): General mental ability — number/letter series, patterns, coding and numerical ability.',
+    paper: 'II',
+    sectionPath: 'aptitude',
+    subjectId: 'reasoning-and-aptitude',
+    topicIds: ['reasoning-and-aptitude/series', 'reasoning-and-aptitude/numerical-ability'],
+    practiceParams: { section: 'aptitude', subject_id: 'reasoning-and-aptitude', topics: 'reasoning-and-aptitude/series,reasoning-and-aptitude/numerical-ability' },
+  },
+  {
+    code: 'II·F',
+    name: 'Basic Numeracy & Data Interpretation',
+    detail: 'Paper II · 33% Gate · Class X arithmetic, charts, tables & stats',
+    syllabusSummary: 'Official syllabus (2f): Basic numeracy (numbers and their relations, orders of magnitude, Class X level) and Data interpretation (charts, graphs, tables, data sufficiency — Class X level).',
+    paper: 'II',
+    sectionPath: 'aptitude',
+    subjectIds: ['mathematics', 'statistics', 'reasoning-and-aptitude'],
+    topicIds: [
+      'mathematics/arithmetic',
+      'mathematics/algebra',
+      'mathematics/mensuration',
+      'mathematics/geometry',
+      'reasoning-and-aptitude/data-interpretation',
+      'statistics/probability-and-statistics',
+    ],
+    practiceParams: {
+      section: 'aptitude',
+      topics: 'mathematics/arithmetic,mathematics/algebra,mathematics/mensuration,mathematics/geometry,reasoning-and-aptitude/data-interpretation,statistics/probability-and-statistics',
+    },
+  },
+]
+
+const PRELIMS_GARDEN_SECTIONS: SyllabusSection[] = [
+  { code: 'I·GS', name: 'General Studies', detail: 'History, polity, geography, economy, environment, current affairs', paper: 'I', subjectId: 'gk-gs' },
+  { code: 'I·SC', name: 'General Science', detail: 'Physics, chemistry, biology', paper: 'I', subjectId: 'science' },
+  { code: 'I·MZ', name: 'Mizo Society & Heritage', detail: 'Mizo culture, society & literature', paper: 'I', subjectId: 'mizo' },
+  { code: 'II·RE', name: 'Reasoning & Aptitude', detail: 'Logical reasoning, interpersonal, decision making, mental ability & DI', paper: 'II', subjectId: 'reasoning-and-aptitude' },
+  { code: 'II·EN', name: 'English Comprehension', detail: 'Class X comprehension & vocabulary', paper: 'II', subjectId: 'english' },
+  { code: 'II·NU', name: 'Basic Numeracy', detail: 'Class X arithmetic, algebra, mensuration & geometry', paper: 'II', subjectId: 'mathematics' },
+]
+
 const PRELIMS_CONFIG: ExamConfig = {
   facts: [
-    { v: '2 hours', l: 'for each paper' },
-    { v: '200 + 200', l: 'marks; only Paper I counts for rank' },
-    { v: '66 / 200', l: 'needed in Paper II to qualify' },
-    { v: '−⅓', l: "of a question's marks for a wrong answer" },
+    { v: '2 papers', l: '100 MCQs each · 2 hours per paper' },
+    { v: '200 + 200', l: 'marks (+2 / −⅔); Paper I decides merit' },
+    { v: '66 / 200', l: 'needed in Paper II (33% qualifying gate)' },
+    { v: '−⅓ penalty', l: '−⅔ mark for wrong answer; 0 for blank' },
   ],
   paperCards: [
-    { kicker: 'Paper I · General Studies', h: 'Decides your rank', text: '100 questions in 2 hours, 200 marks. Every mark here counts toward the merit list.', paper: 'I' },
-    { kicker: 'Paper II · Aptitude (CSAT)', h: 'Pass mark only: 66 of 200', text: '80 questions in 2 hours. Score 33% to qualify; it does not add to your rank.', paper: 'II', gate: true },
+    {
+      kicker: 'Paper I · General Studies',
+      h: 'Decides your merit cutoff',
+      text: '100 questions × 2 marks in 2 hours (200 marks). Covers 8 official GS units including Mizo Society & Culture.',
+      paper: 'I',
+      sectionPath: 'gs',
+    },
+    {
+      kicker: 'Paper II · Aptitude Tests',
+      h: 'Qualifying gate: 66 of 200 (33%)',
+      text: '100 questions × 2 marks in 2 hours (200 marks). Score 33% to qualify; mandatory to appear in both papers.',
+      paper: 'II',
+      sectionPath: 'aptitude',
+      gate: true,
+    },
   ],
-  sections: [
-    { code: 'I·GS', name: 'General Studies', detail: 'History, polity, geography, economy, current affairs', paper: 'I', subjectId: 'gk-gs' },
-    { code: 'I·SC', name: 'Science', detail: 'Physics, chemistry, biology', paper: 'I', subjectId: 'science' },
-    { code: 'II·RE', name: 'Reasoning & aptitude', detail: 'Verbal, non-verbal, data interpretation, series', paper: 'II', subjectId: 'reasoning-and-aptitude' },
-    { code: 'II·EN', name: 'English & comprehension', detail: 'Passages and vocabulary', paper: 'II', subjectId: 'english' },
-    { code: 'II·NU', name: 'Basic numeracy', detail: 'Class X arithmetic', paper: 'II', subjectId: 'mathematics' },
-  ],
-  mockIntro: "Timed and scored like the real exam: a wrong answer loses a third of the question's marks; blanks score 0. Paper II also shows whether you clear the 66/200 pass mark.",
+  sections: PRELIMS_SECTIONS,
+  mockIntro: 'Timed and scored like the real MCS Prelims: 100 questions × 2 marks in 2 hours (+2 for right, −⅔ for wrong, 0 for blank). Paper II shows whether you clear the 66/200 (33%) qualifying gate.',
+  marking: { right: 2, wrong: 2 / 3 },
   gate: { paper: 'II', pct: 0.33, of: 200 },
-  syllabusNote: 'Current MPSC Combined Competitive Prelims pattern (GS Paper I + qualifying CSAT Paper II). Earlier Prelims papers remain included for practice.',
+  syllabusNote: 'Official 2025 MPSC Combined Competitive Preliminary Examination syllabus (Schedule-I): Paper I General Studies (merit cutoff set by MPSC) + Paper II Aptitude Tests (33% qualifying). Mandatory to appear in both papers.',
   currentPatternFromYear: 2023,
 }
 
+const LDC_SECTIONS: SyllabusSection[] = [
+  {
+    code: 'I·GK',
+    name: 'General Knowledge',
+    detail: '50 MCQs · 100 marks',
+    syllabusSummary: 'Official syllabus (Paper I Part A): Current events, Indian history & culture, Indian polity & Constitution, geography, economy, everyday science & Mizoram awareness.',
+    paper: 'I',
+    subjectId: 'gk-gs',
+    marks: 100,
+  },
+  {
+    code: 'I·MZ',
+    name: 'Mizo History, Society & Culture',
+    detail: 'Part of Paper I GK · Mizoram history, society & heritage',
+    syllabusSummary: 'Official syllabus (Paper I GK): Questions on Mizo history, society, heritage and culture.',
+    paper: 'I',
+    subjectId: 'mizo',
+  },
+  {
+    code: 'I·EN',
+    name: 'General English',
+    detail: '25 MCQs · 50 marks',
+    syllabusSummary: 'Official syllabus (Paper I Part A): Grammar, vocabulary, spelling, sentence structure, synonyms & antonyms, idioms & phrases, active/passive voice, direct/indirect speech.',
+    paper: 'I',
+    subjectId: 'english',
+    marks: 50,
+  },
+  {
+    code: 'I·WR',
+    name: 'Written English',
+    detail: 'Essay 20 · Comprehension 30 = 50 marks',
+    syllabusSummary: 'Official syllabus (Paper I Part B — Conventional): Essay writing (20 marks) and English Comprehension passage (30 marks).',
+    paper: 'I',
+    staticTopics: ['Essay Writing (20 marks)', 'English Comprehension (30 marks)'],
+    marks: 50,
+  },
+  {
+    code: 'II·CS',
+    name: 'Computer Knowledge (Schedule IV)',
+    detail: '50 MCQs · 100 marks · 50% qualifying gate',
+    syllabusSummary: 'Official Schedule IV syllabus: Fundamentals of Computer (20), Windows Operating Systems (16), MS Word (24), MS Excel (16), MS PowerPoint (10), and Internet & Email (14). Candidates must score at least 50% (50/100) to qualify.',
+    paper: 'II',
+    subjectId: 'computer-science',
+    marks: 100,
+  },
+  {
+    code: 'II·AR',
+    name: 'Simple Arithmetic',
+    detail: '25 MCQs · 50 marks',
+    syllabusSummary: 'Official syllabus (Paper II): Number system, simplification, roots, averages, discounts, percentages, profit & loss, ratio & proportion, partnership, time & work, time & distance, simple & compound interest, mensuration, permutations & combinations, heights & distances, and charts/tables.',
+    paper: 'II',
+    subjectId: 'mathematics',
+    marks: 50,
+  },
+  {
+    code: 'II·RE',
+    name: 'General Intelligence & Reasoning',
+    detail: '25 MCQs · 50 marks',
+    syllabusSummary: 'Official syllabus (Paper II): Verbal & non-verbal reasoning — analogies, series, coding-decoding, blood relations, direction sense, syllogisms, seating arrangement, mirror images, dice & visual puzzles.',
+    paper: 'II',
+    subjectId: 'reasoning-and-aptitude',
+    marks: 50,
+  },
+  {
+    code: 'SK·TY',
+    name: 'Typing, Skill & Mizo Language Tests',
+    detail: 'Qualifying stages · 30 WPM · 36/90 MS Office skill',
+    syllabusSummary: 'Official qualifying stages: Computer Typing Test (30 WPM before written exam), Practical Computer Skill Test in MS Word/Excel/PowerPoint (min 36/90 after written exam), and Mizo Language Proficiency (20/50, exempted if studied Mizo in Class X).',
+    paper: 'II',
+    staticTopics: [
+      'Computer Typing Test (30 WPM qualifying)',
+      'MS Word, Excel & PowerPoint Practical Skill Test (36/90)',
+      'Mizo Language Proficiency Test (20/50, if applicable)',
+    ],
+  },
+]
+
 const LDC_CONFIG: ExamConfig = {
   facts: [
-    { v: 'Written', l: 'English, GK, Arithmetic & Computer' },
-    { v: '30 WPM', l: 'Qualifying computer typing & skill test' },
-    { v: 'Mizo', l: 'Qualifying language test where applicable' },
-    { v: '−⅓', l: 'Negative marking on MPSC objective MCQs' },
+    { v: '2 papers', l: 'Paper I and Paper II · 3 hours each' },
+    { v: '400 marks', l: '350 objective (175 MCQs), 50 written' },
+    { v: '+2 / −⅔', l: 'per MCQ (−⅓ negative); blanks score 0' },
+    { v: '50% gate', l: 'Computer Knowledge (50/100) + 30 WPM typing' },
   ],
   paperCards: [
-    { kicker: 'Paper I', h: 'General Knowledge & English', text: 'General Knowledge, Mizoram awareness, English grammar, vocabulary and comprehension.', paper: 'I' },
-    { kicker: 'Paper II', h: 'Computer Knowledge & Arithmetic', text: 'Basic Computer Knowledge (MS Office & fundamentals) and Simple Arithmetic.', paper: 'II' },
+    {
+      kicker: 'Paper I · 3 hours · 200 marks',
+      h: 'General Knowledge, English & Written',
+      text: 'Part A: 50 GK (100) + 25 English (50) MCQs. Part B: Written Essay (20) & English Comprehension (30).',
+      paper: 'I',
+    },
+    {
+      kicker: 'Paper II · 3 hours · 200 marks',
+      h: 'Computer (50% gate), Arithmetic & Reasoning',
+      text: '50 Computer Knowledge (100, 50% qualifying), 25 Simple Arithmetic (50) & 25 Reasoning (50) MCQs.',
+      paper: 'II',
+      gate: true,
+    },
   ],
-  sections: [
-    { code: 'I·GK', name: 'General Knowledge', detail: 'Mizoram GK, polity, history, everyday science & current affairs', paper: 'I', subjectId: 'gk-gs' },
-    { code: 'I·EN', name: 'General English', detail: 'Grammar, vocabulary, comprehension & usage', paper: 'I', subjectId: 'english' },
-    { code: 'II·CS', name: 'Basic Computer Knowledge', detail: 'MS Word, Excel, PowerPoint, shortcuts & basics', paper: 'II', subjectId: 'computer-science' },
-    { code: 'II·AR', name: 'Simple Arithmetic', detail: 'Percentages, ratio, profit & loss, time & work', paper: 'II', subjectId: 'mathematics' },
-    { code: 'SK·TY', name: 'Typing & Skill Test', detail: 'Qualifying computer typing (30 WPM) & Mizo proficiency', paper: 'II', staticTopics: ['Computer Typing (30 WPM)', 'MS Office Practical', 'Mizo Language Proficiency'] },
-  ],
-  mockIntro: 'Timed practice with past LDC objective MCQs. Each paper keeps the marking rule printed on it.',
-  syllabusNote: 'Exact paper split and marks can vary by LDC recruitment notice; check the active MPSC advertisement alongside these shared subjects.',
+  sections: LDC_SECTIONS,
+  mockIntro: 'Timed and scored like the real LDC exam: 3 hours per paper, +2 for a right answer, −⅔ for a wrong one, 0 for a blank. Paper II requires 50% in Computer Knowledge to qualify.',
+  marking: { right: 2, wrong: 2 / 3 },
+  syllabusNote: 'Official Mizoram Ministerial Service LDC syllabus (Schedules III & IV, Gazette Amendment 2025: −⅓ negative marking on MCQs; 50% qualifying gate in Computer Knowledge; 30 WPM typing & MS Office skill test).',
+  currentPatternFromYear: 2025,
 }
+
+const GROUP_B_NG_SECTIONS: SyllabusSection[] = [
+  {
+    code: 'I·EN',
+    name: 'Paper-I · General English',
+    detail: '100 marks · 3 hrs (60 MCQ + 40 Written)',
+    syllabusSummary: 'Official MPSC Group B Non-Gazetted syllabus (May 2025): Précis (10), Letter (10), Comprehension (10), Essay (10), Grammar/Parts of Speech MCQ (20), Correct Usage & Vocabulary MCQ (20), Sentence Formation MCQ (20).',
+    paper: 'I',
+    subjectId: 'english',
+    marks: 100,
+  },
+  {
+    code: 'II·GK',
+    name: 'Paper-II · General Knowledge',
+    detail: '100 marks MCQ · 8 units incl. Mizoram',
+    syllabusSummary: 'Official MPSC Group B Non-Gazetted syllabus (May 2025): Current Events (12), Indian History (12), Geography (12), Indian Polity (12), Economy (12), Environment & Ecology (12), General Science (12), Mizo Culture, Heritage & Society (16).',
+    paper: 'II',
+    subjectId: 'gk-gs',
+    marks: 100,
+  },
+  {
+    code: 'II·MZ',
+    name: 'Mizo Culture, Heritage & Society',
+    detail: '16 marks within Paper-II GK',
+    syllabusSummary: 'General awareness on Mizo culture, heritage, history and society (16 marks in Paper-II GK).',
+    paper: 'II',
+    subjectId: 'mizo',
+    marks: 16,
+  },
+  {
+    code: 'II·AR',
+    name: 'Paper-II · Simple Arithmetic',
+    detail: '60 marks MCQ · Class X level',
+    syllabusSummary: 'Simple Arithmetic (60 marks MCQ with −⅓ negative marking in Paper-II General Knowledge & Reasoning).',
+    paper: 'II',
+    subjectId: 'mathematics',
+    marks: 60,
+  },
+  {
+    code: 'II·RE',
+    name: 'Paper-II · General Intelligence & Reasoning',
+    detail: '40 marks MCQ · Verbal & non-verbal',
+    syllabusSummary: 'General Intelligence & Reasoning (40 marks MCQ with −⅓ negative marking in Paper-II).',
+    paper: 'II',
+    subjectId: 'reasoning-and-aptitude',
+    marks: 40,
+  },
+  {
+    code: 'II·CS',
+    name: 'Basic Computer Knowledge',
+    detail: 'Shared Ministerial & Non-Gazetted papers',
+    syllabusSummary: 'Computer fundamentals, Windows OS, MS Word, MS Excel, MS PowerPoint, Internet & Email from shared Non-Gazetted clerical papers.',
+    paper: 'II',
+    subjectId: 'computer-science',
+  },
+]
 
 const GROUP_B_NG_CONFIG: ExamConfig = {
   facts: [
-    { v: 'Umbrella', l: 'Covers multiple Non-Gazetted posts' },
-    { v: 'Common', l: 'Shared English, GK & Aptitude papers' },
-    { v: 'Linked', l: 'UDC & Assistant keep their own modules' },
-    { v: 'Post-wise', l: 'Specialist papers grouped by stream' },
+    { v: '2 papers', l: 'Paper-I (3h) & Paper-II (2h) · General' },
+    { v: '300 + 37.5', l: 'Written + Personal Interview (337.5 total)' },
+    { v: '−⅓ negative', l: 'Penalty on wrong MCQs; blanks score 0' },
+    { v: 'Common + Tech', l: 'Common papers default; technical streams 1 click' },
   ],
   paperCards: [
-    { kicker: 'Common papers', h: 'General English & GK', text: 'Shared objective questions asked across Group B Non-Gazetted recruitments.', paper: 'I' },
-    { kicker: 'Post papers', h: 'Aptitude, Computer & Specialist', text: 'Arithmetic, reasoning, computer knowledge and department-specific papers.', paper: 'II' },
+    {
+      kicker: 'Paper-I · 100 marks · 3 hours',
+      h: 'General English (MCQ + Written)',
+      text: '60 marks MCQ (Grammar 20, Vocabulary 20, Sentence Formation 20) + 40 marks Written (Précis, Letter, Comprehension, Essay).',
+      paper: 'I',
+    },
+    {
+      kicker: 'Paper-II · 200 marks · 2 hours',
+      h: 'General Knowledge, Arithmetic & Reasoning',
+      text: '100 marks GK (incl. 16 marks Mizo Heritage), 60 marks Simple Arithmetic, and 40 marks General Intelligence & Reasoning.',
+      paper: 'II',
+    },
   ],
-  sections: [
-    { code: 'CM·EN', name: 'General English', detail: 'Common across Group B posts', paper: 'I', subjectId: 'english' },
-    { code: 'CM·GK', name: 'General Knowledge', detail: 'Indian & Mizoram GK, current affairs', paper: 'I', subjectId: 'gk-gs' },
-    { code: 'CM·AR', name: 'Arithmetic & Reasoning', detail: 'Quantitative & analytical questions', paper: 'II', subjectId: 'mathematics' },
-    { code: 'CM·CS', name: 'Computer Knowledge', detail: 'Office tools, basics & internet', paper: 'II', subjectId: 'computer-science' },
-  ],
-  mockIntro: 'Timed practice from Group B Non-Gazetted common papers. Specialist post papers can be browsed in Past papers.',
+  sections: GROUP_B_NG_SECTIONS,
+  mockIntro: 'Timed practice from MPSC Group B Non-Gazetted common papers (−⅓ negative marking on MCQs). Technical Subject Papers III & IV can be included from the Papers bar above.',
+  marking: { right: 2, wrong: 2 / 3 },
+  syllabusNote: 'Official MPSC Group ‘B’ Non-Gazetted Syllabus (Notification dt. 27 May 2025 & Amendment dt. 15 July 2025): General Competitive Exam (300 + 37.5 Interview) and Technical Competitive Exam (600 + 75 Interview); −⅓ negative marking on MCQs.',
+  currentPatternFromYear: 2025,
 }
+
+const GROUP_B_GAZ_SECTIONS: SyllabusSection[] = [
+  {
+    code: 'GE',
+    name: 'General English',
+    detail: '100 marks · 3 hrs (76 MCQ + 24 Written)',
+    syllabusSummary: 'Official MPSC Gazetted Syllabus (Feb 2026): Précis (14), Letter (10), Comprehension MCQ (10), Grammar/Parts of Speech MCQ (30), Correct Usage & Vocabulary MCQ (16), Sentence Formation MCQ (20).',
+    paper: 'I',
+    subjectId: 'english',
+    marks: 100,
+  },
+  {
+    code: 'GS·I',
+    name: 'GS Paper-I · Modern History & Current Events',
+    detail: '200 marks · 50% MCQ + 50% Written',
+    syllabusSummary: 'Official MPSC Gazetted Syllabus (Feb 2026): Unit A — History of Modern India & Indian Culture (100 marks); Unit B — Current Events of National & International Importance (100 marks).',
+    paper: 'I',
+    subjectId: 'gk-gs',
+    topicIds: [
+      'gk-gs:indian-history',
+      'gk-gs:current-affairs',
+      'gk-gs:art-and-culture',
+    ],
+    marks: 200,
+  },
+  {
+    code: 'GS·II',
+    name: 'GS Paper-II · Polity, Economy & Geography',
+    detail: '200 marks · 50% MCQ + 50% Written',
+    syllabusSummary: 'Official MPSC Gazetted Syllabus (Feb 2026): Unit A — Indian Polity (80); Unit B — Indian Economy (80); Unit C — Geography of India (40).',
+    paper: 'I',
+    subjectId: 'gk-gs',
+    topicIds: [
+      'gk-gs:indian-polity',
+      'gk-gs:indian-economy',
+      'gk-gs:geography',
+      'gk-gs:environment',
+    ],
+    marks: 200,
+  },
+  {
+    code: 'GS·III',
+    name: 'GS Paper-III · Science, Mizoram & Aptitude',
+    detail: '200 marks · Science 80 · Mizoram 80 · Aptitude 40',
+    syllabusSummary: 'Official MPSC Gazetted Syllabus (Feb 2026): Unit A — Science & Technology in India (80); Unit B — History, Cultural Heritage & GK of Mizoram (80); Unit C — Aptitude Test (40: Numerical, Verbal, Spatial & Abstract Reasoning).',
+    paper: 'II',
+    subjectIds: ['mizo', 'science', 'reasoning-and-aptitude', 'mathematics'],
+    topicIds: [
+      'mizo/society-and-culture',
+      'mizo/literature',
+      'science/physics',
+      'science/chemistry',
+      'science/biology',
+      'reasoning-and-aptitude/verbal-reasoning',
+      'reasoning-and-aptitude/non-verbal-reasoning',
+      'reasoning-and-aptitude/series',
+      'mathematics/arithmetic',
+      'mathematics/algebra',
+      'mathematics/geometry',
+      'mathematics/mensuration',
+    ],
+    marks: 200,
+  },
+  {
+    code: 'ES',
+    name: 'General Essay',
+    detail: '100 marks · 2 essays × 50 marks (Written)',
+    syllabusSummary: 'Official MPSC Gazetted Syllabus (Feb 2026): 2 essays (1000–1200 words each, 50 marks each) from two units.',
+    paper: 'II',
+    staticTopics: ['Essay Unit A (50 marks · 1000–1200 words)', 'Essay Unit B (50 marks · 1000–1200 words)'],
+    marks: 100,
+  },
+]
 
 const GROUP_B_GAZ_CONFIG: ExamConfig = {
   facts: [
-    { v: 'Gazetted', l: 'Group B Gazetted officer posts' },
-    { v: 'Common', l: 'Shared General English & GK papers' },
-    { v: 'Technical', l: 'Post-specific technical papers linked' },
-    { v: 'Official', l: 'Provisional key notices preserved' },
+    { v: '5 papers', l: '3 hrs each · English, Essay & GS I–III' },
+    { v: '800 + 100', l: 'Written + Personal Interview (900 total)' },
+    { v: '−⅓ negative', l: 'Penalty on wrong MCQs; blanks score 0' },
+    { v: '50% MCQ', l: 'GS I–III split 50% MCQ + 50% Written' },
   ],
   paperCards: [
-    { kicker: 'Common papers', h: 'General English & General Studies', text: 'Shared general papers across Group B Gazetted recruitments.', paper: 'I' },
-    { kicker: 'Specialist', h: 'Department & Technical papers', text: 'Role-specific technical and administrative papers.', paper: 'II' },
+    {
+      kicker: 'General Competitive · 800 marks',
+      h: 'General English, Essay & GS Papers I–III',
+      text: 'Shared across MPSC Gazetted General posts: General English (100), Essay (100), and GS Papers I, II & III (200 each).',
+      paper: 'I',
+    },
+    {
+      kicker: 'Technical Competitive · 800 marks',
+      h: 'Common English & GS + Technical Papers I–III',
+      text: 'General English (100) + General Studies MCQ (100) + Technical Subject Papers I–III (200 each). Toggle technical streams above.',
+      paper: 'II',
+    },
   ],
-  sections: [
-    { code: 'GZ·EN', name: 'General English', detail: 'Comprehension, grammar & usage', paper: 'I', subjectId: 'english' },
-    { code: 'GZ·GS', name: 'General Studies & GK', detail: 'Polity, economy, geography & Mizoram GK', paper: 'I', subjectId: 'gk-gs' },
-    { code: 'GZ·RE', name: 'Reasoning & Aptitude', detail: 'Analytical & numerical reasoning', paper: 'II', subjectId: 'reasoning-and-aptitude' },
+  sections: GROUP_B_GAZ_SECTIONS,
+  mockIntro: 'Timed practice from MPSC Gazetted common MCQs (−⅓ negative marking on MCQs). Official provisional-key notices are preserved.',
+  marking: { right: 2, wrong: 2 / 3 },
+  syllabusNote: 'Official MPSC Syllabus for Gazetted Posts (Notification dt. 27 February 2026): General Competitive Exam (English, Essay, GS I–III) and Technical Competitive Exam (English, GS, Technical Papers I–III); −⅓ negative marking on MCQs.',
+  currentPatternFromYear: 2026,
+}
+
+const ACF_CONFIG: ExamConfig = {
+  facts: [
+    { v: '2 + 2 papers', l: '2 Compulsory + any 2 Optional subjects' },
+    { v: '400 marks', l: '100 marks · 3 hours each (+ Interview)' },
+    { v: '14 subjects', l: 'Compulsory English & GK + 13 Optionals' },
+    { v: '2009 & 2018', l: 'Earlier-scheme past papers preserved' },
   ],
-  mockIntro: 'Timed practice from eligible Group B Gazetted MCQs. Official provisional-key notices are preserved.',
+  paperCards: [
+    {
+      kicker: 'Compulsory · 200 marks',
+      h: 'General English (100) & General Knowledge (100)',
+      text: '3 hours per paper. Compulsory for all Assistant Conservator of Forest (Junior Grade of Mizoram Forest Service) candidates.',
+      paper: 'I',
+      sectionPath: 'general/common',
+    },
+    {
+      kicker: 'Optional Subjects · 200 marks',
+      h: 'Any 2 Degree-Level Optional Subjects (100 each)',
+      text: 'Choose 2 approved subjects (Forestry, Agronomy, Horticulture, Chemistry, Physics, Geology, Statistics & Engineering branches). Use the Optional picker above.',
+      paper: 'II',
+    },
+  ],
+  mockIntro: 'Timed MCQ practice covers objective questions from Compulsory General English, General Knowledge and objective Optional papers. Open Past papers for conventional written Optional prompts.',
+  syllabusNote: 'Mizoram Forest Service (Junior Grade — Assistant Conservator of Forest / ACF) Competitive Examination: Compulsory General English (100) + General Knowledge (100) + Any 2 Optional Subjects (100 × 2) = 400 written marks + Interview.',
+  legacyArchive: {
+    yearsSpan: '2009–2018',
+    lastYear: 2018,
+    note: 'Past papers here are from the 2009 & 2018 ACF sittings. All MCQs and conventional written questions & answers are kept for practice — check the latest MPSC ACF notification for any revised syllabus or scheme rules.',
+  },
 }
 
 const MCS_MAINS_CONFIG: ExamConfig = {
@@ -229,14 +706,19 @@ const MCS_MAINS_CONFIG: ExamConfig = {
     { v: 'Written', l: 'Descriptive papers (Essay, English, GS & Optional)' },
     { v: 'Merit', l: 'Written marks + Personality Test decide final rank' },
     { v: 'After Prelims', l: 'Open to candidates who clear MCS Prelims' },
-    { v: 'Past prompts', l: 'Browse essay & GS prompts in Past papers' },
+    { v: 'Past prompts', l: 'Browse essay, GS & optional prompts in Past papers' },
   ],
   paperCards: [
     { kicker: 'Compulsory papers', h: 'General English, Essay & GS I–IV', text: 'Descriptive written papers covering Indian & Mizoram polity, history, geography, economy, ethics and essay writing.', paper: 'I' },
     { kicker: 'Optional & Language', h: 'Optional subjects & Mizo', text: 'Subject-specific descriptive papers and qualifying Mizo language paper where applicable.', paper: 'II' },
   ],
-  mockIntro: 'MCS Mains is primarily descriptive written papers. Timed MCQ practice covers objective questions only; open Past papers to practise essay and GS writing prompts.',
-  syllabusNote: 'MPSC Combined Competitive Mains (written descriptive stage for MCS, MPS, MFAS & allied Group A/B Gazetted services).',
+  mockIntro: 'MCS Mains is primarily descriptive written papers. Timed MCQ practice covers objective questions only; open Past papers to practise essay, GS and optional writing prompts.',
+  syllabusNote: 'MPSC Combined Competitive Mains (written descriptive stage for MCS, MPS, MFAS & allied Group A/B Gazetted services). Earlier-scheme optional and GS prompts are preserved alongside the 2025 MCS CCE Rules.',
+  legacyArchive: {
+    yearsSpan: '2014–2023',
+    lastYear: 2023,
+    note: 'Includes earlier-scheme MCS Mains compulsory and optional papers (2014–2023). All historical questions and prompts are preserved for practice alongside the 2025 MCS CCE Rules.',
+  },
 }
 
 const CONFIGS: Record<string, ExamConfig> = {
@@ -244,14 +726,35 @@ const CONFIGS: Record<string, ExamConfig> = {
   assistant: UDC_CONFIG,
   'assistant-udc-combined': UDC_CONFIG,
   'combined-non-gazetted': UDC_CONFIG,
-  'aao-t-w-aaao-field-facilitator-2': UDC_CONFIG,
+  'aao-t-w-aaao-field-facilitator-2': GROUP_B_NG_CONFIG,
   'si-receptionist-combined': UDC_CONFIG,
   'sub-inspector-fcs-ca': UDC_CONFIG,
   'combined-prelims': PRELIMS_CONFIG,
   'mcs-main': MCS_MAINS_CONFIG,
+  acf: ACF_CONFIG,
   ldc: LDC_CONFIG,
   'group-b-non-gazetted': GROUP_B_NG_CONFIG,
   'group-b-gazetted': GROUP_B_GAZ_CONFIG,
+  'cooperative-audit-officer': {
+    ...GROUP_B_GAZ_CONFIG,
+    paperCards: [
+      {
+        kicker: 'General English & Essay · 200 marks',
+        h: 'General English (100) & General Essay (100)',
+        text: 'General English (76 MCQ + 24 Written) and General Essay (2 essays × 50 marks, 1000–1200 words each).',
+        paper: 'I',
+        sectionPath: 'general-english',
+      },
+      {
+        kicker: 'General Studies · 600 marks',
+        h: 'GS Papers I, II & III (200 each) + Interview (100)',
+        text: 'GS-I (Modern History & Current Events), GS-II (Polity, Economy & Geography), GS-III (Science, Mizoram Heritage & Aptitude). −⅓ negative on MCQs.',
+        paper: 'II',
+      },
+    ],
+    mockIntro: 'Timed practice from Cooperative Audit Officer (CAO) General English and GS I–III MCQs (−⅓ negative marking on wrong answers).',
+    syllabusNote: 'Follows the MPSC General Competitive Examination Syllabus for Gazetted Posts (Notification dt. 27 Feb 2026: 800 Written + 100 Interview; −⅓ negative on MCQs). Earlier 2022 CAO papers remain preserved for practice.',
+  },
 }
 
 /* ---------- Solidified Exam Families (Post Cards ↔ Shared Exam Tracks) ---------- */
@@ -265,6 +768,8 @@ export interface ExamFamily {
   companionPaperIds: string[]
   /** Short provenance label for companion collections when merged into Past Papers. */
   sourceLabels: Record<string, string>
+  /** Plain-English toggle label shown to learners (e.g. "Include UDC papers"). */
+  toggleLabel: string
   /** Concise note shown on the exam header explaining shared vs standalone recruitment. */
   note: string
 }
@@ -299,13 +804,17 @@ const CLERICAL_SOURCE_LABELS: Record<string, string> = {
 
 export function examFamily(collectionId: string): ExamFamily | null {
   if (collectionId === 'udc' || collectionId === 'assistant' || collectionId === 'assistant-udc-combined' || collectionId === 'combined-non-gazetted') {
+    const isAssistant = collectionId === 'assistant'
     return {
       id: 'mpsc-clerical-combined',
       label: 'Combined Non-Gazetted · UDC & Assistant',
       sharedPoolIds: CLERICAL_COMBINED_CORE,
       companionPaperIds: CLERICAL_COMBINED_CORE.filter((x) => x !== collectionId),
       sourceLabels: CLERICAL_SOURCE_LABELS,
-      note: 'Same 2026 combined exam & syllabus (posts allotted by rank). Practice and past papers combine UDC, Assistant & Combined Non-Gazetted papers.',
+      toggleLabel: isAssistant ? 'Include UDC papers' : 'Include Assistant papers',
+      note: isAssistant
+        ? 'Same 2026 MPSC exam & syllabus as UDC — UDC past papers and questions are included automatically so you get the full practice bank.'
+        : 'Same 2026 MPSC exam & syllabus as Assistant Grade — Assistant past papers and questions are included automatically.',
     }
   }
   if (collectionId === 'sub-inspector-fcs-ca' || collectionId === 'si-receptionist-combined') {
@@ -316,18 +825,8 @@ export function examFamily(collectionId: string): ExamFamily | null {
       sharedPoolIds: pool,
       companionPaperIds: ['si-receptionist-combined', 'assistant-udc-combined', 'combined-non-gazetted', 'udc', 'assistant'].filter((x) => x !== collectionId),
       sourceLabels: CLERICAL_SOURCE_LABELS,
-      note: 'Conducted alongside MPSC Combined Non-Gazetted & Receptionist papers. Practice combines SI (FCS&CA) papers with shared common papers.',
-    }
-  }
-  if (collectionId === 'aao-t-w-aaao-field-facilitator-2') {
-    const pool = [collectionId, ...CLERICAL_COMBINED_CORE]
-    return {
-      id: 'mpsc-clerical-combined',
-      label: 'Combined Non-Gazetted · Allied post',
-      sharedPoolIds: pool,
-      companionPaperIds: ['assistant-udc-combined', 'combined-non-gazetted', 'udc', 'assistant'],
-      sourceLabels: CLERICAL_SOURCE_LABELS,
-      note: 'Sometimes conducted through MPSC Combined Non-Gazetted (rank-allocated) and sometimes separately. Practice combines this post’s standalone papers with shared common papers.',
+      toggleLabel: 'Include UDC & Assistant papers',
+      note: 'Same MPSC Non-Gazetted common syllabus — UDC & Assistant common papers and questions are included automatically.',
     }
   }
   return null
@@ -359,8 +858,20 @@ const OFFICIAL_SYLLABI: Record<string, OfficialSyllabusLink> = {
     noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
     checkedOn: 'Dec 2026',
   },
+  'cooperative-audit-officer': {
+    label: 'Official MPSC Gazetted General Competitive Syllabus 2026 (PDF)',
+    pdfUrl: '/syllabi/group-b-gazetted-2026.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
   'group-b-non-gazetted': {
     label: 'Official MPSC Non-Gazetted Posts Syllabus 2025 (PDF)',
+    pdfUrl: '/syllabi/group-b-non-gazetted-2025.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  'aao-t-w-aaao-field-facilitator-2': {
+    label: 'Official MPSC Group ‘B’ Non-Gazetted General Competitive Syllabus 2025 (PDF)',
     pdfUrl: '/syllabi/group-b-non-gazetted-2025.pdf',
     noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
     checkedOn: 'Dec 2026',
@@ -463,33 +974,182 @@ const OFFICIAL_SYLLABI: Record<string, OfficialSyllabusLink> = {
   },
 }
 
-/** Exams without a written config: facts come from the collection itself. */
-export function examConfig(c: CollectionDetail): ExamConfig {
+/** Exams without a custom config automatically inherit the official MPSC
+ *  Gazetted (Feb 2026) or Group 'B' Non-Gazetted (May/July 2025) syllabus
+ *  structure and marking scheme alongside real collection counts. */
+export function examConfig(
+  c: CollectionDetail,
+  hints?: { cadre?: 'gazetted' | 'non-gazetted' | 'lde'; technical?: boolean },
+): ExamConfig {
   const known = CONFIGS[c.id]
-  const officialSyllabus = OFFICIAL_SYLLABI[c.id]
-  if (known) return officialSyllabus && !known.officialSyllabus ? { ...known, officialSyllabus } : known
+  const ownSyllabus = OFFICIAL_SYLLABI[c.id]
+  if (known) return ownSyllabus && !known.officialSyllabus ? { ...known, officialSyllabus: ownSyllabus } : known
   const years = c.paper_list.map((p) => p.year).filter((y): y is number => typeof y === 'number')
-  const span = years.length ? (Math.min(...years) === Math.max(...years) ? String(years[0]) : Math.min(...years) + '–' + Math.max(...years)) : '—'
-  const numbers = Array.from(new Set(c.paper_list.map((p) => p.paper_number).filter(Boolean)))
-  const isLde = /\b(departmental|lde)\b/i.test(c.id.replace(/-/g, ' ') + ' ' + c.title)
+  const minYear = years.length ? Math.min(...years) : null
+  const maxYear = years.length ? Math.max(...years) : null
+  const span = minYear != null && maxYear != null ? (minYear === maxYear ? String(minYear) : minYear + '–' + maxYear) : '—'
+  const isLde = hints?.cadre === 'lde' || /\b(departmental|lde)\b/i.test(c.id.replace(/-/g, ' ') + ' ' + c.title)
   const mostlyDescriptive = c.questions >= 50 && c.scorable / c.questions < 0.45
+  const isLegacyOnly = maxYear != null && maxYear <= 2022
+
+  const facts: Fact[] = [
+    { v: String(c.paper_list.length), l: c.paper_list.length === 1 ? 'past paper' : 'past papers' },
+    { v: span, l: 'years covered' },
+    { v: c.questions.toLocaleString('en-IN'), l: 'questions' },
+    { v: c.scorable.toLocaleString('en-IN'), l: 'with a checked answer' },
+  ]
+
+  if (isLde) {
+    return {
+      facts,
+      paperCards: [],
+      mockIntro: mostlyDescriptive
+        ? 'This departmental exam includes mostly descriptive written papers. Timed MCQ practice covers its objective questions; open Past papers for written prompts.'
+        : "Timed practice with this departmental exam's past questions.",
+      syllabusNote: 'MPSC Limited Departmental Examination (LDE · Promotion) for serving Government of Mizoram staff. Direct recruitment aspirants should use the direct exam module.',
+      officialSyllabus: ownSyllabus,
+      legacyArchive: isLegacyOnly
+        ? {
+            yearsSpan: span,
+            lastYear: maxYear,
+            note: `Past papers here are from ${span} departmental sittings. All historical questions and answers are preserved for practice — check the latest MPSC LDE notification for any rule updates.`,
+          }
+        : undefined,
+    }
+  }
+
+  const isGazetted = hints?.cadre === 'gazetted'
+  const isTechnical = Boolean(hints?.technical)
+  const officialSyllabus =
+    ownSyllabus || (isGazetted ? OFFICIAL_SYLLABI['group-b-gazetted'] : OFFICIAL_SYLLABI['group-b-non-gazetted'])
+  const schemeCutYear = isGazetted && maxYear != null && maxYear >= 2026 ? 2026 : 2025
+  const currentPatternFromYear =
+    !isLegacyOnly && minYear != null && maxYear != null && minYear < schemeCutYear && maxYear >= schemeCutYear
+      ? schemeCutYear
+      : undefined
+  const legacyArchive: LegacyArchiveInfo | undefined = isLegacyOnly
+    ? {
+        yearsSpan: span,
+        lastYear: maxYear,
+        note: `Stored past papers are from an earlier scheme (${span}). MPSC revised Gazetted & Group ‘B’ Non-Gazetted exam patterns in 2025–2026 — all historical questions and answers are kept here for practice, and the current MPSC reference syllabus is linked below.`,
+      }
+    : undefined
+
+  if (isLegacyOnly) {
+    return {
+      facts,
+      paperCards: [],
+      mockIntro: mostlyDescriptive
+        ? 'These earlier-scheme papers include descriptive written prompts. Timed MCQ practice covers objective questions; open Past papers to read written prompts.'
+        : 'Timed practice using earlier-scheme past questions and checked answers from this exam.',
+      syllabusNote: isGazetted
+        ? `Earlier-scheme Gazetted past papers (${span}). Future recruitments generally follow the MPSC Gazetted guidelines (Notification dt. 27 Feb 2026), subject to post-specific Recruitment Rules.`
+        : `Earlier-scheme Non-Gazetted past papers (${span}). Future recruitments generally follow the MPSC Group ‘B’ Non-Gazetted guidelines (Notification dt. 27 May 2025), subject to post-specific Recruitment Rules.`,
+      officialSyllabus,
+      legacyArchive,
+    }
+  }
+
+  if (isGazetted && isTechnical) {
+    return {
+      facts,
+      paperCards: [
+        {
+          kicker: 'Common Papers · 200 marks',
+          h: 'General English (100) & General Studies (100)',
+          text: 'Shared across MPSC Gazetted Technical Competitive Examinations: General English (76 MCQ + 24 Written) and General Studies MCQ (incl. 16 marks Mizo Culture & Heritage).',
+          paper: 'I',
+        },
+        {
+          kicker: 'Technical Subject · 600 marks',
+          h: 'Technical Subject Papers I, II & III (200 each)',
+          text: '3 hours per paper · 50% MCQ (−⅓ negative) + 50% Conventional written · Personal Interview (100 marks).',
+          paper: 'II',
+        },
+      ],
+      mockIntro: mostlyDescriptive
+        ? 'Timed MCQ practice covers objective questions from Common & Technical papers (−⅓ negative). Open Past papers for conventional written prompts.'
+        : 'Timed practice from past MPSC Gazetted Technical MCQs (−⅓ negative marking on wrong answers).',
+      marking: { right: 2, wrong: 2 / 3 },
+      syllabusNote: 'Follows the MPSC Technical Competitive Examination pattern for Gazetted Posts (Notification dt. 27 Feb 2026: General English 100 + General Studies 100 + Technical Papers I–III 600 + Interview 100; −⅓ negative on MCQs), subject to post-specific Recruitment Rules.',
+      officialSyllabus,
+      currentPatternFromYear,
+    }
+  }
+
+  if (isGazetted && !isTechnical) {
+    return {
+      facts,
+      paperCards: [
+        {
+          kicker: 'General Competitive · Gazetted',
+          h: 'General English (100), Essay (100) & GS Papers I–III (600)',
+          text: 'GS Paper-I (Modern History & Current Events), GS Paper-II (Polity, Economy & Geography), GS Paper-III (Science, Mizoram Heritage & Aptitude).',
+          paper: 'I',
+        },
+        {
+          kicker: 'Exam Rules · 2026 Guidelines',
+          h: '800 Written + 100 Interview · −⅓ negative on MCQs',
+          text: '3 hours per paper; GS Papers I–III split 50% MCQ and 50% conventional written (subject to post-specific rules).',
+          paper: 'II',
+        },
+      ],
+      mockIntro: mostlyDescriptive
+        ? 'Timed MCQ practice covers objective questions (−⅓ negative). Open Past papers for conventional GS & Essay written prompts.'
+        : 'Timed practice from past MPSC Gazetted General MCQs (−⅓ negative marking on wrong answers).',
+      marking: { right: 2, wrong: 2 / 3 },
+      syllabusNote: 'Follows the MPSC General Competitive Examination pattern for Gazetted Posts (Notification dt. 27 Feb 2026: 800 Written + 100 Interview; −⅓ negative on MCQs), subject to post-specific Recruitment Rules.',
+      officialSyllabus,
+      currentPatternFromYear,
+    }
+  }
+
+  if (!isGazetted && isTechnical) {
+    return {
+      facts,
+      paperCards: [
+        {
+          kicker: 'Common Papers · 200 marks',
+          h: 'Paper-I General English (100) & Paper-II GK (100)',
+          text: 'Paper-I (3 hrs: 60 MCQ + 40 Written) and Paper-II General Knowledge MCQ (2 hrs · 8 units incl. 16 marks Mizo Culture & Heritage).',
+          paper: 'I',
+        },
+        {
+          kicker: 'Technical Subject · 400 marks',
+          h: 'Paper-III & Paper-IV Technical Subject (200 each)',
+          text: '2 hours each (MCQ with −⅓ negative marking) + Personal Interview (75 marks) = 675 total marks.',
+          paper: 'II',
+        },
+      ],
+      mockIntro: 'Timed practice from past MPSC Group B Non-Gazetted Technical MCQs (−⅓ negative marking on wrong answers).',
+      marking: { right: 2, wrong: 2 / 3 },
+      syllabusNote: 'Follows the MPSC Technical Competitive Examination pattern for Group ‘B’ Non-Gazetted Posts (Notification dt. 27 May 2025: 600 Written + 75 Interview; −⅓ negative on MCQs), subject to post-specific Recruitment Rules.',
+      officialSyllabus,
+      currentPatternFromYear,
+    }
+  }
+
   return {
-    facts: [
-      { v: String(c.paper_list.length), l: c.paper_list.length === 1 ? 'past paper' : 'past papers' },
-      { v: span, l: 'years covered' },
-      { v: c.questions.toLocaleString('en-IN'), l: 'questions' },
-      { v: c.scorable.toLocaleString('en-IN'), l: 'with a checked answer' },
+    facts,
+    paperCards: [
+      {
+        kicker: 'Paper-I · 100 marks · 3 hours',
+        h: 'General English (60 MCQ + 40 Written)',
+        text: 'Grammar (20), Vocabulary (20), Sentence Formation (20) MCQs + Précis, Letter, Comprehension & Essay (40 written).',
+        paper: 'I',
+      },
+      {
+        kicker: 'Paper-II · 200 marks · 2 hours',
+        h: 'GK (100), Simple Arithmetic (60) & Reasoning (40)',
+        text: 'MCQ with −⅓ negative marking + Personal Interview (37.5 marks) = 337.5 total marks.',
+        paper: 'II',
+      },
     ],
-    paperCards: numbers.length >= 2
-      ? (numbers.slice(0, 2) as string[]).map((n) => ({ kicker: 'Paper ' + n, h: 'Paper ' + n, text: 'Past papers and practice for Paper ' + n + '.', paper: (n === 'II' ? 'II' : 'I') as 'I' | 'II' }))
-      : [],
-    mockIntro: mostlyDescriptive
-      ? 'This exam includes mostly descriptive written papers. Timed MCQ practice covers its objective questions; open Past papers for written prompts.'
-      : "Timed practice with this exam's past questions. Each paper keeps the marking rule printed on it.",
-    syllabusNote: isLde
-      ? 'Limited Departmental Examination (Promotion) for serving Mizoram government staff. Direct recruitment aspirants should use the direct exam module.'
-      : undefined,
+    mockIntro: 'Timed practice from past MPSC Group B Non-Gazetted General MCQs (−⅓ negative marking on wrong answers).',
+    marking: { right: 2, wrong: 2 / 3 },
+    syllabusNote: 'Follows the MPSC General Competitive Examination pattern for Group ‘B’ Non-Gazetted Posts (Notification dt. 27 May 2025 & Amendment dt. 15 July 2025: 300 Written + 37.5 Interview; −⅓ negative on MCQs), subject to post-specific Recruitment Rules.',
     officialSyllabus,
+    currentPatternFromYear,
   }
 }
 
@@ -563,11 +1223,10 @@ const RELATIONS: Record<string, { lead?: [string, string]; siblings: Sibling[] }
     ],
   },
   'aao-t-w-aaao-field-facilitator-2': {
-    lead: ['Shares common papers with', 'udc'],
     siblings: [
-      { id: 'udc', rel: 'same', note: 'Shares Combined Non-Gazetted Paper I & II common syllabus.' },
-      { id: 'assistant', rel: 'same', note: 'Allied post in Combined Non-Gazetted recruitments.' },
-      { id: 'group-b-non-gazetted', rel: 'umbrella', note: 'Umbrella bank of all Group B Non-Gazetted papers.' },
+      { id: 'group-b-non-gazetted', rel: 'umbrella', note: 'Follows the 2025 MPSC Group B Non-Gazetted General Competitive syllabus (English, GK, Arithmetic & Reasoning).' },
+      { id: 'udc', rel: 'overlap', note: 'Shares General English, GK, Arithmetic and Reasoning practice.' },
+      { id: 'junior-accounts-officer', rel: 'overlap', note: 'Related Finance & Accounts recruitment under MPSC.' },
     ],
   },
   'si-receptionist-combined': {
@@ -587,16 +1246,76 @@ export const RELATED_NOTE = 'Linked, not copied: a shared question counts once, 
 
 /* ---------- Papers ---------- */
 
+const BOILERPLATE_EXAM_RE =
+  /^(?:mizoram public service commission\s*[-–—:]?\s*)?(?:general|technical|combined|limited)?\s*(?:departmental\s+)?(?:competitive\s+)?examinations?\s+(?:for|of)\b/i
+
+function cleanPaperFileStem(paperId: string): string {
+  const leaf = paperId.split('/').pop() || paperId
+  return leaf
+    .replace(/\.+pdf$/i, '')
+    .replace(/^\d+\s*[.)\-–—]\s*/, '')
+    .replace(/\(\s*series[\s_-]*[a-d]\s*\)/gi, '')
+    .replace(/[-–—,\s]*series[\s_-]*[a-d]\b/gi, '')
+    .replace(/_/g, ' ')
+    .replace(/\s*\.\s*$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+function cleanPaperBase(p: CollectionPaper): string {
+  const rawLabel = (p.paper_label || '').replace(/\s*·\s*\d{4}\s*$/, '').trim()
+  const rawTitle = (p.title || '').replace(/\s*·\s*\d{4}\s*$/, '').trim()
+
+  // Prefer explicit curated display_title when it enriches a short paper_label (e.g. "Agronomy (Optional)").
+  if (rawLabel && rawTitle && rawTitle.length <= 68 && !BOILERPLATE_EXAM_RE.test(rawTitle)) {
+    if (rawTitle.toLowerCase().startsWith(rawLabel.toLowerCase()) && rawTitle.length > rawLabel.length) {
+      return rawTitle
+    }
+  }
+  if (rawLabel) return rawLabel
+
+  // Strip verbose MPSC boilerplate exam headers that otherwise truncate identically before the paper/subject name.
+  if (rawTitle && (BOILERPLATE_EXAM_RE.test(rawTitle) || rawTitle.length > 88)) {
+    const dashParts = rawTitle.split(/\s+[-–—]\s+/).map((s) => s.trim()).filter(Boolean)
+    const tail = dashParts.length >= 2 ? dashParts[dashParts.length - 1] : ''
+    const tailLooksDistinctive =
+      tail.length >= 4 &&
+      tail.length <= 72 &&
+      !BOILERPLATE_EXAM_RE.test(tail) &&
+      !/^government of mizoram$/i.test(tail) &&
+      !/^(?:under|for recruitment)\b/i.test(tail)
+    if (tailLooksDistinctive) {
+      // Combine preceding Paper-I / subject chunk if tail is just "Paper II"
+      if (/^paper[\s-]*[IVX0-9]+$/i.test(tail) && dashParts.length >= 3) {
+        const prev = dashParts[dashParts.length - 2]
+        if (prev.length <= 50 && !BOILERPLATE_EXAM_RE.test(prev)) return `${prev} · ${tail}`
+      }
+      return tail
+    }
+    const stem = cleanPaperFileStem(p.id)
+    if (stem && stem.length >= 4 && !/^\d+$/.test(stem)) {
+      return stem
+    }
+    if (p.subject && p.subject.trim()) return p.subject.trim()
+  }
+
+  return rawTitle || cleanPaperFileStem(p.id) || p.id
+}
+
 export function paperTitle(p: CollectionPaper, examId: string): { title: string; detail: string } {
   const n = p.paper_number
   if (examId === 'combined-prelims') {
-    return n === 'II'
-      ? { title: 'Paper II · Aptitude (CSAT)', detail: (p.questions || 80) + ' questions · 2 hours · qualifying' }
+    const isPaper2 = n === 'II' || p.section_path === 'aptitude'
+    return isPaper2
+      ? { title: 'Paper II · Aptitude Tests', detail: (p.questions || 100) + ' questions · 2 hours · 33% qualifying' }
       : { title: 'Paper I · General Studies', detail: (p.questions || 100) + ' questions · 2 hours · counts for rank' }
   }
-  const base = (p.paper_label || p.title).replace(/\s*·\s*\d{4}\s*$/, '')
+  const base = cleanPaperBase(p)
   const short = base.length > 90 ? base.slice(0, 88) + '…' : base
-  const parts = [p.questions + ' questions']
+  const parts =
+    p.questions === 0 && p.source_pdf_url
+      ? ['Original PDF · Written paper']
+      : [p.questions + ' questions']
   if (p.duration_minutes) parts.push(Math.round(p.duration_minutes / 6) / 10 + ' hours')
   if (p.descriptive) parts.push(p.descriptive + ' written')
   const named = /^paper[\s-]*(?:[IVX]+|\d)\b/i.test(short)
@@ -605,12 +1324,43 @@ export function paperTitle(p: CollectionPaper, examId: string): { title: string;
 
 /* ---------- Syllabus topics ---------- */
 
+export interface ResolvedTopic {
+  id: string
+  title: string
+  questions: number
+  /** Subject id owning this topic, used for Practice deep links. */
+  subjectId?: string
+  /** Optional API section_path (e.g. 'gs' | 'aptitude') to keep Practice paper-scoped. */
+  sectionPath?: string
+  /** When true, Practice opens the whole subject instead of filtering by topic_id. */
+  wholeSubject?: boolean
+}
+
 export interface ResolvedSection extends SyllabusSection {
-  topics: { id: string; title: string; questions: number }[]
+  topics: ResolvedTopic[]
   questions: number
 }
 
-function orderTopicsForSection(subjectId: string | undefined, items: { id: string; title: string; questions: number }[]) {
+export function sectionPracticeParams(s: ResolvedSection): Record<string, string> | null {
+  if (s.practiceParams) return { ...s.practiceParams }
+  if (!s.subjectId && !s.subjectIds?.length) return null
+  const out: Record<string, string> = {}
+  if (s.sectionPath) out.section = s.sectionPath
+  if (s.subjectId) out.subject_id = s.subjectId
+  else if (s.subjectIds?.length) out.secs = s.subjectIds.join(',')
+  if (s.topicIds?.length === 1) out.topic_id = s.topicIds[0]
+  else if (s.topicIds && s.topicIds.length > 1) out.topics = s.topicIds.join(',')
+  return out
+}
+
+export function sectionPracticeHref(examId: string, s: ResolvedSection): string {
+  const params = sectionPracticeParams(s)
+  if (!params) return `/exams/${encodeURIComponent(examId)}?view=syllabus`
+  const qs = new URLSearchParams({ view: 'practice', ...params })
+  return `/exams/${encodeURIComponent(examId)}?${qs.toString()}#exam-question-browser`
+}
+
+function orderTopicsForSection(subjectId: string | undefined, items: ResolvedTopic[]) {
   if (subjectId !== 'gk-gs') return items
   // Keep Mizoram GK prominent on MPSC exams instead of burying it at the bottom by raw count.
   const idx = items.findIndex((t) => t.id === 'mizoram' || /\bmizoram\b/i.test(t.title))
@@ -618,22 +1368,82 @@ function orderTopicsForSection(subjectId: string | undefined, items: { id: strin
   return [items[idx], ...items.slice(0, idx), ...items.slice(idx + 1)]
 }
 
-export function resolveSections(cfg: ExamConfig, topics: ExamStudyTopics | null): ResolvedSection[] {
-  const subjects = topics?.subjects || []
+export function resolveSections(
+  cfg: ExamConfig,
+  topics: ExamStudyTopics | null,
+  sectionTopics?: Record<string, ExamStudyTopics | null>,
+): ResolvedSection[] {
+  const fallbackSubjects = topics?.subjects || []
   if (cfg.sections) {
     return cfg.sections.map((s) => {
-      const subj = s.subjectId ? subjects.find((x) => x.id === s.subjectId) : undefined
+      const scoped = s.sectionPath && sectionTopics && sectionTopics[s.sectionPath] ? sectionTopics[s.sectionPath]!.subjects : fallbackSubjects
+      const exclude = new Set(s.excludeTopicIds || [])
+
+      if (s.topicIds && s.topicIds.length > 0) {
+        const wanted = new Set(s.topicIds)
+        const matched: ResolvedTopic[] = []
+        const seen = new Set<string>()
+        for (const subj of scoped) {
+          for (const t of subj.topics) {
+            if (!wanted.has(t.id) || exclude.has(t.id) || seen.has(t.id)) continue
+            seen.add(t.id)
+            matched.push({
+              id: t.id,
+              title: t.title,
+              questions: t.questions,
+              subjectId: subj.id,
+              sectionPath: s.sectionPath,
+            })
+          }
+        }
+        // Preserve official topicIds ordering when multiple topics belong to one unit.
+        matched.sort((a, b) => s.topicIds!.indexOf(a.id) - s.topicIds!.indexOf(b.id))
+        const matchedSum = matched.reduce((acc, t) => acc + t.questions, 0)
+        // If this unit also owns an entire subject (e.g. Mizo) with untagged questions, reflect the full subject total.
+        const ownSubj = s.subjectId && !s.subjectIds?.length && s.subjectId !== 'gk-gs' && s.subjectId !== 'reasoning-and-aptitude'
+          ? scoped.find((x) => x.id === s.subjectId)
+          : undefined
+        const total = ownSubj ? Math.max(matchedSum, ownSubj.questions) : matchedSum
+        const finalTopics: ResolvedTopic[] = [...matched]
+        if (ownSubj && ownSubj.questions > matchedSum) {
+          finalTopics.unshift({
+            id: `unit:${s.code}`,
+            title: `${s.name} (all past questions)`,
+            questions: ownSubj.questions,
+            subjectId: ownSubj.id,
+            sectionPath: s.sectionPath,
+            wholeSubject: true,
+          })
+        } else if (finalTopics.length === 0) {
+          finalTopics.push({
+            id: `unit:${s.code}`,
+            title: s.name,
+            questions: 0,
+            subjectId: s.subjectId,
+            sectionPath: s.sectionPath,
+            wholeSubject: true,
+          })
+        }
+        return { ...s, questions: total, topics: finalTopics }
+      }
+
+      const subj = s.subjectId ? scoped.find((x) => x.id === s.subjectId) : undefined
       return {
         ...s,
         questions: subj?.questions || 0,
         topics: subj
-          ? orderTopicsForSection(s.subjectId, subj.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions })))
+          ? orderTopicsForSection(
+              s.subjectId,
+              subj.topics
+                .filter((t) => !exclude.has(t.id))
+                .map((t) => ({ id: t.id, title: t.title, questions: t.questions, subjectId: subj.id, sectionPath: s.sectionPath })),
+            )
           : (s.staticTopics || []).map((t) => ({ id: 'static:' + t, title: t, questions: 0 })),
       }
     })
   }
   // Generic exams: one section per subject that has more than a stray question.
-  return subjects
+  return fallbackSubjects
     .filter((s) => s.questions >= 5)
     .map((s, i) => ({
       code: String(i + 1).padStart(2, '0'),
@@ -642,7 +1452,10 @@ export function resolveSections(cfg: ExamConfig, topics: ExamStudyTopics | null)
       paper: 'I' as const,
       subjectId: s.id,
       questions: s.questions,
-      topics: orderTopicsForSection(s.id, s.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions }))),
+      topics: orderTopicsForSection(
+        s.id,
+        s.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions, subjectId: s.id })),
+      ),
     }))
 }
 
@@ -675,11 +1488,13 @@ const garden = (sections: SyllabusSection[], gk: string): GardenSectionCfg[] =>
   sections.filter((s) => s.subjectId).map((s) => ({ ...s, gardenId: s.subjectId === 'gk-gs' ? gk : s.subjectId! }))
 export const GARDEN_EXAMS: { id: string; label: string; sections: GardenSectionCfg[] }[] = [
   { id: 'udc', label: 'UDC', sections: garden(UDC_SECTIONS, 'gk-gs-science') },
-  { id: 'combined-prelims', label: 'MCS Prelims', sections: garden(PRELIMS_CONFIG.sections || [], 'gk-gs') },
+  { id: 'ldc', label: 'LDC', sections: garden(LDC_SECTIONS, 'gk-gs-science') },
+  { id: 'combined-prelims', label: 'MCS Prelims', sections: garden(PRELIMS_GARDEN_SECTIONS, 'gk-gs') },
 ]
 
-/** Exams that share UDC's syllabus open the UDC garden. */
+/** Exams that share UDC's syllabus open the UDC garden; LDC and Prelims open their own. */
 export function gardenExamFor(collectionId: string | null | undefined): string {
   if (collectionId && CONFIGS[collectionId] === PRELIMS_CONFIG) return 'combined-prelims'
+  if (collectionId === 'ldc') return 'ldc'
   return 'udc'
 }

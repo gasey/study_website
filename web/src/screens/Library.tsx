@@ -23,6 +23,17 @@ const VIEWS = [
   ["saved", "Saved"],
 ] as const;
 
+const CORE_SUBJECT_IDS = new Set([
+  "english",
+  "mathematics",
+  "reasoning-and-aptitude",
+  "general-knowledge",
+  "general-studies",
+  "gk-gs",
+  "mizo",
+  "science",
+]);
+
 const FEATURED_STUDY_TOOLS = [
   {
     title: "Concept Guides (11)",
@@ -133,12 +144,18 @@ export default function Library() {
     };
   }, [tab, retry]);
 
+  const visibleShelves = useMemo(
+    () => shelves.filter((s) => s.id !== "current-affairs"),
+    [shelves],
+  );
+
   const subjects = useMemo(() => {
     const grouped = new Map<
       string,
       { id: string; title: string; questions: number }
     >();
     for (const f of facets) {
+      if (CORE_SUBJECT_IDS.has(f.subject_id)) continue;
       const old = grouped.get(f.subject_id);
       if (old) old.questions = f.subject_questions ?? old.questions + f.questions;
       else
@@ -154,8 +171,8 @@ export default function Library() {
   }, [facets, query]);
 
   const totalShelfQuestions = useMemo(
-    () => shelves.reduce((sum, s) => sum + (s.questions || 0), 0),
-    [shelves],
+    () => visibleShelves.reduce((sum, s) => sum + (s.questions || 0), 0),
+    [visibleShelves],
   );
 
   return (
@@ -215,7 +232,51 @@ export default function Library() {
             </p>
           )}
 
-          {/* 1. Interactive Reference Rooms */}
+          {/* 1. Core Subject Books (6 Cross-Exam Volumes) */}
+          {subjectModules.length > 0 && (
+            <SubjectBookshelf
+              subjects={subjectModules}
+              progress={examProgress}
+              eyebrow="Core subject books"
+              heading="Study a subject across all MPSC exams"
+              subtitle="Combined past questions from MCS, UDC, LDC, Group B and allied exams — with topic filters, concept formula cards and checked answers."
+            />
+          )}
+
+          {/* 2. GK & GS Topic Volumes */}
+          {visibleShelves.length > 0 && (
+            <section aria-label="GK and GS topic volumes" className="bk-shelf-wrap">
+              <div className="bk-shelf-head">
+                <div>
+                  <span className="cr-eyebrow">GK &amp; GS topic shelves</span>
+                  <h2>Explore by GK topic</h2>
+                </div>
+                <span className="finna-st-pill finna-st-pill--teal">
+                  {visibleShelves.length} volumes ·{" "}
+                  {totalShelfQuestions.toLocaleString("en-IN")} Qs
+                </span>
+              </div>
+
+              <div className="bk-shelf-grid">
+                {visibleShelves.map((s, idx) => (
+                  <ConceptBook
+                    key={s.id}
+                    to={`/library/topics/${s.id}`}
+                    title={s.title}
+                    subtitle={s.description}
+                    eyebrow={`Vol. ${String(idx + 1).padStart(2, "0")}`}
+                    meta={`${s.questions.toLocaleString("en-IN")} questions`}
+                    peekTitle="Inside this volume"
+                    peekNote={s.description}
+                    tone={bookToneFor(s.id || s.title, idx)}
+                  />
+                ))}
+              </div>
+              <div className="bk-shelf-ledge" aria-hidden="true" />
+            </section>
+          )}
+
+          {/* 3. Interactive Reference Rooms */}
           <section className="bk-pocket-section" aria-labelledby="study-tools-gallery">
             <div className="bk-shelf-head">
               <div>
@@ -246,63 +307,19 @@ export default function Library() {
             </div>
           </section>
 
-          {/* 2. Subject-Wise Exam Bookshelf (5 Cross-Exam Volumes) */}
-          {subjectModules.length > 0 && (
-            <SubjectBookshelf
-              subjects={subjectModules}
-              progress={examProgress}
-              eyebrow="All-exam subject books"
-              heading="Subject-wise exam bookshelf"
-              subtitle="Five combined books pulling past questions from UDC, LDC, MCS, Group B and every MPSC exam into one subject volume."
-            />
-          )}
-
-          {/* 3. GK & GS Topic Volumes */}
-          {shelves.length > 0 && (
-            <section aria-label="GK and GS topic volumes" className="bk-shelf-wrap">
-              <div className="bk-shelf-head">
-                <div>
-                  <span className="cr-eyebrow">GK &amp; GS topic shelves</span>
-                  <h2>Explore by GK topic</h2>
-                </div>
-                <span className="finna-st-pill finna-st-pill--teal">
-                  {shelves.length} volumes ·{" "}
-                  {totalShelfQuestions.toLocaleString("en-IN")} Qs
-                </span>
-              </div>
-
-              <div className="bk-shelf-grid">
-                {shelves.map((s, idx) => (
-                  <ConceptBook
-                    key={s.id}
-                    to={`/library/topics/${s.id}`}
-                    title={s.title}
-                    subtitle={s.description}
-                    eyebrow={`Vol. ${String(idx + 1).padStart(2, "0")}`}
-                    meta={`${s.questions.toLocaleString("en-IN")} questions`}
-                    peekTitle="Inside this volume"
-                    peekNote={s.description}
-                    tone={bookToneFor(s.id || s.title, idx)}
-                  />
-                ))}
-              </div>
-              <div className="bk-shelf-ledge" aria-hidden="true" />
-            </section>
-          )}
-
-          {!loading && !error && !shelves.length && (
+          {!loading && !error && !visibleShelves.length && (
             <section className="at-card">
               <h2>Your subject library is getting ready</h2>
               <p className="text-sm text-secondary">
-                Browse all subject categories below or open the index.
+                Browse technical and departmental subjects below or open the index.
               </p>
             </section>
           )}
 
-          {/* 4. All Subject Categories Index Drawer */}
+          {/* 4. Technical & Departmental Subjects Index Drawer */}
           <details className="at-card">
             <summary className="cursor-pointer text-base font-bold">
-              Browse all subject categories ({subjects.length || facets.length})
+              Technical &amp; departmental subjects ({subjects.length})
             </summary>
             <div className="mt-3 space-y-4">
               <label className="at-field">

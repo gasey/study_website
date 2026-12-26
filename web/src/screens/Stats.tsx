@@ -18,9 +18,27 @@ type ReadState = { error: string; offlineAt: number | null; retry: () => void }
 function categoryTone(category: string): 'cobalt' | 'teal' | 'violet' | 'amber' {
   const c = category.toLowerCase()
   if (c.includes('econom') || c.includes('gdp') || c.includes('price')) return 'cobalt'
-  if (c.includes('health') || c.includes('people') || c.includes('pop')) return 'teal'
+  if (c.includes('health') || c.includes('people') || c.includes('pop') || c.includes('environ')) return 'teal'
   if (c.includes('develop') || c.includes('index') || c.includes('human')) return 'violet'
   return 'amber'
+}
+
+const PERCENT_GAUGE_METRICS = new Set([
+  'literacy-rate',
+  'internet-users',
+  'renewable-energy',
+  'forest-area',
+  'female-labour',
+])
+
+function formatCardValue(item: StatsCard): string {
+  const val = item.observation?.value
+  if (val == null || !Number.isFinite(val)) return 'Not available'
+  const formatted = statsNumber(val)
+  const u = item.unit.toLowerCase()
+  if (u.startsWith('current us$')) return `$${formatted}`
+  if (u === '%' || u.startsWith('% of')) return `${formatted}%`
+  return formatted
 }
 
 /** Animated SVG radial ring gauge for bounded index scores (0–1 or 0–100). */
@@ -94,8 +112,8 @@ function RadialGauge({
 function indexRatio(item: StatsCard): number | null {
   const val = item.observation?.value
   if (val == null || !Number.isFinite(val)) return null
-  if (item.id === 'hdi' || (val > 0 && val <= 1 && item.unit.includes('0'))) return val
-  if (item.kind === 'index' && val >= 0 && val <= 100) return val / 100
+  if (['hdi', 'ihdi', 'gii', 'phdi'].includes(item.id) || (val > 0 && val <= 1 && item.unit.includes('0'))) return val
+  if ((item.kind === 'index' || PERCENT_GAUGE_METRICS.has(item.id)) && val >= 0 && val <= 100) return val / 100
   return null
 }
 
@@ -166,7 +184,7 @@ function MetricCard({ item }: { item: StatsCard }) {
       <div className="stats-card-main">
         <div className="min-w-0 flex-1">
           <h3>{item.title}</h3>
-          <strong className="stats-value">{statsNumber(item.observation?.value)}</strong>
+          <strong className="stats-value">{formatCardValue(item)}</strong>
           <p className="stats-unit">{item.release ? item.unit : 'Publisher access needed'}</p>
         </div>
         {ratio !== null && (
@@ -198,18 +216,29 @@ function StatsHome() {
   const state = useStatsRead<StatsOverview>('/overview?country=IND')
   const [category, setCategory] = useState('All')
   const [query, setQuery] = useState('')
-  const categories = ['All', ...new Set(state.data?.items.map((item) => item.category) || [])]
-  const items =
-    state.data?.items.filter(
-      (item) =>
-        (category === 'All' || item.category === category) &&
-        `${item.title} ${item.category}`.toLowerCase().includes(query.toLowerCase()),
-    ) || []
-  const hdi = state.data?.items.find((item) => item.id === 'hdi')
+  const publishedItems = state.data?.items.filter((item) => Boolean(item.release)) || []
+  const gatedCount = (state.data?.items.length || 0) - publishedItems.length
+  const autoCount = publishedItems.filter(
+    (item) => item.source.id === 'world-bank' || item.source.id === 'undp',
+  ).length
+  const watchedCount = publishedItems.length - autoCount
+  const latestChecked = publishedItems
+    .map((item) => item.freshness.last_checked_at)
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .at(-1)
+  const categories = ['All', ...new Set(publishedItems.map((item) => item.category))]
+  const items = publishedItems.filter(
+    (item) =>
+      (category === 'All' || item.category === category) &&
+      `${item.title} ${item.category} ${item.unit}`.toLowerCase().includes(query.toLowerCase()),
+  )
+  const hdi = publishedItems.find((item) => item.id === 'hdi')
   const hdiScore = hdi?.observation?.value ?? null
-  const gdp = state.data?.items.find((item) => item.id === 'gdp')
-  const gdpGrowth = state.data?.items.find((item) => item.id === 'gdp-growth')
-  const pop = state.data?.items.find((item) => item.id === 'population')
+  const gdp = publishedItems.find((item) => item.id === 'gdp')
+  const gdpGrowth = publishedItems.find((item) => item.id === 'gdp-growth')
+  const reserves = publishedItems.find((item) => item.id === 'forex-reserves')
+  const pop = publishedItems.find((item) => item.id === 'population')
 
   return (
     <>
@@ -229,16 +258,18 @@ function StatsHome() {
             <div className="stats-hero-kpis" aria-label="Headline India indicators">
               <div className="stats-hero-kpi">
                 <span>GDP</span>
-                <strong>{statsNumber(gdp?.observation?.value)}</strong>
+                <strong>{gdp ? formatCardValue(gdp) : '—'}</strong>
               </div>
               <div className="stats-hero-kpi">
                 <span>GDP Growth</span>
-                <strong>
-                  {gdpGrowth?.observation?.value != null
-                    ? `${statsNumber(gdpGrowth.observation.value)}%`
-                    : '—'}
-                </strong>
+                <strong>{gdpGrowth ? formatCardValue(gdpGrowth) : '—'}</strong>
               </div>
+              {reserves?.observation?.value != null && (
+                <div className="stats-hero-kpi">
+                  <span>Forex Reserves</span>
+                  <strong>{formatCardValue(reserves)}</strong>
+                </div>
+              )}
               <div className="stats-hero-kpi">
                 <span>Population</span>
                 <strong>{statsNumber(pop?.observation?.value)}</strong>
@@ -246,7 +277,7 @@ function StatsHome() {
             </div>
           )}
           <a className="stats-hero-action" href="#stats-indicators">
-            Explore indicators <span aria-hidden="true">↓</span>
+            Explore {publishedItems.length || ''} indicators <span aria-hidden="true">↓</span>
           </a>
         </div>
 
@@ -273,6 +304,26 @@ function StatsHome() {
         </div>
       </section>
 
+      {state.data && (
+        <section className="stats-auto-bar" aria-label="Automation and source freshness">
+          <div className="stats-auto-pills">
+            <span className="stats-auto-pill">
+              <span className="stats-pulse-dot" aria-hidden="true" />
+              <strong>{autoCount}</strong> auto-updated daily (World Bank WDI &amp; UNDP HDR)
+            </span>
+            <span className="stats-auto-pill">
+              <strong>{watchedCount}</strong> edition-watched (NITI State Health)
+            </span>
+            <span className="stats-auto-pill">
+              Checked: <strong>{statsDate(latestChecked)}</strong>
+            </span>
+          </div>
+          <Link to="/stats/sources" className="stats-link">
+            Sources &amp; schedule{gatedCount > 0 ? ` (+${gatedCount} publisher-gated)` : ''} →
+          </Link>
+        </section>
+      )}
+
       <ReadNotice state={state} loading={!state.data} />
 
       <section id="stats-indicators" className="stats-section">
@@ -286,11 +337,27 @@ function StatsHome() {
             <input
               type="search"
               aria-label="Find an indicator"
-              placeholder="Find an indicator"
+              placeholder="Find an indicator (GDP, literacy, forest…)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
+        </div>
+
+        <div className="stats-quick-compare" aria-label="Quick comparisons">
+          <span className="stats-quick-label">Quick compare:</span>
+          <Link to="/stats/metric/gdp?places=IND,CHN,USA" className="stats-quick-chip">
+            GDP · India vs China vs USA ↗
+          </Link>
+          <Link to="/stats/metric/gdp-growth?places=IND,CHN,USA" className="stats-quick-chip">
+            Real Growth · IND / CHN / USA ↗
+          </Link>
+          <Link to="/stats/metric/renewable-energy?places=IND,CHN,USA" className="stats-quick-chip">
+            Renewable Energy · IND / CHN / USA ↗
+          </Link>
+          <Link to="/stats/metric/state-health" className="stats-quick-chip">
+            Mizoram #1 · State Health Index ↗
+          </Link>
         </div>
 
         <div className="finna-segments stats-category" role="group" aria-label="Indicator category">

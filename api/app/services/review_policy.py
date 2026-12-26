@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator, model_serializer
 
+from .explanation_voice import check_ai_leak
+
 KINDS = Literal['answer','transcription','explanation','taxonomy','source_reference','new_question','defect','duplicate','source_request']
 HIGH_IMPACT = {'answer','transcription','new_question','defect','duplicate'}
 PATCH_FIELDS = {'question','direction','questionMarkup','optionsMarkup','passage','options','answerIndex',
@@ -121,6 +123,10 @@ class Proposal(BaseModel):
                          and self.patch.get('answerKeyRef') and not self.patch.get('explanation')
                          and any(e.kind=='official-key' and e.document_id==self.patch['answerKeyRef'] for e in self.evidence))
         if self.kind in {'new_question','answer','explanation'} and not mapped_key_only and len(str(self.patch.get('explanation') or '').strip())<20: raise ValueError('Provide a useful explanation of at least 20 characters')
+        if self.patch.get('explanation'):
+            ai_leaks = check_ai_leak(self.patch['explanation'])
+            if ai_leaks:
+                raise ValueError(f"Learner explanation cannot reference AI/models/prompts ({ai_leaks[0]['match']})")
         if self.kind=='new_question':
             for key in ('question','options','answerIndex','explanation','classification'):
                 if key not in self.patch: raise ValueError(f'New MCQ requires {key}')

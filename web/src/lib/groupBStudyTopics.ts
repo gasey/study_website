@@ -19,7 +19,7 @@ export function groupBStudyTopics(subjects: ExamStudySubject[]) {
     }
     const title = subject.id === 'english' ? 'English'
       : subject.id === 'mizo' ? 'Mizo'
-      : ['science', 'biochemistry', 'microbiology', 'public-health', 'medicine', 'nursing', 'pharmacy', 'dental', 'veterinary', 'workshop-calculation-and-science', 'engineering-mechanics', 'civil-engineering', 'mechanical-engineering', 'electrical-engineering', 'electronics-and-communication', 'agricultural-engineering', 'architecture', 'town-planning'].includes(subject.id) ? 'Science'
+      : ['science', 'physics', 'chemistry', 'biology', 'home-science', 'biochemistry', 'microbiology', 'public-health', 'medicine', 'nursing', 'pharmacy', 'dental', 'veterinary', 'workshop-calculation-and-science', 'engineering-mechanics', 'civil-engineering', 'mechanical-engineering', 'electrical-engineering', 'electronics-and-communication', 'agricultural-engineering', 'architecture', 'town-planning'].includes(subject.id) ? 'Science'
       : ['environmental-science', 'forestry', 'agriculture', 'horticulture', 'fisheries', 'animal-husbandry'].includes(subject.id) ? 'Environment'
       : ['geography', 'geology', 'mining'].includes(subject.id) ? 'Geography'
       : ['political-science', 'law', 'mizoram-administration-and-law', 'service-rules-and-office-procedure'].includes(subject.id) ? 'Polity & governance'

@@ -25,9 +25,12 @@ import {
   chooseBoard,
   examCard,
   examHref,
-  groupExamCards,
   useBoard,
 } from '../lib/examBoard'
+import { examCadre, isLdeExam } from '../lib/examCadre'
+import { isTechnicalExam } from '../lib/examTracks'
+import { FLAGSHIP_EXAM_IDS } from '../lib/examPresentation'
+import { HIDDEN_WRAPPER_EXAMS } from '../lib/examModule'
 import { Avatar } from './ui'
 import QuickFind from './QuickFind'
 import NavIcon from './NavIcon'
@@ -273,10 +276,52 @@ export default function Header() {
   const staff = reviewDestinations(access)
   const current = boardById(board)
   const liveBoards = useMemo(() => boardsWithExams(exams), [exams])
-  const examGroups = useMemo(
-    () => groupExamCards(exams.filter((e) => boardOfExam(e) === board).map(examCard)),
-    [exams, board],
-  )
+  const examGroups = useMemo(() => {
+    const flagshipOrder = [...FLAGSHIP_EXAM_IDS]
+    const rank = (c: Collection) => {
+      const idx = flagshipOrder.indexOf(c.id as (typeof FLAGSHIP_EXAM_IDS)[number])
+      return idx >= 0 ? idx : 100
+    }
+    const visible = exams
+      .filter((e) => boardOfExam(e) === board && !HIDDEN_WRAPPER_EXAMS.has(e.id))
+      .sort((a, b) => rank(a) - rank(b) || b.questions - a.questions || a.title.localeCompare(b.title))
+    const direct = visible.filter((e) => !isLdeExam(e.id, e.title))
+    const groups = [
+      {
+        id: 'gazetted',
+        label: 'Gazetted · Non-Technical',
+        moreTo: '/exams?track=non-technical&exam_filter=gazetted',
+        moreLabel: 'All Gazetted',
+        cards: direct
+          .filter((e) => !isTechnicalExam(e.id, e.title) && examCadre(e.id, e.title) === 'gazetted')
+          .map(examCard),
+      },
+      {
+        id: 'non-gazetted',
+        label: 'Non-Gazetted · Non-Technical',
+        moreTo: '/exams?track=non-technical&exam_filter=non-gazetted',
+        moreLabel: 'All Non-Gazetted',
+        cards: direct
+          .filter((e) => !isTechnicalExam(e.id, e.title) && examCadre(e.id, e.title) === 'non-gazetted')
+          .map(examCard),
+      },
+      {
+        id: 'technical',
+        label: 'Technical',
+        moreTo: '/exams?track=technical',
+        moreLabel: 'All Technical',
+        cards: direct.filter((e) => isTechnicalExam(e.id, e.title)).map(examCard),
+      },
+      {
+        id: 'lde',
+        label: 'Departmental (LDE)',
+        moreTo: '/exams?exam_filter=lde',
+        moreLabel: 'All Departmental',
+        cards: visible.filter((e) => isLdeExam(e.id, e.title)).map(examCard),
+      },
+    ]
+    return groups.filter((g) => g.cards.length > 0)
+  }, [exams, board])
   const subjects = board === 'mpsc' ? subjectModules : []
   const onCommunity = /^\/community(\/|$)/.test(pathname)
   const wide = !(pathname === '/home' || pathname === '/')
@@ -563,6 +608,14 @@ export default function Header() {
                     </button>
                   )
                 })}
+                <Link
+                  to={EXAMS_PATH}
+                  className="fh-panel-more"
+                  style={{ marginLeft: 'auto', marginTop: 0 }}
+                  onClick={closeMenu}
+                >
+                  Browse all MPSC exams →
+                </Link>
               </div>
               {examGroups.map((g) => (
                 <div key={g.id} className="fh-panel-col">
@@ -573,11 +626,9 @@ export default function Header() {
                       <span className="fh-exam-title">{c.exam.title}</span>
                     </Link>
                   ))}
-                  {g.cards.length > PANEL_ROWS && (
-                    <Link to={'/exams?exam_cat=' + g.id} className="fh-panel-more" onClick={closeMenu}>
-                      {'All ' + g.cards.length + ' →'}
-                    </Link>
-                  )}
+                  <Link to={g.moreTo} className="fh-panel-more" onClick={closeMenu}>
+                    {`${g.moreLabel} (${g.cards.length}) →`}
+                  </Link>
                 </div>
               ))}
               {examGroups.length === 0 && <p className="fh-panel-empty">Loading exams…</p>}

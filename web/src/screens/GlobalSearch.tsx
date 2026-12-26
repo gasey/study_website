@@ -33,6 +33,10 @@ export default function GlobalSearch() {
     return location.pathname+'?'+next.toString()+location.hash
   }
   const q = params.get("q") || "";
+  const [draft, setDraft] = useState(q);
+  useEffect(() => {
+    setDraft(q);
+  }, [q]);
   const raw = params.get("category") || "all";
   const category: Category = raw in TABS ? (raw as Category) : "all";
   const rawOffset = Number(params.get("offset") || 0);
@@ -97,9 +101,32 @@ export default function GlobalSearch() {
     });
   return (
     <main className="mx-auto max-w-shell px-4 pb-24 pt-8 sm:px-6">
-      <h1 className="font-display text-3xl">Search results</h1>
-      <p className="mt-3 break-words text-secondary">{q?`Results for “${q}”`:'Find questions, exams and study resources with Quick find.'}</p>
-      <button type="button" aria-haspopup="dialog" className="finna-btn finna-btn-quiet mt-4" onClick={()=>window.dispatchEvent(new CustomEvent('finna-open-find',{detail:{query:q}}))}>Change search in Quick find</button>
+      <h1 className="font-display text-3xl">Search</h1>
+      <form
+        className="mt-4 flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const next = draft.trim();
+          setParams(next ? { q: next, category } : { category });
+        }}
+      >
+        <input
+          type="search"
+          aria-label="Search questions, exams, notes and people"
+          placeholder="Search questions, topics, exams, Article 371G…"
+          maxLength={120}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          className="min-h-12 min-w-0 flex-1 rounded-xl border border-hairline bg-card px-4 text-base text-ink placeholder:text-placeholder focus:border-ink focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="finna-btn shrink-0"
+        >
+          Search
+        </button>
+      </form>
+      <p className="mt-3 break-words text-sm text-secondary">{q?`Results for “${q}”`:'Search across all questions, exams, notes and creators.'}</p>
       <div
         className="mt-[18px] flex gap-[22px] overflow-x-auto border-b border-ink"
         role="tablist"

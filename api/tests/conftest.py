@@ -43,6 +43,10 @@ def fresh_database():
                 conn.execute("INSERT INTO collection_sections(collection_id,version,path,title,position,query) VALUES ('udc',1,'papers','Synthetic predecessor',0,%s)",(Jsonb({'paper_ids':ids}),))
                 for ref in ids:
                     conn.execute("INSERT INTO collection_papers(collection_id,version,paper_id,as_mock,section_path) VALUES ('udc',1,%s,false,'papers')",(ref,))
+            if path.name.startswith('0163_'):
+                # 0163 seeds a tentative calendar event referencing the production
+                # junior-accounts-officer collection; supply an empty placeholder row.
+                conn.execute("INSERT INTO collections(id,title,kind,visibility,live_version,exam_scope_id) VALUES ('junior-accounts-officer','Synthetic JAO','exam','public',1,'mizoram-recruitment') ON CONFLICT (id) DO NOTHING")
             try:conn.execute(path.read_text())
             except Exception as exc:raise RuntimeError(path.name+': '+str(exc)) from exc
         conn.execute("ALTER TABLE papers ALTER COLUMN exam_scope_id SET DEFAULT 'mizoram-recruitment'")

@@ -10,13 +10,16 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "check:links": "node scripts/check-dead-links.cjs",
     "predev": "node scripts/prepare-pdf-assets.mjs",
-    "prebuild": "node scripts/check-dead-links.cjs && node scripts/check-admin-nav.cjs && node scripts/check-guides-and-quest.mjs && node scripts/prepare-pdf-assets.mjs",
+    "prebuild": "node scripts/check-dead-links.cjs && node scripts/check-admin-nav.cjs && node scripts/check-guides-and-quest.mjs && node scripts/check-human-voice.cjs && node scripts/prepare-pdf-assets.mjs",
+    "check:voice": "node scripts/check-human-voice.cjs",
     "check:admin": "node scripts/check-admin-nav.cjs",
     "check:core-v2": "node scripts/check-core-v2.cjs",
     "test": "node --test tests/*.test.mjs",
     "check:shared-tests": "node scripts/check-shareable-tests.cjs"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
     "leaflet": "^1.9.4",
     "pdfjs-dist": "5.5.207",
     "react": "^18.3.1",
@@ -25,6 +28,7 @@
     "react-router-dom": "^7.18.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@types/geojson": "^7946.0.16",
     "@types/leaflet": "^1.9.8",
     "@types/node": "^20.19.43",

@@ -1,4 +1,4 @@
-import hashlib,json
+import hashlib, json, re
 from datetime import date
 from time import perf_counter
 from contextlib import asynccontextmanager
@@ -20,8 +20,18 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, Header, Request
 
+from ..config import settings as app_settings
 from ..db import cursor
 from ..deps import browse_user, current_user
+from ..services.anti_scrape import (
+    enforce_answer_quota,
+    enforce_list_bounds,
+    enforce_question_quota,
+    is_registered_account,
+    is_staff_account,
+    question_actor,
+    watermark_explanation,
+)
 from ..schemas import (
     AnswerResult,
     AnswerSubmission,
@@ -32,8 +42,10 @@ from ..schemas import (
     QuestionPaperPage,
     QuestionPage,
     TaxonomyFacet,
+    WrittenModelSolutionOut,
 )
 from ..source_files import figure_image_url, source_pdf_url
+from ..services.written_solutions import public_solution_payload
 from ..services.bank_review import protect_answer
 from ..services.bank_review import snapshot as review_snapshot
 from ..services.answer_comparison import published_comparison
@@ -90,14 +102,17 @@ async def list_questions(
     atlas_layer: Annotated[str | None, Query(min_length=1,max_length=100)] = None,
     learning_entry: str | None = Query(None, pattern=r"^learn_[0-9a-f]{32}$"),
     subtopic_id: str | None = Query(None, min_length=2, max_length=160),
+    subtopic_ids: Annotated[list[str] | None, Query()] = None,
     collection_id: str | None = Query(None, min_length=2, max_length=80),
     collection_ids: Annotated[list[str] | None, Query()] = None,
     section_path: str | None = Query(None, min_length=2, max_length=160),
+    section_paths: Annotated[list[str] | None, Query()] = None,
     paper_id: str | None = Query(None, min_length=1, max_length=500),
     source_papers: Annotated[list[str] | None, Query()] = None,
     essay_kind: Literal["essay", "letter", "precis", "comprehension"] | None = None,
+    written_kind: Literal["objective", "structured", "composition"] | None = None,
     study_status: Literal["all", "unseen", "answered", "wrong", "ever_wrong"] = "all",
-    order: Literal["repeated", "mixed", "paper"] = "repeated",
+    order: Literal["repeated", "mixed", "paper", "newest"] = "repeated",
     seed: str = "",
     repeats_only: bool = False,
     ca_updated: bool = False,
@@ -126,6 +141,18 @@ async def list_questions(
             if c_norm not in seen_cids:
                 seen_cids.add(c_norm)
                 clean_collection_ids.append(c_norm)
+    clean_section_paths: list[str] = []
+    if section_paths:
+        if len(section_paths) > 20:
+            raise HTTPException(422, "Choose at most 20 section_paths")
+        seen_sp: set[str] = set()
+        for sp in section_paths:
+            sp_norm = (sp or "").strip()
+            if len(sp_norm) < 2 or len(sp_norm) > 160:
+                raise HTTPException(422, "Invalid section_paths entry")
+            if sp_norm not in seen_sp:
+                seen_sp.add(sp_norm)
+                clean_section_paths.append(sp_norm)
     from ..services.browse_allowance import allowance, power_filter, query_key, FILTERS
     arguments = locals().copy()
     filters = {key: arguments.get(key) for key in FILTERS}
@@ -183,6 +210,15 @@ async def list_questions(
 
     browse_allowance = None
     async with cursor() as cur:
+        registered = await is_registered_account(cur, user_id)
+        staff = await is_staff_account(cur, user_id)
+        limit = enforce_list_bounds(
+            is_authenticated=registered,
+            is_staff=staff,
+            limit=limit,
+            offset=offset,
+            guest_message="Sign in with a free Finna account to browse more questions.",
+        )
         behavior = (
             await collection_behavior(cur, [collection_id], exam_scope)
             if collection_id and collection_id != 'group-b'
@@ -201,8 +237,9 @@ async def list_questions(
         # remain stored with provenance but are never presented as established.
         multi_subjects = [s for s in (subject_ids or []) if 2 <= len(s) <= 100]
         multi_topics = [t for t in (topic_ids or []) if 2 <= len(t) <= 160]
+        multi_subtopics = [st for st in (subtopic_ids or []) if 2 <= len(st) <= 160]
         clerical_science = behavior["science_projection"] and not study_area and not (topic_id and topic_id.startswith("prelims-group:"))
-        if clerical_science and (subject_id or topic_id or subtopic_id or multi_subjects or multi_topics):
+        if clerical_science and (subject_id or topic_id or subtopic_id or multi_subjects or multi_topics or multi_subtopics):
             # Match one projected path so the map and results share exact semantics.
             path_filters = ["x.question_id=v.id", "x.review_status='approved'"]
             for name, value in [('subject_id', subject_id), ('topic_id', topic_id), ('subtopic_id', subtopic_id)]:
@@ -215,6 +252,9 @@ async def list_questions(
             if not topic_id and multi_topics:
                 path_filters.append("x.topic_id=ANY(%(multi_topics)s)")
                 params["multi_topics"] = multi_topics
+            if not subtopic_id and multi_subtopics:
+                path_filters.append("x.subtopic_id=ANY(%(multi_subtopics)s)")
+                params["multi_subtopics"] = multi_subtopics
             where.append(f"EXISTS (SELECT 1 FROM ({path_projection(clerical_science=True)}) x WHERE {' AND '.join(path_filters)})")
         elif subject_id == 'gk-gs':
             if study_area:
@@ -256,6 +296,9 @@ async def list_questions(
         if subtopic_id and not clerical_science:
             where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND x.subtopic_id=%(subtopic_id)s{primary_path})")
             params['subtopic_id']=subtopic_id
+        elif multi_subtopics and not clerical_science:
+            where.append(f"EXISTS (SELECT 1 FROM {path_table} x WHERE x.question_id=v.id AND x.subtopic_id=ANY(%(multi_subtopics)s){primary_path})")
+            params['multi_subtopics']=multi_subtopics
         if shelf_id:
             where.append("v.id IN (SELECT x.question_id FROM library_shelves sh JOIN v_question_paths x ON (x.subject_id=ANY(sh.match_ids) OR x.topic_id=ANY(sh.match_ids) OR x.subtopic_id=ANY(sh.match_ids)) WHERE sh.active AND sh.id=%(shelf_id)s)")
             params['shelf_id']=shelf_id
@@ -284,7 +327,16 @@ async def list_questions(
             and 'papers' not in behavior["section_paths"]
         ):
             section_path = None
-        if section_path:
+        if clean_section_paths and not section_path:
+            where.append(f"""EXISTS (
+                SELECT 1 FROM collection_sections ss
+                JOIN collections sc ON sc.id=ss.collection_id AND sc.live_version=ss.version
+                WHERE ss.collection_id=%(section_collection)s AND ss.path=ANY(%(section_paths)s)
+                  AND {section_question_predicate('ss')}
+            )""")
+            params["section_collection"] = collection_id
+            params["section_paths"] = clean_section_paths
+        elif section_path:
             where.append(f"""EXISTS (
                 SELECT 1 FROM collection_sections ss
                 JOIN collections sc ON sc.id=ss.collection_id AND sc.live_version=ss.version
@@ -316,6 +368,9 @@ async def list_questions(
         if essay_kind:
             where.append("EXISTS (SELECT 1 FROM appearances ea WHERE ea.canonical_id=v.id AND ea.essay_kind=%(essay_kind)s)")
             params["essay_kind"] = essay_kind
+        if written_kind:
+            where.append("EXISTS (SELECT 1 FROM canonical_questions wq WHERE wq.id=v.id AND wq.written_kind=%(written_kind)s)")
+            params["written_kind"] = written_kind
         if ca_updated:
             where.append("""EXISTS (
                 SELECT 1 FROM current_affairs_links cal
@@ -355,9 +410,18 @@ async def list_questions(
                 status_where.append("EXISTS (SELECT 1 FROM attempts sa WHERE sa.user_id=%(user_id)s AND sa.canonical_id=v.id"+scope+" AND sa.id=(SELECT MAX(sa2.id) FROM attempts sa2 WHERE sa2.user_id=sa.user_id AND sa2.canonical_id=sa.canonical_id"+inner_scope+") AND NOT sa.correct)")
 
         if q:
-            # Uses the GIN index on the generated tsvector; ~0.1-0.5 ms at 77k rows.
-            where.append("search @@ plainto_tsquery('english', %(q)s)")
-            params["q"] = q
+            # Uses the GIN tsvector index (with prefix matching) + GIN trigram index on stem_norm
+            # so partial words, Mizo terms, and codes like 371G match quickly.
+            clean_q = " ".join(q.split())
+            tokens = [t.lower() for t in re.findall(r"[A-Za-z0-9]+", clean_q) if len(t) >= 2][:8]
+            stem_pat = "%" + clean_q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            params["q_stem"] = stem_pat
+            params["q_exact"] = clean_q
+            if tokens:
+                params["q_tsq"] = " & ".join(f"{t}:*" for t in tokens)
+                where.append("(v.search @@ to_tsquery('english', %(q_tsq)s) OR v.stem_norm ILIKE %(q_stem)s OR v.id = %(q_exact)s)")
+            else:
+                where.append("(v.stem_norm ILIKE %(q_stem)s OR v.question ILIKE %(q_stem)s OR v.id = %(q_exact)s)")
         if years:
             valid_years = [y for y in years if 1900 <= y <= 2100]
             if not valid_years:
@@ -443,6 +507,9 @@ async def list_questions(
             sort_key = "md5(" + ("v.study_series_key::text" if grouped else "v.id") + " || %(order_seed)s)"
             params['order_seed'] = seed
             direction = "ASC"
+        if order == 'newest':
+            sort_key = "COALESCE(v.last_year, v.first_year, 0)"
+            direction = "DESC"
         # Compute total count and the paginated slice in one pass over the
         # filtered pool instead of executing the view/CTE twice per request.
         await cur.execute(
@@ -477,6 +544,13 @@ async def list_questions(
             {**params, "source_paper_id": paper_id, "source_year_from": (year_from or 1900) if shelf_id and (year_from is not None or year_to is not None) else None, "source_year_to": (year_to or 2100) if shelf_id and (year_from is not None or year_to is not None) else None, "limit": limit, "offset": offset},
         )
         rows = await cur.fetchall()
+        enforce_question_quota(
+            request,
+            user_id=user_id,
+            is_authenticated=registered,
+            is_staff=staff,
+            question_ids=[r["id"] for r in rows],
+        )
         if rows:
             total = rows[0].pop("_total_count")
             for r in rows[1:]:
@@ -594,9 +668,23 @@ async def question_items(cur, selected_rows, atlas_user=None):
     atlas_links = await reverse(cur,[r['id'] for r in selected_rows],atlas_user)
     source_identities = await identities_for(cur, [r["source_paper_id"] for r in selected_rows if r.get("source_paper_id")])
     ca_meta = await current_affairs_meta_for(cur, selected_rows)
+    written_kinds: dict[str, str] = {}
+    solved_written_ids: set[str] = set()
+    desc_ids = [r["id"] for r in selected_rows if r.get("type") == "descriptive"]
+    if desc_ids:
+        await cur.execute("SELECT id, written_kind FROM canonical_questions WHERE id = ANY(%s) AND written_kind IS NOT NULL", (desc_ids,))
+        written_kinds = {w["id"]: w["written_kind"] for w in await cur.fetchall()}
+        await cur.execute(
+            "SELECT canonical_id FROM written_model_solutions WHERE canonical_id = ANY(%s) AND status = 'published'",
+            (desc_ids,),
+        )
+        solved_written_ids = {w["canonical_id"] for w in await cur.fetchall()}
     for row in selected_rows:
         row['taxonomy_paths']=paths.get(row['id'],[])
         row['atlas_links']=atlas_links.get(row['id'],[])
+        if row.get("type") == "descriptive":
+            row["written_kind"] = written_kinds.get(row["id"])
+            row["has_written_solution"] = row["id"] in solved_written_ids
         source = None
         if row.get("source_paper_id"):
             source = Appearance(
@@ -616,12 +704,68 @@ async def question_items(cur, selected_rows, atlas_user=None):
     return items
 
 
+@router.get("/essay-catalog")
+async def essay_catalog(
+    essay_kind: Literal["essay", "letter", "precis", "comprehension"] = "essay",
+):
+    """Lightweight writing-studio catalog: kind counts + per-year histogram newest-first."""
+    async with cursor() as cur:
+        await cur.execute(
+            """SELECT a.essay_kind, count(DISTINCT a.canonical_id)::int AS count
+                 FROM appearances a
+                 JOIN canonical_questions q ON q.id = a.canonical_id
+                WHERE q.status = 'live' AND a.essay_kind IN ('essay','letter','precis','comprehension')
+                GROUP BY a.essay_kind"""
+        )
+        kind_counts = {r["essay_kind"]: r["count"] for r in await cur.fetchall()}
+
+        await cur.execute(
+            """WITH prompt_years AS (
+                 SELECT a.canonical_id, max(p.year) AS yr
+                   FROM appearances a
+                   JOIN papers p ON p.id = a.paper_id
+                   JOIN canonical_questions q ON q.id = a.canonical_id
+                  WHERE q.status = 'live' AND a.essay_kind = %s
+                  GROUP BY a.canonical_id
+               )
+               SELECT yr AS year, count(*)::int AS count
+                 FROM prompt_years
+                GROUP BY yr
+                ORDER BY yr DESC NULLS LAST""",
+            (essay_kind,),
+        )
+        years = [{"year": r["year"], "count": r["count"]} for r in await cur.fetchall()]
+
+        await cur.execute(
+            """SELECT written_kind, count(*)::int AS count
+                 FROM canonical_questions
+                WHERE type = 'descriptive' AND status = 'live' AND written_kind IS NOT NULL
+                GROUP BY written_kind"""
+        )
+        written_tiers = {r["written_kind"]: r["count"] for r in await cur.fetchall()}
+
+    return {
+        "essay_kind": essay_kind,
+        "kinds": {
+            "essay": kind_counts.get("essay", 0),
+            "letter": kind_counts.get("letter", 0),
+            "precis": kind_counts.get("precis", 0),
+            "comprehension": kind_counts.get("comprehension", 0),
+        },
+        "years": years,
+        "written_tiers": written_tiers,
+    }
+
+
 @router.get("/facets")
 async def question_facets(
     collection_id: str | None = Query(None, min_length=2, max_length=80),
+    collection_ids: Annotated[list[str] | None, Query()] = None,
     section_path: str | None = Query(None, min_length=2, max_length=160),
+    section_paths: Annotated[list[str] | None, Query()] = None,
     paper_id: str | None = Query(None, min_length=1, max_length=500),
     source_papers: Annotated[list[str] | None, Query()] = None,
+    shelf_id: str | None = Query(None, min_length=2, max_length=100),
     subject_id: str | None = Query(None, min_length=2, max_length=100),
     study_area: StudyArea | None = None,
     pool: Literal["all", "scorable", "practice"] = "all",
@@ -635,17 +779,48 @@ async def question_facets(
     """
     if source_papers and (not collection_id or len(source_papers)>200 or any(not p or len(p)>500 for p in source_papers)):
         raise HTTPException(422, "Choose up to 200 source papers inside a collection")
+    clean_collection_ids: list[str] | None = None
+    if collection_ids:
+        if len(collection_ids) > 12:
+            raise HTTPException(422, "Choose at most 12 collections")
+        dedup_cids: list[str] = []
+        seen_cids: set[str] = set()
+        for cid in collection_ids:
+            c_norm = (cid or "").strip()
+            if len(c_norm) < 2 or len(c_norm) > 80 or c_norm == "group-b":
+                raise HTTPException(422, "Invalid collection_ids entry")
+            if c_norm not in seen_cids:
+                seen_cids.add(c_norm)
+                dedup_cids.append(c_norm)
+        clean_collection_ids = dedup_cids or None
+    clean_section_paths: list[str] | None = None
+    if section_paths:
+        if len(section_paths) > 20:
+            raise HTTPException(422, "Choose at most 20 section_paths")
+        deduped: list[str] = []
+        seen_sp: set[str] = set()
+        for sp in section_paths:
+            sp_norm = (sp or "").strip()
+            if len(sp_norm) < 2 or len(sp_norm) > 160:
+                raise HTTPException(422, "Invalid section_paths entry")
+            if sp_norm not in seen_sp:
+                seen_sp.add(sp_norm)
+                deduped.append(sp_norm)
+        clean_section_paths = deduped or None
     return await public_catalog(
-        ("question-facets", collection_id, section_path, paper_id, tuple(source_papers or ()), subject_id, study_area, pool, exam_scope),
-        lambda: _question_facets(collection_id, section_path, paper_id, source_papers, subject_id, study_area, pool, exam_scope),
+        ("question-facets", collection_id, tuple(clean_collection_ids or ()), section_path, tuple(clean_section_paths or ()), paper_id, tuple(source_papers or ()), shelf_id, subject_id, study_area, pool, exam_scope),
+        lambda: _question_facets(collection_id, clean_collection_ids, section_path, clean_section_paths, paper_id, source_papers, shelf_id, subject_id, study_area, pool, exam_scope),
     )
 
 
 async def _question_facets(
     collection_id: str | None,
+    collection_ids: list[str] | None,
     section_path: str | None,
+    section_paths: list[str] | None,
     paper_id: str | None,
     source_papers: list[str] | None,
+    shelf_id: str | None,
     subject_id: str | None,
     study_area: StudyArea | None,
     pool: Literal["all", "scorable", "practice"],
@@ -654,16 +829,18 @@ async def _question_facets(
     view = pool_view(pool, exam_scope)
     where: list[str] = []
     params: dict[str, object] = {}
-    if exam_scope != "all" and (collection_id or paper_id):
+    if exam_scope != "all" and (collection_id or collection_ids or paper_id):
         view = pool_view(pool, "all")
         where.append("""EXISTS (SELECT 1 FROM appearances qa JOIN papers qp ON qp.id=qa.paper_id
             WHERE qa.canonical_id=v.id AND qp.exam_scope_id='mizoram-recruitment' OFFSET 0)""")
 
+    merged_cids = list(dict.fromkeys(([collection_id] if collection_id and collection_id != "group-b" else []) + (collection_ids or [])))
+
     async with cursor() as cur:
         await cur.execute("SET LOCAL jit=off")
         behavior = (
-            await collection_behavior(cur, [collection_id], exam_scope)
-            if collection_id and collection_id != "group-b"
+            await collection_behavior(cur, merged_cids, exam_scope)
+            if merged_cids
             else {
                 "exists": False,
                 "series_grouping": False,
@@ -681,6 +858,11 @@ async def _question_facets(
             params.update(area_params)
         elif collection_id == "group-b":
             raise HTTPException(422, "Choose a Group B learning area")
+        elif collection_ids:
+            params["collection_ids"] = merged_cids
+            where.append(f"v.id IN ({collection_membership_subquery(exam_scope, collection_param='collection_ids', multi=True, section_path_param='section_path' if section_path else None)})")
+            if section_path:
+                params["section_path"] = section_path
         elif collection_id:
             if (
                 section_path == "papers"
@@ -688,14 +870,28 @@ async def _question_facets(
                 and "papers" not in behavior["section_paths"]
             ):
                 section_path = None
-            where.append(f"v.id IN ({collection_membership_subquery(exam_scope, section_path_param='section_path' if section_path else None)})")
-            params["collection_id"] = collection_id
-            if section_path:
-                params["section_path"] = section_path
+            if section_paths and not section_path:
+                where.append(f"v.id IN ({collection_membership_subquery(exam_scope, section_paths_param='section_paths')})")
+                params["collection_id"] = collection_id
+                params["section_paths"] = section_paths
+            else:
+                where.append(f"v.id IN ({collection_membership_subquery(exam_scope, section_path_param='section_path' if section_path else None)})")
+                params["collection_id"] = collection_id
+                if section_path:
+                    params["section_path"] = section_path
         if paper_id:
             where.append(f"EXISTS (SELECT 1 FROM papers sp WHERE sp.id=%(paper_id)s AND {scope_condition('sp', exam_scope)})")
             where.append("EXISTS (SELECT 1 FROM appearances pa WHERE pa.canonical_id=v.id AND pa.paper_id=%(paper_id)s)")
             params["paper_id"] = paper_id
+        if shelf_id:
+            where.append("v.id IN (SELECT x.question_id FROM library_shelves sh JOIN v_question_paths x ON (x.subject_id=ANY(sh.match_ids) OR x.topic_id=ANY(sh.match_ids) OR x.subtopic_id=ANY(sh.match_ids)) WHERE sh.active AND sh.id=%(shelf_id)s)")
+            params["shelf_id"] = shelf_id
+        if subject_id and not collection_id and not collection_ids and not shelf_id:
+            if subject_id == "gk-gs":
+                where.append("EXISTS (SELECT 1 FROM v_question_paths x WHERE x.question_id=v.id AND x.subject_id IN ('general-knowledge','general-studies'))")
+            else:
+                where.append("EXISTS (SELECT 1 FROM v_question_paths x WHERE x.question_id=v.id AND x.subject_id=%(subject_id)s)")
+                params["subject_id"] = subject_id
         if source_papers:
             where.append(f"""EXISTS (SELECT 1 FROM appearances spa
                 JOIN collection_papers scp ON scp.paper_id=spa.paper_id
@@ -774,6 +970,8 @@ async def _question_facets(
                       JOIN papers p ON p.id=cp.paper_id
                      WHERE cp.collection_id=%(collection_id)s AND cp.allow_browse
                        AND c.visibility='public' AND p.year IS NOT NULL
+                       {"AND cp.section_path=ANY(%(section_paths)s)" if section_paths and not section_path else ""}
+                       {"AND cp.section_path=%(section_path)s" if section_path else ""}
                        {"AND p.id=ANY(%(source_papers)s)" if source_papers else ""}
                        AND {scope_condition('p', exam_scope)}
                      GROUP BY p.year
@@ -971,12 +1169,13 @@ class PracticeStateRequest(BaseModel):
     items: list[PracticeStateItem] = Field(min_length=1,max_length=100)
 
 
-def viewed_payload(row):
+def viewed_payload(row, actor_id: str | None = None):
     if row['status']!='live' or row['answer_text'] is None or row['answer_source']=='none' or row['source_defect'] in ('duplicate-options','unresolved-source') or row['answer_text'] not in row['options']:
         return None
     return dict(viewed=True,answer_index=row['options'].index(row['answer_text']),
         answer_text=row['answer_text'],answer_source=row['answer_source'],
-        verified=row['answer_source'] in ('official','key'),explanation=row['explanation'] or None)
+        verified=row['answer_source'] in ('official','key'),
+        explanation=watermark_explanation(row['explanation'] or None, actor_id))
 
 
 @router.post('/practice-state')
@@ -989,6 +1188,12 @@ async def practice_state(body: PracticeStateRequest,response:Response,
     """
     response.headers['Cache-Control']='private, no-store'
     async with cursor() as cur:
+        if app_settings.anti_scrape_require_login and not await is_registered_account(cur, user_id):
+            return {'items': [
+                {'question_id': item.question_id, 'paper_id': item.paper_id, 'viewed': False,
+                 'answer': None, 'retry_at': None, 'retry_after_seconds': 0, 'restricted': False}
+                for item in body.items
+            ]}
         await cur.execute(f'''SELECT q.id,q.options,q.answer_text,q.answer_source,q.explanation,q.status,q.source_defect,
           r.revealed_at,r.revealed_at+interval '30 minutes' AS retry_at,
           greatest(0,ceil(extract(epoch from r.revealed_at+interval '30 minutes'-clock_timestamp())))::int AS retry_after_seconds
@@ -1011,14 +1216,18 @@ async def practice_state(body: PracticeStateRequest,response:Response,
                     if exc.status_code!=409:raise
                     state.update(restricted=True,message=exc.detail)
                 else:
-                    answer=viewed_payload(row)
+                    answer=viewed_payload(row, user_id)
                     state.update(viewed=True,answer={**answer,'retry_at':row['retry_at'],'retry_after_seconds':row['retry_after_seconds']} if answer else None,retry_at=row['retry_at'],retry_after_seconds=row['retry_after_seconds'])
             result.append(state)
     return {'items':result}
 
 
 @router.get('/{question_id}/next')
-async def next_question(question_id:str,paper_id:str|None=Query(None,max_length=500),exam_scope:ExamScope=DEFAULT_SCOPE):
+async def next_question(
+    question_id:str,
+    user_id:Annotated[str,Depends(question_actor)],
+    paper_id:str|None=Query(None,max_length=500),
+    exam_scope:ExamScope=DEFAULT_SCOPE):
     """Next available question in the selected paper's printed order."""
     async with cursor() as cur:
         await cur.execute(f'''SELECT a.paper_id FROM appearances a JOIN papers p ON p.id=a.paper_id
@@ -1036,14 +1245,17 @@ async def next_question(question_id:str,paper_id:str|None=Query(None,max_length=
 
 
 @router.get("/{question_id}/answer-comparison")
-async def answer_comparison(question_id: str, response: Response,
-    user_id: Annotated[str, Depends(current_user)],
+async def answer_comparison(question_id: str, request: Request, response: Response,
+    user_id: Annotated[str, Depends(question_actor)],
     paper_id: str | None = Query(None, max_length=500),
     restore: bool = False,
     exam_scope: ExamScope = DEFAULT_SCOPE):
     """Explicit answer reveal, protected against active mocks, games and cups."""
     response.headers['Cache-Control'] = 'private, no-store'
     async with cursor() as cur:
+        staff = await is_staff_account(cur, user_id)
+        if not restore:
+            enforce_answer_quota(request, user_id=user_id, is_staff=staff, question_id=question_id)
         await protect_answer(cur, user_id, question_id)
         # An already open answer panel can read its comparison without renewing
         # the reveal cooldown. The client flag alone never grants answer access.
@@ -1131,17 +1343,23 @@ async def answer_comparison(question_id: str, response: Response,
 
         if not restore and (result['official'] or result['solution']):
             await record_reveal(cur, user_id, question_id)
+    if result.get('official') and result['official'].get('explanation'):
+        result['official']['explanation'] = watermark_explanation(result['official']['explanation'], user_id)
+    if result.get('solution') and result['solution'].get('explanation'):
+        result['solution']['explanation'] = watermark_explanation(result['solution']['explanation'], user_id)
     return result
 
 
 @router.post("/{question_id}/reveal")
-async def reveal_answer(question_id: str, response: Response,
-    user_id: Annotated[str, Depends(current_user)],
+async def reveal_answer(question_id: str, request: Request, response: Response,
+    user_id: Annotated[str, Depends(question_actor)],
     paper_id: str | None = Query(None, max_length=500),
     exam_scope: ExamScope = DEFAULT_SCOPE):
     """View a stored answer without creating an attempt or granting rewards."""
     response.headers['Cache-Control'] = 'private, no-store'
     async with cursor() as cur:
+        staff = await is_staff_account(cur, user_id)
+        enforce_answer_quota(request, user_id=user_id, is_staff=staff, question_id=question_id)
         await protect_answer(cur, user_id, question_id)
         await cur.execute(f'''SELECT q.options,q.answer_text,q.answer_source,q.explanation,q.status,q.source_defect
           FROM canonical_questions q WHERE q.id=%s AND {question_scope('q', exam_scope)}
@@ -1163,7 +1381,7 @@ async def reveal_answer(question_id: str, response: Response,
         # Same aggregate block as the answer path: this is the other reveal moment.
         from ..services.question_stats import question_stats
         stats=await question_stats(cur,question_id,row['options'])
-        return {**viewed_payload(row),**retry,'retry_after_seconds':1800,'stats':stats}
+        return {**viewed_payload(row, user_id),**retry,'retry_after_seconds':1800,'stats':stats}
 
 
 @router.get("/{question_id}/share", response_class=HTMLResponse)
@@ -1175,8 +1393,23 @@ async def share_question(question_id: str, paper: str | None = Query(None, min_l
 
 
 @router.get("/{question_id}", response_model=QuestionDetail)
-async def get_question(question_id: str, exam_scope: ExamScope = DEFAULT_SCOPE) -> QuestionDetail:
+async def get_question(
+    question_id: str,
+    request: Request,
+    user_id: str | None = Depends(browse_user),
+    exam_scope: ExamScope = DEFAULT_SCOPE,
+) -> QuestionDetail:
     async with cursor() as cur:
+        registered = await is_registered_account(cur, user_id)
+        staff = await is_staff_account(cur, user_id)
+        enforce_question_quota(
+            request,
+            user_id=user_id,
+            is_authenticated=registered,
+            is_staff=staff,
+            question_ids=[question_id],
+            is_detail=True,
+        )
         await cur.execute(
             f"""SELECT q.id,q.type,q.question,q.direction,q.question_markup,q.options_markup,
                        q.passage,q.options,q.subject,q.topic,q.difficulty,
@@ -1188,6 +1421,11 @@ async def get_question(question_id: str, exam_scope: ExamScope = DEFAULT_SCOPE) 
                        (q.answer_source='derived' AND {reviewed_answer_sql('q')}) AS reviewed_derived,
                        q.source_defect,q.key_disputed,q.dispute_note,
                        {answer_status_sql('q')} AS answer_status,
+                       q.written_kind,
+                       EXISTS (
+                         SELECT 1 FROM written_model_solutions wms
+                          WHERE wms.canonical_id = q.id AND wms.status = 'published'
+                       ) AS has_written_solution,
                        q.times_asked,q.first_year,q.last_year
                   FROM canonical_questions q
                   LEFT JOIN question_classifications qc
@@ -1220,6 +1458,52 @@ async def get_question(question_id: str, exam_scope: ExamScope = DEFAULT_SCOPE) 
         ca_meta = await current_affairs_meta_for(cur, [{**row, "source_year": appearances[0].year if appearances else None}])
 
     return QuestionDetail(**row, appearances=appearances, current_affairs_meta=ca_meta.get(row["id"]))
+
+
+@router.get("/{question_id}/written-solution", response_model=WrittenModelSolutionOut)
+async def get_written_solution(
+    question_id: str,
+    request: Request,
+    response: Response,
+    user_id: Annotated[str, Depends(browse_user)],
+    exam_scope: ExamScope = DEFAULT_SCOPE,
+) -> WrittenModelSolutionOut:
+    """On-demand reveal of a published worked solution for a written question.
+
+    Never returns staged/rejected drafts or internal provider/model metadata.
+    """
+    response.headers["Cache-Control"] = "private, no-store"
+    async with cursor() as cur:
+        registered = await is_registered_account(cur, user_id)
+        staff = await is_staff_account(cur, user_id)
+        enforce_question_quota(
+            request,
+            user_id=user_id,
+            is_authenticated=registered,
+            is_staff=staff,
+            question_ids=[question_id],
+            is_detail=True,
+        )
+        await cur.execute(
+            f"""SELECT wms.canonical_id, wms.final_answer, wms.worked_steps,
+                       wms.key_note, wms.solution_kind, wms.verification_status,
+                       wms.updated_at
+                  FROM written_model_solutions wms
+                  JOIN canonical_questions q ON q.id = wms.canonical_id
+                 WHERE wms.canonical_id = %s
+                   AND wms.status = 'published'
+                   AND q.status <> 'merged'
+                   AND {question_scope('q', exam_scope)}""",
+            (question_id,),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            raise HTTPException(404, "worked solution not available yet")
+    payload = public_solution_payload(
+        row,
+        watermark_fn=lambda text: watermark_explanation(text, user_id),
+    )
+    return WrittenModelSolutionOut(**payload)
 
 
 @asynccontextmanager
@@ -1377,7 +1661,8 @@ async def _answer_question(
         # Free accounts receive 50 bank practice answers per calendar day.
         # A transaction lock keeps simultaneous tabs from spending the last
         # remaining answer twice; mock answers are handled by the mock runner.
-        if body.context == "practice":
+        from ..config import settings
+        if body.context == "practice" and not settings.free_for_all:
             await cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("practice:" + user_id,))
             await cur.execute("SELECT account_has_pro(id) AS pro FROM users WHERE id=%s", (user_id,))
             entitlement=await cur.fetchone()
@@ -1409,7 +1694,7 @@ async def _answer_question(
         result=AnswerResult(
             reward=reward,correct=correct,answer_index=answer_index,answer_text=answer_text,
             answer_source=row['answer_source'],verified=row['answer_source'] in ('official','key'),
-            explanation=row['explanation'] or None,stats=stats)
+            explanation=watermark_explanation(row['explanation'] or None, user_id),stats=stats)
         if idempotency_key:
             await cur.execute('INSERT INTO practice_request_receipts(user_id,request_key,request_hash,attempt_id,response) VALUES(%s,%s,%s,%s,%s)',(user_id,idempotency_key,request_hash,attempt,Jsonb(result.model_dump())))
     return result
@@ -1417,11 +1702,15 @@ async def _answer_question(
 
 @router.post("/{question_id}/answer", response_model=AnswerResult)
 async def answer_question(question_id:str,body:AnswerSubmission,
+    request:Request,
     response:Response,
-    user_id:Annotated[str,Depends(current_user)],
+    user_id:Annotated[str,Depends(question_actor)],
     idempotency_key:Annotated[str|None,Header(min_length=16,max_length=100)]=None,
     exam_scope:ExamScope=DEFAULT_SCOPE) -> AnswerResult:
     started=perf_counter()
+    async with cursor() as cur:
+        staff = await is_staff_account(cur, user_id)
+    enforce_answer_quota(request, user_id=user_id, is_staff=staff, question_id=question_id)
     result=await _answer_question(question_id,body,user_id,idempotency_key,exam_scope)
     response.headers['Server-Timing']=f"answer;dur={(perf_counter()-started)*1000:.1f}"
     return result

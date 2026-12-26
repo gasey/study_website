@@ -30,12 +30,12 @@ export async function loadPaperWorkspace<T>(read:(offset:number)=>Promise<{items
 export function paperLearningSubjects(q:Pick<PaperQuestion,'taxonomy_subject_id'|'taxonomy_subject'|'taxonomy_topic'>,exam:string){
  const id=q.taxonomy_subject_id
  if(!id)return []
- const clerical=['udc','ldc','assistant'].includes(exam)
+ const clerical=['udc','ldc','assistant','assistant-udc-combined','combined-non-gazetted','group-b-non-gazetted'].includes(exam)
  const general=['general-knowledge','general-studies'].includes(id)
  const science=id==='science'||(general&&q.taxonomy_topic?.toLowerCase()==='science in the news')
  const choices:{id:string;label:string}[]=[]
  if(general||((clerical||exam==='combined-prelims')&&science))choices.push({id:'gk-gs',label:clerical?'General Knowledge':exam==='combined-prelims'?'General Studies':'GK/GS'})
  if(science)choices.push({id:'science',label:'Science'})
- if(!general&&!science)choices.push({id,label:q.taxonomy_subject||id})
+ if(!general&&!science)choices.push({id,label:clerical&&id==='computer-science'?'Basic Computer Knowledge':(q.taxonomy_subject||id)})
  return choices
 }

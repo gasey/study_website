@@ -1098,7 +1098,7 @@ html[data-theme="night"] .vs-opt-btn.is-wrong {
 @media (max-width: 900px) {
   .vs-hero,
   .vs-showcase {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     text-align: left;
   }
@@ -1108,7 +1108,7 @@ html[data-theme="night"] .vs-opt-btn.is-wrong {
   .vs-grid,
   .vs-mode-grid,
   .vs-form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

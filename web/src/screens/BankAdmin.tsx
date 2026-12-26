@@ -1,3 +1,4 @@
+import '../styles/finna-admin.css'
 import {useStudyTheme} from '../lib/theme'
 import {ADMIN_TAXONOMY_TABS} from '../lib/adminReviewFlow'
 import AdminNavigation from '../components/AdminNavigation'
@@ -23,6 +24,7 @@ const loadCommunity=()=>import('../components/ControlCentreCommunity')
 const loadLeaderboardPicker=()=>import('../components/LeaderboardPickerAdmin')
 const loadAccountViewer=()=>import('../components/AccountViewer')
 const loadQuality=()=>import('../components/BankQualityDashboard')
+const loadAnalytics=()=>import('../components/WebsiteAnalyticsDashboard')
 const loadOps=()=>import('../components/OpsDashboard')
 const loadAuthoring=()=>import('../components/AuthoringConsole')
 const loadConflicts=()=>import('./AnswerConflictsAdmin')
@@ -44,6 +46,7 @@ const ControlCentreModules=lazy(loadModules)
 const CurrentAffairsAdmin=lazy(()=>import('./CurrentAffairsAdmin'))
 const PaperIntake=lazy(loadIntake)
 const BankQualityDashboard=lazy(loadQuality)
+const WebsiteAnalyticsDashboard=lazy(loadAnalytics)
 const ModuleAuditIntake=lazy(()=>import('./ModuleAuditIntake'))
 const PublicationHistory=lazy(()=>import('../components/PublicationHistory'))
 const PublishingDashboard=lazy(()=>import('../components/PublishingDashboard'))
@@ -86,6 +89,7 @@ const TAB_PREFETCH:Record<string,()=>Promise<unknown>>={
  'leaderboard-picker':loadLeaderboardPicker,
  users:loadAccountViewer,
  quality:loadQuality,
+ analytics:loadAnalytics,
  database:loadDatabaseMap,
  ops:loadOps,
  edit:loadAuthoring,
@@ -293,6 +297,7 @@ export default function BankAdmin(){
  {inventoryAccess&&tab==='organization'&&<Suspense fallback={<p className="p-6">Loading modules and schemes…</p>}><ControlCentreModules canWrite={!!inventoryWrite&&!session?.mfa_required}/></Suspense>}
  {allowed&&tab==='users'&&<Suspense fallback={<p>Loading account viewer…</p>}><AccountViewer/></Suspense>}
  {allowed&&tab==='ops'&&<Suspense fallback={<p>Loading operations…</p>}><OpsDashboard/></Suspense>}
+ {allowed&&tab==='analytics'&&<Suspense fallback={<p>Loading website analytics…</p>}><WebsiteAnalyticsDashboard/></Suspense>}
  {allowed&&tab==='current-affairs'&&<Suspense fallback={<p>Loading dated context…</p>}><CurrentAffairsAdmin/></Suspense>}
  {allowed&&needsTaxonomy&&!taxonomyReady&&<div className="mt-3 text-sm text-secondary">{taxonomyError?<p role="alert">Editing subjects could not load: {taxonomyError} <button onClick={()=>setTaxonomyRetry(n=>n+1)} className="min-h-11 text-link underline">Retry subjects</button></p>:<p role="status">Loading subject and topic choices…</p>}</div>}
  {allowed&&session&&tab==='quality'&&<Suspense fallback={<p>Loading review dashboard…</p>}><BankQualityDashboard taxonomy={taxonomy}/></Suspense>}

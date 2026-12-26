@@ -57,8 +57,8 @@ class ReleaseInput(BaseModel):
   for r in self.rows:
    if int(r.period[:4])>datetime.now(timezone.utc).year and r.status!='forecast':raise ValueError('Future observations must be labelled forecast')
    if r.value is None:continue
-   if self.metric_id=='hdi' and not 0<=r.value<=1:raise ValueError('HDI outside 0–1')
-   if self.metric_id in {'population','gdp','gdp-per-capita','life-expectancy','infant-mortality','passport','state-health'} and r.value<0:raise ValueError('Negative value outside this metric domain')
+   if self.metric_id in {'hdi','ihdi','gii','phdi'} and not 0<=r.value<=1:raise ValueError('UNDP index value outside 0–1')
+   if self.metric_id in {'population','gdp','gdp-per-capita','forex-reserves','exports-gdp','life-expectancy','infant-mortality','literacy-rate','internet-users','female-labour','renewable-energy','forest-area','passport','state-health'} and r.value<0:raise ValueError('Negative value outside this metric domain')
   return self
 
 def canonical(data:ReleaseInput):
@@ -73,15 +73,24 @@ async def stage(data:ReleaseInput, automatic=False, bootstrap=False):
   if old:return old['id'],False
   # A connector may not silently replace methodology or erase a large share of coverage.
   if automatic:
-   if METRICS[data.metric_id]['source_id']!='world-bank':raise ValueError('This source requires review')
+   source_id=METRICS[data.metric_id]['source_id']
+   if source_id not in {'world-bank','undp'}:raise ValueError('This source requires review')
    await cur.execute("SELECT * FROM stats_releases WHERE metric_id=%s AND status='published' ORDER BY published_at DESC LIMIT 1",(data.metric_id,));prior=await cur.fetchone()
    if prior:
     before=prior['payload'];old_rows={(r['place'],r['period']):r['value'] for r in before['rows'] if r['value'] is not None}
     new_rows={(r['place'],r['period']):r['value'] for r in payload['rows'] if r['value'] is not None}
-    if before['methodology']!=data.methodology or data.reference_period<prior['reference_period'] or len(new_rows)<len(old_rows)*.9:automatic=False
-    for k,v in new_rows.items():
-     p=old_rows.get(k)
-     if p is not None and abs(v-p)>max(abs(p)*.25,1):automatic=False;break
+    method_changed=(before['methodology']!=data.methodology) and not (source_id=='undp' and data.reference_period>prior['reference_period'])
+    if method_changed or data.reference_period<prior['reference_period'] or len(new_rows)<len(old_rows)*.9:automatic=False
+    if automatic:
+     outliers=0;compared=0
+     for k,v in new_rows.items():
+      p=old_rows.get(k)
+      if p is None:continue
+      compared+=1
+      if abs(v-p)>max(abs(p)*.25,1):
+       if k[0]=='IND':automatic=False;break
+       outliers+=1
+     if compared and outliers>max(2,int(compared*.05)):automatic=False
   if bootstrap:
    from .stats_bootstrap import accepted
    if not accepted(data):raise ValueError('Release does not match the source-checked bootstrap contract')

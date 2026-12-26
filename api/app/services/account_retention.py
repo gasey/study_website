@@ -60,6 +60,17 @@ async def sweep(cur):
         counts[{'review_rate_buckets':'budgets','auth_login_attempts':'login_attempts','google_auth_flows':'google_flows','mobile_auth_flows':'mobile_flows'}[table]]=cur.rowcount
     await cur.execute('SELECT * FROM sweep_empty_guests(true)');guests=await cur.fetchone()
     counts.update(guests=guests['removed'],guests_scanned=guests['scanned'])
+    try:
+        await cur.execute('SAVEPOINT sp_wa_retention')
+        await cur.execute('''DELETE FROM web_analytics_events WHERE id IN (
+          SELECT id FROM web_analytics_events
+          WHERE occurred_at < now() - interval '180 days'
+          ORDER BY occurred_at, id LIMIT 1000
+        )''')
+        counts['web_analytics_pruned']=cur.rowcount
+        await cur.execute('RELEASE SAVEPOINT sp_wa_retention')
+    except Exception:
+        await cur.execute('ROLLBACK TO SAVEPOINT sp_wa_retention')
     from ..config import settings
     if settings.study_history_retention_enabled:
         await cur.execute('SELECT sweep_expired_study_history(5,200) AS result')

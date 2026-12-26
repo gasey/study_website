@@ -9,6 +9,8 @@ import {paperIdentity} from '../lib/paperIdentity'
 import {readStudyStatus,readQuestionOrder,newQuestionSeed,nextBrowseOffset} from '../lib/questionBrowse'
 import {learningSubjectTitle} from '../lib/groupBStudy'
 import StudyQuestionCard from '../components/StudyQuestionCard'
+import ConceptLearnCard from '../components/ConceptLearnCard'
+import { getConceptCard } from '../data/conceptCards'
 import {questionQueryString} from '../lib/requestCache'
 import {savePracticePosition} from '../lib/learning'
 import Pagination from '../components/Pagination'
@@ -68,8 +70,69 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
   const setSearch=(v:string)=>filter('q',v),setOffset=(v:number)=>filter('offset',String(v))
   const [facets,setFacets]=useState<QuestionFacets|null>(null)
   useEffect(()=>{let live=true;getQuestionFacets({collection_id:collectionId,section_path:sectionPath||undefined,paper_id:paperId||undefined,source_papers:sourcePapers,subject_id:subjectId||undefined,study_area:studyArea,pool}).then(value=>{if(live)setFacets(value)}).catch(()=>{});return()=>{live=false}},[collectionId,sectionPath,paperId,sourcePapers,subjectId,studyArea,pool])
-  const selectedSubject=facets?.subjects.find(subject=>subject.id===subjectId)
-  const selectedTopic=selectedSubject?.topics.find(topic=>topic.id===topicId)
+  const inferredSubjectFromCollection: Record<string, string> = {
+    'subject-mathematics': 'mathematics',
+    'subject-english': 'english',
+    'subject-reasoning': 'reasoning-and-aptitude',
+  }
+  const effectiveSubjectId = subjectId || inferredSubjectFromCollection[collectionId] || ''
+  const selectedSubject =
+    facets?.subjects.find((subject) => subject.id === effectiveSubjectId) ||
+    (facets?.subjects.length === 1 ? facets.subjects[0] : undefined)
+  const selectedTopic =
+    selectedSubject?.topics.find((topic) => topic.id === topicId) ||
+    (topicId ? facets?.subjects.flatMap((s) => s.topics).find((t) => t.id === topicId) : undefined)
+  const [conceptsExpanded, setConceptsExpanded] = useState(false)
+  useEffect(() => {
+    setConceptsExpanded(false)
+  }, [collectionId, effectiveSubjectId, topicId])
+
+  const availableConcepts = useMemo(() => {
+    const CONCEPT_SUBJECTS = new Set(['mathematics', 'reasoning-and-aptitude', 'english'])
+    if (!selectedSubject || !CONCEPT_SUBJECTS.has(selectedSubject.id)) return []
+    const out: { id: string; title: string; questions: number; topicId: string; topicTitle: string }[] = []
+    const seen = new Set<string>()
+    for (const t of selectedSubject.topics) {
+      if (topicId && t.id !== topicId) continue
+      for (const st of t.subtopics || []) {
+        if (st.questions > 0 && !seen.has(st.id)) {
+          seen.add(st.id)
+          out.push({ id: st.id, title: st.title, questions: st.questions, topicId: t.id, topicTitle: t.title })
+        }
+      }
+    }
+    return out.sort((a, b) => b.questions - a.questions)
+  }, [selectedSubject, topicId])
+
+  const conceptGroups = useMemo(() => {
+    const map = new Map<string, { topicId: string; topicTitle: string; total: number; items: typeof availableConcepts }>()
+    for (const c of availableConcepts) {
+      const existing = map.get(c.topicId)
+      if (existing) {
+        existing.items.push(c)
+        existing.total += c.questions
+      } else {
+        map.set(c.topicId, { topicId: c.topicId, topicTitle: c.topicTitle, total: c.questions, items: [c] })
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.total - a.total)
+  }, [availableConcepts])
+
+  const previewConcepts = useMemo(() => {
+    const TOP_N = 8
+    if (availableConcepts.length <= TOP_N) return availableConcepts
+    const slice = availableConcepts.slice(0, TOP_N)
+    if (subtopicId && !slice.some((c) => c.id === subtopicId)) {
+      const picked = availableConcepts.find((c) => c.id === subtopicId)
+      if (picked) return [...slice.slice(0, TOP_N - 1), picked]
+    }
+    return slice
+  }, [availableConcepts, subtopicId])
+
+  const activeConceptCard = useMemo(
+    () => getConceptCard(subtopicId || null, topicId || null),
+    [subtopicId, topicId],
+  )
   function taxonomyFilter(key:'subject_id'|'topic_id'|'subtopic_id',value:string){
     setURLParams(previous=>{const next=new URLSearchParams(previous);if(value)next.set(key,value);else next.delete(key);if(key==='subject_id'){next.delete('topic_id');next.delete('subtopic_id')}if(key==='topic_id')next.delete('subtopic_id');next.delete('offset');return next},{replace:true})
     setResults({});setPicks({})
@@ -751,6 +814,116 @@ export function ModuleQuestionBrowser({ collectionId, papers, sections, initialS
           <span className="mr-1 text-xs font-bold uppercase tracking-wider text-secondary">Science:</span>
           {[{ id: '', title: 'All Science' }, ...selectedTopic.subtopics].map(branch => <button key={branch.id} type="button" aria-pressed={subtopicId === branch.id} onClick={() => taxonomyFilter('subtopic_id', branch.id)} className={`min-h-9 rounded-pill border px-3 text-xs font-semibold ${subtopicId === branch.id ? 'border-ink bg-ink text-paper' : 'border-hairline bg-card'}`}>{branch.title}</button>)}
         </nav>}
+
+        {availableConcepts.length > 0 && (
+          <div className="mb-3 rounded-[12px] border border-hairline bg-card/60 px-3 py-2.5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Concepts
+                </span>
+                <span className="text-xs text-muted">
+                  Tap a topic for its formula &amp; PYQs
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                {subtopicId && (
+                  <button
+                    type="button"
+                    onClick={() => taxonomyFilter('subtopic_id', '')}
+                    className="text-xs font-semibold text-link hover:underline"
+                  >
+                    All
+                  </button>
+                )}
+                {availableConcepts.length > 8 && (
+                  <button
+                    type="button"
+                    aria-expanded={conceptsExpanded}
+                    onClick={() => setConceptsExpanded((v) => !v)}
+                    className="text-xs font-semibold text-ink hover:underline"
+                  >
+                    {conceptsExpanded
+                      ? 'Show less ▴'
+                      : `All ${availableConcepts.length} concepts ▾`}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {conceptsExpanded && conceptGroups.length > 1 ? (
+              <div className="space-y-2.5">
+                {conceptGroups.map((grp) => (
+                  <div key={grp.topicId}>
+                    <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted">
+                      {grp.topicTitle}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {grp.items.map((st) => {
+                        const on = subtopicId === st.id
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => taxonomyFilter('subtopic_id', on ? '' : st.id)}
+                            className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                              on
+                                ? 'border-ink bg-ink text-paper shadow-sm'
+                                : 'border-hairline bg-paper text-ink hover:border-ink/60'
+                            }`}
+                          >
+                            <span>{st.title}</span>
+                            <span className={`font-mono text-[11px] ${on ? 'text-paper/75' : 'text-muted'}`}>
+                              {st.questions}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {(conceptsExpanded ? availableConcepts : previewConcepts).map((st) => {
+                  const on = subtopicId === st.id
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => taxonomyFilter('subtopic_id', on ? '' : st.id)}
+                      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                        on
+                          ? 'border-ink bg-ink text-paper shadow-sm'
+                          : 'border-hairline bg-paper text-ink hover:border-ink/60'
+                      }`}
+                    >
+                      <span>{st.title}</span>
+                      <span className={`font-mono text-[11px] ${on ? 'text-paper/75' : 'text-muted'}`}>
+                        {st.questions}
+                      </span>
+                    </button>
+                  )
+                })}
+                {!conceptsExpanded && availableConcepts.length > previewConcepts.length && (
+                  <button
+                    type="button"
+                    onClick={() => setConceptsExpanded(true)}
+                    className="inline-flex min-h-8 items-center rounded-full border border-dashed border-hairline bg-transparent px-3 py-1 text-xs font-semibold text-secondary hover:border-ink hover:text-ink"
+                  >
+                    +{availableConcepts.length - previewConcepts.length} more ▾
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeConceptCard && (
+          <ConceptLearnCard concept={activeConceptCard} questionCount={page?.total} />
+        )}
 
         {error && <p role="alert" className="mb-3 rounded-[12px] border border-mypick bg-mypick-soft p-3 text-sm text-mypick">{error} <button type="button" onClick={() => setReload(n => n + 1)} className="underline">Retry</button></p>}
         {metadataLoading && <p role="status" className="mb-2 text-xs text-muted">Paper details are loading. You can start with the available questions.</p>}

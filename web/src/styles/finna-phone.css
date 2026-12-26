@@ -10,7 +10,14 @@
   .finna-phone-header .fph-actions > a, .finna-phone-header .fph-actions > button { min-width: 40px; height: 44px; border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
   .finna-phone-header .fph-actions > a[aria-current="page"] { background: var(--ism-nav-active-bg); color: rgb(var(--ism-link-rgb)); }
   .fph-avatar > * { width: 32px; height: 32px; }
-  .finna-phone-header .fph-actions > .fph-signin { min-width: 0; height: 34px; padding: 0 10px; margin: 0 2px; border-radius: 10px; background: var(--text-primary); color: var(--bg-panel); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; }
+  .finna-phone-header .fph-actions > .fph-signin { min-width: 0; height: 34px; padding: 0 10px; margin: 0 2px; border-radius: 10px; background: var(--text-primary); color: var(--bg-panel); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; white-space: nowrap; }
+}
+@media (max-width: 359px) {
+  .finna-phone-header.fph { padding: 6px 6px 6px 8px; gap: 0; }
+  .fph-back { width: 28px; margin-left: -4px; }
+  .fph-logo { font-size: 20px; }
+  .finna-phone-header .fph-actions > a, .finna-phone-header .fph-actions > button { min-width: 34px; }
+  .finna-phone-header .fph-actions > .fph-signin { padding: 0 8px; font-size: 12px; }
 }
 
 /* The sheet itself (rendered in a portal; only opened from the phone header). */

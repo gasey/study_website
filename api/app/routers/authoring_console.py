@@ -28,7 +28,7 @@ from ..services import bank_review as service
 from ..services.admin_bank_edits import decide
 from ..services.bank_organization import signature_sql
 from ..services.editorial_access import source_version
-from ..services.explanation_voice import check_explanation_voice
+from ..services.explanation_voice import check_ai_leak, check_explanation_voice
 from ..services.question_stats import MIN_ATTEMPTS
 from ..services.review_identity import Actor, identity, require_role
 from ..services.review_policy import Proposal, digest
@@ -53,8 +53,14 @@ async def voice_check(body: VoiceCheckIn, actor: Annotated[Actor, Depends(identi
         await cur.execute('SELECT 1 FROM review_grants WHERE user_id=%s AND revoked_at IS NULL', (actor.id,))
         if not await cur.fetchone():
             raise HTTPException(403, 'Review permission required')
+    hard_violations = check_ai_leak(body.explanation)
     warnings = check_explanation_voice(body.explanation)
-    return {'warnings': warnings, 'clean': len(warnings) == 0}
+    return {
+        'warnings': warnings,
+        'hard_violations': hard_violations,
+        'ok': len(hard_violations) == 0,
+        'clean': len(warnings) == 0 and len(hard_violations) == 0,
+    }
 
 
 class ExplanationTarget(StrictModel):
@@ -63,6 +69,13 @@ class ExplanationTarget(StrictModel):
     baseline_hash: str = Field(pattern=r'^[0-9a-f]{64}$')
     source_version: str = Field(pattern=r'^[0-9a-f]{64}$')
     explanation: str = Field(min_length=20, max_length=12000)
+
+    @model_validator(mode='after')
+    def block_ai_leaks(self):
+        leaks = check_ai_leak(self.explanation)
+        if leaks:
+            raise ValueError(f"Explanation cannot reference AI/models/prompts ({leaks[0]['match']})")
+        return self
 
 
 class ExplanationApplyBatch(StrictModel):

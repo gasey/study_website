@@ -22,7 +22,7 @@ export interface Board {
 }
 
 export const BOARDS: readonly Board[] = [
-  { id: 'mpsc', label: 'MPSC', sub: 'Mizoram', tag: 'MPSC Study', hint: 'Search an exam, e.g. UDC, MES, Staff Nurse' },
+  { id: 'mpsc', label: 'MPSC', sub: 'Mizoram', tag: 'MPSC Study', hint: 'Search exam: UDC, MES, MCS…' },
   { id: 'ssc', label: 'SSC', sub: 'Central staff', tag: 'SSC Study', hint: 'Search an exam, e.g. CGL, CHSL, MTS' },
   { id: 'upsc', label: 'UPSC', sub: 'Union services', tag: 'UPSC Study', hint: 'Search an exam, e.g. CSE, NDA, CDS' },
   { id: 'more', label: 'More', sub: 'State PSCs, banking', tag: 'Finna Study', hint: 'Search an exam' },

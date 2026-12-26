@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { getCollection, listCollections, type Collection, type CollectionDetail } from '../lib/api'
 import { reviewRequest, type TaxonomyNode } from '../lib/review'
 import { SourceQuestionText } from './SourceQuestionText'
+import QuickFixCardEditor, { type QuickFixResult } from './QuickFixCardEditor'
+
+const PILOT_EXAMS = [
+  { id: 'combined-prelims', label: 'MCS Prelims' },
+  { id: 'udc', label: 'UDC' },
+  { id: 'ldc', label: 'LDC' },
+] as const
 
 type MarkerKind = 'wrong_key' | 'subject' | 'typo_ocr' | 'ambiguous' | 'outdated' | 'duplicate'
 type IssueFilter = '' | 'missing-diagram' | 'missing-explanation' | 'disputed' | 'held' | 'defect'
@@ -200,7 +207,22 @@ function readSavedScope(): {
 }
 
 export default function AdminQuickTriage() {
-  const initial = useMemo(() => readSavedScope(), [])
+  const [urlParams] = useSearchParams()
+  const initial = useMemo(() => {
+    const saved = readSavedScope()
+    const urlCol = urlParams.get('collection')
+    const urlPaper = urlParams.get('paper')
+    const urlQ = urlParams.get('q')
+    return {
+      collectionId: urlCol !== null ? urlCol : saved.collectionId || 'combined-prelims',
+      sectionPath: urlCol !== null ? '' : saved.sectionPath,
+      paperId: urlPaper !== null ? urlPaper : urlCol !== null ? '' : saved.paperId,
+      answerStatus: urlQ ? '' : saved.answerStatus,
+      markedOnly: urlQ ? false : saved.markedOnly,
+      initialQ: urlQ || '',
+      autoOpenFix: Boolean(urlQ || urlParams.get('fix') === '1'),
+    }
+  }, [urlParams])
 
   const [collections, setCollections] = useState<Collection[]>([])
   const [collectionsLoading, setCollectionsLoading] = useState(true)
@@ -212,13 +234,14 @@ export default function AdminQuickTriage() {
   const [sectionPath, setSectionPath] = useState(initial.sectionPath)
   const [paperId, setPaperId] = useState(initial.paperId)
   const [subjectId, setSubjectId] = useState('')
+  const [taxonomyNodes, setTaxonomyNodes] = useState<TaxonomyNode[]>([])
   const [subjects, setSubjects] = useState<{ id: string; label: string }[]>([])
   const [issueFilter, setIssueFilter] = useState<IssueFilter>('')
   const [answerStatus, setAnswerStatus] = useState(initial.answerStatus)
   const [markedOnly, setMarkedOnly] = useState(initial.markedOnly)
   const [markerKindFilter, setMarkerKindFilter] = useState<MarkerKind | ''>('')
-  const [searchInput, setSearchInput] = useState('')
-  const [debouncedQ, setDebouncedQ] = useState('')
+  const [searchInput, setSearchInput] = useState(initial.initialQ)
+  const [debouncedQ, setDebouncedQ] = useState(initial.initialQ)
 
   const scopeKey = useMemo(
     () =>
@@ -226,6 +249,7 @@ export default function AdminQuickTriage() {
     [collectionId, sectionPath, paperId, subjectId, issueFilter, answerStatus, markedOnly, markerKindFilter, debouncedQ],
   )
   const [startOffset, setStartOffset] = useState<number>(() => {
+    if (initial.initialQ) return 0
     const initKey = [initial.collectionId, initial.sectionPath, initial.paperId, '', '', initial.answerStatus, initial.markedOnly ? '1' : '0', '', ''].join('|')
     return Math.max(0, Number(readScopeOffsets()[initKey] || 0))
   })
@@ -241,11 +265,17 @@ export default function AdminQuickTriage() {
   const [error, setError] = useState('')
   const [refreshTick, setRefreshTick] = useState(0)
 
-  // Per-card inline note editor & busy state
+  // Per-card inline Quick Fix editor, note editor & busy state
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const autoOpenedRef = useRef(false)
   const [openNoteFor, setOpenNoteFor] = useState<{ qid: string; kind: MarkerKind } | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
   const [savingId, setSavingId] = useState<string | null>(null)
-  const [toast, setToast] = useState<{ text: string; undo?: { qid: string; undoKey: string } } | null>(null)
+  const [toast, setToast] = useState<{
+    text: string
+    undo?: { qid: string; undoKey: string }
+    revert?: { qid: string; revisionNo: number; appearanceId: string | null }
+  } | null>(null)
   const [zoomImg, setZoomImg] = useState<string | null>(null)
 
   const sentinelRef = useRef<HTMLDivElement | null>(null)
@@ -298,6 +328,7 @@ export default function AdminQuickTriage() {
     reviewRequest<TaxonomyNode[]>('/review/taxonomy')
       .then((nodes) => {
         if (!live) return
+        setTaxonomyNodes(nodes)
         setSubjects(
           nodes
             .filter((n) => n.level === 'subject')
@@ -384,6 +415,10 @@ export default function AdminQuickTriage() {
         setMarkedTotal(res.marked_total)
         setHasMore(res.has_more)
         nextOffsetRef.current = startOffset + res.items.length
+        if (initial.autoOpenFix && !autoOpenedRef.current && res.items.length === 1) {
+          autoOpenedRef.current = true
+          setEditingId(res.items[0].id)
+        }
       })
       .catch((err) => {
         if (seq !== requestSeqRef.current) return
@@ -572,6 +607,42 @@ export default function AdminQuickTriage() {
       setRefreshTick((n) => n + 1)
     } catch (err) {
       setToast({ text: (err as Error).message || 'Could not undo' })
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  const handleQuickFixSaved = (res: QuickFixResult) => {
+    const updated = res.item as TriageQuestion
+    const hadMarkers = items.find((it) => it.id === updated.id)?.markers.length ?? 0
+    setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)))
+    if (hadMarkers > 0 && updated.markers.length === 0) {
+      setMarkedTotal((n) => Math.max(0, n - 1))
+    }
+    setEditingId(null)
+    setOpenNoteFor(null)
+    const resolvedNote = res.resolved_reports > 0 ? ` · ${res.resolved_reports} flag fixed` : ''
+    setToast({
+      text: `Saved fix (rev #${res.revision_no})${resolvedNote}`,
+      revert: {
+        qid: updated.id,
+        revisionNo: res.previous_revision_no,
+        appearanceId: updated.appearance_id,
+      },
+    })
+  }
+
+  const revertQuickFix = async (qid: string, revisionNo: number, appearanceId: string | null) => {
+    setSavingId(qid)
+    try {
+      const res = await reviewRequest<{ item: TriageQuestion; revision_no: number }>(
+        `/admin/cc/questions/${encodeURIComponent(qid)}/revert-revision`,
+        { revision_no: revisionNo, appearance_id: appearanceId },
+      )
+      setItems((prev) => prev.map((it) => (it.id === res.item.id ? res.item : it)))
+      setToast({ text: `Reverted to rev #${revisionNo}` })
+    } catch (err) {
+      setToast({ text: (err as Error).message || 'Could not revert fix' })
     } finally {
       setSavingId(null)
     }
@@ -843,6 +914,48 @@ export default function AdminQuickTriage() {
                   ↻
                 </button>
               </div>
+            </div>
+
+            {/* 1-Click Pilot Exam Switcher (MCS Prelims, UDC, LDC) */}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {PILOT_EXAMS.map((ex) => {
+                const active = collectionId === ex.id
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => {
+                      setCollectionId(ex.id)
+                      setSectionPath('')
+                      setPaperId('')
+                      setEditingId(null)
+                    }}
+                    className={`min-h-8 rounded-full border px-3 text-xs font-semibold transition ${
+                      active
+                        ? 'border-ink bg-ink text-paper shadow-sm'
+                        : 'border-hairline bg-paper text-ink hover:border-ink'
+                    }`}
+                  >
+                    {ex.label}
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setCollectionId('')
+                  setSectionPath('')
+                  setPaperId('')
+                  setEditingId(null)
+                }}
+                className={`min-h-8 rounded-full border px-3 text-xs font-medium transition ${
+                  !collectionId
+                    ? 'border-ink bg-ink text-paper shadow-sm'
+                    : 'border-hairline bg-paper text-secondary hover:border-ink hover:text-ink'
+                }`}
+              >
+                All exams
+              </button>
             </div>
 
             {/* Section-wise selection strip (when an Exam has sections) */}
@@ -1148,14 +1261,31 @@ export default function AdminQuickTriage() {
                             PDF{q.page ? ` p.${q.page}` : ''} ↗
                           </a>
                         )}
-                        <Link
-                          to={`/admin/bank?tab=questions&q=${encodeURIComponent(q.id)}`}
-                          className="rounded-md border border-hairline bg-paper px-2 py-0.5 text-ink hover:border-ink"
+                        <button
+                          type="button"
+                          onClick={() => setEditingId((cur) => (cur === q.id ? null : q.id))}
+                          className={`min-h-8 rounded-md border px-2.5 py-0.5 font-sans text-xs font-semibold transition ${
+                            editingId === q.id
+                              ? 'border-ink bg-ink text-paper'
+                              : 'border-emerald-600 bg-emerald-50 text-emerald-950 hover:bg-emerald-600 hover:text-white'
+                          }`}
                         >
-                          Edit
-                        </Link>
+                          {editingId === q.id ? 'Close fix' : '✎ Fix'}
+                        </button>
                       </div>
                     </div>
+
+                    {editingId === q.id && (
+                      <QuickFixCardEditor
+                        key={q.id + ':' + (q.answer_text || '') + ':' + q.question.length}
+                        question={q}
+                        taxonomy={taxonomyNodes}
+                        collectionId={collectionId || null}
+                        paperHint={q.paper_title || q.paper_id}
+                        onSaved={handleQuickFixSaved}
+                        onCancel={() => setEditingId(null)}
+                      />
+                    )}
 
                     {/* Source paper & Q# caption */}
                     {(q.paper_title || q.qnum) && (
@@ -1541,6 +1671,21 @@ export default function AdminQuickTriage() {
                 className="font-mono font-bold text-amber-300 underline"
               >
                 Undo
+              </button>
+            )}
+            {toast.revert && (
+              <button
+                type="button"
+                onClick={() =>
+                  void revertQuickFix(
+                    toast.revert!.qid,
+                    toast.revert!.revisionNo,
+                    toast.revert!.appearanceId,
+                  )
+                }
+                className="font-mono font-bold text-amber-300 underline"
+              >
+                Undo fix
               </button>
             )}
           </div>

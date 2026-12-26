@@ -3,15 +3,21 @@ from datetime import timedelta
 from uuid import uuid4
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
+from ..config import settings
 from .curated_vocabulary import WordCard,word_key
 from . import review_queue
 from .vocabulary_scheduler import due_time,stage
 
 # The published material, account entitlement and two-way block remain authority.
-ACCESS="""NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE
+def _access_sql():
+    if settings.free_for_all:
+        return """NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE
+ (b.user_id=%(user)s AND b.blocked_id=e.author_id) OR (b.user_id=e.author_id AND b.blocked_id=%(user)s))"""
+    return """NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE
  (b.user_id=%(user)s AND b.blocked_id=e.author_id) OR (b.user_id=e.author_id AND b.blocked_id=%(user)s))
  AND (e.access='free' OR e.author_id=%(user)s OR account_has_pro(%(user)s) OR EXISTS(
  SELECT 1 FROM review_grants g WHERE g.user_id=%(user)s AND g.role='owner' AND g.subject_id IS NULL AND g.revoked_at IS NULL))"""
+ACCESS=_access_sql()
 SCOPE="(%(scope)s='all' OR e.exam_scope_id=%(scope)s)"
 STALE="r.vocab_content_hash IS DISTINCT FROM e.content_hash"
 MODES=('recognition','cloze','mizo-to-english','english-to-mizo')

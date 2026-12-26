@@ -11,6 +11,7 @@ from ..config import settings
 from ..db import cursor
 from ..deps import require_account
 from ..services.account_identity import guest_identity, transfer_guest, GUEST_COOKIE, account_session, csrf_token
+from ..services.anti_scrape import client_ip
 
 router = APIRouter(prefix="/api/auth", tags=["account"])
 SESSION_COOKIE = "ism_session"
@@ -84,7 +85,7 @@ async def register(body: Credentials, request: Request, response: Response,
     email = str(body.email).strip().lower()
     from ..services.audience import require_browser, bind_adult
     await require_browser(request)
-    await _check_rate(email, request.client.host if request.client else "unknown")
+    await _check_rate(email, client_ip(request))
     if not re.search(r"[A-Za-z]", body.password) or not re.search(r"\d", body.password):
         raise HTTPException(422, "Password must include letters and numbers")
     user_id = "usr_" + secrets.token_urlsafe(18)
@@ -128,9 +129,9 @@ async def login(body: LoginCredentials, request: Request, response: Response,
     _same_origin(request)
     email = str(body.email).strip().lower()
     from ..services import login_backoff
-    ip=request.client.host if request.client else 'unknown'
+    ip=client_ip(request)
     await login_backoff.check(email,ip)
-    await _check_rate(email, request.client.host if request.client else "unknown")
+    await _check_rate(email, ip)
     from ..services import mfa
     await mfa.limit('login:'+hashlib.sha256(email.encode()).hexdigest())
     async with cursor() as cur:

@@ -11,7 +11,12 @@
  .finna-phone-header > nav > a,.finna-phone-header > nav > button { position:relative; display:grid; place-items:center; min-width:36px; height:44px; border-radius:12px; font-weight:800; }
  .finna-phone-header .finna-phone-streak { display:flex; font-size:11px; padding:0 8px; height:30px; min-width:0; white-space:nowrap; background:var(--finna-yellow); color:#0E1330; border-radius:999px; }
  .finna-phone-back { font-size:30px; line-height:1; min-width:32px; min-height:44px; display:flex; align-items:center; justify-content:center; color:rgb(var(--ism-practice-dark-rgb)); background:transparent; border:0; cursor:pointer; }
- .finna-phone-unread { position:absolute; top:2px; right:0; background:rgb(var(--ism-wrong-rgb)); color:#fff; border-radius:999px; padding:1px 4px; font-size:9px; }
+ .finna-phone-unread { position:absolute; top:3px; right:2px; background:rgb(var(--ism-wrong-rgb)); color:#fff; border-radius:999px; padding:0 4px; min-width:16px; height:15px; line-height:15px; text-align:center; font-size:9px; font-weight:800; pointer-events:none; box-shadow:0 0 0 1.5px var(--bg-panel); }
+ html, body { overflow-x: clip; overscroll-behavior-y: contain; }
+ button, a, select, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+ .finna-segments { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); padding-right: 16px; }
+ .finna-segments::-webkit-scrollbar { display: none; }
+ .finna-segments > * { flex: none; white-space: nowrap; }
  .finna-bottom { padding:6px 8px calc(10px + env(safe-area-inset-bottom)); }
  .finna-bottom-inner { min-height:48px; max-width:500px; }
  .finna-bottom a { font-size:12.5px; font-weight:600; gap:0; min-height:46px; color:var(--text-secondary); white-space:nowrap; }
@@ -21,11 +26,14 @@
  .finna-bottom a[aria-current="page"] > span:last-child { background:var(--finna-yellow); }
  body:has(.finna-bottom) { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
  .finna-footer { display:none; }
- .finna-screen { min-width:0; }
+ .finna-app, #main-content, .finna-screen { min-width:0; max-width:100%; }
  .finna-screen > :first-child { max-width:100%; padding-left:16px; padding-right:16px; }
  .finna-app :is(input,select,textarea) { font-size:16px; max-width:100%; }
  .finna-app :is(button,a,input,select,textarea):focus-visible { outline:2px solid rgb(var(--ism-practice-rgb)); outline-offset:3px; }
- .finna-screen :is(h1,h2,h3,p,span) { overflow-wrap:break-word; }
+ .finna-screen :is(h1,h2,h3,h4,p,span,a,li,dd,dt,label,strong,em,small,blockquote,td,th) { overflow-wrap:anywhere; }
+ .finna-screen :is(img,video,canvas,iframe) { max-width:100%; height:auto; }
+ .finna-screen pre { max-width:100%; overflow-x:auto; }
+ .finna-screen code { overflow-wrap:anywhere; }
  .finna-page { padding-top:8px; }
  .finna-page-heading { margin-bottom:16px; gap:12px; }
  .finna-page-heading h1 { font-size:30px; }
@@ -100,14 +108,19 @@
  .finna-atlas-chapter .atlas-map { height:320px; border-radius:18px; }
  .finna-atlas-chapter > .grid { grid-template-columns:minmax(0,1fr); gap:12px; }
  .finna-chronicle-layout { gap:12px; }
- .finna-chronicle-scroll { overflow:visible; }
+ .finna-chronicle-scroll { overflow:visible; padding:4px 0 16px; }
  .finna-chronicle-tracks { display:flex; flex-direction:column; min-width:0!important; gap:12px; padding-left:18px; border-left:2px solid rgb(var(--ism-exams-rgb)); }
  .finna-track-label,.finna-track-label-bottom,.finna-timeline-axis { display:none; }
- .finna-event-node { min-height:96px; margin:0; border-radius:14px; padding:12px 14px; position:relative; }
- .finna-event-node:before { content:""; width:10px; height:10px; border-radius:50%; background:rgb(var(--ism-exams-rgb)); position:absolute; left:-25px; top:18px; }
+ .finna-event-node { min-height:92px; max-height:none; margin:0; border-radius:14px; padding:12px 14px; position:relative; }
+ .finna-event-node:before { content:""; width:10px; height:10px; border-radius:50%; background:rgb(var(--ism-exams-rgb)); position:absolute; left:-24px; top:18px; transform:none; }
+ .finna-event-node:after { display:none!important; }
  .finna-event-node strong { font-size:13px; }
  .finna-event-node > span { font-size:15px; }
- .finna-event-detail { position:fixed; z-index:60; left:8px; right:8px; bottom:calc(80px + env(safe-area-inset-bottom)); max-height:60dvh; overflow:auto; box-shadow: var(--ism-card-shadow); border-radius:18px; }
+ .finna-chrono-dock { flex-wrap:wrap; gap:8px; padding:10px 10px 13px; }
+ .finna-chrono-scrubber { flex-basis:100%; order:3; padding:2px 2px; }
+ .finna-chrono-nav { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); padding-right:18px; }
+ .chr-filter-bar .finna-segments { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); padding-right:18px; }
+ .finna-event-detail { position:fixed; z-index:75; left:0; right:0; bottom:0; max-height:72dvh; overflow:auto; overscroll-behavior:contain; box-shadow:0 -12px 36px rgba(14,19,48,.22); border-radius:22px 22px 0 0; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
  .finna-inbox { padding-top:8px; }
  .finna-inbox > div:first-child > div > h1 { font-size:30px; font-weight:900; }
  .finna-inbox > div:first-child > div > p { font-size:13px; }

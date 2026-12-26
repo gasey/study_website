@@ -26,20 +26,23 @@ interface PrelimsPillar {
 }
 
 const PAPER_I_PILLARS: PrelimsPillar[] = [
-  { id: 'history', indexLabel: 'GS·1', shortLabel: 'History & Culture', title: 'Indian History & Art Culture', weightLabel: 'Paper I · Merit', description: 'Ancient, Medieval, National Movement, and Art & Culture PYQs.', image: '/images/discover/chronicle.webp', accent: '#B45309', gradA: '#b45309', gradB: '#d97706', subjectId: 'gk-gs', topicId: 'gk-gs:indian-history', fallbackCount: 219 },
-  { id: 'polity', indexLabel: 'GS·2', shortLabel: 'Polity', title: 'Indian Polity & Constitution', weightLabel: 'Paper I · Merit', description: 'Articles, Amendments, Parliament, Sixth Schedule & constitutional bodies.', image: '/images/discover/guides.webp', accent: '#4338CA', gradA: '#4338ca', gradB: '#6366f1', subjectId: 'gk-gs', topicId: 'gk-gs:indian-polity', fallbackCount: 217 },
-  { id: 'geography', indexLabel: 'GS·3', shortLabel: 'Geography', title: 'Geography & Environment', weightLabel: 'Paper I · Merit', description: 'Physical geography, drainage, monsoon, biodiversity & climate.', image: '/images/discover/atlas.webp', accent: '#059669', gradA: '#059669', gradB: '#10b981', subjectId: 'gk-gs', topicId: 'gk-gs:geography', fallbackCount: 217 },
-  { id: 'science', indexLabel: 'GS·4', shortLabel: 'Science', title: 'Science & Technology', weightLabel: 'Paper I · Merit', description: 'Physics, Biology, Chemistry, space & everyday technology.', image: '/images/discover/games.webp', accent: '#0A7D8C', gradA: '#0891b2', gradB: '#0f766e', subjectId: 'science', fallbackCount: 221 },
-  { id: 'current-affairs', indexLabel: 'GS·5', shortLabel: 'Current Affairs', title: 'Current Affairs & Schemes', weightLabel: 'Paper I · Merit', description: 'National & state developments paired with dated updates.', image: '/images/discover/stats.webp', accent: '#DC2626', gradA: '#dc2626', gradB: '#f97316', subjectId: 'gk-gs', topicId: 'gk-gs:current-affairs', fallbackCount: 220 },
-  { id: 'mizoram', indexLabel: 'GS·6', shortLabel: 'Mizoram Special', title: 'Mizoram GK & Heritage', weightLabel: 'State Edge', description: 'Mizo history, literature, geography & state institutions.', image: '/images/discover/calendar.webp', accent: '#7C3AED', gradA: '#7c3aed', gradB: '#a855f7', subjectId: 'mizo', fallbackCount: 211 },
+  { id: 'current-affairs', indexLabel: 'I·A', shortLabel: 'Current Events', title: 'Current Events (Mizoram, National & Intl)', weightLabel: 'Paper I · Merit', description: 'Mizoram, national & international events paired with dated updates.', image: '/images/discover/stats.webp', accent: '#DC2626', gradA: '#dc2626', gradB: '#f97316', subjectId: 'gk-gs', topicId: 'gk-gs:current-affairs', fallbackCount: 220 },
+  { id: 'history', indexLabel: 'I·B', shortLabel: 'History', title: 'History of India & National Movement', weightLabel: 'Paper I · Merit', description: 'Ancient, Medieval, Indian National Movement & Art and Culture.', image: '/images/discover/chronicle.webp', accent: '#B45309', gradA: '#b45309', gradB: '#d97706', subjectId: 'gk-gs', topicId: 'gk-gs:indian-history', fallbackCount: 219 },
+  { id: 'geography', indexLabel: 'I·C', shortLabel: 'Geography', title: 'Indian & World Geography', weightLabel: 'Paper I · Merit', description: 'Physical, social & economic geography of India and the world.', image: '/images/discover/atlas.webp', accent: '#059669', gradA: '#059669', gradB: '#10b981', subjectId: 'gk-gs', topicId: 'gk-gs:geography', fallbackCount: 209 },
+  { id: 'polity', indexLabel: 'I·D', shortLabel: 'Polity', title: 'Indian Polity & Governance', weightLabel: 'Paper I · Merit', description: 'Constitution, political system, Panchayati Raj, public policy & rights.', image: '/images/discover/guides.webp', accent: '#4338CA', gradA: '#4338ca', gradB: '#6366f1', subjectId: 'gk-gs', topicId: 'gk-gs:indian-polity', fallbackCount: 217 },
+  { id: 'economy', indexLabel: 'I·E', shortLabel: 'Economy', title: 'Economic & Social Development', weightLabel: 'Paper I · Merit', description: 'Sustainable development, poverty, inclusion, demographics & social schemes.', image: '/images/discover/stats.webp', accent: '#0369A1', gradA: '#0369a1', gradB: '#0284c7', subjectId: 'gk-gs', topicId: 'gk-gs:indian-economy', fallbackCount: 183 },
+  { id: 'environment', indexLabel: 'I·F', shortLabel: 'Environment', title: 'Environment, Biodiversity & Climate', weightLabel: 'Paper I · Merit', description: 'Environmental ecology, biodiversity & climate change (general).', image: '/images/discover/atlas.webp', accent: '#15803D', gradA: '#15803d', gradB: '#16a34a', subjectId: 'gk-gs', topicId: 'gk-gs:environment', fallbackCount: 191 },
+  { id: 'science', indexLabel: 'I·G', shortLabel: 'General Science', title: 'General Science', weightLabel: 'Paper I · Merit', description: 'Physics, Biology, Chemistry & everyday applied science.', image: '/images/discover/games.webp', accent: '#0A7D8C', gradA: '#0891b2', gradB: '#0f766e', subjectId: 'science', fallbackCount: 215 },
+  { id: 'mizoram', indexLabel: 'I·H', shortLabel: 'Mizo Society', title: 'Mizo Society, Culture & Heritage', weightLabel: 'State Edge', description: 'General awareness on Mizo society, culture, heritage & literature.', image: '/images/discover/calendar.webp', accent: '#7C3AED', gradA: '#7c3aed', gradB: '#a855f7', subjectId: 'mizo', fallbackCount: 211 },
 ]
 
 const PAPER_II_PILLARS: PrelimsPillar[] = [
-  { id: 'verbal-reasoning', indexLabel: 'CSAT·1', shortLabel: 'Logical Reasoning', title: 'Logical & Analytical Reasoning', weightLabel: 'Paper II · 33% Gate', description: 'Syllogisms, blood relations, seating & analytical puzzles.', image: '/images/discover/atlas.webp', accent: '#4338CA', gradA: '#4338ca', gradB: '#6366f1', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude:verbal-reasoning', fallbackCount: 368 },
-  { id: 'comprehension', indexLabel: 'CSAT·2', shortLabel: 'Comprehension', title: 'Reading Comprehension', weightLabel: 'Paper II · 33% Gate', description: 'Passage inference, assumptions & main-idea accuracy.', image: '/images/discover/guides.webp', accent: '#0A7D8C', gradA: '#0891b2', gradB: '#0f766e', subjectId: 'english', topicId: 'english:comprehension', fallbackCount: 231 },
-  { id: 'numeracy', indexLabel: 'CSAT·3', shortLabel: 'Basic Numeracy', title: 'Arithmetic & Numeracy', weightLabel: 'Paper II · 33% Gate', description: 'Class X percentages, ratios, number system & quick maths.', image: '/images/discover/games.webp', accent: '#D97706', gradA: '#d97706', gradB: '#ea580c', subjectId: 'mathematics', fallbackCount: 203 },
-  { id: 'data-interp', indexLabel: 'CSAT·4', shortLabel: 'Data & Series', title: 'Data Interpretation & Series', weightLabel: 'Paper II · 33% Gate', description: 'Charts, tables, graph analysis & number/letter series.', image: '/images/discover/stats.webp', accent: '#059669', gradA: '#059669', gradB: '#10b981', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude:data-interpretation', fallbackCount: 63 },
-  { id: 'decision-making', indexLabel: 'CSAT·5', shortLabel: 'English Usage', title: 'Vocabulary & Communication', weightLabel: 'Paper II · 33% Gate', description: 'Precision vocabulary and administrative communication.', image: '/images/discover/calendar.webp', accent: '#7C3AED', gradA: '#7c3aed', gradB: '#a855f7', subjectId: 'english', topicId: 'english:vocabulary', fallbackCount: 74 },
+  { id: 'comprehension', indexLabel: 'II·A', shortLabel: 'Comprehension', title: 'English Language Comprehension', weightLabel: 'Paper II · 33% Gate', description: 'Class X level reading comprehension, inference & vocabulary in context.', image: '/images/discover/guides.webp', accent: '#0A7D8C', gradA: '#0891b2', gradB: '#0f766e', subjectId: 'english', topicId: 'english/comprehension', fallbackCount: 231 },
+  { id: 'interpersonal', indexLabel: 'II·B', shortLabel: 'Interpersonal', title: 'Interpersonal & Communication Skills', weightLabel: 'Paper II · 33% Gate', description: 'Communication, conflict resolution & social judgement.', image: '/images/discover/calendar.webp', accent: '#7C3AED', gradA: '#7c3aed', gradB: '#a855f7', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude/interpersonal-and-communication', fallbackCount: 100 },
+  { id: 'verbal-reasoning', indexLabel: 'II·C', shortLabel: 'Logical Reasoning', title: 'Logical Reasoning & Analytical Ability', weightLabel: 'Paper II · 33% Gate', description: 'Syllogisms, blood relations, assertion-reason & analytical puzzles.', image: '/images/discover/atlas.webp', accent: '#4338CA', gradA: '#4338ca', gradB: '#6366f1', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude/verbal-reasoning', fallbackCount: 393 },
+  { id: 'decision-making', indexLabel: 'II·D', shortLabel: 'Decision Making', title: 'Decision Making & Problem Solving', weightLabel: 'Paper II · 33% Gate', description: 'Administrative, ethical & workplace problem-solving scenarios.', image: '/images/discover/chronicle.webp', accent: '#B45309', gradA: '#b45309', gradB: '#d97706', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude/decision-making-and-problem-solving', fallbackCount: 120 },
+  { id: 'mental-ability', indexLabel: 'II·E', shortLabel: 'Mental Ability', title: 'General Mental Ability', weightLabel: 'Paper II · 33% Gate', description: 'Number & letter series, coding-decoding & numerical ability.', image: '/images/discover/stats.webp', accent: '#059669', gradA: '#059669', gradB: '#10b981', subjectId: 'reasoning-and-aptitude', topicId: 'reasoning-and-aptitude/series', fallbackCount: 41 },
+  { id: 'numeracy', indexLabel: 'II·F', shortLabel: 'Numeracy & DI', title: 'Basic Numeracy & Data Interpretation', weightLabel: 'Paper II · 33% Gate', description: 'Class X arithmetic, charts, graphs, tables & probability.', image: '/images/discover/games.webp', accent: '#D97706', gradA: '#d97706', gradB: '#ea580c', subjectId: 'mathematics', fallbackCount: 259 },
 ]
 
 export default function PrelimsCommandHub({
@@ -83,13 +86,13 @@ export default function PrelimsCommandHub({
     return m
   }, [topics])
 
-  const gsSectionCount = collection.section_list.find((s) => s.path === 'gs')?.questions ?? 1679
-  const csatSectionCount = collection.section_list.find((s) => s.path === 'aptitude')?.questions ?? 1236
+  const gsSectionCount = collection.section_list.find((s) => s.path === 'gs')?.questions ?? 793
+  const csatSectionCount = collection.section_list.find((s) => s.path === 'aptitude')?.questions ?? 676
 
   const gsWrongClamped = Math.min(gsWrong, 100 - gsRight)
   const gsScore = Math.max(0, gsRight * 2 - gsWrongClamped * (2 / 3))
-  const csatWrongClamped = Math.min(csatWrong, 80 - csatRight)
-  const csatScore = Math.max(0, csatRight * 2.5 - csatWrongClamped * (2.5 / 3))
+  const csatWrongClamped = Math.min(csatWrong, 100 - csatRight)
+  const csatScore = Math.max(0, csatRight * 2 - csatWrongClamped * (2 / 3))
   const csatQualified = csatScore >= 66
 
   const pillars = activePaper === 'gs' ? PAPER_I_PILLARS : PAPER_II_PILLARS
@@ -176,7 +179,7 @@ export default function PrelimsCommandHub({
   const paperMockHref =
     activePaper === 'gs'
       ? '/exams/combined-prelims/mock?section=gs&count=100&minutes=120&neg=0.33'
-      : '/exams/combined-prelims/mock?section=aptitude&count=80&minutes=120&neg=0.33'
+      : '/exams/combined-prelims/mock?section=aptitude&count=100&minutes=120&neg=0.33'
 
   return (
     <div className="fm-hub">
@@ -211,15 +214,15 @@ export default function PrelimsCommandHub({
             </div>
           }
           metrics={[
-            { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '2,915+', label: 'Total PYQs' },
-            { value: collection.paper_list.length ? String(collection.paper_list.length) : '30', label: 'Booklets' },
+            { value: collection.questions ? collection.questions.toLocaleString('en-IN') : '1,469', label: 'Total PYQs' },
+            { value: collection.paper_list.length ? String(collection.paper_list.length) : '15', label: 'Papers' },
             { value: answeredCount != null ? answeredCount.toLocaleString('en-IN') : '—', label: 'Attempted' },
           ]}
           primaryCta={{
             label:
               activePaper === 'gs'
                 ? 'Paper I GS Mock (100 Qs · −⅓) →'
-                : 'Paper II CSAT Mock (80 Qs · −⅓) →',
+                : 'Paper II Aptitude Mock (100 Qs · −⅓) →',
             to: paperMockHref,
           }}
           secondaryCta={{
@@ -256,12 +259,12 @@ export default function PrelimsCommandHub({
                     <input type="range" min={0} max={Math.max(0, 100 - gsRight)} value={gsWrongClamped} onChange={(e) => setGsWrong(Number(e.target.value))} className="fm-sim-range" />
                   </label>
                   <label className="fm-sim-row">
-                    <span className="fm-sim-label"><span>Paper II CSAT Correct (/80)</span><span className="font-mono">{csatRight} right</span></span>
-                    <input type="range" min={0} max={80} value={csatRight} onChange={(e) => setCsatRight(Number(e.target.value))} className="fm-sim-range" />
+                    <span className="fm-sim-label"><span>Paper II Aptitude Correct (/100)</span><span className="font-mono">{csatRight} right</span></span>
+                    <input type="range" min={0} max={100} value={csatRight} onChange={(e) => setCsatRight(Number(e.target.value))} className="fm-sim-range" />
                   </label>
                   <label className="fm-sim-row">
-                    <span className="fm-sim-label"><span>Paper II CSAT Wrong (−0.83m)</span><span className="font-mono text-mypick">{csatWrongClamped}</span></span>
-                    <input type="range" min={0} max={Math.max(0, 80 - csatRight)} value={csatWrongClamped} onChange={(e) => setCsatWrong(Number(e.target.value))} className="fm-sim-range" />
+                    <span className="fm-sim-label"><span>Paper II Aptitude Wrong (−0.67m)</span><span className="font-mono text-mypick">{csatWrongClamped}</span></span>
+                    <input type="range" min={0} max={Math.max(0, 100 - csatRight)} value={csatWrongClamped} onChange={(e) => setCsatWrong(Number(e.target.value))} className="fm-sim-range" />
                   </label>
                 </div>
                 <div className="fm-score-readout mt-auto">

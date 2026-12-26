@@ -63,6 +63,59 @@ function key() {
   return crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)
 }
 
+type BlockedUser = { key: string; name: string }
+const BLOCKED_STORAGE_KEY = 'finna_blocked_users_v1'
+const BLOCKED_EVENT = 'finna-blocked-users-changed'
+
+function authorBlockKey(t: { author_profile_id: string | null; author: string }) {
+  return t.author_profile_id || ('name:' + t.author.trim().toLowerCase())
+}
+
+function readBlockedUsers(): BlockedUser[] {
+  try {
+    const raw = localStorage.getItem(BLOCKED_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((x) => x && typeof x.key === 'string' && typeof x.name === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function writeBlockedUsers(list: BlockedUser[]) {
+  try {
+    localStorage.setItem(BLOCKED_STORAGE_KEY, JSON.stringify(list))
+    window.dispatchEvent(new Event(BLOCKED_EVENT))
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+function useBlockedUsers() {
+  const [blocked, setBlocked] = useState<BlockedUser[]>(() => readBlockedUsers())
+  useEffect(() => {
+    const sync = () => setBlocked(readBlockedUsers())
+    window.addEventListener(BLOCKED_EVENT, sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener(BLOCKED_EVENT, sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
+  const blockedSet = new Set(blocked.map((b) => b.key))
+  function blockUser(t: { author_profile_id: string | null; author: string }) {
+    const k = authorBlockKey(t)
+    if (blockedSet.has(k)) return
+    writeBlockedUsers([...blocked, { key: k, name: t.author }])
+  }
+  function unblockUser(k: string) {
+    writeBlockedUsers(blocked.filter((b) => b.key !== k))
+  }
+  function isBlocked(t: { author_profile_id: string | null; author: string }) {
+    return blockedSet.has(authorBlockKey(t))
+  }
+  return { blocked, blockUser, unblockUser, isBlocked }
+}
+
 function ago(iso: string) {
   const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
   if (s < 60) return 'just now'
@@ -417,6 +470,10 @@ function ThreadList({ view, room, group, sort, setSort, open, signedIn, hasRooms
     return <p className="fcom-empty">Sign in to see {view === 'mine' ? 'your posts and answers' : 'posts from people you follow'}.</p>
   }
 
+  const { blocked, unblockUser, isBlocked } = useBlockedUsers()
+  const [showBlocked, setShowBlocked] = useState(false)
+  const visibleItems = items?.filter((t) => !isBlocked(t)) ?? null
+
   return (
     <>
       <div className="fcom-chips" role="group" aria-label="Sort">
@@ -429,10 +486,27 @@ function ThreadList({ view, room, group, sort, setSort, open, signedIn, hasRooms
         ).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={sort === id} className={'fcom-pill is-sm' + (sort === id ? ' is-on' : '')} onClick={() => setSort(id)}>{label}</button>
         ))}
+        {blocked.length > 0 && (
+          <button type="button" className="fcom-text-btn" onClick={() => setShowBlocked((s) => !s)}>
+            Blocked ({blocked.length})
+          </button>
+        )}
       </div>
+      {showBlocked && blocked.length > 0 && (
+        <div className="fcom-card" style={{ padding: '12px 14px', marginBottom: 12 }}>
+          <p className="fcom-muted" style={{ marginBottom: 8 }}>Posts and answers from blocked users are hidden for you.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {blocked.map((b) => (
+              <button key={b.key} type="button" className="fcom-pill is-sm" onClick={() => unblockUser(b.key)}>
+                Unblock {b.name} ×
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {error && <p role="alert" className="fcom-error">{error}</p>}
-      {!items && !error && <div className="fcom-skel" />}
-      {items && items.length === 0 && (
+      {!visibleItems && !error && <div className="fcom-skel" />}
+      {visibleItems && visibleItems.length === 0 && (
         <p className="fcom-empty">
           {view === 'following'
             ? 'No posts from people you follow yet. Follow someone from a thread to see their posts here.'
@@ -441,7 +515,7 @@ function ThreadList({ view, room, group, sort, setSort, open, signedIn, hasRooms
               : 'Nothing here yet. Be the first to ask or share.'}
         </p>
       )}
-      {items?.map((t) => <ThreadCard key={t.id} t={t} open={() => open(t.id)} signedIn={signedIn} />)}
+      {visibleItems?.map((t) => <ThreadCard key={t.id} t={t} open={() => open(t.id)} signedIn={signedIn} />)}
       {more && <button type="button" className="fcom-pill" onClick={() => setOffset((o) => o + 20)}>Show more</button>}
     </>
   )
@@ -630,9 +704,21 @@ function ThreadView({ id, signedIn, onBack }: { id: number; signedIn: boolean; o
     }
   }
 
+  const { blockUser, unblockUser, isBlocked } = useBlockedUsers()
+  const threadBlocked = isBlocked(t)
+  const visibleAnswers = data.answers.filter((a) => !isBlocked(a))
+
   return (
     <div className="fcom-thread">
       <button type="button" className="fcom-back" onClick={onBack}>← Back</button>
+      {threadBlocked ? (
+        <article className="fcom-card fcom-post is-open">
+          <p className="fcom-muted">You blocked {t.author}. Their posts and answers are hidden.</p>
+          <div className="fcom-actions">
+            <button type="button" className="fcom-pill is-sm" onClick={() => unblockUser(authorBlockKey(t))}>Unblock {t.author}</button>
+          </div>
+        </article>
+      ) : (
       <article className="fcom-card fcom-post is-open">
         <div className="fcom-post-head">
           <Author t={t} />
@@ -650,14 +736,15 @@ function ThreadView({ id, signedIn, onBack }: { id: number; signedIn: boolean; o
           </div>
         )}
         {t.reference && <Attached r={t.reference} />}
-        {!t.locked && <PostActions t={t} signedIn={signedIn} onReport={() => setReporting(t.id)} />}
+        {!t.locked && <PostActions t={t} signedIn={signedIn} onReport={() => setReporting(t.id)} onBlock={() => { blockUser(t); setNotice(`Blocked ${t.author}. Their posts are now hidden.`) }} />}
         {reporting === t.id && <ReportForm onCancel={() => setReporting(null)} onSend={(r, n) => void report(t.id, r, n)} />}
       </article>
+      )}
 
-      {!t.locked && (
+      {!t.locked && !threadBlocked && (
         <>
-          <h2 className="fcom-count">{data.answers.length} {data.answers.length === 1 ? 'answer' : 'answers'}</h2>
-          {data.answers.map((a) => (
+          <h2 className="fcom-count">{visibleAnswers.length} {visibleAnswers.length === 1 ? 'answer' : 'answers'}</h2>
+          {visibleAnswers.map((a) => (
             <article key={a.id} className={'fcom-card fcom-answer' + (a.accepted ? ' is-accepted' : '')}>
               <div className="fcom-post-head">
                 <Author t={{ ...a, room_title: null, group_name: null }} />
@@ -666,7 +753,7 @@ function ThreadView({ id, signedIn, onBack }: { id: number; signedIn: boolean; o
               {a.needs_approval && <p className="fcom-muted">Waiting for a moderator before others can see it.</p>}
               <p className="fcom-answer-body">{a.body}</p>
               <div className="fcom-actions">
-                <PostActions t={a} signedIn={signedIn} onReport={() => setReporting(a.id)} compact />
+                <PostActions t={a} signedIn={signedIn} onReport={() => setReporting(a.id)} onBlock={() => { blockUser(a); setNotice(`Blocked ${a.author}. Their posts are now hidden.`) }} compact />
                 {t.is_author && t.intent === 'doubt' && !a.is_author && !a.needs_approval && (
                   <button type="button" className={'fcom-pill is-sm' + (a.accepted ? '' : ' is-accept')} onClick={() => void accept(a.id, !a.accepted)}>
                     {a.accepted ? 'Unaccept' : '✓ Accept answer'}
@@ -695,7 +782,7 @@ function ThreadView({ id, signedIn, onBack }: { id: number; signedIn: boolean; o
   )
 }
 
-function PostActions({ t, signedIn, onReport, compact = false }: { t: ThreadItem; signedIn: boolean; onReport: () => void; compact?: boolean }) {
+function PostActions({ t, signedIn, onReport, onBlock, compact = false }: { t: ThreadItem; signedIn: boolean; onReport: () => void; onBlock: () => void; compact?: boolean }) {
   const v = useVote(t)
   const content = (
     <>
@@ -703,6 +790,7 @@ function PostActions({ t, signedIn, onReport, compact = false }: { t: ThreadItem
         ▲ Helpful · {v.count}
       </button>
       {signedIn && !t.is_author && <button type="button" className="fcom-text-btn" onClick={onReport}>Report</button>}
+      {!t.is_author && <button type="button" className="fcom-text-btn" onClick={onBlock}>Block user</button>}
     </>
   )
   return compact ? content : <div className="fcom-actions">{content}</div>

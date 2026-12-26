@@ -76,7 +76,14 @@ async def lifespan(_: FastAPI):
         await close_pool()
 
 
-app = FastAPI(title="Finna API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="Finna API",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url="/docs" if settings.enable_api_docs else None,
+    redoc_url="/redoc" if settings.enable_api_docs else None,
+    openapi_url="/openapi.json" if settings.enable_api_docs else None,
+)
 from .routers import review_digest
 app.include_router(review_digest.router)
 from .routers import referrals
@@ -100,6 +107,8 @@ app.add_middleware(ReviewBodyLimit)
 app.add_middleware(InvalidatePublicCatalog)
 from .services.public_browse_cache import PublicBrowseCache
 app.add_middleware(PublicBrowseCache)
+from .services.anti_scrape import AntiScrapeMiddleware
+app.add_middleware(AntiScrapeMiddleware)
 app.include_router(bank_workspace.router)
 from .routers import mcq_solver_reviews
 app.include_router(mcq_solver_reviews.router)
@@ -255,3 +264,9 @@ app.include_router(ai_solver.router)
 
 from .routers import user_blocks
 app.include_router(user_blocks.router)
+
+from .routers import web_analytics
+app.include_router(web_analytics.router)
+
+from .routers import admin_written_solutions
+app.include_router(admin_written_solutions.router)

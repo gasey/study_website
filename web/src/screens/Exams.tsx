@@ -1,23 +1,27 @@
-import "../styles/exam-experience.css";
-import { choosePreferredExam } from "../lib/preferredExam";
-import { addLocalTrackedExam, removeLocalTrackedExam } from "../lib/trackedExams";
-import { MES_GUIDE } from "../lib/examGuideCatalog";
-import {
-  EXAM_CATEGORIES,
-  FLAGSHIP_EXAM_IDS,
-  examCatalogLayout,
-  examCategory,
-  examPresentation,
-  type ExamCategoryId,
-} from "../lib/examPresentation";
+import "../styles/finna-exams.css";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Pagination from "../components/Pagination";
-import "../styles/flagship-modules.css";
-import { MasonryCheckboxFilter } from "../components/flagship/MasonryCheckboxFilter";
-import FlagshipExamPanels from "../components/FlagshipExamPanels";
+import { choosePreferredExam } from "../lib/preferredExam";
+import { addLocalTrackedExam, removeLocalTrackedExam } from "../lib/trackedExams";
+import { MES_GUIDE } from "../lib/examGuideCatalog";
+import { FLAGSHIP_EXAM_IDS, examCategory, EXAM_CATEGORIES } from "../lib/examPresentation";
+import { examCard } from "../lib/examBoard";
 import { HIDDEN_WRAPPER_EXAMS } from "../lib/examModule";
 import { cadreLabel, examCadre, isLdeExam } from "../lib/examCadre";
+import {
+  TECHNICAL_BRANCHES,
+  branchLabel,
+  examHrefWithBranch,
+  examMatchesTrackView,
+  examTrackInfo,
+  isTechnicalBranchId,
+  isTechnicalExam,
+  readTrackPref,
+  writeTrackPref,
+  type ExamTrack,
+  type TechnicalBranchId,
+} from "../lib/examTracks";
 import { pageNumber, scrollToResults } from "../lib/pagination";
 import {
   getExamBookmarks,
@@ -32,14 +36,28 @@ import {
   type ExamProgressSummary,
 } from "../lib/api";
 
-type Filter = "featured" | "all" | "gazetted" | "non-gazetted" | "lde" | "subjects" | "saved";
+type Filter = "all" | "gazetted" | "non-gazetted" | "lde" | "saved";
 type CatalogEntry =
   | { type: "collection"; collection: Collection }
   | { type: "guide"; id: "mes" };
 
-const FLAGSHIP_SET = new Set<string>(FLAGSHIP_EXAM_IDS);
-const PAGE_SIZE_CARDS = 12;
-const PAGE_SIZE_LIST = 20;
+const PAGE_SIZE = 24;
+const POPULAR_NON_TECH_IDS = [
+  "combined-prelims",
+  "udc",
+  "ldc",
+  "group-b-gazetted",
+  "group-b-non-gazetted",
+  "cgsle",
+];
+const POPULAR_TECH_IDS = [
+  "mes",
+  "junior-engineer",
+  "acf",
+  "mizoram-health-service",
+  "staff-nurse",
+  "iti-instructor-2026",
+];
 
 const ALIASES: Record<string, string[]> = {
   ldc: ["ldc", "lower division clerk"],
@@ -116,10 +134,10 @@ const examShort = (id: string, fallback: string) =>
     "district-organiser-contract-2016": "District Organiser (Contract)",
     "high-school-teacher-science-math": "High School Teacher · Science & Mathematics",
     "assistant-jailor-2014-lde-under": "Assistant Jailor · Departmental",
-    udc: "UDC",
+    udc: "UDC / Assistant",
     ldc: "LDC",
     assistant: "Assistant",
-    "combined-prelims": "Combined Prelims",
+    "combined-prelims": "MCS Combined Prelims",
     "mcs-main": "MCS Mains",
     mes: "MES",
     "junior-engineer": "Junior Engineer (JE)",
@@ -127,12 +145,6 @@ const examShort = (id: string, fallback: string) =>
     "group-b-gazetted": "Group B Gazetted",
     "group-b-non-gazetted": "Group B Non-Gazetted",
     "iti-instructor-2026": "ITI Instructor",
-    "subject-english": "English",
-    "subject-mathematics": "Mathematics & Arithmetic",
-    "subject-reasoning": "Reasoning & Aptitude",
-    "subject-gk-gs": "General Knowledge & Studies",
-    "subject-mizo": "Mizo",
-    "subject-current-affairs": "Current Affairs · Dated & Updated",
   })[id] || fallback;
 
 const norm = (s: string) =>
@@ -168,57 +180,124 @@ export default function Exams() {
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [busyBookmark, setBusyBookmark] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [catalogError, setCatalogError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [savedPref, setSavedPref] = useState(() => readTrackPref());
 
-  const rawFilter = params.get("exam_filter");
-  const filter: Filter =
-    rawFilter === "all" ||
-    rawFilter === "gazetted" ||
-    rawFilter === "non-gazetted" ||
-    rawFilter === "lde" ||
-    rawFilter === "subjects" ||
-    rawFilter === "saved" ||
-    rawFilter === "featured"
-      ? rawFilter
-      : "all";
-  const rawCategory = (params.get("exam_cat") || "all") as ExamCategoryId;
-  const category: ExamCategoryId = EXAM_CATEGORIES.some((c) => c.id === rawCategory)
-    ? rawCategory
-    : "all";
-  const query = params.get("q") || "";
-  const hasQuery = query.trim().length > 0;
-  const page = pageNumber(params.get("page")) - 1;
-  const layout = examCatalogLayout(params.get("exam_layout"));
-  const pageSize = layout === "list" ? PAGE_SIZE_LIST : PAGE_SIZE_CARDS;
+  const urlTrack = params.get("track");
+  const urlBranch = params.get("branch");
+  const urlIncludeGeneral = params.get("include_general");
 
-  function filterURL(key: string, value: string) {
+  const track: ExamTrack =
+    urlTrack === "technical" || urlTrack === "non-technical"
+      ? urlTrack
+      : isTechnicalBranchId(urlBranch)
+        ? "technical"
+        : savedPref.track;
+  const branch: TechnicalBranchId | "all" =
+    urlBranch === "all"
+      ? "all"
+      : isTechnicalBranchId(urlBranch)
+        ? urlBranch
+        : savedPref.branch;
+  const includeNonTechnical: boolean =
+    urlIncludeGeneral === "1"
+      ? true
+      : urlIncludeGeneral === "0" || urlTrack === "technical" || isTechnicalBranchId(urlBranch)
+        ? false
+        : savedPref.includeNonTechnical;
+
+  function setTrack(nextTrack: ExamTrack) {
+    setSavedPref(writeTrackPref({ track: nextTrack }));
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
-        if (value) next.set(key, value);
-        else next.delete(key);
+        next.set("track", nextTrack);
+        if (nextTrack === "non-technical") {
+          next.delete("branch");
+          next.delete("include_general");
+        } else if (branch !== "all") {
+          next.set("branch", branch);
+        }
         next.delete("page");
         return next;
       },
       { replace: true },
     );
   }
-  const setFilter = (value: Filter) => {
+
+  function setBranch(nextBranch: TechnicalBranchId | "all") {
+    setSavedPref(writeTrackPref({ track: "technical", branch: nextBranch }));
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
-        if (value === "all") next.delete("exam_filter");
-        else next.set("exam_filter", value);
-        if (value !== "all") next.delete("exam_cat");
+        next.set("track", "technical");
+        if (nextBranch === "all") next.delete("branch");
+        else next.set("branch", nextBranch);
         next.delete("page");
         return next;
       },
       { replace: true },
     );
-  };
-  const setCategory = (value: ExamCategoryId) =>
-    filterURL("exam_cat", value === "all" ? "" : value);
-  const setQuery = (value: string) => filterURL("q", value);
-  const goPage = (value: number) => {
+  }
+
+  function toggleIncludeNonTechnical() {
+    const nextVal = !includeNonTechnical;
+    setSavedPref(writeTrackPref({ includeNonTechnical: nextVal }));
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("track", "technical");
+        next.set("include_general", nextVal ? "1" : "0");
+        next.delete("page");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  const rawFilter = params.get("exam_filter");
+  const filter: Filter =
+    rawFilter === "gazetted" ||
+    rawFilter === "non-gazetted" ||
+    rawFilter === "lde" ||
+    rawFilter === "saved"
+      ? rawFilter
+      : "all";
+  const query = params.get("q") || "";
+  const hasQuery = query.trim().length > 0;
+  const page = pageNumber(params.get("page")) - 1;
+
+  function setFilter(value: Filter) {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value === "all") next.delete("exam_filter");
+        else next.set("exam_filter", value);
+        next.delete("exam_cat");
+        next.delete("page");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  function setQuery(value: string) {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set("q", value);
+        else next.delete("q");
+        next.delete("page");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  function goPage(value: number) {
     setParams((previous) => {
       const next = new URLSearchParams(previous);
       if (value > 1) next.set("page", String(value));
@@ -226,12 +305,7 @@ export default function Exams() {
       return next;
     });
     requestAnimationFrame(() => scrollToResults("exam-library-heading"));
-  };
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [catalogError, setCatalogError] = useState(false);
-  const [retry, setRetry] = useState(0);
+  }
 
   useEffect(() => {
     let live = true;
@@ -247,7 +321,12 @@ export default function Exams() {
           return i >= 0 ? i : 100;
         };
         const availableExams = all
-          .filter((c) => c.kind === "exam" && !isLaterExamCollection(c) && !HIDDEN_WRAPPER_EXAMS.has(c.id))
+          .filter(
+            (c) =>
+              c.kind === "exam" &&
+              !isLaterExamCollection(c) &&
+              !HIDDEN_WRAPPER_EXAMS.has(c.id),
+          )
           .sort((a, b) => {
             const ra = rank(a);
             const rb = rank(b);
@@ -272,9 +351,7 @@ export default function Exams() {
       .then(([saved, rows]) => {
         if (!live) return;
         setBookmarks(saved.collection_ids);
-        setProgress(
-          Object.fromEntries(rows.map((row) => [row.collection_id, row])),
-        );
+        setProgress(Object.fromEntries(rows.map((row) => [row.collection_id, row])));
       })
       .catch(() => {});
     return () => {
@@ -282,14 +359,60 @@ export default function Exams() {
     };
   }, [retry]);
 
-  const allCollections = useMemo(
-    () => [...examCollections, ...subjectCollections],
-    [examCollections, subjectCollections],
+  const trackViewOpts = useMemo(
+    () => ({ track, branch, includeNonTechnical }),
+    [track, branch, includeNonTechnical],
   );
 
-  const directExams = useMemo(
+  const allDirectExams = useMemo(
     () => examCollections.filter((c) => !isLdeExam(c.id, c.title)),
     [examCollections],
+  );
+  const nonTechDirectCount = useMemo(
+    () =>
+      allDirectExams.filter((c) =>
+        examMatchesTrackView(c.id, c.title, {
+          track: "non-technical",
+          branch: "all",
+          includeNonTechnical: true,
+        }),
+      ).length,
+    [allDirectExams],
+  );
+  const techDirectCount = useMemo(
+    () => allDirectExams.filter((c) => isTechnicalExam(c.id, c.title)).length,
+    [allDirectExams],
+  );
+  const branchCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const b of TECHNICAL_BRANCHES) {
+      counts[b.id] = allDirectExams.filter((c) => {
+        const info = examTrackInfo(c.id, c.title);
+        return info.track === "technical" && info.branches.includes(b.id);
+      }).length;
+    }
+    return counts;
+  }, [allDirectExams]);
+
+  // Scoped exam pool for current track + branch (+ optional Non-Technical exams)
+  const scopedExams = useMemo(() => {
+    const filtered = examCollections.filter((c) =>
+      examMatchesTrackView(c.id, c.title, trackViewOpts),
+    );
+    if (track === "technical" && includeNonTechnical) {
+      // Put matching Technical exams FIRST, then Non-Technical exams below
+      return [...filtered].sort((a, b) => {
+        const at = isTechnicalExam(a.id, a.title) ? 0 : 1;
+        const bt = isTechnicalExam(b.id, b.title) ? 0 : 1;
+        return at - bt;
+      });
+    }
+    return filtered;
+  }, [examCollections, trackViewOpts, track, includeNonTechnical]);
+
+  const directExams = useMemo(
+    () => scopedExams.filter((c) => !isLdeExam(c.id, c.title)),
+    [scopedExams],
   );
   const gazettedExams = useMemo(
     () => directExams.filter((c) => examCadre(c.id, c.title) === "gazetted"),
@@ -300,52 +423,51 @@ export default function Exams() {
     [directExams],
   );
   const ldeExams = useMemo(
-    () => examCollections.filter((c) => isLdeExam(c.id, c.title)),
-    [examCollections],
+    () => scopedExams.filter((c) => isLdeExam(c.id, c.title)),
+    [scopedExams],
   );
-
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: directExams.length };
-    for (const c of directExams) {
-      const cat = examCategory(c.id, c.title);
-      counts[cat] = (counts[cat] || 0) + 1;
+  const popularExams = useMemo(() => {
+    if (track === "non-technical") {
+      return POPULAR_NON_TECH_IDS.map((id) => examCollections.find((c) => c.id === id)).filter(
+        (c): c is Collection => Boolean(c),
+      );
     }
-    return counts;
-  }, [directExams]);
+    if (branch !== "all") {
+      return directExams.filter((c) => isTechnicalExam(c.id, c.title)).slice(0, 6);
+    }
+    return POPULAR_TECH_IDS.map((id) => examCollections.find((c) => c.id === id)).filter(
+      (c): c is Collection => Boolean(c),
+    );
+  }, [examCollections, track, branch, directExams]);
 
+  const hasMesInBank = examCollections.some((c) => c.id === "mes");
   const mesVisible =
-    (filter === "featured" || filter === "all" || filter === "gazetted" || hasQuery) &&
+    !hasMesInBank &&
+    track === "technical" &&
+    (filter === "all" || filter === "gazetted" || hasQuery) &&
     filter !== "saved" &&
-    filter !== "subjects" &&
     filter !== "non-gazetted" &&
     filter !== "lde" &&
-    (category === "all" || category === "engineering-tech" || hasQuery) &&
-    !examCollections.some((c) => c.id === "mes") &&
     matches(MES_GUIDE.title + " " + MES_GUIDE.search, query);
 
   const shown = useMemo<CatalogEntry[]>(() => {
-    let pool: Collection[];
     const wantsLdeSearch = /\b(lde|departmental|promotion)\b/i.test(query);
+    let pool: Collection[];
     if (filter === "saved") {
-      pool = allCollections.filter((c) => bookmarks.includes(c.id));
-    } else if (filter === "subjects") {
-      pool = subjectCollections;
+      pool = [...examCollections, ...subjectCollections].filter((c) =>
+        bookmarks.includes(c.id),
+      );
+    } else if (hasQuery) {
+      // Explicit search searches across all tracks so typing "JE" or "Nurse" always finds it
+      pool = wantsLdeSearch ? examCollections : allDirectExams;
     } else if (filter === "lde") {
       pool = ldeExams;
     } else if (filter === "gazetted") {
       pool = gazettedExams;
     } else if (filter === "non-gazetted") {
       pool = nonGazettedExams;
-    } else if (filter === "featured" && !hasQuery) {
-      pool = directExams.filter((c) => FLAGSHIP_SET.has(c.id));
-    } else if (hasQuery) {
-      // Searching searches direct exams + subjects; includes LDE only if explicitly searched.
-      pool = wantsLdeSearch ? allCollections : [...directExams, ...subjectCollections];
     } else {
-      pool =
-        category === "all"
-          ? directExams
-          : directExams.filter((c) => examCategory(c.id, c.title) === category);
+      pool = directExams;
     }
 
     const entries: CatalogEntry[] = pool
@@ -354,15 +476,35 @@ export default function Exams() {
         const cat = examCategory(c.id, c.title);
         const catLabel = EXAM_CATEGORIES.find((x) => x.id === cat)?.label || "";
         const cadre = cadreLabel(examCadre(c.id, c.title));
-        return matches(`${c.title} ${c.id} ${c.kind} ${catLabel} ${cadre}`, query);
+        const branchesText = examTrackInfo(c.id, c.title)
+          .branches.map(branchLabel)
+          .join(" ");
+        return matches(`${c.title} ${c.id} ${catLabel} ${cadre} ${branchesText}`, query);
       })
       .map((collection) => ({ type: "collection", collection }));
 
     return mesVisible ? [{ type: "guide", id: "mes" }, ...entries] : entries;
-  }, [allCollections, directExams, gazettedExams, nonGazettedExams, ldeExams, subjectCollections, bookmarks, filter, category, query, hasQuery, mesVisible]);
+  }, [
+    examCollections,
+    subjectCollections,
+    allDirectExams,
+    directExams,
+    gazettedExams,
+    nonGazettedExams,
+    ldeExams,
+    bookmarks,
+    filter,
+    query,
+    hasQuery,
+    mesVisible,
+  ]);
 
-  const pages = Math.max(1, Math.ceil(shown.length / pageSize));
-  const visible = shown.slice(page * pageSize, (page + 1) * pageSize);
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const visible = shown.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const savedCount = bookmarks.filter((id) =>
+    examCollections.some((c) => c.id === id) || subjectCollections.some((c) => c.id === id),
+  ).length;
+  const extraGuideCount = hasMesInBank ? 0 : 1;
 
   useEffect(() => {
     if (!loading && page >= pages) {
@@ -406,195 +548,336 @@ export default function Exams() {
     }
   }
 
-  const expanded = params.get("exam_open") || "";
-  function expand(id: string) {
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (next.get("exam_open") === id) next.delete("exam_open");
-        else next.set("exam_open", id);
-        return next;
-      },
-      { replace: true },
+  const showSplitSections =
+    track === "technical" && includeNonTechnical && !hasQuery && filter !== "saved";
+  const splitTechEntries = useMemo(
+    () =>
+      showSplitSections
+        ? visible.filter(
+            (e) => e.type === "guide" || isTechnicalExam(e.collection.id, e.collection.title),
+          )
+        : [],
+    [showSplitSections, visible],
+  );
+  const splitNonTechEntries = useMemo(
+    () =>
+      showSplitSections
+        ? visible.filter(
+            (e) => e.type === "collection" && !isTechnicalExam(e.collection.id, e.collection.title),
+          )
+        : [],
+    [showSplitSections, visible],
+  );
+
+  function renderCatalogCard(entry: CatalogEntry) {
+    if (entry.type === "guide") {
+      return (
+        <Link key="mes-guide" to="/exams/mes" className="fdir-card" style={{ textDecoration: "none" }}>
+          <div className="fdir-card-top">
+            <div className="fdir-card-main">
+              <span className="fdir-stamp fh-slot-0">MES</span>
+              <div className="fdir-card-body">
+                <span className="fdir-card-title">Mizoram Engineering Service (MES)</span>
+                <div className="fdir-tags">
+                  <span className="fhome-cadre-tag is-gazetted">Gazetted</span>
+                  <span className="fdir-branch-tag">Engineering Guide</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="fdir-card-foot">
+            <span>
+              {MES_GUIDE.branchCount} branches · {MES_GUIDE.paperCount} papers
+            </span>
+          </div>
+        </Link>
+      );
+    }
+
+    const c = entry.collection;
+    const p = progress[c.id];
+    const saved = bookmarks.includes(c.id);
+    const isSubject = isSubjectModule(c);
+    const trackInfo = examTrackInfo(c.id, c.title);
+    const isTech = !isSubject && trackInfo.track === "technical";
+    const href = examHrefWithBranch(
+      moduleHref(c),
+      c.id,
+      track === "technical" ? branch : null,
+    );
+    const title = examShort(c.id, c.title);
+    const cardMeta = examCard({ ...c, title });
+    const cadre = examCadre(c.id, c.title);
+    const lde = isLdeExam(c.id, c.title);
+    const badge = isSubject ? "Subject" : lde ? "LDE" : cadreLabel(cadre);
+    const cadreClass = isSubject
+      ? "is-gazetted"
+      : lde
+        ? "is-lde"
+        : cadre === "gazetted"
+          ? "is-gazetted"
+          : "is-non-gazetted";
+    const techChip = isTech
+      ? track === "technical" && branch !== "all" && trackInfo.branches.includes(branch)
+        ? branchLabel(branch)
+        : trackInfo.multiBranch
+          ? "Multi-branch"
+          : trackInfo.branches[0]
+            ? branchLabel(trackInfo.branches[0])
+            : "Technical"
+      : null;
+
+    return (
+      <article key={c.id} className="fdir-card">
+        <div className="fdir-card-top">
+          <div className="fdir-card-main">
+            <span className={`fdir-stamp fh-slot-${cardMeta.slot}`}>{cardMeta.short}</span>
+            <div className="fdir-card-body">
+              <Link
+                to={href}
+                onClick={() => {
+                  if (!isSubject) choosePreferredExam(c.id);
+                }}
+                className="fdir-card-title"
+              >
+                {title}
+              </Link>
+              <div className="fdir-tags">
+                <span className={`fhome-cadre-tag ${cadreClass}`}>{badge}</span>
+                {techChip && (track === "technical" || hasQuery) && (
+                  <span className="fdir-branch-tag">{techChip}</span>
+                )}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busyBookmark !== null}
+            onClick={() => void toggleBookmark(c)}
+            aria-pressed={saved}
+            aria-label={`${saved ? "Remove" : "Save"} ${title}`}
+            className={`fdir-save-btn${saved ? " is-on" : ""}`}
+          >
+            {saved ? "★ Saved" : "☆ Save"}
+          </button>
+        </div>
+
+        <div className="fdir-card-foot">
+          <span>
+            {c.questions.toLocaleString("en-IN")} Qs
+            {c.scorable > 0 && c.scorable !== c.questions
+              ? ` · ${c.scorable.toLocaleString("en-IN")} MCQs`
+              : ""}
+          </span>
+          {p && p.unique_questions > 0 && (
+            <span className="fdir-done">
+              ✓ {p.unique_questions.toLocaleString("en-IN")} done
+            </span>
+          )}
+        </div>
+      </article>
     );
   }
-  const compared = (params.get("compare") || "")
-    .split(",")
-    .filter((id) => allCollections.some((c) => c.id === id))
-    .slice(0, 3);
-  const comparison = allCollections.filter((c) => compared.includes(c.id));
-  function toggleCompare(id: string) {
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        const ids = compared.includes(id)
-          ? compared.filter((x) => x !== id)
-          : [...compared, id].slice(0, 3);
-        if (ids.length) next.set("compare", ids.join(","));
-        else next.delete("compare");
-        return next;
-      },
-      { replace: true },
-    );
-  }
-  const savedCount = bookmarks.filter((id) =>
-    allCollections.some((c) => c.id === id),
-  ).length;
-  const extraGuideCount = examCollections.some((c) => c.id === "mes") ? 0 : 1;
 
   return (
-    <div className="ex-shell" data-screen="exams">
-      <header className="av-hero ex-hero">
-        <div className="av-hero-copy">
-          <span className="cr-eyebrow">Searchable exams &amp; subjects · Verified bank</span>
-          <h1>Choose your exam or subject</h1>
-          <p>
-            Every MPSC &amp; Mizoram recruitment exam packaged as a searchable
-            booklet with live coverage, mock-ready papers, and cross-exam subject
-            sets — without confusing raw bank filters.
+    <main className="fdir" data-screen="exams">
+      {/* Compact Header + Search */}
+      <header className="fdir-head">
+        <div>
+          <h1 className="fdir-title">Exam directory</h1>
+          <p className="fdir-sub">
+            {track === "non-technical"
+              ? "MPSC General Competitive exams (Gazetted & Non-Gazetted) — switch to Technical for Engineering, Health, Agri & Law."
+              : branch === "all"
+                ? "MPSC Technical Competitive exams — pick your branch to hide unrelated technical papers."
+                : `${branchLabel(branch)} technical exams${includeNonTechnical ? " (plus Non-Technical exams listed separately below)" : " only"} — unrelated branches hidden.`}
           </p>
         </div>
-        <div className="av-hero-actions">
-          <Link to="/library" className="cr-glass-btn">
-            Subject library
-          </Link>
-          <Link to="/desk" className="cr-glass-btn cr-glass-btn--accent">
-            My study desk ↗
-          </Link>
-        </div>
+
+        <label className="fdir-search">
+          <span className="sr-only">Search exams</span>
+          <input
+            id="exam-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search MCS, UDC, LDC, JE, Nurse, SI…"
+          />
+        </label>
       </header>
 
-      {/* Expanding Flagship MPSC Exam Spotlight Panels */}
-      {!loading && examCollections.length > 0 && (filter === "all" || filter === "featured") && !hasQuery && (
-        <div className="mt-5">
-          <FlagshipExamPanels
-            exams={examCollections}
-            progress={progress}
-            bookmarks={bookmarks}
-            onToggleBookmark={(c) => void toggleBookmark(c)}
-            busyBookmark={busyBookmark}
-          />
+      {/* Track Switcher: Non-Technical (default) vs Technical */}
+      <section aria-label="Choose exam track" className="fdir-trackbar">
+        <div className="fdir-trackrow">
+          <div className="fdir-seg" role="group" aria-label="Exam track">
+            <button
+              type="button"
+              aria-pressed={track === "non-technical"}
+              onClick={() => setTrack("non-technical")}
+              className={`fdir-seg-btn${track === "non-technical" ? " is-on" : ""}`}
+            >
+              <span>Non-Technical</span>
+              {!loading && nonTechDirectCount > 0 && (
+                <span className="fdir-count">{nonTechDirectCount}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              aria-pressed={track === "technical"}
+              onClick={() => setTrack("technical")}
+              className={`fdir-seg-btn${track === "technical" ? " is-on" : ""}`}
+            >
+              <span>Technical</span>
+              {!loading && techDirectCount > 0 && (
+                <span className="fdir-count">{techDirectCount}</span>
+              )}
+            </button>
+          </div>
+
+          {track === "technical" && (
+            <button
+              type="button"
+              aria-pressed={includeNonTechnical}
+              onClick={toggleIncludeNonTechnical}
+              className={`fdir-toggle${includeNonTechnical ? " is-on" : ""}`}
+            >
+              <span aria-hidden="true" className="fdir-checkbox">
+                {includeNonTechnical ? "✓" : ""}
+              </span>
+              <span>Also show Non-Technical exams</span>
+            </button>
+          )}
         </div>
+
+        {/* Technical Branch Picker */}
+        {track === "technical" && (
+          <div
+            className="fdir-branches"
+            role="group"
+            aria-label="Filter by technical branch"
+          >
+            <span className="fdir-bar-label">Branch:</span>
+            <button
+              type="button"
+              aria-pressed={branch === "all"}
+              onClick={() => setBranch("all")}
+              className={`fdir-pill${branch === "all" ? " is-on" : ""}`}
+            >
+              <span>All Technical</span>
+            </button>
+            {TECHNICAL_BRANCHES.map((b) => {
+              const active = branch === b.id;
+              const cnt = branchCounts[b.id] || 0;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setBranch(b.id)}
+                  className={`fdir-pill${active ? " is-on" : ""}`}
+                >
+                  <span>{b.shortLabel}</span>
+                  {!loading && cnt > 0 && <span className="fdir-count">{cnt}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Compact Popular Quick-Jump Row (default view only) */}
+      {!loading && !hasQuery && filter === "all" && page === 0 && popularExams.length > 0 && (
+        <section aria-label="Popular MPSC exams" className="fdir-quick">
+          <div className="fdir-bar-label">
+            {track === "technical" && branch !== "all"
+              ? `${branchLabel(branch)} quick jump`
+              : "Popular tracks"}
+          </div>
+          <div className="fdir-quick-row">
+            {popularExams.map((c) => {
+              const targetHref = examHrefWithBranch(
+                moduleHref(c),
+                c.id,
+                track === "technical" ? branch : null,
+              );
+              return (
+                <Link
+                  key={c.id}
+                  to={targetHref}
+                  onClick={() => choosePreferredExam(c.id)}
+                  className="fdir-quick-link"
+                >
+                  <span>{examShort(c.id, c.title)}</span>
+                  <span className="fdir-count">
+                    {c.questions.toLocaleString("en-IN")}
+                  </span>
+                </Link>
+              );
+            })}
+            {!hasMesInBank && track === "technical" && (
+              <Link
+                to={examHrefWithBranch("/exams/mes", "mes", branch)}
+                className="fdir-quick-link"
+              >
+                <span>MES</span>
+                <span className="fdir-count">Guide</span>
+              </Link>
+            )}
+          </div>
+        </section>
       )}
 
-      {/* Center Stage: All Exam Booklets */}
-      <section aria-labelledby="exam-library-heading" className="ex-section mt-5">
-        <div className="ex-toolbar">
-          <label className="at-field ex-search">
-            <span className="sr-only">Search all exams and subjects</span>
-            <input
-              id="exam-search"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search exams & subjects: UDC, LDC, MCS, MES, ACF, JE, Staff Nurse, English…"
-            />
-          </label>
-          <div className="ex-toolbar-pills">
-            <div className="av-tabs" role="group" aria-label="Filter catalog">
-              {(
-                [
-                  ["all", "All direct", directExams.length + extraGuideCount],
-                  ["gazetted", "Gazetted", gazettedExams.length + extraGuideCount],
-                  ["non-gazetted", "Non-Gazetted", nonGazettedExams.length],
-                  ["lde", "LDE (Promotion)", ldeExams.length],
-                  ["saved", "Saved", savedCount],
-                ] as const
-              ).map(([key, label, count]) => (
+      {/* Clean Single Filter Bar */}
+      <section aria-labelledby="exam-library-heading">
+        <div className="fdir-filterbar">
+          <div className="fdir-filter-group" role="group" aria-label="Filter exams">
+            {(
+              [
+                ["all", "All", directExams.length + extraGuideCount],
+                ["gazetted", "Gazetted", gazettedExams.length + extraGuideCount],
+                ["non-gazetted", "Non-Gazetted", nonGazettedExams.length],
+                ["lde", "Departmental (LDE)", ldeExams.length],
+                ["saved", "Saved", savedCount],
+              ] as const
+            ).map(([key, label, count]) => {
+              const active = filter === key;
+              return (
                 <button
                   key={key}
                   type="button"
-                  className={`av-tab${filter === key ? " is-active" : ""}`}
+                  aria-pressed={active}
                   onClick={() => setFilter(key)}
-                  aria-pressed={filter === key}
+                  className={`fdir-pill${active ? " is-on" : ""}`}
                 >
-                  {label}
-                  {!loading && count > 0 ? (
-                    <span className="av-tab-count">{count}</span>
-                  ) : null}
+                  <span>{label}</span>
+                  {!loading && count > 0 && <span className="fdir-count">{count}</span>}
                 </button>
-              ))}
-            </div>
-            <div className="av-tabs" role="group" aria-label="Exam display">
-              {(["cards", "list"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`av-tab${layout === value ? " is-active" : ""}`}
-                  aria-pressed={layout === value}
-                  onClick={() => filterURL("exam_layout", value)}
-                >
-                  {value === "cards" ? "Booklets" : "List"}
-                </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
-        </div>
 
-        {/* Category masonry checkboxes for effortless browsing of 100+ exam modules */}
-        {!loading && filter === "all" && !hasQuery && examCollections.length > 10 && (
-          <div className="mt-3">
-            <MasonryCheckboxFilter
-              label="Filter exams by category"
-              options={EXAM_CATEGORIES.filter(
-                (cat) => cat.id === "all" || (categoryCounts[cat.id] || 0) > 0,
-              ).map((cat) => ({
-                id: cat.id,
-                label: cat.label,
-                count: categoryCounts[cat.id] || 0,
-              }))}
-              selectedIds={[category]}
-              onToggle={(id) => setCategory(id as ExamCategoryId)}
-            />
-          </div>
-        )}
-
-        <div className="ex-results-head">
-          <h2
-            id="exam-library-heading"
-            tabIndex={-1}
-            className="scroll-mt-28"
-          >
-            {hasQuery
-              ? `Search results for “${query.trim()}”`
-              : filter === "saved"
-                ? "Your saved exams"
-                : filter === "subjects"
-                  ? "Cross-exam subject sets"
-                  : filter === "gazetted"
-                    ? "Gazetted exam booklets"
-                    : filter === "non-gazetted"
-                      ? "Non-Gazetted exam booklets"
-                      : filter === "lde"
-                        ? "Promotion · Departmental & LDE exams"
-                        : filter === "featured"
-                          ? "Featured exam booklets"
-                          : category === "all"
-                            ? "All direct recruitment exams"
-                            : EXAM_CATEGORIES.find((x) => x.id === category)?.label || "Exam booklets"}
+          <h2 id="exam-library-heading" tabIndex={-1} className="fdir-results-meta scroll-mt-24">
+            {loading
+              ? "Loading exams…"
+              : hasQuery
+                ? `${shown.length} match${shown.length === 1 ? "" : "es"} for “${query.trim()}”`
+                : `${shown.length} exam${shown.length === 1 ? "" : "s"}`}
           </h2>
-          <span role="status" className="finna-st-pill finna-st-pill--gray">
-            {loading ? "Loading…" : `${shown.length} available`}
-          </span>
         </div>
 
         {error && (
-          <div role="status" className="at-inline-err">
-            {error}
+          <div role="status" className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900">
+            {error}{" "}
             {catalogError ? (
               <button
                 type="button"
                 onClick={() => setRetry((n) => n + 1)}
-                className="ml-2 font-bold underline"
+                className="font-bold underline"
               >
-                Retry exams
+                Retry
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => setError(null)}
-                className="ml-2 font-bold underline"
-              >
+              <button type="button" onClick={() => setError(null)} className="font-bold underline">
                 Dismiss
               </button>
             )}
@@ -602,213 +885,80 @@ export default function Exams() {
         )}
 
         {loading && (
-          <div className="ex-grid" aria-label="Loading exams">
+          <div className="fdir-grid mt-4" aria-label="Loading exams">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div
-                key={i}
-                className="h-72 animate-pulse rounded-[16px] border border-hairline bg-card"
-              />
+              <div key={i} className="h-32 animate-pulse rounded-[16px] border border-hairline bg-card" />
             ))}
           </div>
         )}
 
-        {!loading && visible.length > 0 && (
-          <div className="ex-grid" data-layout={layout}>
-            {visible.map((entry) => {
-              if (entry.type === "guide")
-                return (
-                  <MesExamCard
-                    key={entry.id}
-                    open={expanded === entry.id}
-                    onExpand={() => expand(entry.id)}
-                  />
-                );
-              const c = entry.collection;
-              const p = progress[c.id];
-              const saved = bookmarks.includes(c.id);
-              const isSubject = isSubjectModule(c);
-              const identity = examPresentation(c.id, c.title);
-              const href = moduleHref(c);
-              const open = expanded === c.id;
-              const completion =
-                p && c.questions
-                  ? Math.min(
-                      100,
-                      Math.round((100 * p.unique_questions) / c.questions),
-                    )
-                  : 0;
-              const isCompared = compared.includes(c.id);
-
-              return (
-                <article
-                  key={c.id}
-                  className={`ex-paper-card ex-tone-${identity.tone}`}
-                  data-exam-tone={identity.tone}
-                >
-                  <div className="ex-paper-masthead">
-                    <div className="ex-paper-series">
-                      <span className="ex-series-stamp">{identity.short}</span>
-                      <div className="ex-series-meta">
-                        <span className="ex-series-code">
-                          {isSubject ? "SUBJECT" : cadreLabel(examCadre(c.id, c.title)).toUpperCase()} · {identity.short}
-                        </span>
-                        <span className="ex-series-cat">
-                          {identity.category}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className={`ex-paper-save${saved ? " is-saved" : ""}`}
-                      disabled={busyBookmark !== null}
-                      onClick={() => void toggleBookmark(c)}
-                      aria-pressed={saved}
-                      aria-label={`${saved ? "Remove" : "Save"} ${c.title} ${saved ? "from" : "to"} saved exams`}
-                    >
-                      {saved ? "★ Saved" : "☆ Save"}
-                    </button>
-                  </div>
-
-                  <div className="ex-paper-body">
-                    <Link
-                      className="ex-title-link"
-                      onClick={() => {
-                        if (!isSubject) choosePreferredExam(c.id);
-                      }}
-                      to={href}
-                    >
-                      <h3>{examShort(c.id, c.title)}</h3>
-                      {examShort(c.id, c.title) !== c.title && <details><summary className="text-xs">Original module name</summary><p>{c.title}</p></details>}
-                    </Link>
-
-                    <div className="ex-meter-block">
-                      <div className="ex-meter-head">
-                        <span>
-                          {p
-                            ? `${p.unique_questions.toLocaleString("en-IN")} answered`
-                            : isSubject
-                              ? "Cross-exam live set"
-                              : "Ready to practise"}
-                        </span>
-                        <strong>{completion}% covered</strong>
-                      </div>
-                      <div
-                        className="ex-meter-track"
-                        role="progressbar"
-                        aria-label={`${c.title} coverage`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={completion}
-                      >
-                        <span style={{ width: `${completion}%` }} />
-                      </div>
-                    </div>
-
-                    <div className="ex-actions">
-                      <Link
-                        className="ex-open-btn"
-                        onClick={() => {
-                          if (!isSubject) choosePreferredExam(c.id);
-                        }}
-                        to={href}
-                      >
-                        {isSubject ? "Open subject →" : "Open booklet →"}
-                      </Link>
-                      <button
-                        type="button"
-                        className={`finna-st-btn${isCompared ? " finna-st-btn--primary" : ""}`}
-                        aria-pressed={isCompared}
-                        disabled={compared.length >= 3 && !isCompared}
-                        onClick={() => toggleCompare(c.id)}
-                        aria-label={`Compare ${c.title}`}
-                      >
-                        {isCompared ? "Added" : "Compare"}
-                      </button>
-                      <button
-                        type="button"
-                        className="ex-options-toggle"
-                        aria-expanded={open}
-                        aria-controls={"exam-options-" + c.id}
-                        aria-label={`${open ? "Hide" : "Show"} study options for ${c.title}`}
-                        onClick={() => expand(c.id)}
-                      >
-                        Options {open ? "⌃" : "⌄"}
-                      </button>
-                    </div>
-
-                    <div
-                      id={"exam-options-" + c.id}
-                      hidden={!open}
-                      className="ex-options-drawer"
-                    >
-                      <nav aria-label={`${c.title} study options`}>
-                        <Link to={`${href}?view=browse#exam-question-browser`}>
-                          Questions
-                        </Link>
-                        <Link to={`${href}?view=topics#exam-study-heading`}>
-                          Subjects &amp; topics
-                        </Link>
-                        {!isSubject && (
-                          <Link to={`${href}?view=papers#past-paper-results`}>
-                            Original papers
-                          </Link>
-                        )}
-                        <Link to={`${href}?view=practice#exam-question-browser`}>
-                          Open practice →
-                        </Link>
-                      </nav>
-                    </div>
-                  </div>
-
-                  <div className="ex-rubric-bar">
-                    <div className="ex-rubric-cell">
-                      <strong>{c.questions.toLocaleString("en-IN")}</strong>
-                      <span>Questions</span>
-                    </div>
-                    <div className="ex-rubric-cell">
-                      <strong>{c.scorable.toLocaleString("en-IN")}</strong>
-                      <span>Mock-Ready</span>
-                    </div>
-                    <div className="ex-rubric-cell">
-                      <strong>{c.sections}</strong>
-                      <span>{c.sections === 1 ? "Section" : "Sections"}</span>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+        {!loading && visible.length > 0 && !showSplitSections && (
+          <div className="fdir-group">
+            <div className="fdir-grid">{visible.map(renderCatalogCard)}</div>
           </div>
         )}
 
+        {!loading && visible.length > 0 && showSplitSections && (
+          <>
+            {splitTechEntries.length > 0 && (
+              <div className="fdir-group">
+                <div className="fdir-group-head">
+                  <h3 className="fdir-group-title">
+                    {branch === "all"
+                      ? "Technical MPSC exams"
+                      : `${branchLabel(branch)} · Technical exams`}
+                  </h3>
+                  <span className="fdir-group-sub">
+                    {splitTechEntries.length} matching technical {splitTechEntries.length === 1 ? "exam" : "exams"}
+                  </span>
+                </div>
+                <div className="fdir-grid">{splitTechEntries.map(renderCatalogCard)}</div>
+              </div>
+            )}
+
+            {splitNonTechEntries.length > 0 && (
+              <div className="fdir-group">
+                <div className="fdir-group-head">
+                  <h3 className="fdir-group-title">Non-Technical &amp; General MPSC exams</h3>
+                  <span className="fdir-group-sub">
+                    Shown because “Also show Non-Technical exams” is checked
+                  </span>
+                </div>
+                <div className="fdir-grid">{splitNonTechEntries.map(renderCatalogCard)}</div>
+              </div>
+            )}
+          </>
+        )}
+
         {!loading && !catalogError && !visible.length && (
-          <div className="at-card text-center">
-            <div className="font-display text-lg font-bold">
-              {filter === "saved" ? "No saved exams match" : "No matching exams"}
-            </div>
-            <p className="text-sm text-secondary">
-              {filter === "saved"
-                ? "Save an exam with the Save button, or clear your search to see all saved exams."
-                : "Try a shorter search or clear the selected filter."}
+          <div className="mt-6 rounded-[16px] border border-hairline bg-card p-8 text-center">
+            <p className="text-base font-bold text-ink">
+              {filter === "saved" ? "No saved exams yet" : "No matching exams"}
             </p>
-            {(filter === "saved" || query || category !== "all") && (
-              <div className="mt-3 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setParams((previous) => {
+            <p className="mt-1 text-sm text-secondary">
+              {filter === "saved"
+                ? "Click ☆ Save on any exam to keep it pinned here and on Home."
+                : "Try a shorter search or switch back to All."}
+            </p>
+            {(filter !== "all" || hasQuery) && (
+              <button
+                type="button"
+                onClick={() =>
+                  setParams(
+                    (previous) => {
                       const next = new URLSearchParams(previous);
                       next.delete("q");
                       next.delete("exam_filter");
-                      next.delete("exam_cat");
                       next.delete("page");
                       return next;
-                    });
-                  }}
-                  className="cr-primary-btn"
-                >
-                  Clear filters
-                </button>
-              </div>
+                    },
+                    { replace: true },
+                  )
+                }
+                className="fdir-pill is-on mt-4"
+              >
+                Reset filters
+              </button>
             )}
           </div>
         )}
@@ -818,167 +968,9 @@ export default function Exams() {
           pages={pages}
           disabled={loading}
           onPageChange={goPage}
-          label="Exam collection pages"
+          label="Exam directory pages"
         />
       </section>
-
-      {comparison.length > 0 && (
-        <section
-          className="at-card mt-5 overflow-x-auto"
-          aria-labelledby="compare-exams"
-        >
-          <div className="at-card-head">
-            <div>
-              <h2 id="compare-exams">Compare exams</h2>
-              <p>{comparison.length} of 3 selected · live bank inventory</p>
-            </div>
-          </div>
-          <table className="w-full min-w-[500px] text-left text-sm">
-            <thead>
-              <tr>
-                <th className="py-3 pr-4">In the bank</th>
-                {comparison.map((c) => (
-                  <th key={c.id} className="px-4 py-3 text-exams-dark">
-                    {examShort(c.id, c.title)}
-                    <button
-                      type="button"
-                      onClick={() => toggleCompare(c.id)}
-                      aria-label={"Remove " + c.title + " from comparison"}
-                      className="ml-2 inline-grid min-h-9 min-w-9 place-items-center text-secondary"
-                    >
-                      ×
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                ["Sections", (c: Collection) => c.sections],
-                ["Questions", (c: Collection) => c.questions],
-                ["Mock-ready questions", (c: Collection) => c.scorable],
-                [
-                  "Questions attempted",
-                  (c: Collection) => progress[c.id]?.unique_questions ?? "—",
-                ],
-              ].map(([label, value]) => (
-                <tr key={String(label)} className="border-t border-hairline">
-                  <th className="py-3 pr-4 font-semibold text-secondary">
-                    {String(label)}
-                  </th>
-                  {comparison.map((c) => (
-                    <td key={c.id} className="px-4 py-3">
-                      {typeof value === "function"
-                        ? value(c).toLocaleString("en-IN")
-                        : ""}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <section
-        aria-label="Group B common subjects"
-        className="at-trial-banner mt-5"
-      >
-        <div>
-          <strong>Study across Group B exams</strong>
-          <p>Common subjects or technical papers across Gazetted tracks.</p>
-        </div>
-        <div className="at-btn-row">
-          <Link className="finna-st-btn" to="/exams/group-b-gazetted">
-            English &amp; GK/GS →
-          </Link>
-          <Link
-            className="finna-st-btn"
-            to="/exams/group-b-gazetted?study_area=technical"
-          >
-            Technical papers →
-          </Link>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function MesExamCard({
-  open,
-  onExpand,
-}: {
-  open: boolean;
-  onExpand: () => void;
-}) {
-  return (
-    <article
-      className="ex-paper-card ex-tone-amber"
-      data-exam-tone="amber"
-      aria-label={MES_GUIDE.title}
-    >
-      <div className="ex-paper-masthead">
-        <div className="ex-paper-series">
-          <span className="ex-series-stamp">MES</span>
-          <div className="ex-series-meta">
-            <span className="ex-series-code">GUIDE · 2013 REG</span>
-            <span className="ex-series-cat">Engineering Service</span>
-          </div>
-        </div>
-        <span className="ex-paper-save is-saved">★ Guide</span>
-      </div>
-
-      <div className="ex-paper-body">
-        <Link className="ex-title-link" to="/exams/mes">
-          <h3>MES</h3>
-          <p>{MES_GUIDE.title}</p>
-        </Link>
-
-        <p className="ex-mes-blurb">
-          Choose your engineering branch and regulations to explore syllabus
-          checklists and source-linked past papers.
-        </p>
-
-        <div className="ex-actions">
-          <Link className="ex-open-btn" to="/exams/mes">
-            Open MES →
-          </Link>
-          <button
-            type="button"
-            className="ex-options-toggle"
-            aria-expanded={open}
-            aria-controls="exam-options-mes"
-            aria-label={`${open ? "Hide" : "Show"} study options for Mizoram Engineering Service (MES)`}
-            onClick={onExpand}
-          >
-            Options {open ? "⌃" : "⌄"}
-          </button>
-        </div>
-
-        <div id="exam-options-mes" hidden={!open} className="ex-options-drawer">
-          <nav aria-label="MES study options">
-            <Link to="/exams/mes?view=browse">Questions</Link>
-            <Link to="/exams/mes?view=topics">Subjects &amp; syllabus</Link>
-            <Link to="/exams/mes?view=papers">Original papers</Link>
-            <Link to="/exams/mes?view=practice">Open practice →</Link>
-          </nav>
-        </div>
-      </div>
-
-      <div className="ex-rubric-bar">
-        <div className="ex-rubric-cell">
-          <strong>{MES_GUIDE.branchCount}</strong>
-          <span>Branches</span>
-        </div>
-        <div className="ex-rubric-cell">
-          <strong>{MES_GUIDE.paperCount}</strong>
-          <span>Papers</span>
-        </div>
-        <div className="ex-rubric-cell">
-          <strong>2</strong>
-          <span>Schemes</span>
-        </div>
-      </div>
-    </article>
+    </main>
   );
 }

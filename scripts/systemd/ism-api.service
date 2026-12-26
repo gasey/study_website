@@ -1,0 +1,21 @@
+[Unit]
+Description=India Study Map API
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=exec
+User=www-data
+WorkingDirectory=/srv/api
+# PGPASSWORD comes from here; the URL deliberately omits it so the secret
+# never appears in this unit file or in `ps`.
+EnvironmentFile=/etc/mpsc/db.env
+Environment=DATABASE_URL=postgresql://mpsc@localhost:5432/mpsc
+ExecStart=/srv/api/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

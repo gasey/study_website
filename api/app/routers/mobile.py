@@ -15,6 +15,7 @@ from ..config import settings
 from ..db import cursor
 from ..deps import require_account
 from ..services.account_identity import account_session, csrf_token, digest
+from ..services.anti_scrape import client_ip
 from ..services.mobile_identity import PREFIX,capabilities
 from ..services.review_identity import Actor
 from .auth import _check_rate, _same_origin
@@ -50,7 +51,7 @@ async def start(body:Start, request:Request, response:Response):
     private(response)
     if body.redirect_uri not in settings.mobile_redirect_uris:
         raise HTTPException(422,'Unregistered mobile callback')
-    await _check_rate('mobile-start', request.client.host if request.client else 'unknown')
+    await _check_rate('mobile-start', client_ip(request))
     flow=secrets.token_urlsafe(32)
     async with cursor() as cur:
         await cur.execute('DELETE FROM mobile_auth_flows WHERE expires_at<now()')
@@ -96,7 +97,7 @@ async def authorize(body:Authorize,request:Request,response:Response):
 @router.post('/mobile-auth/exchange')
 async def exchange(body:Exchange,request:Request,response:Response):
     private(response)
-    await _check_rate('mobile-exchange',request.client.host if request.client else 'unknown')
+    await _check_rate('mobile-exchange',client_ip(request))
     token=PREFIX+secrets.token_urlsafe(32)
     async with cursor() as cur:
         await cur.execute('''SELECT f.*,s.user_id,s.expires_at AS session_expiry FROM mobile_auth_flows f

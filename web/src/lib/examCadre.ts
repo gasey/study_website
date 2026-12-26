@@ -43,6 +43,7 @@ const GAZETTED_IDS = new Set<string>([
   'labour-officer',
   'lecturer-obstetric-obstetrical-n',
   'mizoram-horticulture-service',
+  'mpe-ss-2015',
   'programmer-under-phe-deptt-2018',
   'sericulture-extension-officer-se',
   'tourist-officer-2012',

@@ -23,9 +23,18 @@ import {
   type MockSummary,
 } from '../lib/api'
 import { addLocalTrackedExam, removeLocalTrackedExam } from '../lib/trackedExams'
+import { groupMcsBooklets } from '../lib/mcsBooklets'
 import { groupSourceBooklets, representativeBooklet, sourceBookletIdentity } from '../lib/sourceBooklets'
 import { categoryLabel, examCard } from '../lib/examBoard'
 import { cadreLabel, examCadre } from '../lib/examCadre'
+import {
+  extractTechnicalSections,
+  isTechnicalBranchId,
+  isTechnicalExam,
+  readTrackPref,
+  resolveModuleBranchKey,
+  writeTrackPref,
+} from '../lib/examTracks'
 import {
   EXAM_TABS,
   RELATED_NOTE,
@@ -36,10 +45,13 @@ import {
   paperTitle,
   readRevised,
   resolveSections,
+  sectionPracticeHref,
+  sectionPracticeParams,
   tabFromView,
   writeRevised,
   type ExamFamily,
   type ExamTab,
+  type LegacyArchiveInfo,
   type ResolvedSection,
 } from '../lib/examModule'
 import ConceptBook from '../components/ConceptBook'
@@ -76,6 +88,7 @@ export default function ExamModule() {
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [topics, setTopics] = useState<ExamStudyTopics | null>(null)
+  const [sectionTopics, setSectionTopics] = useState<Record<string, ExamStudyTopics | null>>({})
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   const [saved, setSaved] = useState<string[]>([])
   const [primary, setPrimary] = useState<string | null>(null)
@@ -94,21 +107,132 @@ export default function ExamModule() {
 
   const rel = examRelations(id)
 
+  const branchMeta = useMemo(
+    () =>
+      c
+        ? extractTechnicalSections(c.section_list)
+        : { commonPaths: [] as string[], commonLabel: 'Common papers', branchOptions: [] },
+    [c],
+  )
+  const isCommonFirstModule = id === 'group-b-non-gazetted' || id === 'group-b-gazetted'
+  const hasBranchPicker = branchMeta.branchOptions.length >= 2
+  const urlBranchRaw = params.get('branch')
+  const activeBranchKey = useMemo(() => {
+    if (!hasBranchPicker) return null
+    if (urlBranchRaw === 'all') return null
+    if (urlBranchRaw === 'common') return 'common'
+    if (urlBranchRaw) return resolveModuleBranchKey(urlBranchRaw, branchMeta.branchOptions)
+    const pref = readTrackPref()
+    if (isCommonFirstModule) {
+      if (pref.track === 'technical' && pref.branch !== 'all') {
+        return resolveModuleBranchKey(pref.branch, branchMeta.branchOptions) || 'common'
+      }
+      return 'common'
+    }
+    return resolveModuleBranchKey(pref.branch, branchMeta.branchOptions)
+  }, [hasBranchPicker, isCommonFirstModule, urlBranchRaw, branchMeta.branchOptions])
+  const includeCommon = params.get('common') !== '0'
+  const activeSectionPaths = useMemo(() => {
+    if (!hasBranchPicker || !activeBranchKey) return undefined
+    if (activeBranchKey === 'common') return branchMeta.commonPaths
+    const branchPath = `technical/${activeBranchKey}`
+    return includeCommon ? [...branchMeta.commonPaths, branchPath] : [branchPath]
+  }, [hasBranchPicker, activeBranchKey, includeCommon, branchMeta.commonPaths])
+  const activeSectionPathsKey = (activeSectionPaths || []).join(',')
+
+  const scopedCollection = useMemo<CollectionDetail | null>(() => {
+    if (!c || !activeSectionPaths?.length) return c
+    const allowed = new Set(activeSectionPaths)
+    const paperList = c.paper_list.filter((p) => Boolean(p.section_path && allowed.has(p.section_path)))
+    const sectionList = c.section_list.filter((s) => allowed.has(s.path))
+    const questions = sectionList.reduce((acc, s) => acc + s.questions, 0)
+    const scorable = sectionList.reduce((acc, s) => acc + s.scorable, 0)
+    const practiceCount = paperList.reduce((acc, p) => acc + p.practice_count, 0)
+    return {
+      ...c,
+      paper_list: paperList,
+      section_list: sectionList,
+      questions: questions || c.questions,
+      scorable,
+      practice_count: practiceCount,
+    }
+  }, [c, activeSectionPaths])
+
+  const selectBranch = (branchKey: string | null) => {
+    if (branchKey && isTechnicalBranchId(branchKey)) {
+      writeTrackPref({ track: 'technical', branch: branchKey })
+    }
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (branchKey) next.set('branch', branchKey)
+        else next.set('branch', 'all')
+        if (!branchKey) next.delete('common')
+        for (const stale of ['section', 'secs', 'subject_id', 'topics', 'topic_id', 'subtopic_id', 'offset']) {
+          next.delete(stale)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const toggleIncludeCommon = () => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (includeCommon) next.set('common', '0')
+        else next.delete('common')
+        for (const stale of ['section', 'secs', 'subject_id', 'topics', 'topic_id', 'subtopic_id', 'offset']) {
+          next.delete(stale)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
+
   useEffect(() => {
     let live = true
     setC(null)
     setFailed(false)
     setTopics(null)
+    setSectionTopics({})
     getCollection(id)
-      .then((v) => live && setC(v))
+      .then((v) => {
+        if (!live) return
+        setC(v)
+        const cfgSections = examConfig(v).sections || []
+        const paths = Array.from(new Set(cfgSections.map((s) => s.sectionPath).filter((p): p is string => Boolean(p))))
+        if (paths.length > 0) {
+          Promise.all(
+            paths.map((sp) =>
+              getExamStudyTopics(id, undefined, sp)
+                .then((res) => [sp, res] as const)
+                .catch(() => [sp, null] as const),
+            ),
+          ).then((entries) => {
+            if (!live) return
+            setSectionTopics(Object.fromEntries(entries))
+          })
+        }
+      })
       .catch(() => live && setFailed(true))
-    getExamStudyTopics(id)
+    return () => {
+      live = false
+    }
+  }, [id, retry])
+
+  useEffect(() => {
+    let live = true
+    const paths = activeSectionPathsKey ? activeSectionPathsKey.split(',') : undefined
+    getExamStudyTopics(id, undefined, undefined, paths)
       .then((v) => live && setTopics(v))
       .catch(() => {})
     return () => {
       live = false
     }
-  }, [id, retry])
+  }, [id, retry, activeSectionPathsKey])
 
   // Titles for related exams come from their own collections, never a guess.
   useEffect(() => {
@@ -164,6 +288,10 @@ export default function ExamModule() {
   const setTab = (t: ExamTab, extra?: Record<string, string>) => {
     const next = new URLSearchParams()
     if (t !== 'overview') next.set('view', t)
+    const curBranch = params.get('branch')
+    const curCommon = params.get('common')
+    if (curBranch) next.set('branch', curBranch)
+    if (curCommon === '0') next.set('common', '0')
     for (const [k, v] of Object.entries(extra || {})) next.set(k, v)
     setParams(next)
     window.scrollTo({ top: 0 })
@@ -227,9 +355,13 @@ export default function ExamModule() {
     )
   }
 
-  const card = examCard(c)
-  const cfg = examConfig(c)
-  const family = examFamily(c.id)
+  const activeC = scopedCollection || c
+  const card = examCard(activeC)
+  const cfg = examConfig(activeC, {
+    cadre: examCadre(activeC.id, activeC.title),
+    technical: isTechnicalExam(activeC.id, activeC.title),
+  })
+  const family = examFamily(activeC.id)
   const isSaved = saved.includes(id)
   const isMain = primary === id
   const sameSibling = rel.siblings.find((s) => s.rel === 'same')
@@ -245,17 +377,31 @@ export default function ExamModule() {
     }
   }
   const leadTitle = rel.lead ? siblingTitles[rel.lead[1]] : undefined
+  const activeBranchOpt =
+    activeBranchKey && activeBranchKey !== 'common'
+      ? branchMeta.branchOptions.find((b) => b.key === activeBranchKey) || null
+      : null
+  const commonQuestionsCount = c.section_list
+    .filter((s) => s.path.startsWith('general/'))
+    .reduce((acc, s) => acc + s.questions, 0)
 
   return (
     <div className="fexam">
       <div className="fexam-head">
         <div className="fexam-wrap fexam-head-in">
-          <Link to="/" className="fexam-back">← All exams</Link>
+          <Link to="/exams" className="fexam-back">← All exams</Link>
           <div className="fexam-id">
             <span className="fexam-stamp" style={{ background: `var(--subj-${card.slot}-bg)`, color: `var(--subj-${card.slot}-ink)` }}>{card.short}</span>
             <div className="fexam-titles">
-              <span className="fexam-eyebrow">MPSC · {categoryLabel(card.category)} · {cadreLabel(examCadre(c.id, c.title))}</span>
-              <h1>{c.title}</h1>
+              <span className="fexam-eyebrow">
+                MPSC · {categoryLabel(card.category)} · {cadreLabel(examCadre(activeC.id, activeC.title))}
+                {activeBranchKey === 'common'
+                  ? ' · Non-Technical & Common'
+                  : activeBranchOpt
+                    ? ` · ${activeBranchOpt.shortLabel}`
+                    : ''}
+              </span>
+              <h1>{activeC.title}</h1>
               {rel.lead && leadTitle && (
                 <span className="fexam-lead">
                   {rel.lead[0]}{' '}
@@ -284,8 +430,138 @@ export default function ExamModule() {
               <span>
                 {siblingTitles[sameSibling.id] || sameSibling.id} has the same syllabus. Save it too and your practice counts for both.
               </span>
-              <button type="button" className="fexam-btn" onClick={() => void toggleSave(sameSibling.id)} disabled={busy}>Save {siblingTitles[sameSibling.id] ? examCard({ ...c, id: sameSibling.id, title: siblingTitles[sameSibling.id] }).short : 'it'}</button>
+              <button type="button" className="fexam-btn" onClick={() => void toggleSave(sameSibling.id)} disabled={busy}>Save {siblingTitles[sameSibling.id] ? examCard({ ...activeC, id: sameSibling.id, title: siblingTitles[sameSibling.id] }).short : 'it'}</button>
               <button type="button" className="fexam-link-btn" onClick={dismissSuggest}>Not now</button>
+            </div>
+          )}
+          {hasBranchPicker && (
+            <div
+              className="fexam-chips"
+              role="group"
+              aria-label={
+                activeC.id === 'mcs-main'
+                  ? 'Filter exam by optional subject'
+                  : activeC.id === 'mizoram-health-service'
+                    ? 'Filter exam by medical sub-cadre'
+                    : 'Filter exam by technical branch'
+              }
+              style={{ paddingTop: 4, paddingBottom: 4 }}
+            >
+              <span className="fexam-code" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                {isCommonFirstModule
+                  ? 'Papers:'
+                  : activeC.id === 'mcs-main' || activeC.id === 'acf' || activeC.id === 'inspector-of-statistics-under-pl'
+                    ? 'Optional:'
+                    : activeC.id === 'mizoram-health-service'
+                      ? 'Sub-cadre:'
+                      : activeC.id === 'cdpo-under-social-welfare-deptt'
+                        ? 'Subject:'
+                        : activeC.id === 'cdpo-seo-lde'
+                          ? 'Post:'
+                          : activeC.id === 'assistant-leso-april-2026'
+                            ? 'Stream:'
+                            : 'Branch:'}
+              </span>
+              {branchMeta.branchOptions.length > 8 ? (
+                <select
+                  aria-label={
+                    activeC.id === 'mcs-main' || activeC.id === 'acf'
+                      ? 'Choose optional subject'
+                      : 'Choose branch'
+                  }
+                  value={activeBranchKey || ''}
+                  onChange={(e) => selectBranch(e.target.value || null)}
+                  className="fexam-chip"
+                  style={{ height: 34, fontSize: 13.5, padding: '0 12px', maxWidth: '100%' }}
+                >
+                  <option value="">
+                    {activeC.id === 'mcs-main' || activeC.id === 'acf'
+                      ? 'All subjects (Compulsory + all optionals)'
+                      : 'All branches'}
+                  </option>
+                  {branchMeta.branchOptions.map((b) => (
+                    <option key={b.key} value={b.key}>
+                      {b.label} ({b.questions.toLocaleString('en-IN')} Qs)
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <>
+                  {isCommonFirstModule && branchMeta.commonPaths.length > 0 && (
+                    <button
+                      type="button"
+                      aria-pressed={activeBranchKey === 'common'}
+                      className={'fexam-chip' + (activeBranchKey === 'common' ? ' is-on' : '')}
+                      style={{ height: 32, fontSize: 13, padding: '0 12px' }}
+                      onClick={() => selectBranch('common')}
+                    >
+                      <span>Non-Technical &amp; Common</span>
+                      {commonQuestionsCount > 0 && (
+                        <span className="fexam-code" style={{ fontSize: 11.5, opacity: 0.8 }}>
+                          {commonQuestionsCount.toLocaleString('en-IN')}
+                        </span>
+                      )}
+                    </button>
+                  )}
+                  {!isCommonFirstModule && (
+                    <button
+                      type="button"
+                      aria-pressed={!activeBranchKey}
+                      className={'fexam-chip' + (!activeBranchKey ? ' is-on' : '')}
+                      style={{ height: 32, fontSize: 13, padding: '0 12px' }}
+                      onClick={() => selectBranch(null)}
+                    >
+                      {activeC.id === 'mizoram-health-service' ? 'All sub-cadres' : 'All branches'}
+                    </button>
+                  )}
+                  {branchMeta.branchOptions.map((b) => {
+                    const on = activeBranchKey === b.key
+                    return (
+                      <button
+                        key={b.key}
+                        type="button"
+                        aria-pressed={on}
+                        className={'fexam-chip' + (on ? ' is-on' : '')}
+                        style={{ height: 32, fontSize: 13, padding: '0 12px' }}
+                        onClick={() => selectBranch(b.key)}
+                      >
+                        <span>{isCommonFirstModule ? `+ ${b.shortLabel}` : b.shortLabel}</span>
+                        {b.questions > 0 && (
+                          <span className="fexam-code" style={{ fontSize: 11.5, opacity: 0.8 }}>
+                            {b.questions.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                  {isCommonFirstModule && (
+                    <button
+                      type="button"
+                      aria-pressed={!activeBranchKey}
+                      className={'fexam-chip' + (!activeBranchKey ? ' is-on' : '')}
+                      style={{ height: 32, fontSize: 13, padding: '0 12px' }}
+                      onClick={() => selectBranch(null)}
+                    >
+                      All papers
+                    </button>
+                  )}
+                </>
+              )}
+              {activeBranchKey && activeBranchKey !== 'common' && branchMeta.commonPaths.length > 0 && (
+                <>
+                  <span className="fexam-divider" aria-hidden="true" />
+                  <button
+                    type="button"
+                    aria-pressed={includeCommon}
+                    className={'fexam-chip is-check' + (includeCommon ? ' is-on' : '')}
+                    style={{ height: 32, fontSize: 13, padding: '0 12px' }}
+                    onClick={toggleIncludeCommon}
+                  >
+                    <span className="fexam-box">{includeCommon ? '✓' : ''}</span>
+                    Include {isCommonFirstModule ? 'Common papers' : branchMeta.commonLabel}
+                  </button>
+                </>
+              )}
             </div>
           )}
           <nav role="tablist" aria-label="Exam sections" className="fexam-tabs">
@@ -302,9 +578,10 @@ export default function ExamModule() {
         <main className="fexam-main-col">
           {tab === 'overview' && (
             <Overview
-              c={c}
+              c={activeC}
               cfg={cfg}
               topics={topics}
+              sectionTopics={sectionTopics}
               progress={progress}
               mocks={mocks}
               signedIn={!!signedIn}
@@ -315,14 +592,41 @@ export default function ExamModule() {
               setTab={setTab}
             />
           )}
-          {tab === 'syllabus' && <Syllabus c={c} cfg={cfg} topics={topics} setTab={setTab} />}
-          {tab === 'papers' && <Papers c={c} family={family} sameId={sameSibling?.id} sameTitle={sameSibling ? siblingTitles[sameSibling.id] : undefined} currentPatternFromYear={cfg.currentPatternFromYear} />}
+          {tab === 'syllabus' && (
+            <Syllabus
+              c={activeC}
+              cfg={cfg}
+              topics={topics}
+              sectionTopics={sectionTopics}
+              initialPaper={params.get('paper')}
+              setTab={setTab}
+            />
+          )}
+          {tab === 'papers' && (
+            <Papers
+              c={activeC}
+              family={family}
+              sameId={sameSibling?.id}
+              sameTitle={sameSibling ? siblingTitles[sameSibling.id] : undefined}
+              currentPatternFromYear={cfg.currentPatternFromYear}
+              legacyArchive={cfg.legacyArchive}
+              initialPaper={params.get('paper')}
+            />
+          )}
           {tab === 'practice' && (
             <Suspense fallback={<div className="fexam-skel" style={{ height: 300 }} />}>
-              <ExamPractice key={id + ':practice'} collectionId={c.id} sections={c.section_list} title={card.short} />
+              <ExamPractice
+                key={id + ':practice:' + (activeBranchKey || 'all') + ':' + (includeCommon ? '1' : '0')}
+                collectionId={activeC.id}
+                sections={activeC.section_list}
+                title={activeBranchOpt ? `${card.short} · ${activeBranchOpt.shortLabel}` : card.short}
+                hasWritten={activeC.paper_list.some((p) => p.descriptive > 0)}
+                syllabusSections={activeC.id === 'combined-prelims' ? resolveSections(cfg, topics, sectionTopics) : undefined}
+                forcedSectionPaths={activeSectionPaths}
+              />
             </Suspense>
           )}
-          {tab === 'mocks' && <Mocks c={c} intro={cfg.mockIntro} mocks={mocks} signedIn={!!signedIn} />}
+          {tab === 'mocks' && <Mocks c={activeC} intro={cfg.mockIntro} mocks={mocks} signedIn={!!signedIn} />}
         </main>
         {tab !== 'practice' && (
           <aside className="fexam-rail">
@@ -332,7 +636,7 @@ export default function ExamModule() {
               {signedIn ? (
                 <>
                   <Row l="Practice answered" v={progress ? progress.answered.toLocaleString('en-IN') + ' · ' + progress.correct.toLocaleString('en-IN') + ' right' : '0'} />
-                  <RevisedRow c={c} topics={topics} />
+                  <RevisedRow c={activeC} topics={topics} sectionTopics={sectionTopics} />
                   <Row l="Last mock" v={mocks[0] ? mockScore(mocks[0]) : '—'} />
                 </>
               ) : (
@@ -380,11 +684,49 @@ function useRevised() {
 
 const revisedKey = (examId: string, s: ResolvedSection, topicId: string) => examId + '|' + s.code + '|' + topicId
 
-function RevisedRow({ c, topics }: { c: CollectionDetail; topics: ExamStudyTopics | null }) {
+function RevisedRow({
+  c,
+  topics,
+  sectionTopics,
+}: {
+  c: CollectionDetail
+  topics: ExamStudyTopics | null
+  sectionTopics: Record<string, ExamStudyTopics | null>
+}) {
   const [revised] = useRevised()
-  const sections = resolveSections(examConfig(c), topics)
+  const sections = resolveSections(
+    examConfig(c, { cadre: examCadre(c.id, c.title), technical: isTechnicalExam(c.id, c.title) }),
+    topics,
+    sectionTopics,
+  )
   const all = sections.flatMap((s) => s.topics.map((t) => revisedKey(c.id, s, t.id)))
   return <Row l="Topics revised" v={all.filter((k) => revised[k]).length + ' / ' + all.length} />
+}
+
+function LegacySchemeNotice({ info }: { info?: LegacyArchiveInfo }) {
+  if (!info) return null
+  return (
+    <div
+      className="fexam-card"
+      role="note"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+        padding: '13px 16px',
+        background: 'rgba(180, 120, 24, 0.06)',
+        borderColor: 'rgba(180, 120, 24, 0.25)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span className="fexam-rel" style={{ margin: 0 }}>Earlier scheme · {info.yearsSpan}</span>
+        <strong style={{ fontSize: 13.5 }}>All past questions &amp; answers preserved for practice</strong>
+      </div>
+      <p className="fexam-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+        {info.note}
+      </p>
+    </div>
+  )
 }
 
 /* ---------------- Overview ---------------- */
@@ -393,6 +735,7 @@ function Overview({
   c,
   cfg,
   topics,
+  sectionTopics,
   progress,
   mocks,
   signedIn,
@@ -405,6 +748,7 @@ function Overview({
   c: CollectionDetail
   cfg: ReturnType<typeof examConfig>
   topics: ExamStudyTopics | null
+  sectionTopics: Record<string, ExamStudyTopics | null>
   progress: ExamProgressSummary | null
   mocks: MockSummary[]
   signedIn: boolean
@@ -414,12 +758,16 @@ function Overview({
   onSave: (id: string) => void
   setTab: (t: ExamTab, extra?: Record<string, string>) => void
 }) {
-  const sections = resolveSections(cfg, topics)
+  const sections = resolveSections(cfg, topics, sectionTopics)
   const rel = examRelations(c.id)
   const gateMock = cfg.gate ? mocks.find((m) => m.section_path && /aptitude|ii/i.test(m.section_path) && m.n_correct != null) : undefined
-  // CSAT: 2.5 marks a question, a third lost for a wrong answer.
+  // Paper II: 100 questions × 2 marks = 200 marks; one-third lost for a wrong answer.
   const gatePct = gateMock && gateMock.total ? Math.max(0, ((gateMock.n_correct || 0) - (gateMock.n_wrong || 0) / 3) / gateMock.total) : null
-  const hasBooks = sections.some((s) => s.subjectId)
+  const hasBooks = sections.some((s) => s.subjectId || s.subjectIds?.length)
+  const shelfPapers = Array.from(new Set(sections.map((s) => s.paper)))
+  const hasPaperShelfTabs = sections.length > 6 && shelfPapers.length > 1
+  const [shelfPaper, setShelfPaper] = useState<'I' | 'II' | 'all'>('I')
+  const shelfSections = hasPaperShelfTabs && shelfPaper !== 'all' ? sections.filter((s) => s.paper === shelfPaper) : sections
   const localBookmark = useMemo(() => readLatestExamBookmark(c.id), [c.id])
 
   return (
@@ -445,6 +793,8 @@ function Overview({
         </div>
       )}
 
+      <LegacySchemeNotice info={cfg.legacyArchive} />
+
       <div className="fexam-facts">
         {cfg.facts.map((f) => (
           <div key={f.l}>
@@ -469,14 +819,24 @@ function Overview({
                   </div>
                   <span className="fexam-muted">
                     {gatePct == null
-                      ? 'Pass mark: 66 of 200. Take a Paper II mock to see where you stand.'
+                      ? 'Pass mark: 66 of 200 (33%). Take a Paper II mock to see where you stand.'
                       : 'Your last Paper II mock: about ' + Math.round(gatePct * 200) + ' of 200. ' + (gatePct >= 0.33 ? 'Above the pass mark.' : 'Below the 66 pass mark.')}
                   </span>
                 </>
               )}
-              <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('papers')}>
-                {p.paper === 'II' ? 'Paper II papers' : 'Paper I papers'} →
-              </button>
+              <div className="fexam-papercard-actions">
+                {p.sectionPath && (
+                  <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('practice', { section: p.sectionPath! })}>
+                    Practise Paper {p.paper} →
+                  </button>
+                )}
+                <button type="button" className="fexam-link-btn" onClick={() => setTab('syllabus', { paper: p.paper })}>
+                  Syllabus
+                </button>
+                <button type="button" className="fexam-link-btn" onClick={() => setTab('papers', { paper: p.paper })}>
+                  {p.paper === 'II' ? 'Paper II papers' : 'Paper I papers'}
+                </button>
+              </div>
             </div>
           ))}
         </section>
@@ -518,24 +878,42 @@ function Overview({
         <section className="bk-shelf-wrap fexam-shelf">
           <div className="bk-shelf-head">
             <div>
-              <span className="fexam-kicker">{cfg.sections ? 'Syllabus' : 'Subjects'}</span>
-              <h2>{cfg.sections?.some((s) => s.marks) ? 'Marks by section' : 'Questions by section'}</h2>
+              <span className="fexam-kicker">{cfg.sections ? 'Official syllabus' : 'Subjects'}</span>
+              <h2>{cfg.sections?.some((s) => s.marks) ? 'Marks by section' : 'Syllabus units & practice'}</h2>
             </div>
-            <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('syllabus')}>Full syllabus →</button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {hasPaperShelfTabs && (
+                <div className="fexam-seg" role="group" aria-label="Filter syllabus shelf by paper">
+                  <button type="button" aria-pressed={shelfPaper === 'I'} className={shelfPaper === 'I' ? 'is-on' : ''} onClick={() => setShelfPaper('I')}>
+                    Paper I ({sections.filter((s) => s.paper === 'I').length})
+                  </button>
+                  <button type="button" aria-pressed={shelfPaper === 'II'} className={shelfPaper === 'II' ? 'is-on' : ''} onClick={() => setShelfPaper('II')}>
+                    Paper II ({sections.filter((s) => s.paper === 'II').length})
+                  </button>
+                  <button type="button" aria-pressed={shelfPaper === 'all'} className={shelfPaper === 'all' ? 'is-on' : ''} onClick={() => setShelfPaper('all')}>
+                    All
+                  </button>
+                </div>
+              )}
+              <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('syllabus')}>Full syllabus →</button>
+            </div>
           </div>
           <div className="bk-shelf-grid">
-            {sections.map((s) => (
-              <ConceptBook
-                key={s.code}
-                to={s.subjectId ? `/exams/${encodeURIComponent(c.id)}?view=practice&subject_id=${encodeURIComponent(s.subjectId)}#exam-question-browser` : `/exams/${encodeURIComponent(c.id)}?view=syllabus`}
-                title={s.name}
-                eyebrow={s.code}
-                subtitle={s.detail}
-                meta={[s.marks ? s.marks + ' marks' : '', s.questions ? s.questions.toLocaleString('en-IN') + ' Qs' : s.subjectId ? '' : 'Written'].filter(Boolean).join(' · ')}
-                peekTitle={s.subjectId ? 'Practise' : 'Written'}
-                peekNote={s.topics.slice(0, 3).map((t) => t.title).join(' · ') || s.detail}
-              />
-            ))}
+            {shelfSections.map((s) => {
+              const practisable = Boolean(s.subjectId || s.subjectIds?.length || s.practiceParams)
+              return (
+                <ConceptBook
+                  key={s.code}
+                  to={sectionPracticeHref(c.id, s)}
+                  title={s.name}
+                  eyebrow={s.code}
+                  subtitle={s.detail}
+                  meta={[s.marks ? s.marks + ' marks' : '', s.questions ? s.questions.toLocaleString('en-IN') + ' Qs' : practisable ? '' : 'Written'].filter(Boolean).join(' · ')}
+                  peekTitle={practisable ? 'Practise' : 'Written'}
+                  peekNote={s.topics.slice(0, 3).map((t) => t.title).join(' · ') || s.detail}
+                />
+              )
+            })}
           </div>
           <div className="bk-shelf-ledge" aria-hidden="true" />
         </section>
@@ -550,17 +928,26 @@ function Syllabus({
   c,
   cfg,
   topics,
+  sectionTopics,
+  initialPaper,
   setTab,
 }: {
   c: CollectionDetail
   cfg: ReturnType<typeof examConfig>
   topics: ExamStudyTopics | null
+  sectionTopics: Record<string, ExamStudyTopics | null>
+  initialPaper?: string | null
   setTab: (t: ExamTab, extra?: Record<string, string>) => void
 }) {
   const [revised, toggle] = useRevised()
-  const sections = resolveSections(cfg, topics)
+  const sections = resolveSections(cfg, topics, sectionTopics)
   const papers = Array.from(new Set(sections.map((s) => s.paper)))
-  const [paper, setPaper] = useState<'all' | 'I' | 'II'>('all')
+  const [paper, setPaper] = useState<'all' | 'I' | 'II'>(() =>
+    initialPaper === 'I' || initialPaper === 'II' ? initialPaper : 'all',
+  )
+  useEffect(() => {
+    if (initialPaper === 'I' || initialPaper === 'II') setPaper(initialPaper)
+  }, [initialPaper])
   const shown = sections.filter((s) => paper === 'all' || s.paper === paper)
   const all = sections.flatMap((s) => s.topics.map((t) => revisedKey(c.id, s, t.id)))
   const done = all.filter((k) => revised[k]).length
@@ -569,6 +956,7 @@ function Syllabus({
 
   return (
     <div className="fexam-stack is-tight">
+      <LegacySchemeNotice info={cfg.legacyArchive} />
       {cfg.officialSyllabus && (
         <div className="fexam-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '14px 18px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -593,46 +981,79 @@ function Syllabus({
       <div className="fexam-toolbar">
         {papers.length > 1 && cfg.sections ? (
           <div className="fexam-seg" role="group" aria-label="Paper">
-            {(['all', ...papers] as const).map((p) => (
-              <button key={p} type="button" aria-pressed={paper === p} className={paper === p ? 'is-on' : ''} onClick={() => setPaper(p as 'all' | 'I' | 'II')}>
-                {p === 'all' ? 'Both papers' : 'Paper ' + p}
-              </button>
-            ))}
+            {(['all', ...papers] as const).map((p) => {
+              const count = p === 'all' ? sections.length : sections.filter((s) => s.paper === p).length
+              return (
+                <button key={p} type="button" aria-pressed={paper === p} className={paper === p ? 'is-on' : ''} onClick={() => setPaper(p as 'all' | 'I' | 'II')}>
+                  {p === 'all' ? `Both papers (${count})` : `Paper ${p} (${count})`}
+                </button>
+              )
+            })}
           </div>
         ) : (
           <span />
         )}
         <span className="fexam-muted">{done} of {all.length} topics revised</span>
       </div>
-      {shown.map((s) => (
-        <section key={s.code} className="fexam-card fexam-syl">
-          <div className="fexam-syl-head">
-            <span className="fexam-code">{s.code}</span>
-            <h3>{s.name}</h3>
-            <span className="fexam-muted">{s.detail}</span>
-          </div>
-          {s.syllabusSummary && <p className="fexam-syl-summary">{s.syllabusSummary}</p>}
-          {s.topics.length === 0 && <p className="fexam-muted">No topics are mapped for this section yet.</p>}
-          {s.topics.map((t) => {
-            const key = revisedKey(c.id, s, t.id)
-            const on = !!revised[key]
-            return (
-              <div key={t.id} className={'fexam-topic' + (on ? ' is-done' : '')}>
-                <button type="button" className="fexam-check" aria-pressed={on} aria-label={(on ? 'Unmark ' : 'Mark ') + t.title + ' revised'} onClick={() => toggle(key)}>
-                  {on ? '✓' : ''}
+      {shown.map((s) => {
+        const unitPractice = sectionPracticeParams(s)
+        return (
+          <section key={s.code} className="fexam-card fexam-syl">
+            <div className="fexam-syl-head">
+              <span className="fexam-code">{s.code}</span>
+              <h3>{s.name}</h3>
+              {s.questions > 0 && <span className="fexam-code">{s.questions.toLocaleString('en-IN')} Qs</span>}
+              {unitPractice && s.questions > 0 && (
+                <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('practice', unitPractice)}>
+                  Practise unit →
                 </button>
-                <span className="fexam-topic-name">{t.title}</span>
-                {t.questions > 0 && <span className="fexam-code">{t.questions.toLocaleString('en-IN')}</span>}
-                {s.subjectId && t.questions > 0 && (
-                  <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('practice', { subject_id: s.subjectId!, topic_id: t.id })}>
-                    Practise →
+              )}
+            </div>
+            {s.syllabusSummary ? (
+              <p className="fexam-syl-summary">{s.syllabusSummary}</p>
+            ) : (
+              <span className="fexam-muted">{s.detail}</span>
+            )}
+            {s.topics.length === 0 && <p className="fexam-muted">No topics are mapped for this section yet.</p>}
+            {s.topics.map((t) => {
+              const key = revisedKey(c.id, s, t.id)
+              const on = !!revised[key]
+              const topicPractice = (() => {
+                if (t.questions <= 0) return null
+                const targetSubject = t.subjectId || s.subjectId
+                if (!targetSubject) return unitPractice
+                const out: Record<string, string> = {}
+                if (t.sectionPath || s.sectionPath) out.section = (t.sectionPath || s.sectionPath)!
+                out.subject_id = targetSubject
+                if (!t.wholeSubject && !t.id.startsWith('unit:') && !t.id.startsWith('static:')) out.topic_id = t.id
+                return out
+              })()
+              return (
+                <div key={t.id} className={'fexam-topic' + (on ? ' is-done' : '')}>
+                  <button type="button" className="fexam-check" aria-pressed={on} aria-label={(on ? 'Unmark ' : 'Mark ') + t.title + ' revised'} onClick={() => toggle(key)}>
+                    {on ? '✓' : ''}
                   </button>
-                )}
-              </div>
-            )
-          })}
-        </section>
-      ))}
+                  <span className="fexam-topic-name">{t.title}</span>
+                  {t.questions > 0 && <span className="fexam-code">{t.questions.toLocaleString('en-IN')}</span>}
+                  {topicPractice && (
+                    <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('practice', topicPractice)}>
+                      Practise →
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </section>
+        )
+      })}
+      {c.id === 'combined-prelims' && (
+        <div className="fexam-card" style={{ padding: '14px 18px', fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+          <strong style={{ color: 'var(--text-primary)' }}>Official Evaluation Rules (MCS CCE 2025):</strong>{' '}
+          <strong>Note 1:</strong> MPSC fixes the Paper I qualifying cutoff at its discretion.{' '}
+          <strong>Note 2:</strong> Paper II is qualifying with a minimum of 33% (66 / 200 marks).{' '}
+          <strong>Note 3:</strong> Appearing in both Paper I and Paper II is mandatory for evaluation.
+        </div>
+      )}
       <p className="fexam-muted fexam-note">
         Ticks are your own revision checklist and stay on this device. Question counts are past-paper questions in the bank, including booklet copies; they do not
         confirm full syllabus coverage.
@@ -648,14 +1069,23 @@ interface PaperRow {
   paper: CollectionPaper
   examId: string
   year: number | null
+  paperNum: 'I' | 'II' | null
   series: number
   from?: string
 }
 
 function paperRows(c: CollectionDetail, from?: string): PaperRow[] {
-  return groupSourceBooklets(c.paper_list).map((g) => {
+  const groups = c.id === 'combined-prelims' ? groupMcsBooklets(c.paper_list) : groupSourceBooklets(c.paper_list)
+  return groups.map((g) => {
     const p = representativeBooklet(g)
-    return { key: c.id + ':' + g.id, paper: p, examId: c.id, year: p.year, series: g.papers.filter((x) => sourceBookletIdentity(x)).length, from }
+    const paperNum: 'I' | 'II' | null =
+      p.paper_number === 'II' || p.section_path === 'aptitude'
+        ? 'II'
+        : p.paper_number === 'I' || p.section_path === 'gs'
+          ? 'I'
+          : null
+    const seriesCount = c.id === 'combined-prelims' ? g.papers.length : g.papers.filter((x) => sourceBookletIdentity(x)).length
+    return { key: c.id + ':' + g.id, paper: p, examId: c.id, year: p.year, paperNum, series: seriesCount, from }
   })
 }
 
@@ -665,17 +1095,29 @@ function Papers({
   sameId,
   sameTitle,
   currentPatternFromYear,
+  legacyArchive,
+  initialPaper,
 }: {
   c: CollectionDetail
   family?: ExamFamily | null
   sameId?: string
   sameTitle?: string
   currentPatternFromYear?: number
+  legacyArchive?: LegacyArchiveInfo
+  initialPaper?: string | null
 }) {
   const [year, setYear] = useState<number | 'all'>('all')
+  const [schemeFilter, setSchemeFilter] = useState<'all' | 'current' | 'earlier'>('all')
+  const [paperFilter, setPaperFilter] = useState<'all' | 'I' | 'II'>(() =>
+    initialPaper === 'I' || initialPaper === 'II' ? initialPaper : 'all',
+  )
   const [includeShared, setIncludeShared] = useState(Boolean(family))
   const [sharedCols, setSharedCols] = useState<CollectionDetail[]>([])
   const [loadingShared, setLoadingShared] = useState(false)
+
+  useEffect(() => {
+    if (initialPaper === 'I' || initialPaper === 'II') setPaperFilter(initialPaper)
+  }, [initialPaper])
 
   const companionIds = useMemo(
     () => (family ? family.companionPaperIds : sameId ? [sameId] : []),
@@ -685,6 +1127,8 @@ function Papers({
   useEffect(() => {
     setIncludeShared(Boolean(family))
     setSharedCols([])
+    setSchemeFilter('all')
+    setYear('all')
   }, [c.id, family])
 
   useEffect(() => {
@@ -727,10 +1171,88 @@ function Papers({
     (a, b) => (b.year || 0) - (a.year || 0) || (a.paper.paper_number || '').localeCompare(b.paper.paper_number || '') || a.key.localeCompare(b.key),
   )
   const years = Array.from(new Set(rows.map((r) => r.year).filter((y): y is number => y != null))).sort((a, b) => b - a)
-  const shown = rows.filter((r) => year === 'all' || r.year === year)
+  const hasPaperI = rows.some((r) => r.paperNum === 'I')
+  const hasPaperII = rows.some((r) => r.paperNum === 'II')
+  const showPaperFilter = hasPaperI && hasPaperII
+  const isEarlierRow = (r: PaperRow) => Boolean(currentPatternFromYear && (r.year == null || r.year < currentPatternFromYear))
+  const currentSchemeCount = currentPatternFromYear ? rows.filter((r) => !isEarlierRow(r)).length : 0
+  const earlierSchemeCount = currentPatternFromYear ? rows.filter((r) => isEarlierRow(r)).length : 0
+  const showSchemeFilter = Boolean(currentPatternFromYear && currentSchemeCount > 0 && earlierSchemeCount > 0)
+  const shown = rows.filter(
+    (r) =>
+      (year === 'all' || r.year === year) &&
+      (paperFilter === 'all' || r.paperNum === paperFilter) &&
+      (!showSchemeFilter ||
+        schemeFilter === 'all' ||
+        (schemeFilter === 'current' ? !isEarlierRow(r) : isEarlierRow(r))),
+  )
+  const paperMockExtra = c.id === 'combined-prelims' ? '&minutes=120' : ''
 
   return (
     <div className="fexam-stack is-tight">
+      <LegacySchemeNotice info={legacyArchive} />
+      {(showPaperFilter || showSchemeFilter) && (
+        <div className="fexam-toolbar" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {showPaperFilter && (
+              <div className="fexam-seg" role="group" aria-label="Filter past papers by paper">
+                <button type="button" aria-pressed={paperFilter === 'all'} className={paperFilter === 'all' ? 'is-on' : ''} onClick={() => setPaperFilter('all')}>
+                  Both papers
+                </button>
+                <button type="button" aria-pressed={paperFilter === 'I'} className={paperFilter === 'I' ? 'is-on' : ''} onClick={() => setPaperFilter('I')}>
+                  {c.id === 'combined-prelims' ? 'Paper I · GS' : 'Paper I'}
+                </button>
+                <button type="button" aria-pressed={paperFilter === 'II'} className={paperFilter === 'II' ? 'is-on' : ''} onClick={() => setPaperFilter('II')}>
+                  {c.id === 'combined-prelims' ? 'Paper II · Aptitude' : 'Paper II'}
+                </button>
+              </div>
+            )}
+            {showSchemeFilter && currentPatternFromYear && (
+              <div className="fexam-seg" role="group" aria-label="Filter past papers by syllabus scheme">
+                <button
+                  type="button"
+                  aria-pressed={schemeFilter === 'all'}
+                  className={schemeFilter === 'all' ? 'is-on' : ''}
+                  onClick={() => {
+                    setSchemeFilter('all')
+                    setYear('all')
+                  }}
+                >
+                  All schemes ({rows.length})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={schemeFilter === 'current'}
+                  className={schemeFilter === 'current' ? 'is-on' : ''}
+                  onClick={() => {
+                    setSchemeFilter('current')
+                    setYear('all')
+                  }}
+                >
+                  Current ({currentPatternFromYear}+ · {currentSchemeCount})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={schemeFilter === 'earlier'}
+                  className={schemeFilter === 'earlier' ? 'is-on' : ''}
+                  onClick={() => {
+                    setSchemeFilter('earlier')
+                    setYear('all')
+                  }}
+                >
+                  Earlier scheme ({earlierSchemeCount})
+                </button>
+              </div>
+            )}
+          </div>
+          <span className="fexam-muted">{shown.length} {shown.length === 1 ? 'paper' : 'papers'}</span>
+        </div>
+      )}
+      {showSchemeFilter && schemeFilter === 'earlier' && currentPatternFromYear && (
+        <p className="fexam-muted" style={{ margin: 0, fontSize: 13 }}>
+          Earlier-scheme past papers (before {currentPatternFromYear}). All questions and checked answers are kept here for shared-topic practice.
+        </p>
+      )}
       <div className="fexam-chips">
         {(['all', ...years.slice(0, 8)] as const).map((y) => (
           <button key={y} type="button" aria-pressed={year === y} className={'fexam-chip' + (year === y ? ' is-on' : '')} onClick={() => setYear(y)}>
@@ -742,14 +1264,14 @@ function Papers({
             <span className="fexam-divider" aria-hidden="true" />
             <button type="button" aria-pressed={includeShared} className={'fexam-chip is-check' + (includeShared ? ' is-on' : '')} onClick={() => setIncludeShared((v) => !v)}>
               <span className="fexam-box">{includeShared ? '✓' : ''}</span>
-              {family ? 'Include shared family papers' : `Include ${sameTitle ? examCard({ ...c, id: sameId || '', title: sameTitle }).short : 'shared'} papers`}
+              {family ? family.toggleLabel : `Include ${sameTitle ? examCard({ ...c, id: sameId || '', title: sameTitle }).short : 'shared'} papers`}
             </button>
           </>
         )}
       </div>
       {includeShared && loadingShared && <p className="fexam-muted" role="status">Loading shared papers…</p>}
       <div className="fexam-card fexam-list">
-        {shown.length === 0 && <p className="fexam-empty">No papers for that year.</p>}
+        {shown.length === 0 && <p className="fexam-empty">No papers match those filters.</p>}
         {shown.map((r) => {
           const t = paperTitle(r.paper, r.examId)
           const base = '/exams/' + encodeURIComponent(r.examId)
@@ -761,8 +1283,8 @@ function Papers({
                 <span>
                   <strong>{t.title}</strong>
                   {r.from && <span className="fexam-rel is-overlap">From {r.from}</span>}
-                  {currentPatternFromYear && r.year != null && r.year < currentPatternFromYear && (
-                    <span className="fexam-rel">Earlier pattern</span>
+                  {currentPatternFromYear && isEarlierRow(r) && (
+                    <span className="fexam-rel">Earlier scheme</span>
                   )}
                 </span>
                 <span className="fexam-muted">
@@ -770,9 +1292,14 @@ function Papers({
                   {r.series > 1 ? ' · ' + r.series + ' booklet series' : ''}
                 </span>
               </span>
-              <Link to={`${base}/paper?paper=${pid}`} className="fexam-btn is-ghost">Read &amp; answer</Link>
+              <Link
+                to={`${base}/paper?paper=${pid}${r.paper.questions === 0 && r.paper.source_pdf_url ? '&view=source' : ''}`}
+                className="fexam-btn is-ghost"
+              >
+                {r.paper.questions === 0 && r.paper.source_pdf_url ? 'Open paper PDF' : 'Read & answer'}
+              </Link>
               {r.paper.allow_timed_test && r.paper.scorable >= 10 && (
-                <Link to={`${base}/mock?paper=${pid}`} className="fexam-link-btn is-strong">Take as mock</Link>
+                <Link to={`${base}/mock?paper=${pid}${paperMockExtra}`} className="fexam-link-btn is-strong">Take as mock</Link>
               )}
             </div>
           )
@@ -785,16 +1312,18 @@ function Papers({
 /* ---------------- Mock tests ---------------- */
 
 function Mocks({ c, intro, mocks, signedIn }: { c: CollectionDetail; intro: string; mocks: MockSummary[]; signedIn: boolean }) {
-  const neg = c.id === 'udc' || c.id === 'assistant' || c.id === 'combined-prelims' ? '&neg=0.33' : ''
+  const isPrelims = c.id === 'combined-prelims'
+  const neg = c.id === 'udc' || c.id === 'assistant' || isPrelims ? '&neg=0.33' : ''
   const base = '/exams/' + encodeURIComponent(c.id)
   const cards: { t: string; d: string; to: string; primary?: boolean }[] = []
   const sections = c.section_list.filter((s) => s.scorable >= 20)
   if (sections.length >= 2) {
     for (const s of sections.slice(0, 2)) {
+      const quickMins = isPrelims ? 24 : 20
       cards.push({
         t: s.title.replace(/^Paper\s+(I+)\s*·\s*/, 'Paper $1 · ') + ' · quick mock',
-        d: '20 questions · 20 minutes' + (c.id === 'combined-prelims' && /aptitude/i.test(s.path) ? ' · shows pass or fail' : ''),
-        to: `${base}/mock?section=${encodeURIComponent(s.path)}&count=20&minutes=20${neg}`,
+        d: `20 questions · ${quickMins} minutes` + (isPrelims ? ' · −⅓ negative' : '') + (isPrelims && /aptitude/i.test(s.path) ? ' · 33% qualifying gate' : ''),
+        to: `${base}/mock?section=${encodeURIComponent(s.path)}&count=20&minutes=${quickMins}${neg}`,
         primary: true,
       })
     }
@@ -810,7 +1339,8 @@ function Mocks({ c, intro, mocks, signedIn }: { c: CollectionDetail; intro: stri
   }
   for (const p of Array.from(latest.values()).slice(0, 2)) {
     const t = paperTitle(p, c.id)
-    cards.push({ t: 'Full ' + t.title.split(' · ').slice(0, 2).join(' · ') + (p.year ? ' · ' + p.year : ''), d: t.detail, to: `${base}/mock?paper=${encodeURIComponent(p.id)}` })
+    const fullExtra = isPrelims ? '&minutes=120' : ''
+    cards.push({ t: 'Full ' + t.title.split(' · ').slice(0, 2).join(' · ') + (p.year ? ' · ' + p.year : ''), d: t.detail, to: `${base}/mock?paper=${encodeURIComponent(p.id)}${fullExtra}` })
   }
 
   return (

@@ -97,13 +97,25 @@ def test_short_table_values_keep_context_and_dipr_keeps_state_topic(clean):
  inputs=clean.execute("SELECT payload FROM ca_brief_inputs WHERE brief_id='brief_daily_2026-11-16'").fetchone()['payload']
  assert 'Mizoram' in inputs['sources'][0]['relevance']['topics']
 
+def _today_pib_html():
+ from zoneinfo import ZoneInfo
+ stamp=datetime.now(ZoneInfo('Asia/Kolkata')).strftime('%d %b %Y').upper().encode()
+ return PIB_HTML.replace(b'16 NOV 2026',stamp)
+
 def test_worker_collect_only_stages_packets_without_provider_call(clean,monkeypatch):
- capture(clean);monkeypatch.setattr(sources,'fetch_feed',lambda _: [pages.parse_article(PIB_HTML,PIB,'pib-releases')]);post=Mock();monkeypatch.setattr(yt.requests,'post',post)
+ html=_today_pib_html()
+ row=pages.parse_article(html,PIB,'pib-releases');sources.save_item(clean,'pib-releases',row)
+ clean.execute("UPDATE ca_source_feeds SET enabled=true WHERE id='pib-releases'")
+ monkeypatch.setattr(sources,'fetch_feed',lambda _: [pages.parse_article(html,PIB,'pib-releases')]);post=Mock();monkeypatch.setattr(yt.requests,'post',post)
  result=worker.run(clean,collect_only=True);assert result['status']=='succeeded'
  assert any(r['status']=='brief_collected' for r in result['results']);post.assert_not_called()
 
 def test_brief_generation_shared_budget_and_free_source_kind(clean,monkeypatch):
- capture(clean);clean.execute('UPDATE ca_briefs SET next_attempt_at=now()');monkeypatch.setattr(sources,'fetch_feed',lambda _: [pages.parse_article(PIB_HTML,PIB,'pib-releases')])
+ html=_today_pib_html()
+ row=pages.parse_article(html,PIB,'pib-releases');sources.save_item(clean,'pib-releases',row)
+ clean.execute("UPDATE ca_source_feeds SET enabled=true WHERE id='pib-releases'")
+ briefs.prepare(clean)
+ clean.execute('UPDATE ca_briefs SET next_attempt_at=now()');monkeypatch.setattr(sources,'fetch_feed',lambda _: [pages.parse_article(html,PIB,'pib-releases')])
  for key,value in {'CA_GENERATION_ENABLED':'1','CA_GEMINI_FREE_PROJECT':'1','CA_GEMINI_API_KEY':'synthetic-key','CA_GEMINI_MODEL':'gemini-3.8-flash','CA_LLM_PROVIDER':'gemini','CA_DAILY_CALL_LIMIT':'1'}.items():monkeypatch.setenv(key,value)
  r=Mock(status_code=200,content=b'{}');r.json.return_value={'candidates':[{'content':{'parts':[{'text':json.dumps(PAYLOAD)}]}}]};post=Mock(return_value=r);monkeypatch.setattr(yt.requests,'post',post)
  result=worker.run(clean,limit=1);assert any(x['status']=='draft_ready' for x in result['results'])
@@ -156,3 +168,45 @@ def test_duplicate_claims_rejected_and_unknown_citations_invalid():
  with pytest.raises(yt.PipelineError,match='duplicate facts'):briefs.validate(bad,inputs)
  bad=copy.deepcopy(PAYLOAD);bad['facts'][0]['cue_ids']=[99]
  with pytest.raises(ValueError):briefs.validate(bad,inputs)
+
+def test_snapshot_balances_agencies_and_demotes_ceremonial_notices():
+ base={'kind':'official','content_hash':'a'*64,'source_url':PIB,'published_at':NOW,'cues':[{'id':0,'text':BODY}],'language':'en','evidence_kind':'official_release'}
+ candidates=[
+  *[{'id':f'air-{i}','feed_id':'air-national','title':f'National economy cabinet mission update {i}',**base} for i in range(6)],
+  {'id':'dipr-1','feed_id':'mizoram-dipr','title':'Mizoram education scheme announced','published_at':NOW-timedelta(minutes=5),**{k:v for k,v in base.items() if k!='published_at'}},
+  {'id':'pib-1','feed_id':'pib-releases','title':'Union cabinet clears research policy','published_at':NOW-timedelta(minutes=10),**{k:v for k,v in base.items() if k!='published_at'}},
+  {'id':'rbi-1','feed_id':'rbi-press','title':'RBI monetary policy committee inflation review','published_at':NOW-timedelta(minutes=15),**{k:v for k,v in base.items() if k!='published_at'}},
+  {'id':'dipr-routine','feed_id':'mizoram-dipr','title':'Condolence message and greetings on the occasion','published_at':NOW,**{k:v for k,v in base.items() if k!='published_at'}},
+ ]
+ packet=briefs.snapshot(candidates)
+ chosen={s['id'] for s in packet['sources']}
+ assert len(packet['sources'])==8
+ assert {'dipr-1','pib-1','rbi-1'}<=chosen
+ assert 'dipr-routine' not in chosen
+
+def test_model_output_normalization_and_summary_repair(monkeypatch):
+ cues=[{'id':i,'text':f'Synthetic unit {i} about Mizoram governance, economy, and science developments.'} for i in range(6)]
+ meta_payload={
+  'summary':'Weekly current affairs brief covering synthetic topics only.',
+  'topics':['Governance'],
+  'facts':[{'id':f'f{i+1}','text':f'Synthetic exam-ready fact number {i+1} with concrete data.','topic':'Governance','cue_ids':[str(i)]} for i in range(6)],
+  'mcqs':[{'id':'q1','question':'Which option matches synthetic exam-ready fact number 1?','options':['Alpha','Beta','Gamma','Delta'],'correct_index':'b','difficulty':'medium','explanation':'Source unit 0 confirms Beta as the synthetic answer.','fact_ids':['f1']}],
+  'warnings':['Synthetic test only.'],
+ }
+ rich_payload={
+  **meta_payload,
+  'summary':'Mizoram & Northeast: Synthetic governance initiative expanded across Aizawl with verified benchmarks.\n\nEconomy & Science: Synthetic research allocation increased under the fictional national mission with quarterly tracking.',
+ }
+ for key,value in {'CA_GENERATION_ENABLED':'1','CA_GEMINI_FREE_PROJECT':'1','CA_GEMINI_API_KEY':'synthetic-key','CA_GEMINI_MODEL':'gemini-3.8-flash','CA_LLM_PROVIDER':'gemini'}.items():monkeypatch.setenv(key,value)
+ r1=Mock(status_code=200,content=b'{}');r1.json.return_value={'candidates':[{'content':{'parts':[{'text':json.dumps(meta_payload)}]}}]}
+ r2=Mock(status_code=200,content=b'{}');r2.json.return_value={'candidates':[{'content':{'parts':[{'text':json.dumps(rich_payload)}]}}]}
+ post=Mock(side_effect=[r1,r2]);monkeypatch.setattr(yt.requests,'post',post)
+ generated,model,attempts=yt.generate('Daily brief 2026-11-16','2026-11-16',cues,source_kind='multi_source_daily_brief')
+ assert attempts==2 and post.call_count==2 and model=='gemini-3.8-flash'
+ assert '\n\n' in generated.summary and generated.mcqs[0].correct_index==1 and generated.facts[0].cue_ids==[0]
+ assert 'meta-openers' in post.call_args_list[1].kwargs['json']['contents'][0]['parts'][0]['text']
+
+def test_pib_discovery_accepts_press_release_page_links():
+ html=b'<a href="/PressReleasePage.aspx?PRID=999991">Synthetic Page</a><a href="/PressReleaseDetail.aspx?PRID=999992">Synthetic Detail</a>'
+ links=pages.discover(html,'pib-releases')
+ assert links==['https://www.pib.gov.in/PressReleaseDetail.aspx?PRID=999991&reg=1&lang=1','https://www.pib.gov.in/PressReleaseDetail.aspx?PRID=999992&reg=1&lang=1']

@@ -8,6 +8,7 @@ import UdcStudySessions from '../components/UdcStudySessions'
 const Mistakes = lazy(() => import('./Mistakes'))
 const Vocabulary = lazy(() => import('./Vocabulary'))
 const SavedSession = lazy(() => import('./DailyRevision'))
+const RevisionMockBuilder = lazy(() => import('../components/RevisionMockBuilder'))
 
 export default function Revise() {
   const [params, setParams] = useSearchParams()
@@ -32,14 +33,15 @@ export default function Revise() {
   const generation = useRef(0)
   const starting = useRef(false)
 
-  const tab = ['review', 'queue', 'vocabulary', 'legacy'].includes(params.get('tab') || '')
+  const tab = ['review', 'mock', 'queue', 'vocabulary', 'legacy'].includes(params.get('tab') || '')
     ? params.get('tab')!
     : 'review'
+  const mockTab = tab === 'mock'
   const vocabulary = tab === 'vocabulary'
   const legacy = tab === 'legacy' && /^rev_[a-f0-9]+$/.test(params.get('session') || '')
   const wordDeck = params.get('word_deck') || undefined
   const itemType = params.get('item_type') === 'vocab' ? 'vocab' : 'all'
-  const sid = !vocabulary && !legacy ? params.get('session') : null
+  const sid = !mockTab && !vocabulary && !legacy ? params.get('session') : null
   const through = params.get('through') || undefined
 
   async function more() {
@@ -77,7 +79,7 @@ export default function Revise() {
     generation.current++
     setQueue(null)
     setError('')
-    if (!sid && !vocabulary && !legacy) {
+    if (!sid && !mockTab && !vocabulary && !legacy) {
       getReviewQueue(0, wordDeck)
         .then((q) => {
           if (live) setQueue(q)
@@ -98,7 +100,7 @@ export default function Revise() {
       generation.current++
       window.removeEventListener('ism-auth-change', refresh)
     }
-  }, [sid, vocabulary, legacy, retry, wordDeck])
+  }, [sid, mockTab, vocabulary, legacy, retry, wordDeck])
 
   async function start() {
     if (starting.current) return
@@ -180,6 +182,7 @@ export default function Revise() {
             {(
               [
                 ['review', 'Smart Review'],
+                ['mock', 'Revision Mock'],
                 ['queue', 'Queue & mistakes'],
                 ['vocabulary', 'Vocabulary'],
               ] as const
@@ -218,6 +221,8 @@ export default function Revise() {
             </Link>
             <UdcStudySessions papers={[]} collectionId={null} review />
           </>
+        ) : mockTab ? (
+          <RevisionMockBuilder />
         ) : vocabulary ? (
           <div className="mt-5">
             <Vocabulary embedded />
@@ -340,6 +345,19 @@ export default function Revise() {
                       : through
                         ? 'Start early review →'
                         : 'Start Smart Review →'}
+                  </button>
+                  <button
+                    type="button"
+                    className="finna-btn finna-btn-quiet min-h-12 px-5 text-[14.5px]"
+                    onClick={() =>
+                      setParams((old) => {
+                        const p = new URLSearchParams(old)
+                        p.set('tab', 'mock')
+                        return p
+                      })
+                    }
+                  >
+                    Timed Revision Mock (20 / 50 / 100 / All) →
                   </button>
                   {dueCount === 0 && (
                     <Link to="/practice" className="finna-btn finna-btn-quiet">

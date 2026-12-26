@@ -794,7 +794,7 @@ export default function Guides() {
               Practise idioms, synonyms, antonyms, one-word substitutions and reviewed Mizo–English word decks with automatic Leitner scheduling.
             </p>
           </div>
-          <div className="at-btn-row" style={{ flexShrink: 0 }}>
+          <div className="at-btn-row">
             <Link to="/vocabulary" className="finna-st-btn finna-st-btn--primary">
               Open Vocabulary →
             </Link>

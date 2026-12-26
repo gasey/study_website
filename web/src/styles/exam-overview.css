@@ -544,7 +544,7 @@
 
 /* Companion Concept Guide Strip */
 .est-guide-strip {
-  display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:12px;
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap:12px;
 }
 .est-gtone-teal    { --eg-ink:#0A7D8C; --eg-soft:rgba(10,125,140,.09); --eg-line:rgba(10,125,140,.28); }
 .est-gtone-cobalt  { --eg-ink:#1D4ED8; --eg-soft:rgba(37,99,235,.09);  --eg-line:rgba(37,99,235,.28); }

@@ -28,14 +28,19 @@ GROUPS = {
 # Mirrors GARDEN_EXAMS in web/src/lib/examModule.ts (keep both in step): the
 # practisable sections of the two exams with a written syllabus.
 EXAM_SECTIONS = {
-    'udc': ['gk-gs-science', 'english', 'computer-science', 'mathematics', 'reasoning-and-aptitude'],
-    'combined-prelims': ['gk-gs', 'science', 'reasoning-and-aptitude', 'english', 'mathematics'],
+    'udc': ['gk-gs-science', 'mizo', 'english', 'computer-science', 'mathematics', 'reasoning-and-aptitude'],
+    'ldc': ['gk-gs-science', 'mizo', 'english', 'computer-science', 'mathematics', 'reasoning-and-aptitude'],
+    'combined-prelims': ['gk-gs', 'science', 'mizo', 'reasoning-and-aptitude', 'english', 'mathematics'],
 }
 
 
 def exam_for(collection_id):
-    """Same rule as gardenExamFor(): Prelims opens its own garden, all else UDC."""
-    return 'combined-prelims' if collection_id == 'combined-prelims' else 'udc'
+    """Same rule as gardenExamFor(): Prelims & LDC open their own gardens, all else UDC."""
+    if collection_id == 'combined-prelims':
+        return 'combined-prelims'
+    if collection_id == 'ldc':
+        return 'ldc'
+    return 'udc'
 
 
 def expand(sections):

@@ -8,8 +8,7 @@ export function publicBrowseRead(path:string,init?:RequestInit){
   const params=new URLSearchParams(query)
   if(params.has('learning_entry')||params.getAll('study_status').some(value=>value!=='all'))return false
   return /^\/questions\/(?:taxonomy|papers|facets)$/.test(base)
-    || /^\/questions\/[^/]+(?:\/next)?$/.test(base)
-    || /^\/collections(?:\/[^/]+(?:\/(?:header|study-topics|paper-questions))?)?$/.test(base)
+    || /^\/collections(?:\/[^/]+(?:\/(?:header|study-topics))?)?$/.test(base)
 }
 
 /** Mirrors the server's filter categories (FINNAPLAN v2 D1); admission and counts are server-owned. */

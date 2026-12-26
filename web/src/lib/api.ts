@@ -64,6 +64,8 @@ export interface Question {
   classification_status: 'pending' | 'approved' | null
   current_affairs_meta?: CurrentAffairsMeta | null
   answer_status?: "official"|"verified"|"needs-review"|"unsolved"|"written"
+  written_kind?: 'objective' | 'structured' | 'composition' | null
+  has_written_solution?: boolean
   reviewed_derived?: boolean
   held?: boolean
   answer_source: AnswerSource
@@ -81,6 +83,20 @@ export interface Question {
 
 export interface QuestionDetail extends Question {
   appearances: Appearance[]
+}
+
+export interface WrittenModelSolution {
+  canonical_id: string
+  final_answer: string
+  worked_steps: string
+  key_note: string | null
+  solution_kind: 'objective' | 'structured'
+  verified: boolean
+  updated_at: string | null
+}
+
+export function getWrittenSolution(questionId: string): Promise<WrittenModelSolution> {
+  return req<WrittenModelSolution>(`/questions/${encodeURIComponent(questionId)}/written-solution`)
 }
 
 export interface QuestionPage {
@@ -217,6 +233,7 @@ export interface ListParams {
   study_area?: GroupBStudyArea
   shelf_id?: string
   subtopic_id?: string
+  subtopic_ids?: string[]
   origin?: 'paper' | 'community' | 'all'
   answer_status?: 'official'|'verified'|'needs-review'|'unsolved'|'written'
   answer_statuses?: ('official'|'verified'|'needs-review'|'unsolved'|'written')[]
@@ -239,8 +256,10 @@ export interface ListParams {
   /** Exact paper IDs within the active collection, used for an exam's source set. */
   source_papers?: string[]
   essay_kind?: 'essay' | 'letter' | 'precis' | 'comprehension'
+  written_kind?: 'objective' | 'structured' | 'composition'
   section_path?: string
-  order?: 'repeated'|'mixed'|'paper'
+  section_paths?: string[]
+  order?: 'repeated'|'mixed'|'paper'|'newest'
   seed?: string
   study_status?: 'all' | 'unseen' | 'answered' | 'wrong' | 'ever_wrong'
   limit?: number
@@ -297,9 +316,12 @@ export interface QuestionFacets {
 
 export function getQuestionFacets(p: {
   collection_id?: string
+  collection_ids?: string[]
   section_path?: string
+  section_paths?: string[]
   paper_id?: string
   source_papers?: string[]
+  shelf_id?: string
   subject_id?: string
   study_area?: GroupBStudyArea
   pool?: 'all' | 'scorable' | 'practice'
@@ -345,6 +367,16 @@ export function moduleHref(c: Pick<Collection, 'id' | 'kind' | 'route'>): string
 export const getQuestion = (id: string) => req<QuestionDetail>(`/questions/${id}`)
 
 export interface EssayDraft { question_id: string; body: string; updated_at: string | null }
+export interface EssayDraftSummary { question_id: string; updated_at: string | null; words: number }
+export interface EssayCatalog {
+  essay_kind: 'essay' | 'letter' | 'precis' | 'comprehension'
+  kinds: { essay: number; letter: number; precis: number; comprehension: number }
+  years: { year: number | null; count: number }[]
+  written_tiers: { objective?: number; structured?: number; composition?: number }
+}
+export const getEssayCatalog = (essay_kind: 'essay' | 'letter' | 'precis' | 'comprehension' = 'essay') =>
+  req<EssayCatalog>(`/questions/essay-catalog?essay_kind=${encodeURIComponent(essay_kind)}`)
+export const listEssayDrafts = () => req<{ items: EssayDraftSummary[] }>('/me/essay-drafts')
 export const getEssayDraft = (id: string) => req<EssayDraft>(`/me/essay-drafts/${encodeURIComponent(id)}`)
 export const saveEssayDraft = (id: string, body: string) => req<EssayDraft>(`/me/essay-drafts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ body }) })
 
@@ -663,7 +695,7 @@ export interface ExamStudySubtopic { id:string; title:string; questions:number }
 export interface ExamStudyTopic { id:string; title:string; questions:number; subtopics:ExamStudySubtopic[] }
 export interface ExamStudySubject { id:string; title:string; questions:number; topics:ExamStudyTopic[] }
 export interface ExamStudyTopics { collection_id:string; title:string; questions:number; unclassified:number; subjects:ExamStudySubject[] }
-export const getExamStudyTopics = (id:string, area?:GroupBStudyArea, section?:string) => { const params=new URLSearchParams();if(area)params.set('study_area',area);if(section)params.set('section_path',section);return req<ExamStudyTopics>(`/collections/${encodeURIComponent(id)}/study-topics?${params}`) }
+export const getExamStudyTopics = (id:string, area?:GroupBStudyArea, section?:string, sectionPaths?:string[]) => { const params=new URLSearchParams();if(area)params.set('study_area',area);if(section)params.set('section_path',section);if(sectionPaths?.length)sectionPaths.forEach((sp)=>params.append('section_paths',sp));return req<ExamStudyTopics>(`/collections/${encodeURIComponent(id)}/study-topics?${params}`) }
 export const getGroupBStudyConfig = () => req<{version:string;rules:{collection_id:string;paper_id:string;role:'english'|'gk-gs'|'technical';recruitment_stream:string;evidence:string}[]}>('/collections/group-b/study-config')
 export const getGroupBRelatedModules = () => req<{hub_id:string;paper_id:string;collection_id:string;title:string;route:string|null}[]>('/collections/group-b/related-modules')
 export interface ExamProgressSummary {
@@ -755,12 +787,27 @@ export interface MockResult {
   legacy_unversioned?:boolean
 }
 
+export type RevisionPool = 'due' | 'scheduled' | 'still_wrong' | 'ever_wrong' | 'all_attempted'
+
+export interface RevisionMockSummary {
+  due: number
+  scheduled: number
+  still_wrong: number
+  ever_wrong: number
+  all_attempted: number
+  max_questions: number
+  subjects: { id: string; title: string; count: number }[]
+}
+
 export interface MockStart {
   learning_test_id?:string|null
   learning_test_version?:number|null
   learning_test_title?:string|null
   paper_mode?: 'practice' | 'full'
   collection_id: string
+  revision_pool?: RevisionPool
+  revision_subject_id?: string | null
+  revision_all?: boolean
   answer_mode?: 'official' | 'derived-practice'
   section_path?: string
   paper_id?: string
@@ -770,8 +817,29 @@ export interface MockStart {
   marks_wrong?: number
 }
 
+export const getRevisionMockSummary = () => req<RevisionMockSummary>('/mocks/revision-summary')
+
 export const startMock = (b: MockStart) =>
   req<MockSession>('/mocks', { method: 'POST', body: JSON.stringify(b) })
+
+export interface PendingMockSummary {
+  id: string
+  collection_id: string
+  title: string
+  paper_id: string | null
+  section_path: string | null
+  answer_mode: 'official' | 'derived-practice'
+  paper_mode: 'practice' | 'full'
+  learning_test_id: string | null
+  total_questions: number
+  answered_count: number
+  seconds_remaining: number
+  expired: boolean
+}
+
+export const getPendingMock = () => req<PendingMockSummary | null>('/mocks/pending')
+export const cancelMock = (mockId: string) =>
+  req<{ ok: boolean; cancelled: string }>(`/mocks/${encodeURIComponent(mockId)}`, { method: 'DELETE' })
 
 export const currentMock = () => req<MockSession | null>('/mocks/current')
 export const saveMockAnswer = (mockId: string, answer: { question_id: string; chosen_index: number | null; marked: boolean; position: number }) =>

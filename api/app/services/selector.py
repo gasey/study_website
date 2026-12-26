@@ -145,6 +145,7 @@ def collection_membership_subquery(
     *,
     collection_param: str = "collection_id",
     section_path_param: str | None = None,
+    section_paths_param: str | None = None,
     multi: bool = False,
 ) -> str:
     """Canonical question ID subquery for one or more collections (paper-backed OR taxonomy-only).
@@ -156,12 +157,15 @@ def collection_membership_subquery(
     ec_scope = scope_condition("ec", exam_scope)
     cs_match = f"cs.collection_id=ANY(%({collection_param})s)" if multi else f"cs.collection_id=%({collection_param})s"
     ep_match = f"ep.collection_id=ANY(%({collection_param})s)" if multi else f"ep.collection_id=%({collection_param})s"
-    sec_filter = f" AND cs.path=%({section_path_param})s" if section_path_param else ""
-    paper_sec_filter = (
-        f" AND (%({section_path_param})s::text IS NULL OR ep.section_path=%({section_path_param})s)"
-        if section_path_param
-        else ""
-    )
+    if section_paths_param:
+        sec_filter = f" AND cs.path=ANY(%({section_paths_param})s)"
+        paper_sec_filter = f" AND ep.section_path=ANY(%({section_paths_param})s)"
+    elif section_path_param:
+        sec_filter = f" AND cs.path=%({section_path_param})s"
+        paper_sec_filter = f" AND (%({section_path_param})s::text IS NULL OR ep.section_path=%({section_path_param})s)"
+    else:
+        sec_filter = ""
+        paper_sec_filter = ""
     return f"""WITH live_sections AS MATERIALIZED (
         SELECT cs.* FROM collection_sections cs JOIN collections cc
           ON cc.id=cs.collection_id AND cc.live_version=cs.version
@@ -216,7 +220,7 @@ def collection_source_area_sql(collection_param: str = "collection_id", *, multi
     return f"""AND (EXISTS (
         SELECT 1 FROM collection_papers cp JOIN collections c
           ON c.id=cp.collection_id AND c.live_version=cp.version
-        WHERE {cp_match} AND c.visibility='public'
+        WHERE {cp_match} AND c.visibility='public' AND cp.allow_browse
           AND cp.paper_id=a.paper_id
     ) OR EXISTS (
         SELECT 1 FROM collection_sections cs JOIN collections c

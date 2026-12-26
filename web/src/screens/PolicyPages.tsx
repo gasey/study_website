@@ -101,6 +101,27 @@ const copy: Record<string, { title: string; sections: { heading: string; text: s
       },
     ],
   },
+  'delete-data': {
+    title: 'Finna – Delete your account or data',
+    sections: [
+      {
+        heading: 'How to request deletion (Finna app and study.hawayu.in)',
+        text: 'Option 1 (in the app or website): Sign in to Finna → Account → Privacy & Security (study.hawayu.in/account/privacy). Choose "Review data erasure" to delete some of your data, or choose account closure to delete your account and its data.\n\nOption 2 (email, no sign-in needed): Send an email from your registered address to ' + support + ' with the subject "Finna Data Deletion Request". Say whether you want your whole account deleted or only specific data (for example community posts or study history).',
+      },
+      {
+        heading: 'Data that is deleted',
+        text: '• Account credentials, email address and profile details (name, avatar).\n• Study progress, revision history, bookmarks, notes and practice activity.\n• Community posts and comments, which are removed or anonymised.\n• Active sessions, which are revoked immediately.',
+      },
+      {
+        heading: 'Data that may be kept, and for how long',
+        text: '• Payment and tax records, if you ever buy a paid plan: kept as required by Indian law (generally up to 8 years).\n• Security, abuse-prevention and moderation records needed to protect other users: kept for a limited period.\n• Encrypted backups: your data ages out of backups on their normal cycle, within 90 days of deletion.',
+      },
+      {
+        heading: 'How long it takes',
+        text: 'We aim to complete verified deletion requests within 30 days. We may ask you to confirm your identity from your registered email address.',
+      },
+    ],
+  },
   refunds: {
     title: 'Cancellation and Refunds',
     sections: [

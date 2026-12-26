@@ -119,7 +119,7 @@ export function computeVaultTier(items: VaultItem[]): VaultTier {
       id: 'bronze',
       label: 'Starter Safe',
       tagline: 'Save or craft your first questions to charge the vault.',
-      percent: 8,
+      percent: 0,
     }
   }
   const mastered = items.filter((i) => i.mastery_box >= 3).length

@@ -44,7 +44,8 @@ async def request_reset(body:EmailRequest,request:Request):
     _same_origin(request)
     if not configured():raise HTTPException(503,'Email recovery is not available yet. Contact site support for access help.')
     email=body.email.strip().lower()
-    await _check_rate('reset:'+email,request.client.host if request.client else 'unknown')
+    from ..services.anti_scrape import client_ip
+    await _check_rate('reset:'+email,client_ip(request))
     await mfa.limit('reset-account:'+digest(email))
     async with cursor() as cur:
         if not await accepting(cur,lock=True):raise HTTPException(503,'Email delivery is temporarily at capacity. Try again later.',headers={'Retry-After':'300'})
@@ -88,7 +89,8 @@ async def confirm_email(body:Token,request:Request):
 async def complete_reset(body:Reset,request:Request,response:Response):
     _same_origin(request)
     if not re.search(r'[A-Za-z]',body.password) or not re.search(r'\d',body.password):raise HTTPException(422,'Password must include letters and numbers')
-    await _check_rate('reset-token:'+digest(body.token),request.client.host if request.client else 'unknown')
+    from ..services.anti_scrape import client_ip
+    await _check_rate('reset-token:'+digest(body.token),client_ip(request))
     await mfa.limit('reset-token:'+digest(body.token))
     hashed=await run_in_threadpool(_hash_password,body.password)
     async with cursor() as cur:
@@ -109,7 +111,7 @@ async def complete_reset(body:Reset,request:Request,response:Response):
         email=(await cur.fetchone())['email'].strip().lower()
         await clear_account(cur,email)
         await cur.execute('DELETE FROM review_rate_buckets WHERE bucket=%s',('mfa:login:'+digest(email),))
-        ip=request.client.host if request.client else 'unknown'
+        ip=client_ip(request)
         await cur.execute('DELETE FROM auth_login_attempts WHERE identifier_hash=%s',(digest(email+'|'+ip),))
         await cur.execute('UPDATE auth_sessions SET revoked_at=now() WHERE user_id=%s AND revoked_at IS NULL',(user,))
         await cur.execute("UPDATE account_email_tokens SET consumed_at=now() WHERE user_id=%s AND purpose='reset' AND consumed_at IS NULL",(user,))
@@ -122,7 +124,8 @@ async def complete_reset(body:Reset,request:Request,response:Response):
 async def complete_reopen(body:Reset,request:Request,response:Response):
     _same_origin(request)
     if not re.search(r'[A-Za-z]',body.password) or not re.search(r'\d',body.password):raise HTTPException(422,'Password must include letters and numbers')
-    await _check_rate('reopen-token:'+digest(body.token),request.client.host if request.client else 'unknown')
+    from ..services.anti_scrape import client_ip
+    await _check_rate('reopen-token:'+digest(body.token),client_ip(request))
     await mfa.limit('reopen-token:'+digest(body.token))
     hashed=await run_in_threadpool(_hash_password,body.password)
     async with cursor() as cur:

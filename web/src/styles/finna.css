@@ -1094,12 +1094,14 @@ html[data-design="finna"] .finna-bank-titles h1 { font-size:38px; font-weight:70
 .finna-bank-coverage > div { flex:1; height:8px; border-radius:999px; background:var(--bg-panel-elev); }
 .finna-bank-coverage > div > div { height:100%; border-radius:999px; background:var(--finna-primary); }
 .finna-bank-coverage > span:last-child { color:var(--text-secondary); white-space:nowrap; }
-.finna-bank-range { display:flex; align-items:center; gap:10px; padding-top:4px; font-size:13px; font-weight:700; color:var(--text-secondary); }
+.finna-bank-range { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-top:4px; font-size:13px; font-weight:700; color:var(--text-secondary); min-width:0; max-width:100%; }
+.finna-bank-range > div { min-width:0; max-width:100%; }
 @media(max-width:1023px) { .finna-bank-rail { order:3; flex-basis:100%; } }
 @media(max-width:639px) {
   .finna-bank { padding:20px 16px 32px; }
   html[data-design="finna"] .finna-bank-titles h1 { font-size:28px; }
   .finna-bank-row > .finna-bank-check { margin-top:10px; }
+  .finna-bank-range { flex-direction:column; align-items:stretch; gap:6px; }
 }
 
 /* Question detail — transcribed from Finna Web.dc.html lines 772-805. */
@@ -1983,7 +1985,10 @@ html[data-design="finna"] .desk-v3-columns { margin-top:22px; gap:24px; }
 .desk-tools-drop { position:relative; }
 .desk-tools-drop > summary { list-style:none; cursor:pointer; }
 .desk-tools-drop > summary::-webkit-details-marker { display:none; }
-.desk-tools-menu { position:absolute; right:0; top:calc(100% + 8px); z-index:45; min-width:236px; padding:7px; border-radius:16px; border:1px solid var(--line); background:var(--bg-panel); box-shadow:0 20px 44px -12px rgba(14,19,48,.28); display:flex; flex-direction:column; gap:3px; }
+.desk-tools-menu { position:absolute; right:0; top:calc(100% + 8px); z-index:45; min-width:236px; max-width:calc(100vw - 32px); padding:7px; border-radius:16px; border:1px solid var(--line); background:var(--bg-panel); box-shadow:0 20px 44px -12px rgba(14,19,48,.28); display:flex; flex-direction:column; gap:3px; }
+@media (max-width:639px) {
+  .desk-tools-menu { left:0; right:auto; min-width:0; width:min(236px, calc(100vw - 32px)); }
+}
 .desk-tools-menu > button,
 .desk-tools-menu > a { display:flex; align-items:center; width:100%; min-height:38px; padding:8px 12px; border:0; border-radius:10px; background:transparent; color:var(--text-primary); font-size:13.5px; font-weight:600; text-align:left; text-decoration:none; cursor:pointer; transition:background-color .14s ease,color .14s ease; }
 .desk-tools-menu > button:hover,
@@ -2774,7 +2779,8 @@ html[data-theme="night"] .cal-foot-link { color:#FB923C; }
     var(--bg-panel);
 }
 
-.at-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.at-card-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
+.at-card-head > * { min-width:0; }
 .at-card-head h2, .at-card-head h3 { margin:0; font-size:17px; font-weight:800; color:var(--text-primary); letter-spacing:-.01em; }
 .at-card-head p { margin:4px 0 0; font-size:13px; line-height:1.5; color:var(--text-secondary); }
 .at-btn-row { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
@@ -3318,6 +3324,7 @@ html[data-theme="night"] .at-saved-chip button:hover { background:rgba(244,63,94
   margin-top:14px; padding-top:11px;
   border-top:1px dashed rgb(var(--ism-hairline-rgb));
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px;
+  min-width:0; max-width:100%;
 }
 .sq-source-block {
   display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; min-width:0; flex:1 1 240px;
@@ -3355,11 +3362,12 @@ html[data-theme="night"] .at-saved-chip button:hover { background:rgba(244,63,94
 
 .sq-guide-pill {
   display:inline-flex; align-items:center; gap:6px;
-  min-height:32px; padding:0 12px; border-radius:999px;
+  min-height:32px; padding:5px 12px; border-radius:16px;
   border:1px solid rgba(10, 125, 140, .28);
   background:rgba(10, 125, 140, .08);
   color:#0B5C68;
-  font-size:12px; font-weight:700; text-decoration:none; flex-shrink:0;
+  font-size:12px; font-weight:700; line-height:1.3; text-decoration:none;
+  max-width:100%; white-space:normal; overflow-wrap:anywhere; flex-shrink:1;
   transition:transform .14s ease, filter .14s ease, border-color .14s ease;
 }
 .sq-guide-pill:hover { transform:translateY(-1px); filter:brightness(.97); }
@@ -3650,8 +3658,8 @@ html[data-theme="night"] .gd-toc-mobile a { color:#5EEAD4; }
 }
 
 @media(max-width:959px) {
-  .gd-book-grid { grid-template-columns:1fr; }
-  .gd-reader-grid { grid-template-columns:1fr; }
+  .gd-book-grid { grid-template-columns:minmax(0, 1fr); }
+  .gd-reader-grid { grid-template-columns:minmax(0, 1fr); }
   .gd-bookmark-rail { position:static; max-height:none; }
 }
 @media(max-width:639px) {
@@ -3659,7 +3667,7 @@ html[data-theme="night"] .gd-toc-mobile a { color:#5EEAD4; }
   .bk-shelf-wrap, .gd-shelf-wrap { padding:16px 14px 0; }
   .bk-shelf-ledge { margin:0 -14px; }
   .bk-shelf-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px 12px; }
-  .gd-book-card { grid-template-columns:1fr; justify-items:start; }
+  .gd-book-card { grid-template-columns:minmax(0, 1fr); justify-items:start; }
   .gd-3d-book { width:112px; height:152px; }
   .gd-paper-spread { padding:20px 18px 26px 26px; }
   .gd-paper-head h1 { font-size:24px; }
@@ -3694,7 +3702,7 @@ html[data-theme="night"] .gd-toc-mobile a { color:#5EEAD4; }
 
 .ex-grid {
   display:grid;
-  grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns:repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap:22px 18px;
 }
 .ex-grid[data-layout="list"] { grid-template-columns:1fr; gap:14px; }
@@ -7127,8 +7135,10 @@ html[data-theme="night"] .finna-hero-pill.is-active {
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.finna-atlas-layout {
-  grid-template-columns: 248px minmax(0, 1fr);
+@media (min-width: 1024px) {
+  .finna-atlas-layout {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
 }
 .finna-atlas-nav button {
   font-size: 14.5px;
@@ -10211,4 +10221,28 @@ html[data-theme="night"] .finna-home-bg-lamp {
   .finna-lb-page { padding:16px 14px 56px; }
   .finna-lb-hero { padding:18px 16px 0; }
   .finna-lb-grid { grid-template-columns:1fr; }
+}
+
+/* Question bank anti-copy & anti-print deterrence (staff routes stay unrestricted). */
+/* Text selection and copying of questions is allowed; only print/save stays deterred. */
+
+@media print {
+  body:not(.finna-staff-route) [data-protected-content],
+  body:not(.finna-staff-route) .q-sheet-card,
+  body:not(.finna-staff-route) .qc,
+  body:not(.finna-staff-route) .study-question-card,
+  body:not(.finna-staff-route) .mock-question-card,
+  body:not(.finna-staff-route) .paper-sheet-question,
+  body:not(.finna-staff-route) .q-explanation {
+    display: none !important;
+  }
+
+  body:not(.finna-staff-route)::after {
+    content: "Printing or exporting Finna question bank content is disabled. Study online at https://study.hawayu.in";
+    display: block;
+    padding: 32px;
+    font: 600 16px/1.5 system-ui, sans-serif;
+    color: #1d1b18;
+    text-align: center;
+  }
 }

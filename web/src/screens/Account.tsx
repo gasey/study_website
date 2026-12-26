@@ -262,7 +262,7 @@ export function Plans(){
         <Link to="/profile/rewards" className="cr-glass-btn">Earn free Pro days →</Link>
       </div>
     </header>
-    <div className="at-trial-banner"><strong>7 days of Pro included</strong> with every new account — no card required, no automatic charge.</div>
+    <div className="at-trial-banner"><strong>Free for everyone right now</strong> — unlimited practice, timed mocks, combined filters, Personal Vault, and Study Atlas are all unlocked with no restrictions.</div>
     {error&&<p role="alert" className="at-inline-err">{error}</p>}
     {msg&&<p role="status" className="finna-st-notice">{msg}</p>}
     <div className="at-plans-grid">

@@ -1,0 +1,91 @@
+# Hardened Caddy site block for https://study.hawayu.in
+# Installed at /etc/caddy/sites/study.hawayu.in.caddy (never touches shared /etc/caddy/Caddyfile).
+# Validate before reloading:
+#   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+study.hawayu.in {
+	encode zstd gzip
+
+	# Security headers site-wide (strip Caddy version banner).
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.basemaps.cartocdn.com https://tile.openstreetmap.org https://*.googleusercontent.com https://google-analytics.com https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self' data:; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://map.hawayu.in; worker-src 'self' blob:; object-src 'self'; base-uri 'self'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'"
+	}
+
+	# Block sensitive / schema / retired public operational paths at the edge (must be inside handle to precede fallback handle).
+	@blocked_paths path /ops-runbook.html /openapi.json /docs /docs/* /redoc /redoc/*
+	handle @blocked_paths {
+		respond "Not Found" 404
+	}
+
+	# Edge bot & CLI scraper blocking on data-bearing paths (exempts health, webhooks, and bearer-authenticated mobile/admin calls).
+	@scraper_api {
+		path /api/* /papers/*
+		not path /api/health /api/billing/webhook
+		not header Authorization *
+		header_regexp User-Agent (?i)(^$|curl/|wget/|python-requests|python-urllib|python-httpx|httpx/|aiohttp/|scrapy|go-http-client|node-fetch|undici|axios/|libwww-perl|lwp-simple|httpie/|postmanruntime|insomnia/|headlesschrome|phantomjs|playwright|puppeteer|selenium|webdriver|gptbot|chatgpt-user|oai-searchbot|claudebot|claude-web|anthropic-ai|ccbot|bytespider|amazonbot|perplexitybot|meta-externalagent|facebookbot|omgilibot|google-extended|applebot-extended|ahrefsbot|semrushbot|dotbot|mj12bot|petalbot|dataforseobot|colly|mechanize|zgrab|masscan|nikto|sqlmap|nuclei)
+	}
+	handle @scraper_api {
+		respond "Forbidden" 403
+	}
+
+	# Block cross-site hotlinking/embedding of API and archived source PDFs/figures.
+	@cross_site_data {
+		path /api/questions* /api/collections/*/paper-questions /api/search /papers/*
+		header Sec-Fetch-Site cross-site
+	}
+	handle @cross_site_data {
+		respond "Forbidden" 403
+	}
+
+	handle /api/* {
+		header X-Robots-Tag "noindex, nofollow, noarchive"
+		reverse_proxy localhost:8000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle_path /papers/source/* {
+		root * /srv/study/papers/source
+		header Cache-Control "private, max-age=3600"
+		header X-Robots-Tag "noindex, nofollow, noarchive"
+		header Content-Disposition "inline"
+		file_server
+	}
+
+	handle_path /papers/figures/* {
+		root * /srv/study/papers/figures
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Robots-Tag "noindex, nofollow, noarchive"
+		file_server
+	}
+
+	handle {
+		root * /srv/study/public
+
+		# Vite content-hashes these, so the name changes whenever the bytes
+		# do. Safe to cache hard, and it makes repeat visits cheap.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		# Static fonts, illustrations, and favicon: cache cleanly instead of
+		# forcing a revalidation round-trip on every page load.
+		@static_media path /fonts/* /images/* /favicon.ico /robots.txt
+		header @static_media Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
+
+		# index.html must NOT be cached. It names the hashed bundles, and
+		# deploy.sh rsyncs with --delete — so a cached shell can point at a
+		# bundle that no longer exists, which is a blank page for a
+		# returning user.
+		@html not path /assets/* /fonts/* /images/* /favicon.ico /robots.txt
+		header @html Cache-Control "no-cache, must-revalidate"
+
+		try_files {path} /index.html
+		file_server
+	}
+}

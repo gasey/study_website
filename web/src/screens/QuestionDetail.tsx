@@ -2,6 +2,7 @@ import QuestionReport from '../components/QuestionReport'
 import AtlasQuestionLinks from '../components/AtlasQuestionLinks'
 import PracticeAnswerPanel from '../components/PracticeAnswerPanel'
 import WrittenDraftBox from '../components/WrittenDraftBox'
+import { WrittenSolutionPanel } from '../components/WrittenSolutionPanel'
 import QuestionUpdate from '../components/QuestionUpdate'
 import OwnerQuickFix from '../components/OwnerQuickFix'
 import { CurrentAffairsBadge } from '../components/CurrentAffairsBadge'
@@ -187,6 +188,7 @@ export default function QuestionDetail() {
         {/* Primary Question Study Card */}
         <article
           id={'question-' + id}
+          data-protected-content="true"
           data-question-type={isWritten ? 'written' : 'mcq'}
           className={`finna-qd-card${isWritten ? ' border-l-4 border-l-amber-600' : ''}`}
         >
@@ -195,11 +197,21 @@ export default function QuestionDetail() {
               <span
                 className={
                   isWritten
-                    ? 'rounded-pill border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-amber-800 dark:text-amber-300'
+                    ? q.written_kind === 'objective'
+                      ? 'rounded-pill border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-emerald-800 dark:text-emerald-300'
+                      : q.written_kind === 'composition'
+                        ? 'rounded-pill border border-violet-500/40 bg-violet-500/15 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-violet-800 dark:text-violet-300'
+                        : 'rounded-pill border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-amber-800 dark:text-amber-300'
                     : 'rounded-pill border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-blue-700 dark:text-blue-300'
                 }
               >
-                {isWritten ? '✎ Written · Reading Only' : '◉ MCQ'}
+                {isWritten
+                  ? q.written_kind === 'objective'
+                    ? '✎ Written · Objective'
+                    : q.written_kind === 'composition'
+                      ? '✎ Written · Composition'
+                      : '✎ Written · Mains Note'
+                  : '◉ MCQ'}
               </span>
               {q.taxonomy_subject && <span className="finna-qd-chip">{q.taxonomy_subject}</span>}
               {primaryYear && <span className="finna-qd-chip-ink">{primaryYear}</span>}
@@ -376,22 +388,64 @@ export default function QuestionDetail() {
 
           {isWritten && (
             <div className="mt-4 space-y-3">
-              <div className="rounded-xl border border-dashed border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">
-                <div className="font-semibold text-amber-900 dark:text-amber-200">
-                  ✎ Written / Descriptive Question — Reading Only
+              <div
+                className={
+                  q.written_kind === 'objective'
+                    ? 'rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/10 px-4 py-3 text-sm'
+                    : q.written_kind === 'composition'
+                      ? 'rounded-xl border border-dashed border-violet-500/50 bg-violet-500/10 px-4 py-3 text-sm'
+                      : 'rounded-xl border border-dashed border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm'
+                }
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    className={
+                      q.written_kind === 'objective'
+                        ? 'font-semibold text-emerald-900 dark:text-emerald-200'
+                        : q.written_kind === 'composition'
+                          ? 'font-semibold text-violet-900 dark:text-violet-200'
+                          : 'font-semibold text-amber-900 dark:text-amber-200'
+                    }
+                  >
+                    {q.written_kind === 'objective'
+                      ? q.has_written_solution
+                        ? '✎ Objective Written Question · Worked Solution Available'
+                        : '✎ Objective Written Question'
+                      : q.written_kind === 'composition'
+                        ? '✎ Essay / Composition Prompt'
+                        : '✎ Mains / Structured Written Question'}
+                  </div>
+                  {q.written_kind === 'composition' && (
+                    <Link
+                      to="/essay"
+                      className="rounded-pill bg-ink px-3 py-1 text-xs font-semibold text-paper hover:opacity-90"
+                    >
+                      Open Writing Studio →
+                    </Link>
+                  )}
                 </div>
-                <p className="mt-0.5 text-xs text-muted">
-                  For reading and exam-pattern reference only. No MCQ options or answer key apply.
+                <p className="mt-1 text-xs text-muted">
+                  {q.written_kind === 'objective'
+                    ? q.has_written_solution
+                      ? 'This written question has a checkable objective answer. Try drafting your response below first, then open the worked solution to compare.'
+                      : 'This written question has a checkable objective answer (grammar, calculation, or exact short form). Worked solutions are being added for this tier — write your attempt below meanwhile.'
+                    : q.written_kind === 'composition'
+                      ? 'Open-ended composition prompt. Draft privately below or open the full Essay & Writing Studio for year-by-year prompts, word targets, and a pacing timer.'
+                      : 'Structured descriptive question best tackled with clear headings, rule citations, and bullet points. Key-point outlines are being added; use the scratchpad below to practice.'}
                 </p>
               </div>
-              <details className="rounded-xl border border-hairline bg-paper px-3.5 py-2.5 text-sm">
+              <details
+                open={q.written_kind === 'objective'}
+                className="rounded-xl border border-hairline bg-paper px-3.5 py-2.5 text-sm"
+              >
                 <summary className="cursor-pointer font-semibold text-secondary hover:text-ink">
-                  Optional personal scratchpad / draft notes
+                  ✎ Practice scratchpad &amp; private draft
                 </summary>
                 <div className="mt-2">
                   <WrittenDraftBox questionId={q.id} />
                 </div>
               </details>
+              <WrittenSolutionPanel questionId={q.id} hasSolution={q.has_written_solution} />
             </div>
           )}
         </article>

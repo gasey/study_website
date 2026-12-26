@@ -30,8 +30,12 @@ export function groupBNavigate(previous:URLSearchParams,key:string,value:string)
  else if(['paper_q','paper_year','paper_sort','paper_kind'].includes(key))next.delete('paper_page')
  return next
 }
+const CLERICAL_EXAMS=new Set(['udc','ldc','assistant','assistant-udc-combined','combined-non-gazetted','group-b-non-gazetted'])
+const TECHNICAL_CS_EXAMS=new Set(['computer-operator','programmer-under-phe-deptt-2018','mes','junior-engineer','junior-engineer-departmental','iti-instructor-2026','non-gazetted-technical-shared'])
 export function learningSubjectTitle(id:string,title:string,collection:string){
- return collection==='group-b-non-gazetted'&&id==='gk-gs'?'General Knowledge':title
+ if(CLERICAL_EXAMS.has(collection)&&id==='gk-gs')return 'General Knowledge'
+ if(id==='computer-science'&&!TECHNICAL_CS_EXAMS.has(collection))return 'Basic Computer Knowledge'
+ return title
 }
 
 export function groupBTitle(collection:string){

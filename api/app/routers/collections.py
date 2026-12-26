@@ -9,9 +9,17 @@ from ..services.selector import (
 from ..services.group_b_study import StudyArea, GROUP_B_COLLECTIONS, PAPER_ROLES, study_membership
 from ..services.public_catalog_cache import public_catalog
 from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope
-from fastapi import APIRouter, HTTPException, Query
+from typing import Annotated
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from ..db import cursor
+from ..deps import browse_user
+from ..services.anti_scrape import (
+    enforce_list_bounds,
+    enforce_question_quota,
+    is_registered_account,
+    is_staff_account,
+)
 from ..schemas import (
     CollectionDetail, CollectionPaper, CollectionSection, CollectionSummary,
     PaperQuestion, PaperQuestionPage,
@@ -132,20 +140,46 @@ async def collection_header(collection_id: str, exam_scope: ExamScope = DEFAULT_
 
 
 @router.get("/{collection_id}/study-topics")
-async def collection_study_topics(collection_id: str, exam_scope: ExamScope = DEFAULT_SCOPE, study_area: StudyArea | None = None, section_path: str | None = Query(None,max_length=200)):
+async def collection_study_topics(
+    collection_id: str,
+    exam_scope: ExamScope = DEFAULT_SCOPE,
+    study_area: StudyArea | None = None,
+    section_path: str | None = Query(None, max_length=200),
+    section_paths: Annotated[list[str] | None, Query()] = None,
+):
     """Approved taxonomy within this exam's browsable source papers.
 
     Counts are distinct canonical questions at each level. A question with
     multiple approved paths may appear in more than one subject or topic, so
     child counts are never added to claim an exam total.
     """
+    clean_section_paths: list[str] | None = None
+    if section_paths:
+        if len(section_paths) > 20:
+            raise HTTPException(422, "Choose at most 20 section_paths")
+        deduped: list[str] = []
+        seen_sp: set[str] = set()
+        for sp in section_paths:
+            sp_norm = (sp or "").strip()
+            if len(sp_norm) < 2 or len(sp_norm) > 200:
+                raise HTTPException(422, "Invalid section_paths entry")
+            if sp_norm not in seen_sp:
+                seen_sp.add(sp_norm)
+                deduped.append(sp_norm)
+        clean_section_paths = deduped or None
     return await public_catalog(
-        ('collection-study-topics', collection_id, exam_scope, study_area, section_path),
-        lambda: _collection_study_topics(collection_id, exam_scope, study_area, section_path),
+        ('collection-study-topics', collection_id, exam_scope, study_area, section_path, tuple(clean_section_paths or ())),
+        lambda: _collection_study_topics(collection_id, exam_scope, study_area, section_path, clean_section_paths),
     )
 
 
-async def _collection_study_topics(collection_id: str, exam_scope: ExamScope, study_area: StudyArea | None = None, section_path: str | None = None):
+async def _collection_study_topics(
+    collection_id: str,
+    exam_scope: ExamScope,
+    study_area: StudyArea | None = None,
+    section_path: str | None = None,
+    section_paths: list[str] | None = None,
+):
     if collection_id == 'group-b':
         study_area = study_area or 'common'
     membership = None
@@ -173,6 +207,7 @@ async def _collection_study_topics(collection_id: str, exam_scope: ExamScope, st
                 exam_scope,
                 collection_param="single_collection",
                 section_path_param="section_path" if section_path else None,
+                section_paths_param="section_paths" if section_paths and not section_path else None,
             )
             exam_q_cte = f"""WITH resolved_ids AS ({membership_sql}),
             exam_questions AS MATERIALIZED (
@@ -181,6 +216,11 @@ async def _collection_study_topics(collection_id: str, exam_scope: ExamScope, st
                   JOIN {pool_view('all', exam_scope)} v ON v.id=r.id
             )"""
         else:
+            sp_clause = (
+                "AND cp.section_path=ANY(%(section_paths)s)"
+                if section_paths and not section_path
+                else "AND (%(section_path)s::text IS NULL OR cp.section_path=%(section_path)s)"
+            )
             exam_q_cte = f"""WITH exam_questions AS MATERIALIZED (
                 SELECT DISTINCT a.canonical_id AS id
                   FROM collection_papers cp
@@ -189,7 +229,7 @@ async def _collection_study_topics(collection_id: str, exam_scope: ExamScope, st
                   JOIN appearances a ON a.paper_id=cp.paper_id
                   JOIN {pool_view('all', exam_scope)} v ON v.id=a.canonical_id
                  WHERE cp.collection_id=ANY(%(study_collections)s) AND cp.allow_browse
-                   AND (%(section_path)s::text IS NULL OR cp.section_path=%(section_path)s)
+                   {sp_clause}
                    AND c.visibility='public' AND {scope_condition('c', exam_scope)}
                    AND {scope_condition('paper', exam_scope)} {area_clause}
             )"""
@@ -210,7 +250,7 @@ async def _collection_study_topics(collection_id: str, exam_scope: ExamScope, st
                (), (path.subject_id), (path.subject_id,path.topic_id),
                (path.subject_id,path.topic_id,path.subtopic_id)
              )""",
-            {"study_collections": collection_ids, "single_collection": collection_id, "primary_only": bool(study_area), "section_path": section_path, **area_params},
+            {"study_collections": collection_ids, "single_collection": collection_id, "primary_only": bool(study_area), "section_path": section_path, "section_paths": section_paths, **area_params},
         )
         rows = await cur.fetchall()
     total = 0
@@ -386,9 +426,11 @@ async def _get_collection(collection_id: str, exam_scope: ExamScope) -> Collecti
 @router.get("/{collection_id}/paper-questions", response_model=PaperQuestionPage)
 async def list_paper_questions(
     collection_id: str,
+    request: Request,
     paper_id: str = Query(..., min_length=1, max_length=500),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    user_id: str | None = Depends(browse_user),
     exam_scope: ExamScope = DEFAULT_SCOPE) -> PaperQuestionPage:
     """Browse a paper in printed order, preserving this appearance's options.
 
@@ -397,6 +439,15 @@ async def list_paper_questions(
     to translate the printed choice back to the canonical option position.
     """
     async with cursor() as cur:
+        registered = await is_registered_account(cur, user_id)
+        staff = await is_staff_account(cur, user_id)
+        limit = enforce_list_bounds(
+            is_authenticated=registered,
+            is_staff=staff,
+            limit=limit,
+            offset=offset,
+            guest_message="Sign in with a free Finna account to view the full paper.",
+        )
         await cur.execute(
             f"""SELECT 1 FROM collection_papers cp
                  JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version
@@ -407,8 +458,8 @@ async def list_paper_questions(
         if await cur.fetchone() is None:
             raise HTTPException(404, "paper not found in this exam")
         await cur.execute(
-            f"""SELECT COUNT(*)::int AS n,
-                      COUNT(DISTINCT v.id) FILTER(WHERE v.id IN(SELECT id FROM {pool_view('mock_practice', exam_scope)}))::int AS practice_count
+            """SELECT COUNT(*)::int AS n,
+                      COUNT(DISTINCT v.id) FILTER(WHERE EXISTS (SELECT 1 FROM v_mock_practice mp WHERE mp.id=v.id))::int AS practice_count
                  FROM appearances a JOIN canonical_questions v ON v.id=a.canonical_id
                 WHERE a.paper_id=%s AND v.status IN ('live','held')""", (paper_id,),
         )
@@ -436,5 +487,13 @@ async def list_paper_questions(
                 ORDER BY a.qnum_seq NULLS LAST,a.qnum,a.id
                 LIMIT %s OFFSET %s""", (paper_id, limit, offset),
         )
-        items = [PaperQuestion(**{**r, "figure_image_url": figure_image_url(r.get("figure_image"))}) for r in await cur.fetchall()]
+        rows = await cur.fetchall()
+        enforce_question_quota(
+            request,
+            user_id=user_id,
+            is_authenticated=registered,
+            is_staff=staff,
+            question_ids=[r["id"] for r in rows],
+        )
+        items = [PaperQuestion(**{**r, "figure_image_url": figure_image_url(r.get("figure_image"))}) for r in rows]
     return PaperQuestionPage(items=items,total=total,practice_count=practice_count,limit=limit,offset=offset)
