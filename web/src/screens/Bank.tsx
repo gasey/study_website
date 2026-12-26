@@ -672,6 +672,12 @@ export default function Bank() {
                       {label}
                     </button>
                   ))}
+                  <Link
+                    to="/essay"
+                    className="inline-flex items-center rounded-full border border-violet-500/40 bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-900 transition hover:bg-violet-500/15 dark:text-violet-200"
+                  >
+                    ✍ Essay Studio by Year →
+                  </Link>
                 </div>
               )}
               <div className="finna-segments" role="group" aria-label="Your status">

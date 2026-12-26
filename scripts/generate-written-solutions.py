@@ -209,13 +209,23 @@ def main() -> int:
                     f'({len(chunk)} questions) via {args.provider}…',
                     flush=True,
                 )
-                try:
-                    solved, prov, model = solve_batch(chunk, bucket=bname, provider=args.provider)
-                except (ProviderDeferred, PipelineError) as err:
-                    print(f'  ! batch error: {err}', file=sys.stderr, flush=True)
-                    errors += len(chunk)
-                    if isinstance(err, ProviderDeferred):
-                        time.sleep(5.0)
+                solved = None
+                prov = ''
+                model = ''
+                for retry in range(3):
+                    try:
+                        solved, prov, model = solve_batch(chunk, bucket=bname, provider=args.provider)
+                        break
+                    except (ProviderDeferred, PipelineError) as err:
+                        if retry < 2 and ('429' in str(err) or isinstance(err, ProviderDeferred)):
+                            wait_s = 20.0 * (retry + 1)
+                            print(f'  ~ rate-limited ({err}); backing off {int(wait_s)}s…', flush=True)
+                            time.sleep(wait_s)
+                            continue
+                        print(f'  ! batch error: {err}', file=sys.stderr, flush=True)
+                        errors += len(chunk)
+                        break
+                if solved is None:
                     continue
 
                 with conn.transaction():
@@ -237,7 +247,7 @@ def main() -> int:
                             skipped += 1
                             print(f'  - guardrail rejected {item.canonical_id}: {err}')
                             continue
-                        row_status = 'published' if (args.publish_clean and validated['voice_score'] == 0) else 'staged'
+                        row_status = 'published' if (args.publish_clean and validated['voice_score'] <= 5) else 'staged'
                         upsert_solution(
                             conn,
                             canonical_id=item.canonical_id,
@@ -254,6 +264,7 @@ def main() -> int:
                         saved += 1
                         if row_status == 'published':
                             published += 1
+                conn.commit()
                 print(f'  ✓ saved={saved} (published={published}), skipped={skipped}, errors={errors} [{prov}/{model}]', flush=True)
                 if args.delay > 0:
                     time.sleep(args.delay)

@@ -78,7 +78,7 @@ export default function English() {
         <article className="rounded-[14px] border border-hairline bg-card p-5 shadow-[0_1px_2px_rgba(29,27,24,.05)]">
           <div className="font-mono text-xs uppercase tracking-[0.1em] text-[#A35A22]">03 · Write and reflect</div><h3 className="mt-2 font-display text-xl font-medium">Essay practice</h3>
           <p className="mt-2 text-sm leading-relaxed text-secondary">Use the essay collection to choose a prompt, plan a clear argument, and draft a structured response. Descriptive writing stays separate from MCQ scoring.</p>
-          <div className="mt-4 flex flex-wrap items-center gap-3"><Link to="/bank?answer_status=written" className="inline-flex min-h-11 items-center rounded-pill bg-ink px-4 text-sm font-semibold text-paper">Open essay practice →</Link><a href={`${LEGACY}/essay`} target="_blank" rel="noreferrer" className="text-xs font-semibold text-link underline">See the original lesson</a></div>
+          <div className="mt-4 flex flex-wrap items-center gap-3"><Link to="/essay" className="inline-flex min-h-11 items-center rounded-pill bg-ink px-4 text-sm font-semibold text-paper">Open Essay &amp; Writing Studio →</Link><a href={`${LEGACY}/essay`} target="_blank" rel="noreferrer" className="text-xs font-semibold text-link underline">See the original lesson</a></div>
         </article>
 
         <Link to="/vocabulary" className="rounded-[14px] bg-[#F1EBF7] p-5 transition-shadow hover:shadow-[0_8px_24px_rgba(29,27,24,.1)]">

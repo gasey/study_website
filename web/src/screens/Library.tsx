@@ -75,6 +75,14 @@ const FEATURED_STUDY_TOOLS = [
     cta: "Open Stats →",
     image: "/images/discover/stats.webp",
   },
+  {
+    title: "Essay & Writing Studio",
+    href: "/essay",
+    tag: "By year · 2009–2026",
+    label: "Past MPSC essays, official letters, précis & comprehension prompts grouped by year with word targets and pacing timer.",
+    cta: "Open Writing Studio →",
+    image: "/images/discover/guides.webp",
+  },
 ] as const;
 
 export default function Library() {
