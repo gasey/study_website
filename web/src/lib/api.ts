@@ -368,14 +368,33 @@ export const getQuestion = (id: string) => req<QuestionDetail>(`/questions/${id}
 
 export interface EssayDraft { question_id: string; body: string; updated_at: string | null }
 export interface EssayDraftSummary { question_id: string; updated_at: string | null; words: number }
+export interface EssayPromptItem {
+  id: string
+  essay_kind: 'essay' | 'letter' | 'precis' | 'comprehension'
+  year: number | null
+  exam: string | null
+  paper: string | null
+  qnum: string | null
+  question: string
+  source_pdf_url?: string | null
+}
 export interface EssayCatalog {
   essay_kind: 'essay' | 'letter' | 'precis' | 'comprehension'
+  collection_id?: string | null
   kinds: { essay: number; letter: number; precis: number; comprehension: number }
   years: { year: number | null; count: number }[]
   written_tiers: { objective?: number; structured?: number; composition?: number }
+  prompts?: EssayPromptItem[]
 }
-export const getEssayCatalog = (essay_kind: 'essay' | 'letter' | 'precis' | 'comprehension' = 'essay') =>
-  req<EssayCatalog>(`/questions/essay-catalog?essay_kind=${encodeURIComponent(essay_kind)}`)
+export const getEssayCatalog = (
+  essay_kind: 'essay' | 'letter' | 'precis' | 'comprehension' = 'essay',
+  opts?: { collection_id?: string; include_prompts?: boolean },
+) => {
+  const qs = new URLSearchParams({ essay_kind })
+  if (opts?.collection_id) qs.set('collection_id', opts.collection_id)
+  if (opts?.include_prompts) qs.set('include_prompts', 'true')
+  return req<EssayCatalog>(`/questions/essay-catalog?${qs.toString()}`)
+}
 export const listEssayDrafts = () => req<{ items: EssayDraftSummary[] }>('/me/essay-drafts')
 export const getEssayDraft = (id: string) => req<EssayDraft>(`/me/essay-drafts/${encodeURIComponent(id)}`)
 export const saveEssayDraft = (id: string, body: string) => req<EssayDraft>(`/me/essay-drafts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ body }) })

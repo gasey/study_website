@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import QuestionCard from '../components/QuestionCard'
 import ConceptLearnCard from '../components/ConceptLearnCard'
+import ModuleEssayTrends from '../components/ModuleEssayTrends'
 import { getConceptCard } from '../data/conceptCards'
 import {
   getAccountSession,
@@ -1440,6 +1441,10 @@ export default function ExamPractice({
             )}
           </div>
         </div>
+
+        {written && (writtenKind === 'composition' || !writtenKind) && (
+          <ModuleEssayTrends collectionId={collectionId} examTitle={title} compact={writtenKind !== 'composition'} />
+        )}
 
         {/* Mobile / tablet quick-topic strip so learners can switch Paper & Syllabus Topic in 1 tap */}
         {useSyllabusUnits && (

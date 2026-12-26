@@ -219,6 +219,7 @@ export default function Essay() {
   const kind: WritingKind =
     rawKind === 'letter' || rawKind === 'precis' || rawKind === 'comprehension' ? rawKind : 'essay'
   const yearParam = params.get('year') || 'all'
+  const qParam = params.get('q') || ''
   const selectedYear: number | 'undated' | null =
     yearParam === 'undated' ? 'undated' : /^\d{4}$/.test(yearParam) ? Number(yearParam) : null
 
@@ -347,6 +348,10 @@ export default function Essay() {
         if (!live) return
         setItems(result.items)
         setTotal(result.total)
+        if (qParam) {
+          const hit = result.items.find((it) => it.id === qParam)
+          if (hit) setSelected(hit)
+        }
       })
       .catch((e) => {
         if (live) setError(e.message || 'Writing prompts could not be loaded.')

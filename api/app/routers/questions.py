@@ -707,34 +707,92 @@ async def question_items(cur, selected_rows, atlas_user=None):
 @router.get("/essay-catalog")
 async def essay_catalog(
     essay_kind: Literal["essay", "letter", "precis", "comprehension"] = "essay",
+    collection_id: str | None = Query(None, min_length=2, max_length=80),
+    include_prompts: bool = False,
 ):
-    """Lightweight writing-studio catalog: kind counts + per-year histogram newest-first."""
+    """Lightweight writing-studio catalog: kind counts, per-year histogram, and optional exam-scoped prompt list."""
+    col_join = (
+        "JOIN collection_papers cp ON cp.paper_id = a.paper_id "
+        "JOIN collections c ON c.id = cp.collection_id AND c.live_version = cp.version"
+        if collection_id
+        else ""
+    )
+    col_where = "AND c.id = %(collection_id)s" if collection_id else ""
+    params: dict[str, object] = {"essay_kind": essay_kind}
+    if collection_id:
+        params["collection_id"] = collection_id
+
     async with cursor() as cur:
         await cur.execute(
-            """SELECT a.essay_kind, count(DISTINCT a.canonical_id)::int AS count
-                 FROM appearances a
-                 JOIN canonical_questions q ON q.id = a.canonical_id
-                WHERE q.status = 'live' AND a.essay_kind IN ('essay','letter','precis','comprehension')
-                GROUP BY a.essay_kind"""
+            f"""SELECT a.essay_kind, count(DISTINCT a.canonical_id)::int AS count
+                  FROM appearances a
+                  JOIN canonical_questions q ON q.id = a.canonical_id
+                  {col_join}
+                 WHERE q.status = 'live'
+                   AND a.essay_kind IN ('essay','letter','precis','comprehension')
+                   {col_where}
+                 GROUP BY a.essay_kind""",
+            params,
         )
         kind_counts = {r["essay_kind"]: r["count"] for r in await cur.fetchall()}
 
         await cur.execute(
-            """WITH prompt_years AS (
-                 SELECT a.canonical_id, max(p.year) AS yr
-                   FROM appearances a
-                   JOIN papers p ON p.id = a.paper_id
-                   JOIN canonical_questions q ON q.id = a.canonical_id
-                  WHERE q.status = 'live' AND a.essay_kind = %s
-                  GROUP BY a.canonical_id
-               )
-               SELECT yr AS year, count(*)::int AS count
-                 FROM prompt_years
-                GROUP BY yr
-                ORDER BY yr DESC NULLS LAST""",
-            (essay_kind,),
+            f"""WITH prompt_years AS (
+                  SELECT a.canonical_id, max(p.year) AS yr
+                    FROM appearances a
+                    JOIN papers p ON p.id = a.paper_id
+                    JOIN canonical_questions q ON q.id = a.canonical_id
+                    {col_join}
+                   WHERE q.status = 'live' AND a.essay_kind = %(essay_kind)s
+                     {col_where}
+                   GROUP BY a.canonical_id
+                )
+                SELECT yr AS year, count(*)::int AS count
+                  FROM prompt_years
+                 GROUP BY yr
+                 ORDER BY yr DESC NULLS LAST""",
+            params,
         )
         years = [{"year": r["year"], "count": r["count"]} for r in await cur.fetchall()]
+
+        prompts: list[dict] = []
+        if include_prompts:
+            await cur.execute(
+                f"""SELECT DISTINCT ON (a.canonical_id, a.essay_kind)
+                           a.canonical_id AS id,
+                           a.essay_kind,
+                           p.year,
+                           p.exam_name AS exam,
+                           p.paper_number AS paper,
+                           a.qnum,
+                           q.question,
+                           p.source_file,
+                           p.pdf_url
+                      FROM appearances a
+                      JOIN papers p ON p.id = a.paper_id
+                      JOIN canonical_questions q ON q.id = a.canonical_id
+                      {col_join}
+                     WHERE q.status = 'live'
+                       AND a.essay_kind IN ('essay','letter','precis','comprehension')
+                       {col_where}
+                     ORDER BY a.canonical_id, a.essay_kind, p.year DESC NULLS LAST""",
+                params,
+            )
+            raw_prompts = await cur.fetchall()
+            raw_prompts.sort(key=lambda r: (-(r["year"] or 0), r["id"]))
+            prompts = [
+                {
+                    "id": r["id"],
+                    "essay_kind": r["essay_kind"],
+                    "year": r["year"],
+                    "exam": r["exam"],
+                    "paper": r["paper"],
+                    "qnum": r["qnum"],
+                    "question": r["question"],
+                    "source_pdf_url": source_pdf_url(r.get("source_file"), r.get("pdf_url")),
+                }
+                for r in raw_prompts[:150]
+            ]
 
         await cur.execute(
             """SELECT written_kind, count(*)::int AS count
@@ -746,6 +804,7 @@ async def essay_catalog(
 
     return {
         "essay_kind": essay_kind,
+        "collection_id": collection_id,
         "kinds": {
             "essay": kind_counts.get("essay", 0),
             "letter": kind_counts.get("letter", 0),
@@ -754,6 +813,7 @@ async def essay_catalog(
         },
         "years": years,
         "written_tiers": written_tiers,
+        **({"prompts": prompts} if include_prompts else {}),
     }
 
 

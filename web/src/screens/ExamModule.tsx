@@ -55,6 +55,7 @@ import {
   type ResolvedSection,
 } from '../lib/examModule'
 import ConceptBook from '../components/ConceptBook'
+import ModuleEssayTrends from '../components/ModuleEssayTrends'
 import OfflineBanner from '../components/OfflineBanner'
 import { accountContext } from '../lib/accountContext'
 import { readLatestExamBookmark } from '../lib/moduleBookmark'
@@ -918,6 +919,9 @@ function Overview({
           <div className="bk-shelf-ledge" aria-hidden="true" />
         </section>
       )}
+      {c.paper_list.some((p) => p.descriptive > 0) && (
+        <ModuleEssayTrends collectionId={c.id} examTitle={c.title} />
+      )}
     </div>
   )
 }
@@ -1053,6 +1057,9 @@ function Syllabus({
           <strong>Note 2:</strong> Paper II is qualifying with a minimum of 33% (66 / 200 marks).{' '}
           <strong>Note 3:</strong> Appearing in both Paper I and Paper II is mandatory for evaluation.
         </div>
+      )}
+      {c.paper_list.some((p) => p.descriptive > 0) && (
+        <ModuleEssayTrends collectionId={c.id} examTitle={c.title} />
       )}
       <p className="fexam-muted fexam-note">
         Ticks are your own revision checklist and stay on this device. Question counts are past-paper questions in the bank, including booklet copies; they do not
