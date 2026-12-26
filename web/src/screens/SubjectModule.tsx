@@ -58,7 +58,7 @@ const SUBJECT_META: Record<
     eyebrow: 'Cross-exam subject book · Mizoram heritage',
     subtitle: 'Mizo society, culture, heritage, literature, grammar & Mizoram history collected from MCS, UDC, LDC, Group B & allied MPSC exams.',
     guideHref: '/library/topics/mizoram-gk',
-    guideLabel: 'Mizoram GK & Heritage Shelf →',
+    guideLabel: 'Mizoram Acts & Administration →',
     extraHref: '/atlas',
     extraLabel: 'Mizoram Atlas →',
   },

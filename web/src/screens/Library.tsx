@@ -248,8 +248,11 @@ export default function Library() {
             <section aria-label="GK and GS topic volumes" className="bk-shelf-wrap">
               <div className="bk-shelf-head">
                 <div>
-                  <span className="cr-eyebrow">GK &amp; GS topic shelves</span>
-                  <h2>Explore by GK topic</h2>
+                  <span className="cr-eyebrow">Inside GK &amp; GS · By topic</span>
+                  <h2>Drill one topic at a time</h2>
+                  <p className="mt-1 text-sm text-secondary">
+                    Focused shelves breaking down Vol. I (GK &amp; GS) plus Mizoram State Acts &amp; Administration.
+                  </p>
                 </div>
                 <span className="finna-st-pill finna-st-pill--teal">
                   {visibleShelves.length} volumes ·{" "}

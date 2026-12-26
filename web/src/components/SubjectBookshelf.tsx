@@ -25,7 +25,7 @@ interface SubjectBookMeta {
 const SUBJECT_BOOK_META: Record<string, SubjectBookMeta> = {
   'subject-gk-gs': {
     title: 'General Knowledge & Studies',
-    subtitle: 'Polity, history, economy, geography & Mizoram GK from all MPSC exams.',
+    subtitle: 'Polity, history, economy, geography, general science & environment from all MPSC exams.',
     peek: 'All MPSC GK & GS past questions combined into one volume.',
     tone: 'cobalt',
     vol: 'Vol. I',
@@ -56,9 +56,9 @@ const SUBJECT_BOOK_META: Record<string, SubjectBookMeta> = {
     matchTokens: ['reason', 'aptitude', 'logic', 'csat'],
   },
   'subject-mizo': {
-    title: 'Mizo',
-    subtitle: 'Language, literature, proverbs, grammar & Mizoram heritage.',
-    peek: 'Authentic Mizo paper questions combined across recruitment grades.',
+    title: 'Mizo & Mizoram Heritage',
+    subtitle: 'All 5 MPSC Mizo units: society & heritage, history, state geography/polity, literature & language.',
+    peek: 'Every MPSC Mizo & Mizoram heritage question across MCS, UDC, LDC & Group B.',
     tone: 'terracotta',
     vol: 'Vol. V',
     matchTokens: ['mizo'],
