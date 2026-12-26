@@ -148,14 +148,69 @@ function estimateReadMinutes(summary: string): number {
   return Math.max(1, Math.round(words / 180))
 }
 
-function renderSummaryParagraph(paragraph: string) {
+type ReadSize = 'sm' | 'md' | 'lg'
+
+const READ_SIZE_CLASSES: Record<ReadSize, { summary: string; fact: string }> = {
+  sm: { summary: 'text-[0.94rem] leading-[1.72]', fact: 'text-[0.91rem] leading-[1.66]' },
+  md: { summary: 'text-[1.03rem] leading-[1.82]', fact: 'text-[0.98rem] leading-[1.72]' },
+  lg: { summary: 'text-[1.13rem] leading-[1.86]', fact: 'text-[1.06rem] leading-[1.78]' },
+}
+
+// Highlights high-yield exam anchors: currency/figures/percentages, constitutional articles,
+// dates, and key Mizoram/Indian/international institutions without overwhelming prose.
+const CA_HIGHLIGHT_RE =
+  /(\*\*[^*]{2,80}\*\*|(?:₹|Rs\.?\s*|USD\s*|\$)\s*\d[\d,.]*(?:\s*(?:crore|lakh|billion|million|trillion|cr|bn|mn))?|\b\d+(?:\.\d+)?%|\b\d+(?:st|nd|rd|th)\b|\b(?:Article|Section|Schedule)\s+\d+[A-Za-z]?\b|\b(?:\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:\s+\d{4})?|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4})\b|\b(?:Mizoram|Aizawl|Lunglei|Champhai|Serchhip|Kolasib|DIPR|MPSC|RBI|SEBI|ISRO|DRDO|PIB|NITI Aayog|Supreme Court|Union Cabinet|Parliament|UNDP|WHO|UNESCO|IMF|World Bank|ASEAN|BRICS|G20|BIMSTEC|GST Council|Election Commission)\b)/g
+
+const CA_NUMBER_OR_LAW_RE =
+  /^(?:₹|Rs\.?\s*|USD\s*|\$|\d|(?:Article|Section|Schedule)\s+\d|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d)/
+
+function highlightCurrentAffairsText(text: string, enabled: boolean) {
+  if (!enabled) return text.replace(/\*\*/g, '')
+  const parts = text.split(CA_HIGHLIGHT_RE)
+  if (parts.length === 1) return text
+  return parts.map((part, idx) => {
+    if (!part) return null
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-ink">
+          {part.slice(2, -2)}
+        </strong>
+      )
+    }
+    if (idx % 2 === 1) {
+      if (CA_NUMBER_OR_LAW_RE.test(part)) {
+        return (
+          <mark
+            key={idx}
+            className="rounded bg-amber-300/35 px-1 py-0.5 font-semibold text-ink dark:bg-amber-400/20"
+          >
+            {part}
+          </mark>
+        )
+      }
+      return (
+        <span
+          key={idx}
+          className="font-semibold text-emerald-900 underline decoration-emerald-500/40 decoration-2 underline-offset-2 dark:text-emerald-300"
+        >
+          {part}
+        </span>
+      )
+    }
+    return part
+  })
+}
+
+function renderSummaryParagraph(paragraph: string, highlightsOn: boolean) {
   const cleaned = paragraph.trim()
   const boldHeading = cleaned.match(/^\*\*([^*]{2,60})\*\*\s*[:—–-]?\s*(.+)$/)
   if (boldHeading) {
     return (
       <>
-        <strong className="font-semibold text-ink">{boldHeading[1]}:</strong>{' '}
-        {boldHeading[2].replace(/\*\*/g, '')}
+        <span className="mr-1.5 inline-block rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[0.76em] font-bold uppercase tracking-wide text-amber-900 dark:text-amber-200">
+          {boldHeading[1]}
+        </span>
+        {highlightCurrentAffairsText(boldHeading[2], highlightsOn)}
       </>
     )
   }
@@ -163,12 +218,14 @@ function renderSummaryParagraph(paragraph: string) {
   if (colonHeading) {
     return (
       <>
-        <strong className="font-semibold text-ink">{colonHeading[1]}:</strong>{' '}
-        {colonHeading[2].replace(/\*\*/g, '')}
+        <span className="mr-1.5 inline-block rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[0.76em] font-bold uppercase tracking-wide text-amber-900 dark:text-amber-200">
+          {colonHeading[1]}
+        </span>
+        {highlightCurrentAffairsText(colonHeading[2], highlightsOn)}
       </>
     )
   }
-  return cleaned.replace(/\*\*/g, '')
+  return highlightCurrentAffairsText(cleaned, highlightsOn)
 }
 
 function runDeckTransition(fn: () => void) {
@@ -207,7 +264,43 @@ export default function DailyBrief() {
   const [mcqOrder, setMcqOrder] = useState<string[]>([])
   const [unansweredOnly, setUnansweredOnly] = useState(false)
   const [summaryOpen, setSummaryOpen] = useState(true)
+  const [highlightsOn, setHighlightsOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('finna_ca_highlights') !== '0'
+    } catch {
+      return true
+    }
+  })
+  const [readSize, setReadSize] = useState<ReadSize>(() => {
+    try {
+      const saved = localStorage.getItem('finna_ca_read_size')
+      return saved === 'sm' || saved === 'md' || saved === 'lg' ? saved : 'md'
+    } catch {
+      return 'md'
+    }
+  })
   const studioRef = useRef<HTMLElement | null>(null)
+
+  function toggleHighlights() {
+    setHighlightsOn((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('finna_ca_highlights', next ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  function changeReadSize(next: ReadSize) {
+    setReadSize(next)
+    try {
+      localStorage.setItem('finna_ca_read_size', next)
+    } catch {
+      /* ignore */
+    }
+  }
 
   useEffect(() => {
     let live = true
@@ -786,14 +879,52 @@ export default function DailyBrief() {
                       : `Today’s Executive Summary · ${fmtDate(brief.period_end || selectedDate)}`}
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSummaryOpen((open) => !open)}
-                  aria-expanded={summaryOpen}
-                  className="shrink-0 rounded-full border border-hairline bg-paper px-3 py-1 font-mono text-xs font-semibold text-secondary transition hover:border-ink hover:text-ink"
-                >
-                  {summaryOpen ? '▾ Hide summary' : '▸ Read summary'}
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleHighlights}
+                    aria-pressed={highlightsOn}
+                    title="Highlight key numbers, dates, and institutions"
+                    className={
+                      'shrink-0 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold transition ' +
+                      (highlightsOn
+                        ? 'border-amber-500/50 bg-amber-500/15 text-amber-900 dark:text-amber-200'
+                        : 'border-hairline bg-paper text-secondary hover:border-ink hover:text-ink')
+                    }
+                  >
+                    ✨ {highlightsOn ? 'Highlights' : 'Plain text'}
+                  </button>
+                  <div
+                    className="inline-flex items-center rounded-full border border-hairline bg-paper p-0.5 font-mono text-[11px]"
+                    role="group"
+                    aria-label="Reading text size"
+                  >
+                    {(['sm', 'md', 'lg'] as const).map((sz, idx) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => changeReadSize(sz)}
+                        aria-pressed={readSize === sz}
+                        className={
+                          'rounded-full px-2 py-0.5 font-semibold transition ' +
+                          (readSize === sz
+                            ? 'bg-ink text-paper'
+                            : 'text-secondary hover:text-ink')
+                        }
+                      >
+                        {idx === 0 ? 'A−' : idx === 1 ? 'A' : 'A+'}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSummaryOpen((open) => !open)}
+                    aria-expanded={summaryOpen}
+                    className="shrink-0 rounded-full border border-hairline bg-paper px-3 py-1 font-mono text-xs font-semibold text-secondary transition hover:border-ink hover:text-ink"
+                  >
+                    {summaryOpen ? '▾ Hide summary' : '▸ Read summary'}
+                  </button>
+                </div>
               </div>
 
               {summaryOpen && (
@@ -816,10 +947,15 @@ export default function DailyBrief() {
                     </div>
                   )}
 
-                  <div className="max-w-4xl space-y-3.5 text-[0.96rem] leading-[1.72] text-ink">
+                  <div
+                    className={`max-w-4xl space-y-4 font-sans tracking-[0.005em] text-ink ${READ_SIZE_CLASSES[readSize].summary}`}
+                  >
                     {summaryParagraphs.map((para, i) => (
-                      <p key={i} className="break-words [overflow-wrap:anywhere]">
-                        {renderSummaryParagraph(para)}
+                      <p
+                        key={i}
+                        className="break-words border-l-2 border-amber-500/35 pl-3.5 [overflow-wrap:anywhere]"
+                      >
+                        {renderSummaryParagraph(para, highlightsOn)}
                       </p>
                     ))}
                   </div>
@@ -1082,8 +1218,10 @@ export default function DailyBrief() {
                                 {done ? '✓ Reviewed' : 'Mark read'}
                               </button>
                             </div>
-                            <p className="mt-2.5 break-words text-[0.94rem] leading-relaxed text-ink [overflow-wrap:anywhere]">
-                              {fact.text}
+                            <p
+                              className={`mt-2.5 break-words text-ink [overflow-wrap:anywhere] ${READ_SIZE_CLASSES[readSize].fact}`}
+                            >
+                              {highlightCurrentAffairsText(fact.text, highlightsOn)}
                             </p>
                           </div>
                         </article>
