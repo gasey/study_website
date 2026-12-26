@@ -117,8 +117,9 @@ const MCS_PRELIMS_CHOICES: SyllabusTagChoice[] = [
     topicId: 'mizo/society-and-culture',
     subtopics: [
       { subjectId: 'mizo', topicId: 'mizo/society-and-culture', label: 'Mizo Society, Culture & Heritage' },
-      { subjectId: 'mizo', topicId: 'mizo/literature', label: 'Mizo Literature' },
-      { subjectId: 'general-studies', topicId: 'general-studies/mizoram', label: 'Mizoram GK' },
+      { subjectId: 'mizo', topicId: 'mizo/history', label: 'History of Mizoram' },
+      { subjectId: 'mizo', topicId: 'mizo/geography-and-economy', label: 'Mizoram Geography, Economy & Polity' },
+      { subjectId: 'mizo', topicId: 'mizo/literature', label: 'Mizo Literature & Folk Songs' },
     ],
   },
 
@@ -229,9 +230,10 @@ const CLERICAL_CHOICES: SyllabusTagChoice[] = [
     topicId: 'mizo/society-and-culture',
     subtopics: [
       { subjectId: 'mizo', topicId: 'mizo/society-and-culture', label: 'Mizo Society, Culture & Heritage' },
-      { subjectId: 'mizo', topicId: 'mizo/literature', label: 'Mizo Literature' },
-      { subjectId: 'mizo', topicId: 'mizo/grammar', label: 'Mizo Grammar' },
-      { subjectId: 'general-studies', topicId: 'general-studies/mizoram', label: 'Mizoram GK' },
+      { subjectId: 'mizo', topicId: 'mizo/history', label: 'History of Mizoram' },
+      { subjectId: 'mizo', topicId: 'mizo/geography-and-economy', label: 'Mizoram Geography, Economy & Polity' },
+      { subjectId: 'mizo', topicId: 'mizo/literature', label: 'Mizo Literature & Folk Songs' },
+      { subjectId: 'mizo', topicId: 'mizo/grammar', label: 'Mizo Language, Grammar & Idioms' },
     ],
   },
   {

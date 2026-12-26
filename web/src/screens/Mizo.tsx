@@ -4,6 +4,39 @@ import { listQuestionPapers, listTaxonomy, type QuestionPaperSummary, type Taxon
 
 const PAGE = 8
 
+const MIZO_SYLLABUS_TOPICS = [
+  {
+    id: 'mizo/society-and-culture',
+    kicker: 'Society & heritage',
+    title: 'Mizo Society, Culture & Heritage',
+    blurb: 'Zawlbuk, Tlawmngaihna, Thangchhuah, customary laws, Kut festivals, dances, Puan attire, folktales & Vangchhia heritage.',
+  },
+  {
+    id: 'mizo/history',
+    kicker: 'Mizoram history',
+    title: 'History of Mizoram',
+    blurb: 'Thlang tlak migration, Lushai Chiefs, British era, Christian missionaries, Mautam, MNF, 1986 Peace Accord & 1987 Statehood.',
+  },
+  {
+    id: 'mizo/geography-and-economy',
+    kicker: 'State GK & polity',
+    title: 'Mizoram Geography, Economy & Polity',
+    blurb: '11 districts, peaks, rivers, Dampa & Phawngpui, Census demography, jhum/sericulture, Article 371G & Autonomous District Councils.',
+  },
+  {
+    id: 'mizo/literature',
+    kicker: 'Writers & songs',
+    title: 'Mizo Literature & Folk Songs',
+    blurb: 'Mizo authors, Padma Shri writers, classic essays & books, Chanchinbu newspapers, Dar Hla, Puma Zai & Lengzem.',
+  },
+  {
+    id: 'mizo/grammar',
+    kicker: 'Language proficiency',
+    title: 'Mizo Language, Grammar & Idioms',
+    blurb: 'Mizo Tawng Ziak Dan, Tawng Upa (idioms), Thufing (proverbs), Mizo–English translation & language usage.',
+  },
+] as const
+
 export default function Mizo() {
   const [facets, setFacets] = useState<TaxonomyFacet[]>([])
   const [papers, setPapers] = useState<QuestionPaperSummary[]>([])
@@ -31,22 +64,52 @@ export default function Mizo() {
 
   const mizo = useMemo(() => facets.filter((f) => f.subject_id === 'mizo'), [facets])
   const count = mizo[0]?.subject_questions ?? mizo.reduce((sum, f) => sum + f.questions, 0)
-  const literature = mizo.find((f) => f.topic_id === 'mizo/literature')?.questions ?? 0
+  const topicCounts = useMemo(
+    () => new Map(mizo.filter((f) => f.topic_id).map((f) => [f.topic_id as string, f.questions])),
+    [mizo],
+  )
   const pages = Math.max(1, Math.ceil(totalPapers / PAGE))
 
   return <div className="mx-auto max-w-shell px-6 pb-24 pt-9">
     <Link to="/library" className="text-sm font-semibold text-link">← Study library</Link>
     <header className="mt-5 rounded-[18px] bg-[#E3F1EF] px-6 py-8 sm:px-9">
-      <div className="font-mono text-xs uppercase tracking-[.12em] text-[#176F72]">Language · literature · culture</div>
-      <h1 className="mt-2 font-display text-[clamp(38px,5vw,56px)] font-medium leading-tight">Mizo</h1>
-      <p className="mt-3 max-w-[740px] text-base leading-relaxed text-[#315A58]">Practise Mizo questions from past papers, explore literature, and return to each question’s printed source. Official keys and worked solutions are clearly labelled.</p>
+      <div className="font-mono text-xs uppercase tracking-[.12em] text-[#176F72]">Official MPSC Mizo syllabus · 5 core units</div>
+      <h1 className="mt-2 font-display text-[clamp(38px,5vw,56px)] font-medium leading-tight">Mizo &amp; Mizoram Heritage</h1>
+      <p className="mt-3 max-w-[740px] text-base leading-relaxed text-[#315A58]">Practise Mizo language, literature, society, Mizoram history, and state geography/polity from past MPSC papers — aligned with MCS Prelims, Mains, Group B, UDC, and LDC syllabi.</p>
       <div className="mt-5 flex flex-wrap items-center gap-3"><Link to="/library/subjects/mizo" className="inline-flex min-h-11 items-center rounded-pill bg-[#176F72] px-5 text-sm font-semibold text-white">Start Mizo practice →</Link><a href="#mizo-papers" className="inline-flex min-h-11 items-center rounded-pill border border-[#8DBFBC] px-5 text-sm font-semibold text-[#176F72]">Browse source papers ↓</a><span className="font-mono text-xs text-[#315A58]">{count.toLocaleString('en-IN')} tagged questions</span></div>
     </header>
 
-    <section className="mt-8 grid gap-3 md:grid-cols-3" aria-label="Mizo study routes">
-      <Link to="/library/subjects/mizo" className="rounded-[14px] border border-hairline bg-card p-5 hover:border-[#176F72]"><div className="font-mono text-xs uppercase tracking-wide text-[#176F72]">All Mizo questions</div><h2 className="mt-2 font-display text-lg">Read and practise</h2><p className="mt-2 text-sm leading-relaxed text-secondary">Mizo language, expression, customs and other tagged questions. Check answers inline and save your progress.</p><span className="mt-4 inline-block text-sm font-semibold text-link">Open questions →</span></Link>
-      <Link to="/library/subjects/mizo?topic_id=mizo%2Fliterature" className="rounded-[14px] border border-hairline bg-card p-5 hover:border-[#176F72]"><div className="font-mono text-xs uppercase tracking-wide text-[#176F72]">Literature</div><h2 className="mt-2 font-display text-lg">Writers and works</h2><p className="mt-2 text-sm leading-relaxed text-secondary">Browse literature questions, answer sources and original papers.</p><span className="mt-4 inline-block text-sm font-semibold text-link">{literature.toLocaleString('en-IN')} questions →</span></Link>
-      <Link to="/library/subjects/general-studies?topic_id=general-studies%2Fmizoram" className="rounded-[14px] border border-hairline bg-card p-5 hover:border-[#176F72]"><div className="font-mono text-xs uppercase tracking-wide text-[#176F72]">Related shelf</div><h2 className="mt-2 font-display text-lg">Mizoram GK</h2><p className="mt-2 text-sm leading-relaxed text-secondary">State history, geography and public affairs belong in General Studies. Practise them in that subject flow.</p><span className="mt-4 inline-block text-sm font-semibold text-link">Open Mizoram GK →</span></Link>
+    <section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Mizo syllabus units">
+      {MIZO_SYLLABUS_TOPICS.map((topic) => {
+        const qCount = topicCounts.get(topic.id) ?? 0
+        return (
+          <Link
+            key={topic.id}
+            to={`/library/subjects/mizo?topic_id=${encodeURIComponent(topic.id)}`}
+            className="flex flex-col justify-between rounded-[14px] border border-hairline bg-card p-5 transition hover:border-[#176F72]"
+          >
+            <div>
+              <div className="font-mono text-xs uppercase tracking-wide text-[#176F72]">{topic.kicker}</div>
+              <h2 className="mt-2 font-display text-lg">{topic.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-secondary">{topic.blurb}</p>
+            </div>
+            <span className="mt-4 inline-block text-sm font-semibold text-link">
+              {qCount > 0 ? `${qCount.toLocaleString('en-IN')} questions →` : 'Open unit →'}
+            </span>
+          </Link>
+        )
+      })}
+      <Link
+        to="/library/subjects/mizoram-administration-and-law"
+        className="flex flex-col justify-between rounded-[14px] border border-hairline bg-card p-5 transition hover:border-[#176F72]"
+      >
+        <div>
+          <div className="font-mono text-xs uppercase tracking-wide text-[#176F72]">Departmental &amp; legal</div>
+          <h2 className="mt-2 font-display text-lg">Mizoram Administration &amp; Law</h2>
+          <p className="mt-2 text-sm leading-relaxed text-secondary">State Acts &amp; Rules, Land &amp; Revenue, Police Manual, and Village &amp; District Council Acts for departmental &amp; administrative exams.</p>
+        </div>
+        <span className="mt-4 inline-block text-sm font-semibold text-link">Open State Acts &amp; Law →</span>
+      </Link>
     </section>
 
     <section id="mizo-papers" className="mt-10 scroll-mt-24"><div className="flex flex-wrap items-end justify-between gap-3 border-b border-ink pb-3"><div><div className="font-mono text-xs uppercase tracking-[.1em] text-muted">Source papers</div><h2 className="mt-1 font-display text-xl">Mizo questions by paper</h2><p className="mt-1 max-w-[700px] text-sm text-secondary">A paper can cover several subjects. Browse opens its Mizo-tagged questions here; the PDF shows the complete original paper.</p></div><span className="font-mono text-xs text-muted">{totalPapers.toLocaleString('en-IN')} papers</span></div>
