@@ -1,8 +1,10 @@
 """Tests for Taxonomy Leak Guardrail (Guardrails T1–T4)."""
 
 from app.services.taxonomy_guardrail import (
+    check_comprehension_passage_integrity,
     check_taxonomy_assignment,
     is_boilerplate_rationale,
+    requires_comprehension_passage,
     scrub_known_substring_traps,
 )
 
@@ -176,3 +178,40 @@ def test_explicit_owner_cross_domain_override_works_when_non_boilerplate():
         == []
     )
     assert scrub_known_substring_traps("Raja Ram Mohan Roy and Java Man").strip() == "and"
+
+
+def test_c1_blocks_passage_dependent_comprehension_mcq_without_passage():
+    errs = check_comprehension_passage_integrity(
+        question_text="According to the passage, science and religion both:",
+        passage=None,
+        question_type="mcq",
+        status="live",
+    )
+    assert errs and "Guardrail C1" in errs[0]
+    assert requires_comprehension_passage("What is the appropriate title for the above passage?") is True
+
+    # Passes cleanly once passage is attached
+    assert (
+        check_comprehension_passage_integrity(
+            question_text="According to the passage, science and religion both:",
+            passage="Science and religion have long been seen as complementary quests for truth...",
+            question_type="mcq",
+            status="live",
+        )
+        == []
+    )
+
+    # Self-contained inline mini-passage (>= 170 chars) and grammar-usage questions pass cleanly
+    inline = (
+        'In the passage: "Then the mother rose and came into the kitchen. She looked at the two women, '
+        'at her children, and then slowly closed the window against the cold evening wind." '
+        'What is the mood of the mother?'
+    )
+    assert check_comprehension_passage_integrity(question_text=inline, passage=None) == []
+    assert (
+        check_comprehension_passage_integrity(
+            question_text="Read the above passage again. Identify the part of speech of 'above'",
+            passage=None,
+        )
+        == []
+    )

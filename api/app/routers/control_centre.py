@@ -1066,6 +1066,19 @@ async def quick_fix_question(
         new_disputed = body.key_disputed if body.key_disputed is not None else bool(q["key_disputed"])
         new_dispute_note = (body.dispute_note or None) if body.dispute_note is not None else q["dispute_note"]
 
+        # Guardrail C1: prevent removing passage from a live passage-dependent comprehension MCQ
+        if body.passage is not None or body.question is not None or body.status == "live":
+            from ..services.taxonomy_guardrail import check_comprehension_passage_integrity
+
+            comp_errors = check_comprehension_passage_integrity(
+                question_text=new_question,
+                passage=new_passage,
+                question_type=q["type"],
+                status=new_status,
+            )
+            if comp_errors and not body.force_cross_domain:
+                raise HTTPException(422, comp_errors[0])
+
         # Validate & update subject / topic classification if supplied
         new_subject_label: str | None = None
         if body.subject_id is not None:

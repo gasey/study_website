@@ -101,6 +101,25 @@ def run_audit(dsn: str) -> dict:
                 for r in cur.fetchall()
             ]
 
+            # 4. Comprehension passage integrity audit (Guardrail C1)
+            cur.execute(
+                """
+                SELECT q.id, LEFT(q.question, 90)
+                FROM canonical_questions q
+                LEFT JOIN question_classifications qc ON qc.question_id = q.id
+                WHERE q.status = 'live'
+                  AND q.type = 'mcq'
+                  AND NULLIF(TRIM(q.passage), '') IS NULL
+                  AND LENGTH(q.question) < 170
+                  AND q.question ~* '\\y(according to the passage|in the passage|the passage suggests|the author of the passage|from the passage|above passage|given passage|this passage|the passage is about|title (for|of) the passage|tone of the passage|used in the passage|per the passage)\\y'
+                  AND q.question !~* '(identify the part of speech|use the content to choose|what is the reference in this passage\\??\\s*$)'
+                ORDER BY q.id
+                """
+            )
+            missing_passages = [
+                {"question_id": r[0], "stem": r[1]} for r in cur.fetchall()
+            ]
+
     return {
         "boilerplate_leak_total": sum(x["count"] for x in boilerplate_leaks),
         "boilerplate_leaks": boilerplate_leaks,
@@ -108,6 +127,8 @@ def run_audit(dsn: str) -> dict:
         "domain_leaks": domain_leaks,
         "paper_leak_total": len(paper_leaks),
         "paper_leaks": paper_leaks,
+        "missing_passage_total": len(missing_passages),
+        "missing_passages": missing_passages[:25],
     }
 
 
@@ -118,7 +139,7 @@ def main() -> int:
         "--fail-above",
         type=int,
         default=None,
-        help="Exit non-zero if boilerplate_leak_total + domain_leak_total + paper_leak_total exceeds this count",
+        help="Exit non-zero if total leaks across all 4 checks exceed this count",
     )
     args = parser.parse_args()
     report = run_audit(args.dsn)
@@ -128,6 +149,7 @@ def main() -> int:
             report["boilerplate_leak_total"]
             + report["domain_leak_total"]
             + report["paper_leak_total"]
+            + report["missing_passage_total"]
         )
         if total > args.fail_above:
             return 1

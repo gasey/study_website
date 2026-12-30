@@ -6,7 +6,10 @@ from psycopg.types.json import Jsonb
 from .review_identity import grants, require_role
 from . import module_intake
 from .review_policy import Proposal, digest, validate_target, quorum
-from .taxonomy_guardrail import check_taxonomy_assignment
+from .taxonomy_guardrail import (
+    check_comprehension_passage_integrity,
+    check_taxonomy_assignment,
+)
 from ..source_files import source_pdf_url
 
 # Set only inside the trusted SSH operator process for an explicitly authorized
@@ -127,6 +130,18 @@ async def validate_evidence(cur, proposal, baseline, allow_noop=False):
         )
         if guard_errors:
             raise HTTPException(422, guard_errors[0])
+    if proposal.kind in {'new_question','transcription'} or 'passage' in proposal.patch or 'question' in proposal.patch:
+        base_rec=baseline.get('record',{})
+        eff_q=proposal.patch.get('question') if 'question' in proposal.patch else base_rec.get('question')
+        eff_p=proposal.patch.get('passage') if 'passage' in proposal.patch else base_rec.get('passage')
+        eff_type=proposal.patch.get('type') or base_rec.get('type') or 'mcq'
+        comp_errors=check_comprehension_passage_integrity(
+            question_text=eff_q,
+            passage=eff_p,
+            question_type=eff_type,
+        )
+        if comp_errors:
+            raise HTTPException(422, comp_errors[0])
     for evidence in proposal.evidence:
         if evidence.module_item_id:await module_intake.validate_reference(cur,evidence,proposal,baseline)
         if evidence.document_id:

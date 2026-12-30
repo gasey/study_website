@@ -1,3 +1,18 @@
+## 2026-12-30 — Reading Comprehension Passage Recovery (`681` Verbatim PDF Passages) & Permanent Guardrail C1
+
+- **Verbatim Reading Comprehension & Precis Passage Recovery (`api/scripts/recover_comprehension_passages.py`)**:
+  - Audited all `1,006` live comprehension questions across `122` papers (`117` with embedded text layers under `/srv/study/papers/source`) and recovered **`681`** missing verbatim official MPSC passages (updating `canonical_questions.passage`, `appearances.passage`, `passage_groups`, and clearing placeholder source-image `direction` banners):
+    - Pass 1–4 verified PDF extraction (`pdftotext` + stem-overlap / range verification + exact repeated-stem match + same-page adjacent-sibling match), recovering `87` passages in MCS Prelims CSAT (`combined-prelims`), `48` in `group-b-non-gazetted`, `35` in `computer-operator`, `24` in `group-b-gazetted`, `23` in `mes`, `10` in `junior-accounts-officer` (Binya & Grandfather Hari hill-station passage), `13` in `staff-nurse`, `11` in `assistant`, plus all remaining `8` edge-case passages (`Chief Seathl` 1855 letter in MES Electrical 2022, `Life skills` in Surveyor-I, and MCS Series A Q91–93).
+    - Cleaned `51` wrapped PDF instruction prefixes, stripped accidental passages from `4` jumbled-sentence ordering MCQs, and re-tagged `10` standalone vocabulary/sentence-ordering questions out of `english/comprehension`.
+- **Permanent Comprehension Passage Guardrail (`Guardrail C1`)**:
+  - Added `requires_comprehension_passage` and `check_comprehension_passage_integrity` to `api/app/services/taxonomy_guardrail.py`, wired into `api/app/services/bank_review.py` and `api/app/routers/control_centre.py` to reject (`HTTP 422`) publishing or saving a live passage-dependent MCQ without attached passage text.
+  - Added **Check 4 (`missing_passage_total`)** to `api/scripts/audit_taxonomy_leaks.py` and added regression tests in `api/tests/test_taxonomy_guardrail.py`.
+- **Verification & Deploy**:
+  - Pytest: `test_taxonomy_guardrail.py` + `test_human_voice_guardrail.py` + `test_control_centre.py` (`26/26` PASS).
+  - Deployed API via `./scripts/deploy.sh api` (`{"status":"ok","questions":85382,"scorable":75721}`).
+  - Live 4-check `audit_taxonomy_leaks.py --dsn 'dbname=mpsc' --fail-above 0` exited **`0`**: `boilerplate_leak_total = 0`, `domain_leak_total = 0`, `paper_leak_total = 0`, `missing_passage_total = 0`.
+  - Live health verified: `https://study.hawayu.in/api/health` (`200`), JAO & MCS Prelims comprehension endpoints verified with full passages, and shared `https://family.hawayu.in/` healthy (`307`).
+
 ## 2026-12-30 — Zero-Leak Cleanup (`0183`): Final 34 Cross-Domain Edge Cases & 3 Misplaced Veterinary Papers Purged
 
 - **Database Migration (`api/migrations/0183_zero_remaining_taxonomy_and_paper_leaks.sql`, Oracle checksum `05895e77795a5407`)**:

@@ -458,3 +458,47 @@ def check_taxonomy_assignment(
             )
 
     return violations
+
+
+# Guardrail C1: Reading Comprehension Passage Integrity
+_PASSAGE_DEPENDENT_STEM_RE = re.compile(
+    r"\b("
+    r"according to the passage|in the passage|the passage suggests|the author of the passage|"
+    r"from the passage|above passage|given passage|this passage|the passage is about|"
+    r"title (?:for|of) the passage|tone of the passage|used in the passage|per the passage"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_NON_PASSAGE_GRAMMAR_EXEMPT_RE = re.compile(
+    r"(?:identify the part of speech|use the content to choose|what is the reference in this passage\??\s*$)",
+    re.IGNORECASE,
+)
+
+
+def requires_comprehension_passage(question_text: str | None) -> bool:
+    """Return True if a short MCQ stem clearly depends on an external comprehension passage."""
+    stem = (question_text or "").strip()
+    if not stem or len(stem) >= 170:
+        return False
+    if _NON_PASSAGE_GRAMMAR_EXEMPT_RE.search(stem):
+        return False
+    return bool(_PASSAGE_DEPENDENT_STEM_RE.search(stem))
+
+
+def check_comprehension_passage_integrity(
+    *,
+    question_text: str | None,
+    passage: str | None,
+    question_type: str = "mcq",
+    status: str = "live",
+) -> list[str]:
+    """Guardrail C1: Block publishing a live passage-dependent MCQ without passage text."""
+    if question_type != "mcq" or status != "live":
+        return []
+    if requires_comprehension_passage(question_text) and not (passage or "").strip():
+        return [
+            "Comprehension Guardrail C1: This MCQ explicitly references a passage but has no "
+            "passage text attached. Attach the verified reading passage before publishing."
+        ]
+    return []
