@@ -1,3 +1,17 @@
+## 2026-12-30 — Launch Readiness Audit, 1,915 False-CS Taxonomy Restore (`0181`), Real Finna Desk Launch Posts & 2027 MPSC Calendar
+
+- **Root Cause & Fix for `mizoram-health-service?view=practice&secs=computer-science` (`api/migrations/0181_launch_cleanup_cs_taxonomy_desk_and_calendar.sql`, Oracle checksum `b0265fd0830b0ae2`)**:
+  - Traced `158` medical/dental/public-health questions mistagged as `computer-science` in `mizoram-health-service` (e.g. `Port wine stain`, `Downs syndrome`, `NTEP`, `Clavulanic acid`) to a faulty `2026-11-08` bulk boilerplate tagging pass (`Question N assesses computer science: Digital system hardware...`) that had overwritten **`1,915`** non-CS questions across Medicine, Dental, Public Health, Law, Geology, History, Mizo, Agriculture, and GK.
+  - Restored all **`1,915`** rows back to their exact pre-corruption `contribution_revisions.baseline` (`subject_id`, `subject_label`, `topic_id`, `topic_label`, `subtopic_id`, `subtopic_label`), mapping `18` legacy `general-studies/mizoram` rows to active `mizo / mizo/history`.
+  - Result: `mizoram-health-service` `computer-science` dropped `158` → **`0`** (`medicine` `1,663→1,765`, `dental` `307→337`, `public-health` `128→137`), and `/library/subjects/computer-science` was purified from `5,292` → **`3,351`** authentic Computer Knowledge questions.
+- **Finna Desk · Study Channel Launch Content (`0181`)**:
+  - Removed the 3 placeholder demo posts (`post_demo_taxicab_1729`, `post_demo_neg_marking_poster`, `post_demo_sunday_poll`) and published 3 authentic launch posts: pinned **Welcome to Finna**, interactive **MPSC Objective Paper Marking Rule** quiz poll (`+2` / `−0.67`), and **Daily Current Affairs Briefs & Computer Knowledge Library** study tip.
+- **2027 MPSC Official Schedule & Honest Stage-1 Watch Notices (`0181`)**:
+  - Published verified early-2027 MPSC official dates (`cal_mhs_spec_exam_2027` `19–20 Jan`, `cal_jao_admit_2027` `16–31 Jan`, `cal_io_ict_deadline_2027` `21 Jan`, `cal_jso_exam_2027` `28 Jan–5 Feb`, `cal_hst_deadline_2027` `4 Feb`, and `cal_jao_feb_2027` updated to exact `11 Feb 2027`) plus `9` honest `2027 Cycle · TBA` watch notices for MCS Prelims, Group B (Gaz & NG), LDC, UDC, Assistant, AAO, CAO, and MES.
+- **End-to-End Real-Chromium Desktop (`1440×900`) & Android Mobile (`390×844`) Audit**:
+  - Verified **`38/38` checks PASS (`0` issues)** across `/home`, `/login`, `/exams`, all 10 Stage-1 modules, Group B Technical syllabus switching, `/exams/mes` 7-branch guide, `/exams/mizoram-health-service`, `/practice?mode=mock`, `/subjects/current-affairs`, `/library/subjects/computer-science`, and `/calendar` (`0px` horizontal overflow, `0` JS/console/HTTP errors, `0` broken images, `0` legacy branding strings).
+  - Verified live `study.hawayu.in/api/health` (`200`) and shared `family.hawayu.in/` (`307`).
+
 ## 2026-12-30 — Native Android Exam Reminders (`versionCode 5`), Dynamic Group B Technical Syllabus & MES 7-Branch Official Guide
 
 - **Play-Store-Safe Native Local Exam Reminders inside Capacitor Android (`web/android`, `versionCode 5` / `versionName 1.0.4`)**:
