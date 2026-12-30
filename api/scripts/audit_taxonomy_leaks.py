@@ -82,11 +82,32 @@ def run_audit(dsn: str) -> dict:
                             }
                         )
 
+            # 3. Misplaced-paper collection leaks (e.g. Computer Operator inside Veterinary Officer)
+            cur.execute(
+                """
+                SELECT cp.collection_id, p.id, p.exam_name
+                FROM collection_papers cp
+                JOIN collections c ON c.id = cp.collection_id AND c.visibility = 'public'
+                JOIN papers p ON p.id = cp.paper_id
+                WHERE (p.exam_name ~* 'computer operator' AND cp.collection_id NOT IN ('computer-operator', 'group-b-non-gazetted', 'group-c', 'combined-non-gazetted'))
+                   OR (p.exam_name ~* '\\bstaff nurse\\b' AND cp.collection_id NOT IN ('staff-nurse', 'group-b-non-gazetted'))
+                   OR (p.exam_name ~* '\\bdental surgeon\\b' AND cp.collection_id NOT IN ('mizoram-health-service', 'group-b-gazetted', 'dental-surgeon'))
+                   OR (p.exam_name ~* '\\bpharmacist\\b' AND cp.collection_id NOT IN ('pharmacist', 'group-b-non-gazetted'))
+                ORDER BY cp.collection_id, p.id
+                """
+            )
+            paper_leaks = [
+                {"collection_id": r[0], "paper_id": r[1], "exam_name": r[2]}
+                for r in cur.fetchall()
+            ]
+
     return {
         "boilerplate_leak_total": sum(x["count"] for x in boilerplate_leaks),
         "boilerplate_leaks": boilerplate_leaks,
         "domain_leak_total": sum(x["count"] for x in domain_leaks),
         "domain_leaks": domain_leaks,
+        "paper_leak_total": len(paper_leaks),
+        "paper_leaks": paper_leaks,
     }
 
 
@@ -97,13 +118,17 @@ def main() -> int:
         "--fail-above",
         type=int,
         default=None,
-        help="Exit non-zero if boilerplate_leak_total + domain_leak_total exceeds this count",
+        help="Exit non-zero if boilerplate_leak_total + domain_leak_total + paper_leak_total exceeds this count",
     )
     args = parser.parse_args()
     report = run_audit(args.dsn)
     print(json.dumps(report, indent=2))
     if args.fail_above is not None:
-        total = report["boilerplate_leak_total"] + report["domain_leak_total"]
+        total = (
+            report["boilerplate_leak_total"]
+            + report["domain_leak_total"]
+            + report["paper_leak_total"]
+        )
         if total > args.fail_above:
             return 1
     return 0

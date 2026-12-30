@@ -1,3 +1,14 @@
+## 2026-12-30 — Zero-Leak Cleanup (`0183`): Final 34 Cross-Domain Edge Cases & 3 Misplaced Veterinary Papers Purged
+
+- **Database Migration (`api/migrations/0183_zero_remaining_taxonomy_and_paper_leaks.sql`, Oracle checksum `05895e77795a5407`)**:
+  - Removed `3` misplaced 2019 **Computer Operator (AH&Vety)** papers from `jr-grade-of-mah-and-vety-science` (**Veterinary Officer**) — purging `134` Computer Operator questions from Veterinary Officer while keeping all 3 papers intact inside `computer-operator` — and resynced `collection_sections.query->'paper_ids'`.
+  - Fixed all **`29`** remaining domain-leak edge cases (`21` in `mizoram-health-service`, `6` in `mes`, `1` in `staff-nurse`, `1` in `udc`) plus **`5`** cross-collection strays (`assistant-controller-of-mines-ma`, `inspector-of-excise`, `clinical-research-officer`, and `2` in `sericulture-extension-officer-se`).
+- **Audit Guardrail Upgrade (`api/scripts/audit_taxonomy_leaks.py`)**:
+  - Added **Check 3 (Misplaced-Paper Collection Audit)** alongside Boilerplate (`T1`) and Domain-Compatibility (`T2`) audits.
+- **Verification**:
+  - Live Oracle `audit_taxonomy_leaks.py --dsn 'dbname=mpsc' --fail-above 0` exited **`0`**: `boilerplate_leak_total = 0`, `domain_leak_total = 0`, `paper_leak_total = 0`.
+  - Live health verified: `https://study.hawayu.in/api/health` (`200`) and shared `https://family.hawayu.in/` (`307`).
+
 ## 2026-12-30 — Bank-Wide Taxonomy Leak Audit, 6,746 Cross-Domain Restores (`0182`) & Permanent Guardrails T1–T4
 
 - **Bank-Wide Forensic Scan & Restore (`api/migrations/0182_restore_cross_domain_boilerplate_leaks.sql`, Oracle checksum `381d22f2d89c0550`)**:
