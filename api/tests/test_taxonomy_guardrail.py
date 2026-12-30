@@ -2,6 +2,8 @@
 
 from app.services.taxonomy_guardrail import (
     check_comprehension_passage_integrity,
+    check_mcq_integrity,
+    check_placeholder_direction,
     check_taxonomy_assignment,
     is_boilerplate_rationale,
     requires_comprehension_passage,
@@ -215,3 +217,97 @@ def test_c1_blocks_passage_dependent_comprehension_mcq_without_passage():
         )
         == []
     )
+
+
+def test_d1_blocks_stale_placeholder_direction_on_live_questions():
+    placeholder = (
+        "Read the printed question and all shared passages, tables and figures in the source image."
+    )
+
+    # Rejects live question with placeholder direction and no diagram/figure
+    errs_no_fig = check_placeholder_direction(placeholder)
+    assert errs_no_fig and "Guardrail D1" in errs_no_fig[0]
+
+    # Rejects live question with placeholder direction when passage is already attached (even with figure)
+    errs_with_passage = check_placeholder_direction(
+        direction=placeholder,
+        passage="The monsoon arrives in Mizoram by early June...",
+        has_diagram=True,
+        figure_image="figures/map.png",
+        status="live",
+    )
+    assert errs_with_passage and "Guardrail D1" in errs_with_passage[0]
+
+    # Passes when diagram or figure image is attached and no passage is present
+    assert check_placeholder_direction(placeholder, has_diagram=True) == []
+    assert check_placeholder_direction(placeholder, figure_image="figures/q95.png") == []
+
+    # Passes when status is held (not live)
+    assert check_placeholder_direction(placeholder, status="held") == []
+
+    # Passes for normal editorial directions or empty direction
+    assert check_placeholder_direction("Choose the word nearest in meaning to the underlined word.") == []
+    assert check_placeholder_direction(None) == []
+
+
+def test_m1_enforces_mcq_option_and_keyed_answer_integrity():
+    # Rejects < 2 options on live MCQ
+    for bad_opts in (None, [], ["Only option"]):
+        errs = check_mcq_integrity(question_type="mcq", options=bad_opts, status="live")
+        assert errs and any("Guardrail M1" in e for e in errs)
+
+    # Rejects blank / whitespace-only options
+    errs_blank = check_mcq_integrity(
+        question_type="mcq",
+        options=["Aizawl", "   ", "Lunglei", "Champhai"],
+        answer_text="Aizawl",
+        answer_source="official",
+    )
+    assert errs_blank and any("Guardrail M1" in e for e in errs_blank)
+
+    # Rejects keyed answer_text not present in options across official/key/derived sources
+    for src in ("official", "key", "derived"):
+        errs_mismatch = check_mcq_integrity(
+            question_type="mcq",
+            options=["Aizawl", "Lunglei", "Champhai", "Kolasib"],
+            answer_text="Serchhip",
+            answer_source=src,
+            status="live",
+        )
+        assert errs_mismatch and any("Guardrail M1" in e for e in errs_mismatch)
+
+    # Passes valid live MCQs (keyed and unkeyed)
+    assert (
+        check_mcq_integrity(
+            question_type="mcq",
+            options=["Aizawl", "Lunglei", "Champhai", "Kolasib"],
+            answer_text="Aizawl",
+            answer_source="official",
+            status="live",
+        )
+        == []
+    )
+    assert (
+        check_mcq_integrity(
+            question_type="mcq",
+            options=["True", "False"],
+            answer_text=None,
+            answer_source="none",
+            status="live",
+        )
+        == []
+    )
+
+    # Passes descriptive questions and held questions without triggering M1
+    assert check_mcq_integrity(question_type="descriptive", options=[], status="live") == []
+    assert (
+        check_mcq_integrity(
+            question_type="mcq",
+            options=["Only one"],
+            answer_text="Missing",
+            answer_source="official",
+            status="held",
+        )
+        == []
+    )
+

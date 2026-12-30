@@ -8,6 +8,8 @@ from . import module_intake
 from .review_policy import Proposal, digest, validate_target, quorum
 from .taxonomy_guardrail import (
     check_comprehension_passage_integrity,
+    check_mcq_integrity,
+    check_placeholder_direction,
     check_taxonomy_assignment,
 )
 from ..source_files import source_pdf_url
@@ -142,6 +144,37 @@ async def validate_evidence(cur, proposal, baseline, allow_noop=False):
         )
         if comp_errors:
             raise HTTPException(422, comp_errors[0])
+    if proposal.kind in {'new_question','transcription'} or {'direction','passage','hasDiagram','figureImage'} & set(proposal.patch):
+        base_rec=baseline.get('record',{})
+        eff_dir=proposal.patch.get('direction') if 'direction' in proposal.patch else base_rec.get('direction')
+        eff_p=proposal.patch.get('passage') if 'passage' in proposal.patch else base_rec.get('passage')
+        eff_has_diagram=proposal.patch.get('hasDiagram') if 'hasDiagram' in proposal.patch else bool(base_rec.get('hasDiagram'))
+        eff_fig=proposal.patch.get('figureImage') if 'figureImage' in proposal.patch else base_rec.get('figureImage')
+        dir_errors=check_placeholder_direction(
+            direction=eff_dir,
+            passage=eff_p,
+            has_diagram=bool(eff_has_diagram),
+            figure_image=eff_fig,
+        )
+        if dir_errors:
+            raise HTTPException(422, dir_errors[0])
+    if proposal.kind in {'new_question','answer'} or {'options','answerIndex','answerSource'} & set(proposal.patch):
+        base_rec=baseline.get('record',{})
+        eff_type=proposal.patch.get('type') or base_rec.get('type') or 'mcq'
+        eff_opts=proposal.patch.get('options') if 'options' in proposal.patch else base_rec.get('options')
+        eff_ans_idx=proposal.patch.get('answerIndex') if 'answerIndex' in proposal.patch else base_rec.get('answerIndex')
+        eff_ans_src=proposal.patch.get('answerSource') if 'answerSource' in proposal.patch else base_rec.get('answerSource')
+        eff_ans_text=None
+        if isinstance(eff_opts,list) and isinstance(eff_ans_idx,int) and 0<=eff_ans_idx<len(eff_opts):
+            eff_ans_text=eff_opts[eff_ans_idx]
+        mcq_errors=check_mcq_integrity(
+            question_type=eff_type,
+            options=eff_opts,
+            answer_text=eff_ans_text,
+            answer_source=eff_ans_src,
+        )
+        if mcq_errors:
+            raise HTTPException(422, mcq_errors[0])
     for evidence in proposal.evidence:
         if evidence.module_item_id:await module_intake.validate_reference(cur,evidence,proposal,baseline)
         if evidence.document_id:

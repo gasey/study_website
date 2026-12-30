@@ -1,3 +1,21 @@
+## 2026-12-30 — Whole-Bank Purification Swarm (`0184`, `+41` Stage-1 Part-A Writing Sets, Guardrails D1 & M1 & 7-Check `0/0/0/0/0/0/0` Live Audit)
+
+- **Bank-Wide Purity Sweep (`api/migrations/0184_bank_wide_purity_sweep.sql`, Oracle checksum `5d090e67a75d71e0`)**:
+  - Reclassified **`33`** live passage-backed comprehension MCQs misfiled under `english/vocabulary` / `english/grammar` into `english/comprehension`.
+  - Cleared **`475`** stale internal recovery placeholder `direction` banners (`"Read the printed question and all shared passages, tables and figures in the source image..."`) across `canonical_questions` and `appearances` (including MCS Combined Prelims 2018 standalone MCQs).
+  - Held the **`2`** verified missing-diagram MCQs (`cq_5ce75fc4d7827b5b`, `cq_087ebfbab5cc8dc2`) with `status = 'held'`, `held_reason = 'missing-figure-image'`, `source_defect = 'diagram-not-embedded'`.
+  - Backfilled **`6`** live descriptive composition `appearances.essay_kind` values.
+- **Stage-1 (2025–2026) Part-A Conventional English Ingestion (`api/scripts/ingest_stage1_2025_2026_part_a.py`)**:
+  - Extracted and ingested **`41`** verbatim Part-A composition items (`13` précis, `11` letters, `11` written comprehensions, `6` essays; `24` new passage groups) from all **`14`** unique 2025–2026 Stage-1 General English Paper-I PDFs (`CAO March-2026`, `Tourist Officer 2026`, `Assistant LESO 2026`, `CEO 2025`, `Inspector of Excise 2025`, `Sericulture EO 2025`, `AAO 2025`, `Inspector of Statistics 2026`, `JAO 2026`, `JE Agri 2026`, `MVI Sept-2025`, `SI FCS&CA 2025`, `Stenographer Grade-II 2025`, and `MES Combined 2025`), deduplicating Booklet Series B/C/D and excluding sub-questions already ingested as MCQs.
+- **Permanent Whole-Bank Guardrails (`Guardrails D1 & M1`) & 7-Check Purity Auditor (`api/app/services/taxonomy_guardrail.py`, `api/app/services/bank_review.py`, `api/app/routers/control_centre.py`, `api/scripts/audit_taxonomy_leaks.py`, `api/tests/test_taxonomy_guardrail.py`)**:
+  - **Guardrail D1**: Blocks saving/publishing stale internal source-image placeholder directions on live questions without an attached diagram/figure or already carrying a `passage`.
+  - **Guardrail M1**: Enforces live MCQ option integrity (`>= 2` options, no blank options, keyed `answer_text` present in `options`).
+  - Upgraded `audit_taxonomy_leaks.py` to a **7-check whole-bank purity auditor** covering Boilerplate (`T1`), Domain (`T2`), Misplaced Papers (`P1`), Missing Passages (`C1`), Stale Placeholder Directions (`D1`), Missing `essay_kind`, and MCQ Integrity (`M1`).
+- **Verification & Deploy**:
+  - Pytest: `test_taxonomy_guardrail.py` + `test_human_voice_guardrail.py` + `test_control_centre.py` (`28/28` PASS).
+  - Deployed API via `./scripts/deploy.sh api` (`85,438` live questions, `75,721` scorable).
+  - Live 7-check `audit_taxonomy_leaks.py --dsn 'dbname=mpsc' --fail-above 0` exited **`0`** (`0 / 0 / 0 / 0 / 0 / 0 / 0`); live `study.hawayu.in/api/health` (`200`) and shared `family.hawayu.in/` (`307`).
+
 ## 2026-12-30 — 2026 Group B (Non-Gazetted) Part-A Comprehension & Précis Ingestion (`+15` Items) & Topic Cleanup
 
 - **Verbatim 2026 Group B (NG) Part-A Ingestion (`api/scripts/ingest_group_b_ng_2026_comprehension.py`)**:

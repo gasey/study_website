@@ -502,3 +502,68 @@ def check_comprehension_passage_integrity(
             "passage text attached. Attach the verified reading passage before publishing."
         ]
     return []
+
+
+# Guardrail D1: Placeholder Direction Blocker
+_PLACEHOLDER_DIRECTION_RE = re.compile(
+    r"Read the printed question and all shared passages,\s*tables and figures in the source image",
+    re.IGNORECASE,
+)
+
+
+def check_placeholder_direction(
+    direction: str | None,
+    passage: str | None = None,
+    has_diagram: bool = False,
+    figure_image: str | None = None,
+    status: str = "live",
+) -> list[str]:
+    """Guardrail D1: Block stale internal recovery placeholder directions on live questions."""
+    if status != "live":
+        return []
+    text = (direction or "").strip()
+    if not text or not _PLACEHOLDER_DIRECTION_RE.search(text):
+        return []
+    has_figure = bool(has_diagram) or bool((figure_image or "").strip())
+    has_passage = bool((passage or "").strip())
+    if not has_figure or has_passage:
+        return [
+            "Direction Guardrail D1: Stale source-image recovery placeholder direction cannot be saved "
+            "on a live question without an attached diagram/figure (or when passage text is already present). "
+            "Clear or replace the direction before publishing."
+        ]
+    return []
+
+
+# Guardrail M1: MCQ Option / Answer Integrity
+_KEYED_ANSWER_SOURCES: frozenset[str] = frozenset({"official", "key", "derived"})
+
+
+def check_mcq_integrity(
+    question_type: str = "mcq",
+    options: Sequence[object] | None = None,
+    answer_text: str | None = None,
+    answer_source: str | None = None,
+    status: str = "live",
+) -> list[str]:
+    """Guardrail M1: Ensure live MCQs have >=2 non-blank options and a matching keyed answer."""
+    if question_type != "mcq" or status != "live":
+        return []
+    violations: list[str] = []
+    opts = list(options) if isinstance(options, (list, tuple)) else []
+    if len(opts) < 2:
+        violations.append(
+            "MCQ Integrity Guardrail M1: A live MCQ must have at least 2 options."
+        )
+    if any(not isinstance(o, str) or not o.strip() for o in opts):
+        violations.append(
+            "MCQ Integrity Guardrail M1: Every live MCQ option must contain non-empty text."
+        )
+    src = (answer_source or "").strip()
+    ans = answer_text.strip() if isinstance(answer_text, str) else ""
+    if src in _KEYED_ANSWER_SOURCES and ans and answer_text not in opts:
+        violations.append(
+            "MCQ Integrity Guardrail M1: Keyed answer_text must exactly match one of the MCQ options."
+        )
+    return violations
+

@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Read-only Taxonomy Leak Audit Script.
+"""Read-only 7-Check Whole-Bank Purity Audit Script.
 
-Scans Postgres (`question_classifications` + `collection_papers`) for:
+Scans Postgres (`canonical_questions`, `appearances`, `question_classifications`,
+`collection_papers`) for:
   1. Remaining boilerplate cross-domain subject overwrites (Guardrail T1).
   2. Specialist-collection forbidden subject leaks (Guardrail T2).
+  3. Misplaced-paper collection leaks.
+  4. Passage-dependent comprehension MCQs missing passage text (Guardrail C1).
+  5. Stale internal source-image placeholder directions (Guardrail D1).
+  6. Live descriptive essay/letter/précis/comprehension rows missing essay_kind.
+  7. Live MCQ option/answer integrity defects (Guardrail M1).
 
 Usage:
   python3 scripts/audit_taxonomy_leaks.py --dsn "dbname=mpsc" [--fail-above 0]
@@ -120,6 +126,111 @@ def run_audit(dsn: str) -> dict:
                 {"question_id": r[0], "stem": r[1]} for r in cur.fetchall()
             ]
 
+            # 5. Stale internal source-image placeholder directions (Guardrail D1)
+            cur.execute(
+                """
+                SELECT q.id, LEFT(q.question, 90)
+                FROM canonical_questions q
+                WHERE q.status = 'live'
+                  AND (
+                      q.direction ~* 'Read the printed question and all shared passages, tables and figures in the source image'
+                      OR EXISTS (
+                          SELECT 1
+                            FROM appearances a
+                           WHERE a.canonical_id = q.id
+                             AND a.direction ~* 'Read the printed question and all shared passages, tables and figures in the source image'
+                      )
+                  )
+                  AND (
+                      NOT EXISTS (
+                          SELECT 1
+                            FROM appearances a
+                           WHERE a.canonical_id = q.id
+                             AND (COALESCE(a.has_diagram, FALSE) OR NULLIF(TRIM(a.figure_image), '') IS NOT NULL)
+                      )
+                      OR NULLIF(TRIM(q.passage), '') IS NOT NULL
+                  )
+                ORDER BY q.id
+                """
+            )
+            stale_placeholder_directions = [
+                {"question_id": r[0], "stem": r[1]} for r in cur.fetchall()
+            ]
+
+            # 6. Live descriptive essay/letter/précis/comprehension appearances missing essay_kind
+            cur.execute(
+                """
+                SELECT a.id, a.canonical_id, LEFT(a.question, 90)
+                FROM appearances a
+                JOIN canonical_questions q ON q.id = a.canonical_id
+                WHERE q.status = 'live'
+                  AND a.type = 'descriptive'
+                  AND a.essay_kind IS NULL
+                  AND a.question ~* '(write an essay|write a pr[eé]cis|pr[eé]cis of the|write a (formal |informal )?letter|read the (following |given )?passages?)'
+                ORDER BY a.id
+                """
+            )
+            missing_essay_kinds = [
+                {"appearance_id": r[0], "question_id": r[1], "stem": r[2]}
+                for r in cur.fetchall()
+            ]
+
+            # 7. Live MCQ option/answer integrity audit (Guardrail M1)
+            cur.execute(
+                """
+                SELECT q.id,
+                       CASE
+                           WHEN q.options IS NULL OR jsonb_typeof(q.options) <> 'array' OR jsonb_array_length(
+                               CASE WHEN jsonb_typeof(q.options) = 'array' THEN q.options ELSE '[]'::jsonb END
+                           ) < 2
+                               THEN 'fewer-than-2-options'
+                           WHEN EXISTS (
+                               SELECT 1
+                                 FROM jsonb_array_elements_text(
+                                     CASE WHEN jsonb_typeof(q.options) = 'array' THEN q.options ELSE '[]'::jsonb END
+                                 ) opt
+                                WHERE NULLIF(TRIM(opt), '') IS NULL
+                           )
+                               THEN 'blank-option'
+                           ELSE 'answer-not-in-options'
+                       END AS reason,
+                       LEFT(q.question, 90)
+                FROM canonical_questions q
+                WHERE q.status = 'live'
+                  AND q.type = 'mcq'
+                  AND (
+                      q.options IS NULL
+                      OR jsonb_typeof(q.options) <> 'array'
+                      OR jsonb_array_length(
+                          CASE WHEN jsonb_typeof(q.options) = 'array' THEN q.options ELSE '[]'::jsonb END
+                      ) < 2
+                      OR EXISTS (
+                          SELECT 1
+                            FROM jsonb_array_elements_text(
+                                CASE WHEN jsonb_typeof(q.options) = 'array' THEN q.options ELSE '[]'::jsonb END
+                            ) opt
+                           WHERE NULLIF(TRIM(opt), '') IS NULL
+                      )
+                      OR (
+                          q.answer_source IN ('official', 'key', 'derived')
+                          AND NULLIF(TRIM(q.answer_text), '') IS NOT NULL
+                          AND NOT EXISTS (
+                              SELECT 1
+                                FROM jsonb_array_elements_text(
+                                    CASE WHEN jsonb_typeof(q.options) = 'array' THEN q.options ELSE '[]'::jsonb END
+                                ) opt
+                               WHERE opt = q.answer_text
+                          )
+                      )
+                  )
+                ORDER BY q.id
+                """
+            )
+            mcq_integrity_issues = [
+                {"question_id": r[0], "reason": r[1], "stem": r[2]}
+                for r in cur.fetchall()
+            ]
+
     return {
         "boilerplate_leak_total": sum(x["count"] for x in boilerplate_leaks),
         "boilerplate_leaks": boilerplate_leaks,
@@ -129,17 +240,23 @@ def run_audit(dsn: str) -> dict:
         "paper_leaks": paper_leaks,
         "missing_passage_total": len(missing_passages),
         "missing_passages": missing_passages[:25],
+        "stale_placeholder_direction_total": len(stale_placeholder_directions),
+        "stale_placeholder_directions": stale_placeholder_directions[:25],
+        "missing_essay_kind_total": len(missing_essay_kinds),
+        "missing_essay_kinds": missing_essay_kinds[:25],
+        "mcq_integrity_total": len(mcq_integrity_issues),
+        "mcq_integrity_issues": mcq_integrity_issues[:25],
     }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Audit Finna question bank for taxonomy leaks.")
+    parser = argparse.ArgumentParser(description="Audit Finna question bank for whole-bank purity issues.")
     parser.add_argument("--dsn", default="dbname=mpsc", help="PostgreSQL connection string")
     parser.add_argument(
         "--fail-above",
         type=int,
         default=None,
-        help="Exit non-zero if total leaks across all 4 checks exceed this count",
+        help="Exit non-zero if total issues across all 7 checks exceed this count",
     )
     args = parser.parse_args()
     report = run_audit(args.dsn)
@@ -150,6 +267,9 @@ def main() -> int:
             + report["domain_leak_total"]
             + report["paper_leak_total"]
             + report["missing_passage_total"]
+            + report["stale_placeholder_direction_total"]
+            + report["missing_essay_kind_total"]
+            + report["mcq_integrity_total"]
         )
         if total > args.fail_above:
             return 1

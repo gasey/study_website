@@ -1079,6 +1079,42 @@ async def quick_fix_question(
             if comp_errors and not body.force_cross_domain:
                 raise HTTPException(422, comp_errors[0])
 
+        # Guardrail D1: block stale source-image recovery placeholder directions on live questions
+        if new_direction and (body.direction is not None or body.passage is not None or body.status == "live"):
+            from ..services.taxonomy_guardrail import check_placeholder_direction
+
+            await cur.execute(
+                """SELECT bool_or(COALESCE(has_diagram, FALSE)) AS has_diagram,
+                          MAX(NULLIF(TRIM(figure_image), '')) AS figure_image
+                     FROM appearances
+                    WHERE canonical_id = %s""",
+                (canonical_id,),
+            )
+            fig_row = await cur.fetchone()
+            dir_errors = check_placeholder_direction(
+                direction=new_direction,
+                passage=new_passage,
+                has_diagram=bool(fig_row["has_diagram"]) if fig_row else False,
+                figure_image=fig_row["figure_image"] if fig_row else None,
+                status=new_status,
+            )
+            if dir_errors:
+                raise HTTPException(422, dir_errors[0])
+
+        # Guardrail M1: enforce MCQ option completeness and keyed answer_text consistency
+        if q["type"] == "mcq":
+            from ..services.taxonomy_guardrail import check_mcq_integrity
+
+            mcq_errors = check_mcq_integrity(
+                question_type=q["type"],
+                options=new_opts,
+                answer_text=new_ans_text,
+                answer_source=new_ans_src,
+                status=new_status,
+            )
+            if mcq_errors:
+                raise HTTPException(422, mcq_errors[0])
+
         # Validate & update subject / topic classification if supplied
         new_subject_label: str | None = None
         if body.subject_id is not None:
