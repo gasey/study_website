@@ -1,3 +1,15 @@
+## 2026-12-30 — 2026 Group B (Non-Gazetted) Part-A Comprehension & Précis Ingestion (`+15` Items) & Topic Cleanup
+
+- **Verbatim 2026 Group B (NG) Part-A Ingestion (`api/scripts/ingest_group_b_ng_2026_comprehension.py`)**:
+  - Extracted and ingested **`15`** fresh 2026 MPSC items directly from `7` official 2026 Group B (Non-Gazetted) General English Paper-I PDFs (`Circle Officer April-2026`, `Instructor ITI 2026`, `JE Electrical PHE March-2026`, `Radiotherapy Technologist April-2026`, `Research Investigator May-2026`, `Sub-Inspector of Police (UB) March-2026`, `Sub-Inspector of Statistics 2026`):
+    - **`7`** full written Reading Comprehension passages + sub-questions (`essay_kind = 'comprehension'`, `english/comprehension`).
+    - **`6`** full written Précis passages + prompts (`essay_kind = 'precis'`, `english/writing`).
+    - **`2`** objective passage-context MCQs from Circle Officer April-2026 Q4(e)–(f) (`curated`, `inherently`).
+  - Cleaned Group B (NG) comprehension topic purity: moved `cq_b2c8bd6cb1f69504` (Graham Bell passage MCQ) into `english/comprehension`, moved `3` sentence-reordering MCQs to `english/sentence-correction`, and moved `9` descriptive grammar/vocabulary drills out of `english/comprehension` into `english/grammar` / `english/vocabulary`.
+- **Verification**:
+  - `group-b-non-gazetted` `english/comprehension`: scorable MCQs rose `23` → **`26`** (pure deduplicated passage-backed MCQs); full practice = **`42`** (100% pure comprehension, `0` grammar drills).
+  - Live 4-check `audit_taxonomy_leaks.py --fail-above 0` exited **`0`** (`0 / 0 / 0 / 0`); live `study.hawayu.in/api/health` (`200`) and `family.hawayu.in/` (`307`).
+
 ## 2026-12-30 — Reading Comprehension Passage Recovery (`681` Verbatim PDF Passages) & Permanent Guardrail C1
 
 - **Verbatim Reading Comprehension & Precis Passage Recovery (`api/scripts/recover_comprehension_passages.py`)**:
