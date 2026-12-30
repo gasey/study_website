@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { accountContext } from './accountContext'
 import { calendarChange, calendarRead, type OwnedEntry } from './calendar'
+import {
+  cancelNativeExamReminders,
+  hasNativeReminders,
+  scheduleNativeExamReminders,
+} from './nativeBridge'
 import { reviewRequest } from './review'
 
 export interface PersonalExamTarget {
@@ -107,7 +112,7 @@ export function nextMilestoneLabel(daysLeft: number, milestones: readonly number
 }
 
 function normalizeMilestones(list?: number[]): number[] {
-  const source = Array.isArray(list) && list.length ? list : [...DEFAULT_MILESTONES]
+  const source = Array.isArray(list) ? list : [...DEFAULT_MILESTONES]
   return Array.from(new Set(source.filter((m) => Number.isInteger(m) && m >= 0 && m <= 365))).sort((a, b) => b - a)
 }
 
@@ -330,10 +335,39 @@ export async function hydratePersonalExamTargetsFromServer(): Promise<PersonalEx
       }
     }
 
-    return writePersonalExamTargets(Array.from(mergedByExam.values()))
+    const saved = writePersonalExamTargets(Array.from(mergedByExam.values()))
+    syncAllNativeExamReminders()
+    return saved
   } catch {
     return local
   }
+}
+
+function syncNativeReminderForTarget(target: PersonalExamTarget): number {
+  if (!hasNativeReminders()) return 0
+  if (target.milestones.length > 0) {
+    const res = scheduleNativeExamReminders({
+      examId: target.examId,
+      examTitle: target.examTitle,
+      examDate: target.examDate,
+      route: `/exams/${encodeURIComponent(target.examId)}`,
+      leadDays: target.milestones,
+      hour: 9,
+      minute: 0,
+    })
+    return res.ok ? res.scheduled : 0
+  }
+  cancelNativeExamReminders(target.examId)
+  return 0
+}
+
+export function syncAllNativeExamReminders(): number {
+  if (!hasNativeReminders()) return 0
+  let totalScheduled = 0
+  for (const target of readPersonalExamTargets()) {
+    totalScheduled += syncNativeReminderForTarget(target)
+  }
+  return totalScheduled
 }
 
 export function savePersonalExamTargetLocal(
@@ -354,10 +388,15 @@ export function savePersonalExamTargetLocal(
   }
   const rest = existingList.filter((t) => t.examId !== next.examId)
   writePersonalExamTargets([...rest, next])
+  syncNativeReminderForTarget(next)
   return next
 }
 
 export function removePersonalExamTargetLocal(examId: string): PersonalExamTarget | null {
+  const cleanId = examId.trim()
+  if (cleanId && hasNativeReminders()) {
+    cancelNativeExamReminders(cleanId)
+  }
   const existingList = readPersonalExamTargets()
   const removed = existingList.find((t) => t.examId === examId) || null
   if (!removed) return null

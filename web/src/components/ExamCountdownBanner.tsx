@@ -18,11 +18,21 @@ import {
   nextMilestoneLabel,
   removePersonalExamTarget,
   savePersonalExamTarget,
+  syncAllNativeExamReminders,
   todayIndiaIso,
   usePersonalExamTargets,
   type PersonalExamTarget,
 } from '../lib/examDates'
+import {
+  NATIVE_NOTIFICATION_PERMISSION_EVENT,
+  getNativeNotificationPermission,
+  hasNativeReminders,
+  registerBackHandler,
+  requestNativeNotificationPermission,
+  type NativeNotificationPermissionStatus,
+} from '../lib/nativeBridge'
 import { useTrackedExamIds } from '../lib/trackedExams'
+import './ExamCountdownBanner.css'
 
 const STAGE1_EXAM_OPTIONS: readonly { id: string; title: string }[] = [
   { id: 'group-b-gazetted', title: 'Group B · Gazetted' },
@@ -87,6 +97,11 @@ export default function ExamCountdownBanner({
   const [fetchedUpcoming, setFetchedUpcoming] = useState<CalendarEvent[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
+  const nativeRemindersAvailable = hasNativeReminders()
+  const [notifPerm, setNotifPerm] = useState<NativeNotificationPermissionStatus>(() =>
+    nativeRemindersAvailable ? getNativeNotificationPermission() : 'unsupported',
+  )
+  const [enablingAlerts, setEnablingAlerts] = useState(false)
 
   // Editor form state
   const [formExamId, setFormExamId] = useState<string>(examId || STAGE1_EXAM_OPTIONS[0].id)
@@ -99,6 +114,26 @@ export default function ExamCountdownBanner({
     if (!signedIn) return
     void hydratePersonalExamTargetsFromServer()
   }, [signedIn])
+
+  useEffect(() => {
+    if (!nativeRemindersAvailable || typeof window === 'undefined') return
+    const onPermEvent = (ev: Event) => {
+      const detailStatus = (ev as CustomEvent<{ status?: unknown }>)?.detail?.status
+      const nextStatus: NativeNotificationPermissionStatus =
+        detailStatus === 'granted' ? 'granted' : getNativeNotificationPermission()
+      setNotifPerm(nextStatus)
+      if (nextStatus === 'granted') {
+        syncAllNativeExamReminders()
+      }
+    }
+    window.addEventListener(NATIVE_NOTIFICATION_PERMISSION_EVENT, onPermEvent)
+    return () => window.removeEventListener(NATIVE_NOTIFICATION_PERMISSION_EVENT, onPermEvent)
+  }, [nativeRemindersAvailable])
+
+  useEffect(() => {
+    if (!modalOpen || !nativeRemindersAvailable) return
+    setNotifPerm(getNativeNotificationPermission())
+  }, [modalOpen, nativeRemindersAvailable])
 
   useEffect(() => {
     if (!modalOpen || upcoming !== undefined || fetchedUpcoming !== null) return
@@ -121,7 +156,14 @@ export default function ExamCountdownBanner({
       if (e.key === 'Escape') setModalOpen(false)
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const unregisterBack = registerBackHandler(() => {
+      setModalOpen(false)
+      return true
+    })
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      unregisterBack()
+    }
   }, [modalOpen])
 
   const effectiveUpcoming = upcoming ?? fetchedUpcoming ?? []
@@ -191,7 +233,7 @@ export default function ExamCountdownBanner({
       setFormExamId(existing.examId)
       setFormDate(existing.examDate)
       setFormGoal(existing.dailyGoal || DEFAULT_DAILY_GOAL)
-      setFormMilestones(existing.milestones.length ? [...existing.milestones] : [...DEFAULT_MILESTONES])
+      setFormMilestones([...existing.milestones])
       setFormNote(existing.note || '')
     } else {
       const defaultExamId =
@@ -251,8 +293,26 @@ export default function ExamCountdownBanner({
     examTitle: previewTitle,
     examDate: formDate,
     dailyGoal: formGoal,
-    milestones: formMilestones.length ? formMilestones : [...DEFAULT_MILESTONES],
+    milestones: formMilestones,
     note: formNote.trim() || undefined,
+  }
+
+  async function handleEnableDeviceAlerts() {
+    if (!nativeRemindersAvailable) return
+    setEnablingAlerts(true)
+    setStatusMsg('')
+    try {
+      const nextStatus = await requestNativeNotificationPermission()
+      setNotifPerm(nextStatus)
+      if (nextStatus === 'granted') {
+        syncAllNativeExamReminders()
+        setStatusMsg('On-device Android alerts enabled for your saved exam reminders.')
+      } else {
+        setStatusMsg('Notifications are off in Android settings. You can still use .ics calendar alarms.')
+      }
+    } finally {
+      setEnablingAlerts(false)
+    }
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -404,7 +464,11 @@ export default function ExamCountdownBanner({
           </div>
 
           <div className="fecd-field">
-            <span className="fecd-label">Reminder milestones (included in .ics alarms)</span>
+            <span className="fecd-label">
+              {nativeRemindersAvailable
+                ? 'Reminder milestones (Android device alerts & .ics alarms)'
+                : 'Reminder milestones (included in .ics alarms)'}
+            </span>
             <div className="fecd-milestones">
               {MILESTONE_CHOICES.map((m) => {
                 const checked = formMilestones.includes(m.days)
@@ -420,6 +484,35 @@ export default function ExamCountdownBanner({
                 )
               })}
             </div>
+
+            {nativeRemindersAvailable && notifPerm === 'granted' && (
+              <div className="fecd-native-alert-row is-granted">
+                <span className="fecd-native-alert-pill">
+                  ✓ On-device Android alerts active for selected milestones
+                </span>
+              </div>
+            )}
+
+            {nativeRemindersAvailable && (notifPerm === 'prompt' || notifPerm === 'denied') && (
+              <div className="fecd-native-alert-row">
+                <div className="fecd-native-alert-copy">
+                  <strong>Android device alerts</strong>
+                  <span>
+                    {notifPerm === 'denied'
+                      ? 'Turn on notifications in Android settings to receive 9:00 AM milestone alerts.'
+                      : 'Get 9:00 AM countdown alerts on this device for your selected milestones.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={enablingAlerts}
+                  className="fecd-mini-action is-strong"
+                  onClick={() => void handleEnableDeviceAlerts()}
+                >
+                  {enablingAlerts ? 'Checking…' : 'Enable device alerts'}
+                </button>
+              </div>
+            )}
           </div>
 
           <label className="fecd-field">

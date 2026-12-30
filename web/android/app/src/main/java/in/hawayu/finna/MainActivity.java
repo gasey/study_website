@@ -1,11 +1,13 @@
 package in.hawayu.finna;
 
+import android.Manifest;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -17,6 +19,7 @@ import android.os.Looper;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
@@ -33,6 +36,9 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.SystemBarStyle;
+import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
@@ -56,6 +62,7 @@ public class MainActivity extends BridgeActivity {
     private static final String FALLBACK_OFFLINE_URL = "https://localhost/index.html";
     private static final String DEFAULT_BG_HEX = "#F3F5FA";
     private static final long SPLASH_TIMEOUT_MS = 2500L;
+    private static final int REQ_POST_NOTIFICATIONS = 4102;
     private static final Pattern HEX_COLOR_PATTERN = Pattern.compile("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$");
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -65,6 +72,8 @@ public class MainActivity extends BridgeActivity {
     private int currentBgColor = Color.parseColor(DEFAULT_BG_HEX);
     private boolean currentIsDark = false;
     private OnBackPressedCallback backCallback;
+    private String pendingDeepLinkRoute = null;
+    private boolean awaitingNotificationSettingsReturn = false;
 
     private final Runnable splashTimeoutRunnable = () -> pageReady = true;
 
@@ -82,6 +91,9 @@ public class MainActivity extends BridgeActivity {
         );
 
         super.onCreate(savedInstanceState);
+
+        FinnaReminderScheduler.ensureNotificationChannel(this);
+        pendingDeepLinkRoute = extractDeepLinkRoute(getIntent());
 
         applySystemBarTheme(initialBg, false);
 
@@ -144,12 +156,49 @@ public class MainActivity extends BridgeActivity {
             webView.addJavascriptInterface(new FinnaNativeBridge(), "FinnaNative");
             activeBridge.setWebViewClient(new FinnaWebViewClient(activeBridge));
             configureDownloadListener(webView);
+            if (pendingDeepLinkRoute != null) {
+                String routeToOpen = pendingDeepLinkRoute;
+                pendingDeepLinkRoute = null;
+                navigateToDeepLink(routeToOpen);
+            }
             if (webView.getProgress() == 100) {
                 markPageReady();
             }
             updateBackState();
         } else {
             markPageReady();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String route = extractDeepLinkRoute(intent);
+        if (route != null) {
+            navigateToDeepLink(route);
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (awaitingNotificationSettingsReturn) {
+            awaitingNotificationSettingsReturn = false;
+            boolean enabled = FinnaReminderScheduler.hasNotificationPermission(this);
+            dispatchNotificationPermissionEvent(enabled ? "granted" : "denied");
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            boolean granted = grantResults != null
+                && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                && NotificationManagerCompat.from(this).areNotificationsEnabled();
+            dispatchNotificationPermissionEvent(granted ? "granted" : "denied");
         }
     }
 
@@ -185,6 +234,103 @@ public class MainActivity extends BridgeActivity {
             pageReady = true;
             mainHandler.removeCallbacks(splashTimeoutRunnable);
         }
+    }
+
+    private String extractDeepLinkRoute(Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        String raw = intent.getStringExtra(FinnaReminderScheduler.EXTRA_FINNA_ROUTE);
+        return FinnaReminderScheduler.sanitizeRouteOrNull(raw);
+    }
+
+    private void navigateToDeepLink(String rawRoute) {
+        final String safeRoute = FinnaReminderScheduler.sanitizeRouteOrNull(rawRoute);
+        if (safeRoute == null) {
+            return;
+        }
+        runOnUiThread(() -> {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            if (webView == null) {
+                pendingDeepLinkRoute = safeRoute;
+                return;
+            }
+            webView.loadUrl(APP_ORIGIN + safeRoute);
+        });
+    }
+
+    private void requestNotificationPermissionInternal() {
+        FinnaReminderScheduler.ensureNotificationChannel(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            boolean permGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+            boolean enabled = NotificationManagerCompat.from(this).areNotificationsEnabled();
+            if (permGranted && enabled) {
+                dispatchNotificationPermissionEvent("granted");
+                return;
+            }
+            if (permGranted) {
+                openAppNotificationSettings();
+                return;
+            }
+            boolean requestedBefore = FinnaReminderScheduler.hasRequestedNotificationPermission(this);
+            boolean showRationale = ActivityCompat.shouldShowRequestPermissionRationale(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            );
+            if (requestedBefore && !showRationale) {
+                openAppNotificationSettings();
+                dispatchNotificationPermissionEvent("denied");
+                return;
+            }
+            FinnaReminderScheduler.markNotificationPermissionRequested(this);
+            ActivityCompat.requestPermissions(
+                this,
+                new String[] { Manifest.permission.POST_NOTIFICATIONS },
+                REQ_POST_NOTIFICATIONS
+            );
+            return;
+        }
+
+        if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            dispatchNotificationPermissionEvent("granted");
+        } else {
+            openAppNotificationSettings();
+            dispatchNotificationPermissionEvent("denied");
+        }
+    }
+
+    private void openAppNotificationSettings() {
+        awaitingNotificationSettingsReturn = true;
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            try {
+                Intent fallback = new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)
+                );
+                startActivity(fallback);
+            } catch (ActivityNotFoundException ignored) {
+                awaitingNotificationSettingsReturn = false;
+            }
+        }
+    }
+
+    private void dispatchNotificationPermissionEvent(final String status) {
+        final String safeStatus = "granted".equals(status) ? "granted" : "denied";
+        runOnUiThread(() -> {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            if (webView == null) {
+                return;
+            }
+            String js = "(function(){try{window.dispatchEvent(new CustomEvent('finna-notification-permission',{detail:{status:'"
+                + safeStatus
+                + "'}}));}catch(e){}})();";
+            webView.evaluateJavascript(js, null);
+        });
     }
 
     private void updateBackState() {
@@ -316,6 +462,11 @@ public class MainActivity extends BridgeActivity {
             markPageReady();
             maybeClearHistoryAfterRecovery(view, url);
             updateBackState();
+            if (pendingDeepLinkRoute != null) {
+                String routeToOpen = pendingDeepLinkRoute;
+                pendingDeepLinkRoute = null;
+                navigateToDeepLink(routeToOpen);
+            }
         }
 
         @Override
@@ -567,6 +718,26 @@ public class MainActivity extends BridgeActivity {
                 out.write(bytes);
                 out.flush();
             }
+        }
+
+        @JavascriptInterface
+        public String getNotificationPermissionStatus() {
+            return FinnaReminderScheduler.getNotificationPermissionStatus(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(MainActivity.this::requestNotificationPermissionInternal);
+        }
+
+        @JavascriptInterface
+        public String scheduleExamReminders(final String payloadJson) {
+            return FinnaReminderScheduler.scheduleFromJson(MainActivity.this, payloadJson).toString();
+        }
+
+        @JavascriptInterface
+        public String cancelExamReminders(final String examId) {
+            return FinnaReminderScheduler.cancelForExam(MainActivity.this, examId).toString();
         }
     }
 }

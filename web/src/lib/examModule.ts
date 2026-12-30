@@ -76,6 +76,10 @@ export interface LegacyArchiveInfo {
   note: string
 }
 export interface ExamConfig {
+  id?: string
+  title?: string
+  shortTitle?: string
+  subtitle?: string
   facts: Fact[]
   paperCards: PaperCardCfg[]
   sections?: SyllabusSection[]
@@ -554,6 +558,7 @@ const GROUP_B_NG_SECTIONS: SyllabusSection[] = [
 ]
 
 const GROUP_B_NG_CONFIG: ExamConfig = {
+  id: 'group-b-non-gazetted',
   facts: [
     { v: '2 papers', l: 'Paper-I (3h) & Paper-II (2h) · General' },
     { v: '300 + 37.5', l: 'Written + Personal Interview (337.5 total)' },
@@ -666,6 +671,7 @@ const GROUP_B_GAZ_SECTIONS: SyllabusSection[] = [
 ]
 
 const GROUP_B_GAZ_CONFIG: ExamConfig = {
+  id: 'group-b-gazetted',
   facts: [
     { v: '5 papers', l: '3 hrs each · English, Essay & GS I–III' },
     { v: '800 + 100', l: 'Written + Personal Interview (900 total)' },
@@ -744,7 +750,80 @@ const MCS_MAINS_CONFIG: ExamConfig = {
   },
 }
 
-const CONFIGS: Record<string, ExamConfig> = {
+const MES_SECTIONS: SyllabusSection[] = [
+  {
+    code: 'GE',
+    name: 'General English (Compulsory)',
+    detail: '100 marks · 3 hours · Conventional written paper',
+    syllabusSummary: 'Official MES Regulations 2013: Comprehension (20), Précis writing (20), Usage & vocabulary (40), and Short essay (20).',
+    paper: 'I',
+    subjectId: 'english',
+    marks: 100,
+  },
+  {
+    code: 'GS',
+    name: 'General Studies (Compulsory)',
+    detail: '100 marks · 3 hours · Objective paper',
+    syllabusSummary: 'Official MES Regulations 2013: General awareness relevant to an engineering career, socio-economic issues, Indian & Mizoram polity, history, geography and science.',
+    paper: 'I',
+    subjectId: 'gk-gs',
+    marks: 100,
+  },
+  {
+    code: 'TECH',
+    name: 'Branch Technical Papers I, II & III',
+    detail: '3 × 200 marks = 600 marks · 3 hrs each (100 MCQ + 100 short answers)',
+    syllabusSummary: 'Covers all 7 MES engineering branches (Civil, Mechanical, Electrical, Electronics & Comm., Computer & IT, Architecture, Agricultural). Open the Syllabus tab for unit-by-unit topics.',
+    paper: 'II',
+    staticTopics: [
+      'Technical Paper I (200 marks · 3 hours)',
+      'Technical Paper II (200 marks · 3 hours)',
+      'Technical Paper III (200 marks · 3 hours)',
+    ],
+    marks: 600,
+  },
+]
+
+const MES_CONFIG: ExamConfig = {
+  id: 'mes',
+  title: 'Mizoram Engineering Service (MES)',
+  shortTitle: 'MES',
+  subtitle: 'Combined Competitive Examination · Mizoram Public Service Commission',
+  facts: [
+    { v: '5 papers', l: '2 Compulsory + 3 Technical · 3 hrs each' },
+    { v: '800 + 100', l: 'Written + Personal Interview (900 total)' },
+    { v: '7 branches', l: 'Civil, Mech, Elec, ECE, CS & IT, Arch, Agri' },
+    { v: '2013 / 2012', l: 'Regulations 2013 (Current) & Legacy 2012' },
+  ],
+  paperCards: [
+    {
+      kicker: 'Compulsory · 200 marks',
+      h: 'General English (100) & General Studies (100)',
+      text: '3 hours per paper for all 7 branches: Conventional written General English and objective General Studies.',
+      paper: 'I',
+    },
+    {
+      kicker: 'Branch Technical · 600 marks',
+      h: 'Technical Papers I, II & III (200 each)',
+      text: '3 hours each (100 objective + 100 short answers up to 5 marks each) + Personal Interview (100 marks) under Regulations 2013.',
+      paper: 'II',
+    },
+  ],
+  sections: MES_SECTIONS,
+  mockIntro: 'Timed MCQ practice from Mizoram Engineering Service (MES) General Studies, English and branch technical objective papers (−⅓ negative marking where applicable).',
+  marking: { right: 2, wrong: 2 / 3 },
+  syllabusNote: 'Official Mizoram Engineering Service (Competitive Examination) Regulations, 2013 (Gazette Ex-507/2013) covering 7 engineering branches, alongside the archived Legacy January 2012 P&E scheme.',
+  officialSyllabus: {
+    label: 'Official Mizoram Engineering Service (MES) Regulations & Syllabus (PDF)',
+    pdfUrl: '/syllabi/mes-regulations.pdf',
+    noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+    checkedOn: 'Dec 2026',
+  },
+  currentPatternFromYear: 2025,
+}
+
+export const CONFIGS: Record<string, ExamConfig> = {
+  mes: MES_CONFIG,
   udc: UDC_CONFIG,
   assistant: UDC_CONFIG,
   'assistant-udc-combined': UDC_CONFIG,
@@ -1017,7 +1096,13 @@ export function examConfig(
 ): ExamConfig {
   const known = CONFIGS[c.id]
   const ownSyllabus = OFFICIAL_SYLLABI[c.id]
-  if (known) return ownSyllabus && !known.officialSyllabus ? { ...known, officialSyllabus: ownSyllabus } : known
+  if (known) {
+    return {
+      ...known,
+      id: c.id,
+      ...(ownSyllabus && !known.officialSyllabus ? { officialSyllabus: ownSyllabus } : {}),
+    }
+  }
   const years = c.paper_list.map((p) => p.year).filter((y): y is number => typeof y === 'number')
   const minYear = years.length ? Math.min(...years) : null
   const maxYear = years.length ? Math.max(...years) : null
@@ -1464,6 +1549,10 @@ export interface ResolvedTopic {
 export interface ResolvedSection extends SyllabusSection {
   topics: ResolvedTopic[]
   questions: number
+  /** Distinguishes technical branch units from base common papers in Group B technical views. */
+  group?: 'technical' | 'common'
+  /** Optional display label for the paper/branch owning this section. */
+  paperLabel?: string
 }
 
 export function sectionPracticeParams(s: ResolvedSection): Record<string, string> | null {
@@ -1582,6 +1671,188 @@ export function resolveSections(
         s.topics.map((t) => ({ id: t.id, title: t.title, questions: t.questions, subjectId: s.id })),
       ),
     }))
+}
+
+/* ---------- Dynamic Group B Technical Syllabus Units ---------- */
+
+export const DYNAMIC_TECH_GROUP_B_EXAMS = new Set<string>([
+  'group-b-non-gazetted',
+  'group-b-gazetted',
+])
+
+export function isGroupBTechnicalBranchActive(
+  examId: string | null | undefined,
+  activeBranchKey: string | null | undefined,
+): boolean {
+  return Boolean(
+    examId &&
+      DYNAMIC_TECH_GROUP_B_EXAMS.has(examId) &&
+      activeBranchKey &&
+      activeBranchKey !== 'common' &&
+      activeBranchKey !== 'all',
+  )
+}
+
+function formatTechnicalSubjectLabel(title: string | undefined, subjectId: string): string {
+  const clean = (title || '').trim()
+  if (clean) return clean
+  return subjectId
+    .split(/[-_/]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+/**
+ * Builds dynamic technical syllabus sections for Group B Non-Gazetted & Gazetted
+ * when a learner switches to a Technical branch (`engineering-trades`,
+ * `medical-health`, `agriculture-allied`, `departmental`, etc.).
+ *
+ * Strictly separates branch technical subjects from base Common Paper subjects
+ * declared in `cfg.sections` so technical disciplines (e.g. electrical-engineering,
+ * civil-engineering, nursing, agriculture, law) are never hidden behind 0-Q common cards.
+ */
+export function buildDynamicTechnicalSections(
+  topics: ExamStudyTopics | null,
+  cfg: ExamConfig,
+  activeBranchKey: string | null | undefined,
+  includeCommon: boolean,
+  branchLabel?: string,
+  sectionTopics?: Record<string, ExamStudyTopics | null>,
+): ResolvedSection[] {
+  if (!isGroupBTechnicalBranchActive(cfg.id, activeBranchKey)) {
+    return resolveSections(cfg, topics, sectionTopics)
+  }
+
+  // Match strictly against subject IDs declared in the exam's base Common Paper sections.
+  const commonSubjectIds = new Set<string>()
+  for (const s of cfg.sections || []) {
+    if (s.subjectId) commonSubjectIds.add(s.subjectId)
+    if (s.subjectIds) {
+      for (const sid of s.subjectIds) commonSubjectIds.add(sid)
+    }
+  }
+
+  const resolvedCommon = (): ResolvedSection[] =>
+    resolveSections(cfg, topics, sectionTopics)
+      .filter((s) => !topics || s.questions > 0 || (s.staticTopics && s.staticTopics.length > 0))
+      .map((s) => ({
+        ...s,
+        group: 'common' as const,
+      }))
+
+  if (!topics) {
+    // Graceful fallback while study-topics are still loading.
+    return includeCommon ? resolvedCommon() : []
+  }
+
+  const paperHeading = (branchLabel || '').trim() || 'Technical Paper'
+  const examLabel = cfg.id === 'group-b-gazetted' ? 'MPSC Group B Gazetted' : 'MPSC Group B Non-Gazetted'
+
+  const technicalSubjects = (topics.subjects || [])
+    .filter((subj) => subj.questions > 0 && !commonSubjectIds.has(subj.id))
+    .sort((a, b) => {
+      if (b.questions !== a.questions) return b.questions - a.questions
+      return formatTechnicalSubjectLabel(a.title, a.id).localeCompare(formatTechnicalSubjectLabel(b.title, b.id))
+    })
+
+  const techSections: ResolvedSection[] = technicalSubjects.map((subj, idx) => {
+    const label = formatTechnicalSubjectLabel(subj.title, subj.id)
+    const mappedTopics: ResolvedTopic[] = (subj.topics || [])
+      .filter((t) => t.questions > 0)
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        questions: t.questions,
+        subjectId: subj.id,
+      }))
+
+    const finalTopics: ResolvedTopic[] =
+      mappedTopics.length > 0
+        ? mappedTopics
+        : [
+            {
+              id: `unit:TECH-${idx + 1}`,
+              title: `${label} (all past questions)`,
+              questions: subj.questions,
+              subjectId: subj.id,
+              wholeSubject: true,
+            },
+          ]
+
+    return {
+      code: `T·${String(idx + 1).padStart(2, '0')}`,
+      name: label,
+      detail: `${paperHeading} · ${subj.questions.toLocaleString('en-IN')} past-paper questions`,
+      syllabusSummary: `${paperHeading} unit derived from ${examLabel} technical papers.`,
+      paper: 'I' as const,
+      paperLabel: paperHeading,
+      subjectId: subj.id,
+      practiceParams: { subject_id: subj.id },
+      questions: subj.questions,
+      topics: finalTopics,
+      group: 'technical' as const,
+    }
+  })
+
+  if (includeCommon) {
+    return [...techSections, ...resolvedCommon()]
+  }
+  return techSections
+}
+
+/* ---------- MES 7-Branch Official Guide Mapping ---------- */
+
+export interface MesGuideBranchMeta {
+  /** Key used inside mes.json (`branches[*].id` & `syllabus[*].branchId`). */
+  guideId: string
+  /** Key used in examTracks.ts / URL `?branch=` parameter. */
+  trackKey: string
+  title: string
+  short: string
+}
+
+export const MES_GUIDE_BRANCHES: MesGuideBranchMeta[] = [
+  { guideId: 'civil', trackKey: 'civil', title: 'Civil Engineering', short: 'Civil' },
+  { guideId: 'mechanical', trackKey: 'mechanical', title: 'Mechanical Engineering', short: 'Mechanical' },
+  { guideId: 'electrical', trackKey: 'electrical', title: 'Electrical Engineering', short: 'Electrical' },
+  { guideId: 'electronics', trackKey: 'electronics', title: 'Electronics & Communication Engineering', short: 'Electronics' },
+  { guideId: 'computer', trackKey: 'computer-it', title: 'Computer Science & Engineering', short: 'CS & IT' },
+  { guideId: 'architecture', trackKey: 'architecture', title: 'Architecture', short: 'Architecture' },
+  { guideId: 'agricultural', trackKey: 'agricultural', title: 'Agricultural Engineering', short: 'Agricultural' },
+]
+
+const MES_TRACK_TO_GUIDE_MAP: Record<string, string> = {
+  civil: 'civil',
+  mechanical: 'mechanical',
+  electrical: 'electrical',
+  electronics: 'electronics',
+  'computer-it': 'computer',
+  computer: 'computer',
+  architecture: 'architecture',
+  agricultural: 'agricultural',
+  'agriculture-allied': 'agricultural',
+}
+
+const MES_GUIDE_TO_TRACK_MAP: Record<string, string> = {
+  civil: 'civil',
+  mechanical: 'mechanical',
+  electrical: 'electrical',
+  electronics: 'electronics',
+  computer: 'computer-it',
+  architecture: 'architecture',
+  agricultural: 'agricultural',
+}
+
+/** Map an ExamModule / examTracks branch key (e.g. `computer-it`, `all`, `null`) to a `mes.json` branch id. */
+export function trackBranchToMesBranch(trackBranchKey: string | null | undefined): string {
+  if (!trackBranchKey || trackBranchKey === 'all' || trackBranchKey === 'common') return 'civil'
+  return MES_TRACK_TO_GUIDE_MAP[trackBranchKey] || 'civil'
+}
+
+/** Map a `mes.json` branch id (e.g. `computer`) back to an ExamModule / examTracks branch key (`computer-it`). */
+export function mesBranchToTrackBranch(mesBranchId: string): string {
+  return MES_GUIDE_TO_TRACK_MAP[mesBranchId] || mesBranchId
 }
 
 /* ---------- Personal revision checklist (device-local) ---------- */

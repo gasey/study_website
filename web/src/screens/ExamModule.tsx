@@ -39,12 +39,15 @@ import {
 } from '../lib/examTracks'
 import {
   EXAM_TABS,
+  MES_GUIDE_BRANCHES,
   RELATED_NOTE,
   RELATION_LABEL,
   WRITING_TAB,
+  buildDynamicTechnicalSections,
   examConfig,
   examFamily,
   examRelations,
+  isGroupBTechnicalBranchActive,
   normalizePaperNumber,
   paperTitle,
   readRevised,
@@ -52,6 +55,7 @@ import {
   sectionPracticeHref,
   sectionPracticeParams,
   tabFromView,
+  trackBranchToMesBranch,
   writeRevised,
   type ExamFamily,
   type ExamTab,
@@ -65,6 +69,7 @@ import { accountContext } from '../lib/accountContext'
 import { readLatestExamBookmark } from '../lib/moduleBookmark'
 
 const ExamPractice = lazy(() => import('./ExamPractice'))
+const MesSyllabusPanel = lazy(() => import('../components/MesSyllabusPanel'))
 
 /** Exam module v2 (design_handoff_finna_redesign → "Finna Exam Module v2").
  *  One page per exam: header, five tabs and a right rail. Practice reuses the
@@ -419,6 +424,52 @@ export default function ExamModule() {
     activeBranchKey && activeBranchKey !== 'common'
       ? branchMeta.branchOptions.find((b) => b.key === activeBranchKey) || null
       : null
+  const activeBranchLabel = activeBranchOpt?.label || activeBranchOpt?.shortLabel
+  const isGroupBTechBranch = isGroupBTechnicalBranchActive(activeC.id, activeBranchKey)
+  const dynamicTechSections = isGroupBTechBranch
+    ? buildDynamicTechnicalSections(
+        topics,
+        cfg,
+        activeBranchKey,
+        includeCommon,
+        activeBranchLabel,
+        sectionTopics,
+      )
+    : null
+  const practiceDynamicSections =
+    dynamicTechSections && dynamicTechSections.some((s) => s.group === 'technical')
+      ? dynamicTechSections.filter(
+          (s) => s.questions > 0 && Boolean(s.subjectId || s.subjectIds?.length || s.practiceParams),
+        )
+      : undefined
+  const handleSelectMesBranch = (trackBranchKey: string) => {
+    const exactMatch = branchMeta.branchOptions.find((b) => b.key === trackBranchKey)
+    if (exactMatch) {
+      selectBranch(exactMatch.key)
+      return
+    }
+    if (trackBranchKey === 'agricultural') {
+      const agriMatch = branchMeta.branchOptions.find((b) => b.key === 'agriculture-allied')
+      if (agriMatch) {
+        selectBranch(agriMatch.key)
+        return
+      }
+    }
+    if (isTechnicalBranchId(trackBranchKey)) {
+      writeTrackPref({ track: 'technical', branch: trackBranchKey })
+    }
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('branch', trackBranchKey)
+        for (const stale of ['section', 'secs', 'subject_id', 'topics', 'topic_id', 'subtopic_id', 'offset']) {
+          next.delete(stale)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
   const commonQuestionsCount = c.section_list
     .filter((s) => s.path.startsWith('general/'))
     .reduce((acc, s) => acc + s.questions, 0)
@@ -629,6 +680,12 @@ export default function ExamModule() {
               cfg={cfg}
               topics={topics}
               sectionTopics={sectionTopics}
+              dynamicSections={dynamicTechSections}
+              activeBranchKey={activeBranchKey}
+              urlBranchRaw={urlBranchRaw}
+              activeBranchLabel={activeBranchLabel}
+              includeCommon={includeCommon}
+              onSelectMesBranch={handleSelectMesBranch}
               progress={progress}
               mocks={mocks}
               signedIn={!!signedIn}
@@ -640,16 +697,34 @@ export default function ExamModule() {
               setTab={setTab}
             />
           )}
-          {tab === 'syllabus' && (
-            <Syllabus
-              c={activeC}
-              cfg={cfg}
-              topics={topics}
-              sectionTopics={sectionTopics}
-              initialPaper={params.get('paper')}
-              setTab={setTab}
-            />
-          )}
+          {tab === 'syllabus' &&
+            (activeC.id === 'mes' ? (
+              <Suspense fallback={<div className="fexam-skel" style={{ height: 340 }} />}>
+                <MesSyllabusPanel
+                  activeBranchKey={activeBranchKey}
+                  urlBranchRaw={urlBranchRaw}
+                  availableBranchKeys={branchMeta.branchOptions.map((b) => b.key)}
+                  officialPdfUrl={cfg.officialSyllabus?.pdfUrl}
+                  onSelectBranch={handleSelectMesBranch}
+                  onOpenPractice={(extra) => setTab('practice', extra)}
+                  onOpenMocks={() => setTab('mocks')}
+                  onOpenPapers={() => setTab('papers')}
+                />
+              </Suspense>
+            ) : (
+              <Syllabus
+                c={activeC}
+                cfg={cfg}
+                topics={topics}
+                sectionTopics={sectionTopics}
+                dynamicSections={dynamicTechSections}
+                activeBranchLabel={activeBranchLabel}
+                includeCommon={includeCommon}
+                onToggleIncludeCommon={branchMeta.commonPaths.length > 0 ? toggleIncludeCommon : undefined}
+                initialPaper={params.get('paper')}
+                setTab={setTab}
+              />
+            ))}
           {tab === 'papers' && (
             <Papers
               c={activeC}
@@ -671,7 +746,11 @@ export default function ExamModule() {
                 hasWritten={activeC.paper_list.some((p) => p.descriptive > 0)}
                 writingTotal={writingTotal}
                 onOpenWritingTab={() => setTab('writing')}
-                syllabusSections={activeC.id === 'combined-prelims' ? resolveSections(cfg, topics, sectionTopics) : undefined}
+                syllabusSections={
+                  activeC.id === 'combined-prelims'
+                    ? resolveSections(cfg, topics, sectionTopics)
+                    : practiceDynamicSections
+                }
                 forcedSectionPaths={activeSectionPaths}
               />
             </Suspense>
@@ -697,7 +776,7 @@ export default function ExamModule() {
               {signedIn ? (
                 <>
                   <Row l="Practice answered" v={progress ? progress.answered.toLocaleString('en-IN') + ' · ' + progress.correct.toLocaleString('en-IN') + ' right' : '0'} />
-                  <RevisedRow c={activeC} topics={topics} sectionTopics={sectionTopics} />
+                  <RevisedRow c={activeC} topics={topics} sectionTopics={sectionTopics} sectionsOverride={dynamicTechSections} />
                   <Row l="Last mock" v={mocks[0] ? mockScore(mocks[0]) : '—'} />
                 </>
               ) : (
@@ -759,17 +838,21 @@ function RevisedRow({
   c,
   topics,
   sectionTopics,
+  sectionsOverride,
 }: {
   c: CollectionDetail
   topics: ExamStudyTopics | null
   sectionTopics: Record<string, ExamStudyTopics | null>
+  sectionsOverride?: ResolvedSection[] | null
 }) {
   const [revised] = useRevised()
-  const sections = visibleResolvedSections(
-    examConfig(c, { cadre: examCadre(c.id, c.title), technical: isTechnicalExam(c.id, c.title) }),
-    topics,
-    sectionTopics,
-  )
+  const sections =
+    sectionsOverride ??
+    visibleResolvedSections(
+      examConfig(c, { cadre: examCadre(c.id, c.title), technical: isTechnicalExam(c.id, c.title) }),
+      topics,
+      sectionTopics,
+    )
   const all = sections.flatMap((s) => s.topics.map((t) => revisedKey(c.id, s, t.id)))
   return <Row l="Topics revised" v={all.filter((k) => revised[k]).length + ' / ' + all.length} />
 }
@@ -807,6 +890,12 @@ function Overview({
   cfg,
   topics,
   sectionTopics,
+  dynamicSections,
+  activeBranchKey,
+  urlBranchRaw,
+  activeBranchLabel,
+  includeCommon,
+  onSelectMesBranch,
   progress,
   mocks,
   signedIn,
@@ -821,6 +910,12 @@ function Overview({
   cfg: ReturnType<typeof examConfig>
   topics: ExamStudyTopics | null
   sectionTopics: Record<string, ExamStudyTopics | null>
+  dynamicSections?: ResolvedSection[] | null
+  activeBranchKey?: string | null
+  urlBranchRaw?: string | null
+  activeBranchLabel?: string
+  includeCommon?: boolean
+  onSelectMesBranch?: (trackBranchKey: string) => void
   progress: ExamProgressSummary | null
   mocks: MockSummary[]
   signedIn: boolean
@@ -831,17 +926,31 @@ function Overview({
   onSave: (id: string) => void
   setTab: (t: ExamTab, extra?: Record<string, string>) => void
 }) {
-  const sections = visibleResolvedSections(cfg, topics, sectionTopics)
+  const isDynamicTech = Boolean(dynamicSections)
+  const sections = dynamicSections ?? visibleResolvedSections(cfg, topics, sectionTopics)
   const rel = examRelations(c.id)
   const gateMock = cfg.gate ? mocks.find((m) => m.section_path && /aptitude|ii/i.test(m.section_path) && m.n_correct != null) : undefined
   // Paper II: 100 questions × 2 marks = 200 marks; one-third lost for a wrong answer.
   const gatePct = gateMock && gateMock.total ? Math.max(0, ((gateMock.n_correct || 0) - (gateMock.n_wrong || 0) / 3) / gateMock.total) : null
   const hasBooks = sections.some((s) => s.subjectId || s.subjectIds?.length)
   const shelfPapers = Array.from(new Set(sections.map((s) => s.paper)))
-  const hasPaperShelfTabs = sections.length > 6 && shelfPapers.length > 1
+  const hasPaperShelfTabs = !isDynamicTech && sections.length > 6 && shelfPapers.length > 1
   const [shelfPaper, setShelfPaper] = useState<'I' | 'II' | 'all'>('I')
   const shelfSections = hasPaperShelfTabs && shelfPaper !== 'all' ? sections.filter((s) => s.paper === shelfPaper) : sections
   const localBookmark = useMemo(() => readLatestExamBookmark(c.id), [c.id])
+  const selectedMesGuideId = trackBranchToMesBranch(activeBranchKey || urlBranchRaw)
+  const selectedMesMeta =
+    MES_GUIDE_BRANCHES.find((b) => b.guideId === selectedMesGuideId) || MES_GUIDE_BRANCHES[0]
+  const bookHref = (s: ResolvedSection) => {
+    const baseHref = sectionPracticeHref(c.id, s)
+    if (!activeBranchKey || !baseHref.includes('view=practice')) return baseHref
+    const [pathAndQs, hash] = baseHref.split('#')
+    const [pathPart, qsPart] = pathAndQs.split('?')
+    const nextQs = new URLSearchParams(qsPart || '')
+    nextQs.set('branch', activeBranchKey)
+    if (includeCommon === false) nextQs.set('common', '0')
+    return `${pathPart}?${nextQs.toString()}${hash ? '#' + hash : ''}`
+  }
 
   return (
     <div className="fexam-stack">
@@ -920,6 +1029,53 @@ function Overview({
         </section>
       )}
 
+      {c.id === 'mes' && (
+        <section className="fexam-card fmes-overview-card" aria-label="MES 7-Branch Official Guide">
+          <div className="fmes-overview-head">
+            <div className="fmes-overview-copy">
+              <span className="fexam-kicker is-link">Official 7-Branch MES Guide · Regulations 2013</span>
+              <h3>{selectedMesMeta.title} · Official Syllabus &amp; Checklist</h3>
+              <p className="fexam-muted">
+                Compulsory General English (100) + General Studies (100) + {selectedMesMeta.short} Technical Papers I, II &amp; III (200 each) + Personal Interview (100). Legacy January 2012 scheme also included.
+              </p>
+            </div>
+            <div className="fmes-overview-actions">
+              <button type="button" className="fexam-btn" onClick={() => setTab('syllabus')}>
+                Open Official Syllabus &amp; Checklist →
+              </button>
+              {cfg.officialSyllabus?.pdfUrl && (
+                <a
+                  href={cfg.officialSyllabus.pdfUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="fexam-link-btn"
+                >
+                  2013 Regulations PDF ↗
+                </a>
+              )}
+            </div>
+          </div>
+          {onSelectMesBranch && (
+            <div className="fmes-branch-pills" role="group" aria-label="Quick switch MES branch">
+              {MES_GUIDE_BRANCHES.map((b) => {
+                const on = b.guideId === selectedMesMeta.guideId
+                return (
+                  <button
+                    key={b.guideId}
+                    type="button"
+                    aria-pressed={on}
+                    className={'fexam-chip fmes-branch-pill' + (on ? ' is-on' : '')}
+                    onClick={() => onSelectMesBranch(b.trackKey)}
+                  >
+                    {b.short}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {rel.siblings.length > 0 && (
         <section className="fexam-section" id="shared">
           <div>
@@ -956,8 +1112,22 @@ function Overview({
         <section className="bk-shelf-wrap fexam-shelf">
           <div className="bk-shelf-head">
             <div>
-              <span className="fexam-kicker">{cfg.sections ? 'Official syllabus' : 'Subjects'}</span>
-              <h2>{cfg.sections?.some((s) => s.marks) ? 'Marks by section' : 'Syllabus units & practice'}</h2>
+              <span className="fexam-kicker">
+                {isDynamicTech
+                  ? `${activeBranchLabel || 'Technical'} · Technical syllabus`
+                  : cfg.sections
+                    ? 'Official syllabus'
+                    : 'Subjects'}
+              </span>
+              <h2>
+                {isDynamicTech
+                  ? includeCommon
+                    ? 'Technical & common units'
+                    : 'Technical branch units & practice'
+                  : cfg.sections?.some((s) => s.marks)
+                    ? 'Marks by section'
+                    : 'Syllabus units & practice'}
+              </h2>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               {hasPaperShelfTabs && (
@@ -982,7 +1152,7 @@ function Overview({
               return (
                 <ConceptBook
                   key={s.code}
-                  to={sectionPracticeHref(c.id, s)}
+                  to={bookHref(s)}
                   title={s.name}
                   eyebrow={s.code}
                   subtitle={s.detail}
@@ -1035,6 +1205,10 @@ function Syllabus({
   cfg,
   topics,
   sectionTopics,
+  dynamicSections,
+  activeBranchLabel,
+  includeCommon,
+  onToggleIncludeCommon,
   initialPaper,
   setTab,
 }: {
@@ -1042,11 +1216,16 @@ function Syllabus({
   cfg: ReturnType<typeof examConfig>
   topics: ExamStudyTopics | null
   sectionTopics: Record<string, ExamStudyTopics | null>
+  dynamicSections?: ResolvedSection[] | null
+  activeBranchLabel?: string
+  includeCommon?: boolean
+  onToggleIncludeCommon?: () => void
   initialPaper?: string | null
   setTab: (t: ExamTab, extra?: Record<string, string>) => void
 }) {
   const [revised, toggle] = useRevised()
-  const sections = visibleResolvedSections(cfg, topics, sectionTopics)
+  const isDynamicTech = Boolean(dynamicSections)
+  const sections = dynamicSections ?? visibleResolvedSections(cfg, topics, sectionTopics)
   const papers = Array.from(new Set(sections.map((s) => s.paper)))
   const [paper, setPaper] = useState<'all' | 'I' | 'II'>(() =>
     initialPaper === 'I' || initialPaper === 'II' ? initialPaper : 'all',
@@ -1054,15 +1233,91 @@ function Syllabus({
   useEffect(() => {
     if (initialPaper === 'I' || initialPaper === 'II') setPaper(initialPaper)
   }, [initialPaper])
-  const shown = sections.filter((s) => paper === 'all' || s.paper === paper)
+  const shown = isDynamicTech ? sections : sections.filter((s) => paper === 'all' || s.paper === paper)
+  const techSections = isDynamicTech ? shown.filter((s) => s.group === 'technical') : []
+  const commonSections = isDynamicTech ? shown.filter((s) => s.group === 'common') : []
   const all = sections.flatMap((s) => s.topics.map((t) => revisedKey(c.id, s, t.id)))
   const done = all.filter((k) => revised[k]).length
 
-  if (!topics && !cfg.sections) return <div className="fexam-skel" style={{ height: 300 }} />
+  if (!topics && (!cfg.sections || isDynamicTech)) return <div className="fexam-skel" style={{ height: 300 }} />
+
+  const renderSectionCard = (s: ResolvedSection) => {
+    const unitPractice = sectionPracticeParams(s)
+    return (
+      <section key={s.code} className="fexam-card fexam-syl">
+        <div className="fexam-syl-head">
+          <span className="fexam-code">{s.code}</span>
+          <h3>{s.name}</h3>
+          {s.questions > 0 && <span className="fexam-code">{s.questions.toLocaleString('en-IN')} Qs</span>}
+          {unitPractice && s.questions > 0 && (
+            <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('practice', unitPractice)}>
+              Practise unit →
+            </button>
+          )}
+        </div>
+        {s.syllabusSummary ? (
+          <p className="fexam-syl-summary">{s.syllabusSummary}</p>
+        ) : (
+          <span className="fexam-muted">{s.detail}</span>
+        )}
+        {s.topics.length === 0 && <p className="fexam-muted">No topics are mapped for this section yet.</p>}
+        {s.topics.map((t) => {
+          const key = revisedKey(c.id, s, t.id)
+          const on = !!revised[key]
+          const topicPractice = (() => {
+            if (t.questions <= 0) return null
+            const targetSubject = t.subjectId || s.subjectId
+            if (!targetSubject) return unitPractice
+            const out: Record<string, string> = {}
+            if (t.sectionPath || s.sectionPath) out.section = (t.sectionPath || s.sectionPath)!
+            out.subject_id = targetSubject
+            if (!t.wholeSubject && !t.id.startsWith('unit:') && !t.id.startsWith('static:')) out.topic_id = t.id
+            return out
+          })()
+          return (
+            <div key={t.id} className={'fexam-topic' + (on ? ' is-done' : '')}>
+              <button type="button" className="fexam-check" aria-pressed={on} aria-label={(on ? 'Unmark ' : 'Mark ') + t.title + ' revised'} onClick={() => toggle(key)}>
+                {on ? '✓' : ''}
+              </button>
+              <span className="fexam-topic-name">{t.title}</span>
+              {t.questions > 0 && <span className="fexam-code">{t.questions.toLocaleString('en-IN')}</span>}
+              {topicPractice && (
+                <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('practice', topicPractice)}>
+                  Practise →
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </section>
+    )
+  }
 
   return (
     <div className="fexam-stack is-tight">
       <LegacySchemeNotice info={cfg.legacyArchive} />
+      {isDynamicTech && (
+        <div className="fexam-card fexam-tech-syllabus-banner" role="region" aria-label="Technical branch syllabus summary">
+          <div className="fexam-tech-syllabus-banner-copy">
+            <span className="fexam-kicker is-link">Technical branch syllabus</span>
+            <strong>{activeBranchLabel || 'Technical Branch'} syllabus units</strong>
+            <p className="fexam-muted">
+              Derived from MPSC {c.id === 'group-b-gazetted' ? 'Group B Gazetted' : 'Group B Non-Gazetted'} technical papers. Select any unit to practise questions for that discipline.
+            </p>
+          </div>
+          {onToggleIncludeCommon && (
+            <button
+              type="button"
+              className={'fexam-chip is-check' + (includeCommon ? ' is-on' : '')}
+              aria-pressed={Boolean(includeCommon)}
+              onClick={onToggleIncludeCommon}
+            >
+              <span className="fexam-box">{includeCommon ? '✓' : ''}</span>
+              Include Common Papers
+            </button>
+          )}
+        </div>
+      )}
       {cfg.officialSyllabus && (
         <div className="fexam-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '14px 18px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -1085,7 +1340,7 @@ function Syllabus({
       )}
       {cfg.syllabusNote && <p className="fexam-muted" style={{ margin: 0 }}>{cfg.syllabusNote}</p>}
       <div className="fexam-toolbar">
-        {papers.length > 1 && cfg.sections ? (
+        {!isDynamicTech && papers.length > 1 && cfg.sections ? (
           <div className="fexam-seg" role="group" aria-label="Paper">
             {(['all', ...papers] as const).map((p) => {
               const count = p === 'all' ? sections.length : sections.filter((s) => s.paper === p).length
@@ -1101,57 +1356,40 @@ function Syllabus({
         )}
         <span className="fexam-muted">{done} of {all.length} topics revised</span>
       </div>
-      {shown.map((s) => {
-        const unitPractice = sectionPracticeParams(s)
-        return (
-          <section key={s.code} className="fexam-card fexam-syl">
-            <div className="fexam-syl-head">
-              <span className="fexam-code">{s.code}</span>
-              <h3>{s.name}</h3>
-              {s.questions > 0 && <span className="fexam-code">{s.questions.toLocaleString('en-IN')} Qs</span>}
-              {unitPractice && s.questions > 0 && (
-                <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('practice', unitPractice)}>
-                  Practise unit →
-                </button>
-              )}
+      {isDynamicTech ? (
+        <>
+          <div className="fexam-syllabus-group-head">
+            <span className="fexam-kicker is-link">
+              {activeBranchLabel || 'Technical Branch'} · Technical Branch Units
+            </span>
+            <span className="fexam-muted">
+              {techSections.length} {techSections.length === 1 ? 'unit' : 'units'}
+            </span>
+          </div>
+          {techSections.length > 0 ? (
+            techSections.map(renderSectionCard)
+          ) : (
+            <div className="fexam-card fexam-empty">
+              No branch-specific technical units are tagged for this filter yet.
             </div>
-            {s.syllabusSummary ? (
-              <p className="fexam-syl-summary">{s.syllabusSummary}</p>
-            ) : (
-              <span className="fexam-muted">{s.detail}</span>
-            )}
-            {s.topics.length === 0 && <p className="fexam-muted">No topics are mapped for this section yet.</p>}
-            {s.topics.map((t) => {
-              const key = revisedKey(c.id, s, t.id)
-              const on = !!revised[key]
-              const topicPractice = (() => {
-                if (t.questions <= 0) return null
-                const targetSubject = t.subjectId || s.subjectId
-                if (!targetSubject) return unitPractice
-                const out: Record<string, string> = {}
-                if (t.sectionPath || s.sectionPath) out.section = (t.sectionPath || s.sectionPath)!
-                out.subject_id = targetSubject
-                if (!t.wholeSubject && !t.id.startsWith('unit:') && !t.id.startsWith('static:')) out.topic_id = t.id
-                return out
-              })()
-              return (
-                <div key={t.id} className={'fexam-topic' + (on ? ' is-done' : '')}>
-                  <button type="button" className="fexam-check" aria-pressed={on} aria-label={(on ? 'Unmark ' : 'Mark ') + t.title + ' revised'} onClick={() => toggle(key)}>
-                    {on ? '✓' : ''}
-                  </button>
-                  <span className="fexam-topic-name">{t.title}</span>
-                  {t.questions > 0 && <span className="fexam-code">{t.questions.toLocaleString('en-IN')}</span>}
-                  {topicPractice && (
-                    <button type="button" className="fexam-link-btn is-strong" onClick={() => setTab('practice', topicPractice)}>
-                      Practise →
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-          </section>
-        )
-      })}
+          )}
+          {includeCommon && commonSections.length > 0 && (
+            <>
+              <div className="fexam-syllabus-group-head is-spaced">
+                <span className="fexam-kicker">
+                  Common Papers (English, GK, Aptitude, Mizo)
+                </span>
+                <span className="fexam-muted">
+                  Included · {commonSections.length} {commonSections.length === 1 ? 'unit' : 'units'}
+                </span>
+              </div>
+              {commonSections.map(renderSectionCard)}
+            </>
+          )}
+        </>
+      ) : (
+        shown.map(renderSectionCard)
+      )}
       {c.id === 'combined-prelims' && (
         <div className="fexam-card" style={{ padding: '14px 18px', fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
           <strong style={{ color: 'var(--text-primary)' }}>Official Evaluation Rules (MCS CCE 2025):</strong>{' '}

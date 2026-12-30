@@ -415,4 +415,468 @@ html[data-theme="night"] .fexam-random-builder {
   .fexam-random-builder .fexam-btn { width: 100%; }
 }
 
+/* Dynamic Group B Technical Syllabus Banner & Group Headings */
+.fexam-tech-syllabus-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 18px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: 18px;
+  border-color: rgb(var(--ism-practice-rgb) / .32);
+  background: linear-gradient(135deg, rgb(var(--ism-practice-rgb) / .06), var(--bg-panel) 70%);
+}
+.fexam-tech-syllabus-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.fexam-tech-syllabus-banner-copy strong {
+  font-size: 16.5px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.fexam-tech-syllabus-banner-copy p {
+  line-height: 1.45;
+}
+.fexam-syllabus-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 4px 4px 0;
+}
+.fexam-syllabus-group-head.is-spaced {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--fx-line);
+}
+
+/* MES 7-Branch Official Guide Parity (.fmes-*) */
+.fmes-overview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  border-color: rgb(var(--ism-practice-rgb) / .32);
+  background: linear-gradient(135deg, rgb(var(--ism-practice-rgb) / .06), var(--bg-panel) 68%);
+}
+.fmes-overview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 18px;
+  flex-wrap: wrap;
+}
+.fmes-overview-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.fmes-overview-copy h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+.fmes-overview-copy p {
+  line-height: 1.5;
+}
+.fmes-overview-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.fmes-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+}
+.fmes-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+.fmes-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.fmes-hero-copy h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.015em;
+}
+.fmes-scheme-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.fmes-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.fmes-status-pill.is-verified {
+  background: #D5F2E5;
+  color: #0F7A57;
+}
+.fmes-status-pill.is-archive {
+  background: #FEF3C7;
+  color: #92400E;
+}
+.fmes-scheme-desc {
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.fmes-scheme-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fmes-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--fx-line);
+  background: var(--bg-app);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.fmes-stat-chip strong {
+  color: var(--text-primary);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.fmes-branch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+}
+.fmes-branch-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.fmes-branch-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.fmes-branch-pill {
+  height: 34px;
+  font-size: 13.5px;
+  padding: 0 13px;
+}
+
+.fmes-progress-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+}
+.fmes-progress-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.fmes-progress-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fmes-progress-copy strong {
+  font-size: 15.5px;
+  font-weight: 800;
+}
+.fmes-progress-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-app);
+  overflow: hidden;
+}
+.fmes-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #0F7A57;
+  transition: width .25s ease;
+}
+.fmes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.fmes-bank-note {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.fmes-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fmes-paper-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+}
+.fmes-paper-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.fmes-paper-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.fmes-paper-title-wrap h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.fmes-paper-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ism-nav-active-bg);
+  color: var(--fx-link);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.fmes-paper-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.fmes-paper-done {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-app);
+  color: var(--text-secondary);
+}
+.fmes-paper-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.fmes-src-inline {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fx-link);
+  text-decoration: none;
+}
+.fmes-src-inline:hover {
+  text-decoration: underline;
+}
+.fmes-empty-units {
+  padding-top: 6px;
+  border-top: 1px solid var(--fx-line);
+  line-height: 1.5;
+}
+.fmes-units {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+.fmes-unit {
+  border-top: 1px solid var(--fx-line);
+  padding: 8px 0;
+}
+.fmes-unit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fmes-unit-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.fmes-unit-idx {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  min-width: 24px;
+}
+.fmes-unit-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.fmes-unit.is-done .fmes-unit-title {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+  text-decoration-color: var(--fx-line);
+}
+.fmes-unit-chev {
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.fmes-unit-desc {
+  margin: 6px 0 4px 32px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--bg-app);
+  border: 1px solid var(--fx-line);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.fmes-legacy-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px;
+}
+.fmes-sources {
+  overflow: hidden;
+}
+.fmes-sources-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 20px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.fmes-sources-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--fx-line);
+  padding-top: 12px;
+}
+.fmes-source-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.fmes-source-item a {
+  color: var(--fx-link);
+  font-weight: 600;
+  text-decoration: none;
+}
+.fmes-source-item a:hover {
+  text-decoration: underline;
+}
+
+/* Dark / Night theme support for Technical Syllabus & MES Guide */
+html[data-theme="night"] .fexam-tech-syllabus-banner,
+html[data-theme="dark"] .fexam-tech-syllabus-banner,
+html[data-theme="night"] .fmes-overview-card,
+html[data-theme="dark"] .fmes-overview-card {
+  background: linear-gradient(135deg, rgba(99, 144, 255, .12), var(--bg-panel) 70%);
+  border-color: rgba(99, 144, 255, .36);
+}
+html[data-theme="night"] .fmes-status-pill.is-verified,
+html[data-theme="dark"] .fmes-status-pill.is-verified {
+  background: rgba(16, 185, 129, .18);
+  color: #6EE7B7;
+}
+html[data-theme="night"] .fmes-status-pill.is-archive,
+html[data-theme="dark"] .fmes-status-pill.is-archive {
+  background: rgba(245, 158, 11, .18);
+  color: #FCD34D;
+}
+html[data-theme="night"] .fmes-progress-fill,
+html[data-theme="dark"] .fmes-progress-fill {
+  background: #34D399;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fmes-progress-fill { transition: none; }
+}
+@media (max-width: 640px) {
+  .fexam-tech-syllabus-banner,
+  .fmes-overview-card,
+  .fmes-hero,
+  .fmes-branch-card,
+  .fmes-progress-card,
+  .fmes-paper-card {
+    padding: 14px 16px;
+  }
+  .fmes-overview-actions {
+    width: 100%;
+    align-items: stretch;
+  }
+  .fmes-overview-actions .fexam-btn,
+  .fmes-actions .fexam-btn {
+    width: 100%;
+  }
+  .fmes-unit-desc {
+    margin-left: 0;
+  }
+}
+
 

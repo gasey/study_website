@@ -3,11 +3,40 @@
  * with clean web fallbacks when running in standard browsers or headless tests.
  */
 
+export type NativeNotificationPermissionStatus = 'granted' | 'prompt' | 'denied' | 'unsupported'
+
+export interface NativeExamReminderPayload {
+  examId: string
+  examTitle: string
+  examDate: string
+  route: string
+  leadDays: number[]
+  hour?: number
+  minute?: number
+}
+
+export interface NativeScheduleRemindersResult {
+  ok: boolean
+  scheduled: number
+  error?: string
+}
+
+export interface NativeCancelRemindersResult {
+  ok: boolean
+  error?: string
+}
+
+export const NATIVE_NOTIFICATION_PERMISSION_EVENT = 'finna-notification-permission'
+
 interface FinnaNativeBridge {
   setTheme?: (bgHex: string, isDark: boolean) => void
   printPage?: () => void
   setModalOpen?: (open: boolean) => void
   saveBase64File?: (filename: string, mimeType: string, base64Data: string) => void
+  getNotificationPermissionStatus?: () => string
+  requestNotificationPermission?: () => void
+  scheduleExamReminders?: (payloadJson: string) => string
+  cancelExamReminders?: (examId: string) => string
 }
 
 interface FinnaWindow extends Window {
@@ -28,6 +57,148 @@ export function isCapacitorNative(): boolean {
     return Boolean(getWin()?.Capacitor?.isNativePlatform?.())
   } catch {
     return false
+  }
+}
+
+export function hasNativeReminders(): boolean {
+  try {
+    const native = getWin()?.FinnaNative
+    return Boolean(
+      native &&
+        typeof native.scheduleExamReminders === 'function' &&
+        typeof native.cancelExamReminders === 'function',
+    )
+  } catch {
+    return false
+  }
+}
+
+function normalizePermissionStatus(raw: unknown): NativeNotificationPermissionStatus {
+  if (raw === 'granted' || raw === 'prompt' || raw === 'denied' || raw === 'unsupported') {
+    return raw
+  }
+  return 'unsupported'
+}
+
+export function getNativeNotificationPermission(): NativeNotificationPermissionStatus {
+  try {
+    const fn = getWin()?.FinnaNative?.getNotificationPermissionStatus
+    if (typeof fn !== 'function') return 'unsupported'
+    return normalizePermissionStatus(fn())
+  } catch {
+    return 'unsupported'
+  }
+}
+
+export function requestNativeNotificationPermission(
+  timeoutMs = 30_000,
+): Promise<'granted' | 'denied' | 'unsupported'> {
+  const win = getWin()
+  const requestFn = win?.FinnaNative?.requestNotificationPermission
+  if (!win || typeof requestFn !== 'function') {
+    return Promise.resolve('unsupported')
+  }
+
+  const current = getNativeNotificationPermission()
+  if (current === 'granted') {
+    return Promise.resolve('granted')
+  }
+
+  return new Promise((resolve) => {
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    const finish = (status: 'granted' | 'denied' | 'unsupported') => {
+      if (settled) return
+      settled = true
+      if (timer !== null) {
+        clearTimeout(timer)
+        timer = null
+      }
+      try {
+        win.removeEventListener(NATIVE_NOTIFICATION_PERMISSION_EVENT, onEvent)
+      } catch {
+        // Ignore listener cleanup errors in restricted environments
+      }
+      resolve(status)
+    }
+
+    const onEvent = (ev: Event) => {
+      const detailStatus = (ev as CustomEvent<{ status?: unknown }>)?.detail?.status
+      finish(detailStatus === 'granted' ? 'granted' : 'denied')
+    }
+
+    try {
+      win.addEventListener(NATIVE_NOTIFICATION_PERMISSION_EVENT, onEvent)
+    } catch {
+      finish('unsupported')
+      return
+    }
+
+    const safeTimeout = Math.max(10, Math.floor(timeoutMs))
+    timer = setTimeout(() => {
+      const fallback = getNativeNotificationPermission()
+      finish(fallback === 'granted' ? 'granted' : 'denied')
+    }, safeTimeout)
+
+    try {
+      requestFn()
+    } catch {
+      finish('denied')
+    }
+  })
+}
+
+export function scheduleNativeExamReminders(
+  payload: NativeExamReminderPayload,
+): NativeScheduleRemindersResult {
+  try {
+    const scheduleFn = getWin()?.FinnaNative?.scheduleExamReminders
+    if (typeof scheduleFn !== 'function') {
+      return { ok: false, scheduled: 0, error: 'Native reminders unavailable' }
+    }
+    const normalizedPayload: NativeExamReminderPayload = {
+      examId: payload.examId,
+      examTitle: payload.examTitle,
+      examDate: payload.examDate,
+      route: payload.route,
+      leadDays: Array.isArray(payload.leadDays) ? payload.leadDays : [],
+      hour: payload.hour ?? 9,
+      minute: payload.minute ?? 0,
+    }
+    const raw = scheduleFn(JSON.stringify(normalizedPayload))
+    const parsed = JSON.parse(raw) as { ok?: unknown; scheduled?: unknown; error?: unknown }
+    return {
+      ok: Boolean(parsed?.ok),
+      scheduled: typeof parsed?.scheduled === 'number' && Number.isFinite(parsed.scheduled) ? parsed.scheduled : 0,
+      ...(parsed?.error ? { error: String(parsed.error) } : {}),
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      scheduled: 0,
+      error: err instanceof Error ? err.message : 'Unable to schedule native reminders',
+    }
+  }
+}
+
+export function cancelNativeExamReminders(examId: string): NativeCancelRemindersResult {
+  try {
+    const cancelFn = getWin()?.FinnaNative?.cancelExamReminders
+    if (typeof cancelFn !== 'function') {
+      return { ok: false, error: 'Native reminders unavailable' }
+    }
+    const raw = cancelFn(examId)
+    const parsed = JSON.parse(raw) as { ok?: unknown; error?: unknown }
+    return {
+      ok: Boolean(parsed?.ok),
+      ...(parsed?.error ? { error: String(parsed.error) } : {}),
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to cancel native reminders',
+    }
   }
 }
 

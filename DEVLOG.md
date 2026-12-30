@@ -1,3 +1,18 @@
+## 2026-12-30 — Native Android Exam Reminders (`versionCode 5`), Dynamic Group B Technical Syllabus & MES 7-Branch Official Guide
+
+- **Play-Store-Safe Native Local Exam Reminders inside Capacitor Android (`web/android`, `versionCode 5` / `versionName 1.0.4`)**:
+  - Added `FinnaReminderScheduler.java` and `FinnaReminderReceiver.java` (`in.hawayu.finna`) using `NotificationChannel("finna_exam_reminders")`, `SharedPreferences` persistence, Play-Store-safe `AlarmManager.setAndAllowWhileIdle(RTC_WAKEUP, ...)` (zero restricted `USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`), `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` reschedule, Android 13+ `POST_NOTIFICATIONS` runtime prompt, and sanitized `finna_route` deep-link handling in `MainActivity.java` (`onCreate` + `onNewIntent`).
+  - Exposed `getNotificationPermissionStatus()`, `requestNotificationPermission()`, `scheduleExamReminders(json)`, and `cancelExamReminders(examId)` on `window.FinnaNative`, wrapped with safe feature detection in `web/src/lib/nativeBridge.ts` (graceful fallback on web browsers and older APKs `versionCode <= 4`), auto-synced from `web/src/lib/examDates.ts`, and surfaced in `web/src/components/ExamCountdownBanner.tsx`.
+  - Synced Capacitor (`npx cap sync android`), built & signed release bundle `web/android/app/build/outputs/bundle/release/app-release.aab` (`3.2 MB`, `jarsigner -verify` → `jar verified`).
+- **Dynamic Group B Technical Syllabus Units (`web/src/lib/examModule.ts`, `web/src/screens/ExamModule.tsx`, `web/src/styles/finna-exam.css`)**:
+  - Added `buildDynamicTechnicalSections(...)` so switching `/exams/group-b-non-gazetted` or `/exams/group-b-gazetted` to any Technical branch (`engineering-trades`, `medical-health`, `agriculture-allied`, `departmental`) dynamically derives branch-specific Technical syllabus units from live `topics.subjects` (sorted by question count), displays them cleanly ahead of a separated Common Papers group when `includeCommon` is ON, and wires them into Overview, Syllabus, Practice syllabus rail, and right-rail revision progress.
+- **MES 7-Branch Official Guide Parity on Web (`web/src/lib/examModule.ts`, `web/src/components/MesSyllabusPanel.tsx`, `web/src/screens/ExamModule.tsx`)**:
+  - Added dedicated `CONFIGS['mes']` (`Mizoram Engineering Service (MES)`, Regulations 2013 & Legacy 2012, verified `/syllabi/mes-regulations.pdf`) replacing the generic Gazetted Technical fallback.
+  - Built lazy-loaded `MesSyllabusPanel.tsx` (`83.03 kB / 26.56 kB gzip` separate chunk) powered by `web/src/data/exam-guides/mes.json` with official scheme switcher, bidirectional 7-branch sync (`civil`, `mechanical`, `electrical`, `electronics`, `computer-it <-> computer`, `architecture`, `agricultural`), persistent unit checklist (`finna.mes.checklist.v1`), 1-click branch Practice/Mock jumps, and official MPSC Gazette sources.
+- **Verification & Live Deploy**:
+  - Web checks: `typecheck` PASS, `npm test` `124/124` PASS (including new `tests/native-reminders.test.mjs` and `tests/group-b-and-mes-syllabus.test.mjs`), `check:links` PASS (`67` routes), `check:voice` PASS (`257` screens/components clean), `check:admin` PASS, `check:core-v2` PASS, `check:shared-tests` PASS, `vite build` PASS.
+  - Deployed via `./scripts/deploy.sh web`; live smoke checks verified `200` on `/api/health`, `/exams/group-b-non-gazetted?branch=engineering-trades`, `/exams/group-b-gazetted?branch=engineering-trades`, `/exams/mes?branch=civil`, `/syllabi/mes-regulations.pdf`, and `307` on `https://family.hawayu.in/`.
+
 ## 2026-12-30 — Stage-One DB Cleanups Applied (`0180_stage1_sections_rules_and_essays`)
 
 - **Database Migration (`api/migrations/0180_stage1_sections_rules_and_essays.sql`, Oracle checksum `a8523a65b5f58e1a`)**:
