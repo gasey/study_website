@@ -871,6 +871,7 @@ class QuickFixIn(StrictModel):
     key_disputed: bool | None = None
     dispute_note: str | None = Field(default=None, max_length=2000)
     resolve_open_reports: bool = True
+    force_cross_domain: bool = False
     reason: str = Field(default="", max_length=1000)
 
 
@@ -1076,6 +1077,32 @@ async def quick_fix_question(
             subj_row = await cur.fetchone()
             if not subj_row:
                 raise HTTPException(422, f"Unknown active subject: {sid}")
+            if sid != q["cur_subject_id"]:
+                from ..services.taxonomy_guardrail import check_taxonomy_assignment
+
+                await cur.execute(
+                    """SELECT DISTINCT cp.collection_id, p.exam_name
+                         FROM appearances a
+                         JOIN papers p ON p.id = a.paper_id
+                         LEFT JOIN collection_papers cp ON cp.paper_id = a.paper_id
+                        WHERE a.canonical_id = %s""",
+                    (canonical_id,),
+                )
+                ctx_rows = await cur.fetchall()
+                col_ids = [r["collection_id"] for r in ctx_rows if r.get("collection_id")]
+                paper_title = next((r["exam_name"] for r in ctx_rows if r.get("exam_name")), None)
+                guard_errors = check_taxonomy_assignment(
+                    new_subject_id=sid,
+                    old_subject_id=q["cur_subject_id"],
+                    question_text=new_question,
+                    options=new_opts,
+                    paper_title=paper_title,
+                    collection_ids=col_ids,
+                    rationale=body.reason,
+                    allow_cross_domain_override=bool(body.force_cross_domain),
+                )
+                if guard_errors:
+                    raise HTTPException(422, guard_errors[0])
             new_subject_label = subj_row["label"]
 
             tid: str | None = None

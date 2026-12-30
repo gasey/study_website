@@ -47,6 +47,26 @@ def fresh_database():
                 # 0163 seeds a tentative calendar event referencing the production
                 # junior-accounts-officer collection; supply an empty placeholder row.
                 conn.execute("INSERT INTO collections(id,title,kind,visibility,live_version,exam_scope_id) VALUES ('junior-accounts-officer','Synthetic JAO','exam','public',1,'mizoram-recruitment') ON CONFLICT (id) DO NOTHING")
+            if path.name.startswith('0181_'):
+                # 0181 seeds 2027 calendar events/watch notices referencing production collections.
+                for cid in (
+                    'mizoram-health-service',
+                    'junior-scientific-officer-chemis',
+                    'high-school-teacher-science-math',
+                    'combined-prelims',
+                    'group-b-gazetted',
+                    'group-b-non-gazetted',
+                    'ldc',
+                    'udc',
+                    'assistant',
+                    'aao-t-w-aaao-field-facilitator-2',
+                    'cooperative-audit-officer',
+                    'mes',
+                ):
+                    conn.execute(
+                        "INSERT INTO collections(id,title,kind,visibility,live_version,exam_scope_id) VALUES (%s,%s,'exam','public',1,'mizoram-recruitment') ON CONFLICT (id) DO NOTHING",
+                        (cid, 'Synthetic ' + cid),
+                    )
             try:conn.execute(path.read_text())
             except Exception as exc:raise RuntimeError(path.name+': '+str(exc)) from exc
         conn.execute("ALTER TABLE papers ALTER COLUMN exam_scope_id SET DEFAULT 'mizoram-recruitment'")

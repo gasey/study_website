@@ -1,0 +1,178 @@
+"""Tests for Taxonomy Leak Guardrail (Guardrails T1–T4)."""
+
+from app.services.taxonomy_guardrail import (
+    check_taxonomy_assignment,
+    is_boilerplate_rationale,
+    scrub_known_substring_traps,
+)
+
+
+def test_t1_blocks_boilerplate_bulk_tagging_rationale():
+    bad_rationale = (
+        "Owner delegated acceptance of saved AI tagging review; no independent human or answer verification. "
+        "Question 78 assesses computer science: Digital system hardware, CPU architecture, and basic computing tools. "
+        "Appropriately classified under computer-science."
+    )
+    assert is_boilerplate_rationale(bad_rationale) is True
+    errors = check_taxonomy_assignment(
+        new_subject_id="computer-science",
+        old_subject_id="dental",
+        question_text="Port wine stain is characteristic feature of:",
+        options=["Peutz Jegers Syndrome", "Sturge weber Syndrome", "Albright's Syndrome", "Lymphangioma"],
+        paper_title="Technical Paper-I - Jr. of MHS (Dental Surgeon Sub-Cadre), 2025",
+        collection_ids=["mizoram-health-service"],
+        rationale=bad_rationale,
+    )
+    assert any("Guardrail T1" in e for e in errors)
+    assert any("Guardrail T2" in e for e in errors)
+    assert any("Guardrail T3" in e for e in errors)
+
+
+def test_t2_blocks_medical_dental_questions_leaking_into_cs_finance_or_nursing():
+    # Dental cusp question cannot be tagged financial-rules-and-accounts
+    errs_fin = check_taxonomy_assignment(
+        new_subject_id="financial-rules-and-accounts",
+        old_subject_id="dental",
+        question_text="Which cusp is poorly developed in a permanent maxillary second molar?",
+        paper_title="Grade-III of Mizoram Health Service (Dental Surgeon Sub-Cadre)",
+        collection_ids=["mizoram-health-service"],
+    )
+    assert any("Guardrail T2" in e for e in errs_fin)
+    assert any("Guardrail T3" in e for e in errs_fin)
+
+    # GDMO doctor question in MHS cannot be tagged nursing
+    errs_nurse = check_taxonomy_assignment(
+        new_subject_id="nursing",
+        old_subject_id="medicine",
+        question_text="First enzyme to be raised in myocardial infarction is:",
+        paper_title="Technical Competitive Examination for Junior Grade of MHS (GDMO Sub-Cadre)",
+        collection_ids=["mizoram-health-service"],
+    )
+    assert any("Guardrail T2" in e for e in errs_nurse)
+
+    # MES engineering paper cannot be tagged financial-rules-and-accounts
+    errs_mes = check_taxonomy_assignment(
+        new_subject_id="financial-rules-and-accounts",
+        old_subject_id="civil-engineering",
+        question_text="The water-cement ratio for concrete slump test is governed by:",
+        paper_title="Mizoram Engineering Service (MES) Civil Paper-I",
+        collection_ids=["mes"],
+    )
+    assert any("Guardrail T2" in e for e in errs_mes)
+
+
+def test_t3_rejects_known_substring_traps_for_computer_science():
+    # Each of these historically tricked naive substring matchers (Ram, Java, LAN, Port, Register)
+    traps = [
+        ("general-studies", "Give an account of the contributions of Raja Ram Mohan Roy in the making of modern India."),
+        ("general-studies", "Shri Ram Nath Kovind is the second President of India who has visited Siachen."),
+        ("general-knowledge", "The VB-G RAM G Act (2025) is intended to replace which of the following?"),
+        ("general-knowledge", "How are In Lama Thangchhuah and Ram Lama Thangchhuah different from each other?"),
+        ("general-knowledge", "Which man is known as Java Man?"),
+        ("dental", "Clavulanic acid is used to inhibit beta-lactamase in oral infections."),
+        ("dental", "Port wine stain is characteristic feature of Sturge Weber Syndrome."),
+        ("medicine", "The most common cause of removing name of a doctor from the Medical Register is:"),
+        ("medicine", "In posterior triangle of the neck, the anterior rami of C5 to T1 intermingle."),
+        ("general-studies", "The slogan 'Go back to the Vedas' was propounded by:"),
+    ]
+    for old_subj, stem in traps:
+        errs = check_taxonomy_assignment(
+            new_subject_id="computer-science",
+            old_subject_id=old_subj,
+            question_text=stem,
+            paper_title="Combined Competitive Examination 2026",
+        )
+        assert errs, f"Expected Guardrail T3 to reject trap: {stem}"
+        assert any("Guardrail T3" in e for e in errs)
+
+
+def test_t3_allows_genuine_computer_science_and_domain_questions():
+    # Real Basic Computer Knowledge question on LDC/UDC paper passes cleanly
+    assert (
+        check_taxonomy_assignment(
+            new_subject_id="computer-science",
+            old_subject_id="general-knowledge",
+            question_text="Which of the following is volatile primary memory in a computer system?",
+            options=["RAM", "ROM", "Hard Disk", "SSD"],
+            paper_title="Lower Division Clerk (LDC) Paper-II",
+            collection_ids=["ldc"],
+            rationale="Question directly tests volatile RAM vs non-volatile storage.",
+        )
+        == []
+    )
+
+    # Real Electrical Engineering question on MES passes cleanly
+    assert (
+        check_taxonomy_assignment(
+            new_subject_id="electrical-engineering",
+            old_subject_id="electronics-and-communication",
+            question_text="During forward blocking state, a thyristor conducts leakage current across its junction.",
+            paper_title="Mizoram Engineering Service (MES) Electrical Paper-I",
+            collection_ids=["mes"],
+            rationale="Power electronics thyristor switching characteristics.",
+        )
+        == []
+    )
+
+    # Real Nursing question on Staff Nurse paper passes cleanly
+    assert (
+        check_taxonomy_assignment(
+            new_subject_id="nursing",
+            old_subject_id="medicine",
+            question_text="Which nursing intervention prevents bed sores in a bedridden ward patient?",
+            paper_title="Staff Nurse Direct Recruitment 2026",
+            collection_ids=["staff-nurse"],
+            rationale="Bedside nursing care for pressure ulcer prevention.",
+        )
+        == []
+    )
+
+
+def test_t4_allows_within_subject_and_close_sibling_refinements():
+    # Same subject topic refinement (non-boilerplate) is always allowed
+    assert (
+        check_taxonomy_assignment(
+            new_subject_id="medicine",
+            old_subject_id="medicine",
+            question_text="Most common chromosomal anomaly in abortion is:",
+            collection_ids=["mizoram-health-service"],
+            rationale="Refining topic to obstetrics-and-gynaecology.",
+        )
+        == []
+    )
+
+    # Close sibling transitions (GK <-> GS, Law <-> Mizoram Admin & Law, Financial <-> Service Rules)
+    assert (
+        check_taxonomy_assignment(
+            new_subject_id="general-studies",
+            old_subject_id="general-knowledge",
+            question_text="Who founded the Brahmo Samaj?",
+            rationale="Standardizing under Indian History topic.",
+        )
+        == []
+    )
+    assert (
+        check_taxonomy_assignment(
+            new_subject_id="mizoram-administration-and-law",
+            old_subject_id="law",
+            question_text="Discuss the Mizoram Prevention of Malpractices at Examination Act, 1990.",
+            rationale="State-specific Mizoram statute.",
+        )
+        == []
+    )
+
+
+def test_explicit_owner_cross_domain_override_works_when_non_boilerplate():
+    # Single-question owner override skips T2/T3 while still enforcing T1 boilerplate block
+    assert (
+        check_taxonomy_assignment(
+            new_subject_id="financial-rules-and-accounts",
+            old_subject_id="general-studies",
+            question_text="Which rule governs departmental procurement limits?",
+            collection_ids=["mes"],
+            rationale="Confirmed directly from printed paper question text.",
+            allow_cross_domain_override=True,
+        )
+        == []
+    )
+    assert scrub_known_substring_traps("Raja Ram Mohan Roy and Java Man").strip() == "and"

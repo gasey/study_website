@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 from .review_identity import grants, require_role
 from . import module_intake
 from .review_policy import Proposal, digest, validate_target, quorum
+from .taxonomy_guardrail import check_taxonomy_assignment
 from ..source_files import source_pdf_url
 
 # Set only inside the trusted SSH operator process for an explicitly authorized
@@ -103,6 +104,29 @@ async def validate_evidence(cur, proposal, baseline, allow_noop=False):
             node=await cur.fetchone()
             if not node or node['parent_id']!=parent or node['level']!=level:raise HTTPException(422,'Choose a current subject/topic/subtopic path')
             parent=tid
+    if proposal.kind=='taxonomy' or tags_changed:
+        base_rec=baseline.get('record',{})
+        old_subj=(base_rec.get('classification') or {}).get('subject_id')
+        new_subj=path.get('subject_id') if isinstance(path,dict) else proposal.subject_id
+        col_ids=[]
+        if proposal.canonical_id:
+            await cur.execute(
+                'SELECT DISTINCT cp.collection_id FROM appearances a JOIN collection_papers cp ON cp.paper_id=a.paper_id WHERE a.canonical_id=%s',
+                (proposal.canonical_id,),
+            )
+            col_ids=[r['collection_id'] for r in await cur.fetchall() if r.get('collection_id')]
+        guard_errors=check_taxonomy_assignment(
+            new_subject_id=new_subj or '',
+            old_subject_id=old_subj,
+            question_text=base_rec.get('question') or proposal.patch.get('question') or '',
+            options=base_rec.get('options') or proposal.patch.get('options') or (),
+            paper_title=(baseline.get('paper') or {}).get('title'),
+            collection_ids=col_ids,
+            rationale=proposal.rationale,
+            evidence_notes=[e.note or '' for e in proposal.evidence],
+        )
+        if guard_errors:
+            raise HTTPException(422, guard_errors[0])
     for evidence in proposal.evidence:
         if evidence.module_item_id:await module_intake.validate_reference(cur,evidence,proposal,baseline)
         if evidence.document_id:
