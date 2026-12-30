@@ -233,6 +233,35 @@ async def _collection_study_topics(
                    AND c.visibility='public' AND {scope_condition('c', exam_scope)}
                    AND {scope_condition('paper', exam_scope)} {area_clause}
             )"""
+        is_single_subject = (
+            collection_id.startswith("subject-")
+            and collection_id != "subject-wise-practice"
+        )
+        allowed_projected_subjects: set[str] | None = None
+        if is_single_subject:
+            await cur.execute(
+                """SELECT cs.query
+                     FROM collection_sections cs
+                     JOIN collections c ON c.id=cs.collection_id AND c.live_version=cs.version
+                    WHERE cs.collection_id=%s""",
+                (collection_id,),
+            )
+            allowed: set[str] = set()
+            for srow in await cur.fetchall():
+                q = srow.get("query") or {}
+                sid = q.get("subject_id") or (
+                    (q.get("topic_id") or "").split("/", 1)[0]
+                    if q.get("topic_id")
+                    else None
+                )
+                if sid:
+                    allowed.add(
+                        "gk-gs"
+                        if sid in ("general-studies", "general-knowledge")
+                        else sid
+                    )
+            if allowed:
+                allowed_projected_subjects = allowed
         await cur.execute(
             f"""{exam_q_cte}
             SELECT GROUPING(path.subject_id) AS subject_group,
@@ -250,7 +279,14 @@ async def _collection_study_topics(
                (), (path.subject_id), (path.subject_id,path.topic_id),
                (path.subject_id,path.topic_id,path.subtopic_id)
              )""",
-            {"study_collections": collection_ids, "single_collection": collection_id, "primary_only": bool(study_area), "section_path": section_path, "section_paths": section_paths, **area_params},
+            {
+                "study_collections": collection_ids,
+                "single_collection": collection_id,
+                "primary_only": bool(study_area) or is_single_subject,
+                "section_path": section_path,
+                "section_paths": section_paths,
+                **area_params,
+            },
         )
         rows = await cur.fetchall()
     total = 0
@@ -262,6 +298,8 @@ async def _collection_study_topics(
         elif row['topic_group']:
             if row['subject_id'] is None:
                 unclassified = row['questions']
+            elif allowed_projected_subjects and row['subject_id'] not in allowed_projected_subjects:
+                continue
             else:
                 subjects[row['subject_id']] = {
                     'id': row['subject_id'],

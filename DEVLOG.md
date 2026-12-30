@@ -1,3 +1,9 @@
+## 2026-12-30 — Fix Foreign Subject Leak (`Agriculture (2)`) in `/subjects/gk-gs` & `/subjects/current-affairs`
+
+- **Root Cause (`api/app/routers/collections.py`)**: `_collection_study_topics` joined secondary cross-subject `question_topic_links` (`is_primary = false`) on dedicated single-subject collections (`subject-gk-gs`, `subject-current-affairs`), causing 2 Current Affairs questions with secondary `agriculture/agronomy` & `agriculture/plant-protection` links (`cq_951aca22a2c4d8b8`, `cq_43f20ef8c7e70375`) to render a bogus top-level **`Agriculture (2)`** subject tab inside `/subjects/gk-gs` and `/subjects/current-affairs`.
+- **Fix & Guard**: Restricted dedicated `subject-*` collections (all `subject-*` except multi-subject `subject-wise-practice`) to `primary_only = True` and scoped their projected subjects strictly to the subjects declared in their `collection_sections.query`.
+- **Verification**: Deployed API via `./scripts/deploy.sh api`; verified live `/api/collections/subject-*/study-topics` returns strictly 1 matching subject across all 6 single-subject hubs (`subject-gk-gs` → `[('gk-gs', 13478)]`, `subject-current-affairs` → `[('gk-gs', 3093)]`, `subject-english`, `subject-mathematics`, `subject-mizo`, `subject-reasoning`); `study.hawayu.in/api/health` (`200`) and `family.hawayu.in/` (`307`).
+
 ## 2026-12-30 — Whole-Bank Purification Swarm (`0184`, `+41` Stage-1 Part-A Writing Sets, Guardrails D1 & M1 & 7-Check `0/0/0/0/0/0/0` Live Audit)
 
 - **Bank-Wide Purity Sweep (`api/migrations/0184_bank_wide_purity_sweep.sql`, Oracle checksum `5d090e67a75d71e0`)**:
