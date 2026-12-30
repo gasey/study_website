@@ -969,7 +969,58 @@ async def _question_facets(
             include_science=study_area in ("common", "reviewed-common", "gk-gs"),
             clerical_science=use_science,
         )
-        params["primary_only"] = bool(study_area)
+        is_dedicated_subject_collection = bool(
+            collection_id
+            and collection_id.startswith("subject-")
+            and (
+                collection_id != "subject-wise-practice"
+                or bool(section_path)
+                or bool(section_paths)
+            )
+        )
+        is_single_subject_scope = is_dedicated_subject_collection or bool(
+            subject_id and not collection_id and not collection_ids and not shelf_id
+        )
+        allowed_projected_subjects: set[str] | None = None
+        if is_dedicated_subject_collection:
+            sec_where = ["cs.collection_id=%(cid)s"]
+            sec_params: dict[str, object] = {"cid": collection_id}
+            if section_path:
+                sec_where.append("cs.path=%(sp)s")
+                sec_params["sp"] = section_path
+            elif section_paths:
+                sec_where.append("cs.path=ANY(%(sps)s)")
+                sec_params["sps"] = section_paths
+            await cur.execute(
+                f"""SELECT cs.query
+                      FROM collection_sections cs
+                      JOIN collections c ON c.id=cs.collection_id AND c.live_version=cs.version
+                     WHERE {' AND '.join(sec_where)}""",
+                sec_params,
+            )
+            allowed: set[str] = set()
+            for srow in await cur.fetchall():
+                q = srow.get("query") or {}
+                sid = q.get("subject_id") or (
+                    (q.get("topic_id") or "").split("/", 1)[0]
+                    if q.get("topic_id")
+                    else None
+                )
+                if sid:
+                    allowed.add(
+                        "gk-gs"
+                        if sid in ("general-studies", "general-knowledge")
+                        else sid
+                    )
+            if allowed:
+                allowed_projected_subjects = allowed
+        elif subject_id and not collection_id and not collection_ids and not shelf_id:
+            allowed_projected_subjects = {
+                "gk-gs"
+                if subject_id in ("general-studies", "general-knowledge")
+                else subject_id
+            }
+        params["primary_only"] = bool(study_area) or is_single_subject_scope
 
         await cur.execute(
             f"""WITH eligible AS MATERIALIZED (
@@ -1058,6 +1109,8 @@ async def _question_facets(
         elif row["topic_group"]:
             if row["subject_id"] is None:
                 unclassified = row["questions"]
+            elif allowed_projected_subjects and row["subject_id"] not in allowed_projected_subjects:
+                continue
             elif row["questions"] > 0:
                 subjects[row["subject_id"]] = {
                     "id": row["subject_id"],

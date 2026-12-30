@@ -233,18 +233,27 @@ async def _collection_study_topics(
                    AND c.visibility='public' AND {scope_condition('c', exam_scope)}
                    AND {scope_condition('paper', exam_scope)} {area_clause}
             )"""
-        is_single_subject = (
-            collection_id.startswith("subject-")
-            and collection_id != "subject-wise-practice"
+        is_single_subject = collection_id.startswith("subject-") and (
+            collection_id != "subject-wise-practice"
+            or bool(section_path)
+            or bool(section_paths)
         )
         allowed_projected_subjects: set[str] | None = None
         if is_single_subject:
+            sec_where = ["cs.collection_id=%(cid)s"]
+            sec_params: dict[str, object] = {"cid": collection_id}
+            if section_path:
+                sec_where.append("cs.path=%(sp)s")
+                sec_params["sp"] = section_path
+            elif section_paths:
+                sec_where.append("cs.path=ANY(%(sps)s)")
+                sec_params["sps"] = section_paths
             await cur.execute(
-                """SELECT cs.query
-                     FROM collection_sections cs
-                     JOIN collections c ON c.id=cs.collection_id AND c.live_version=cs.version
-                    WHERE cs.collection_id=%s""",
-                (collection_id,),
+                f"""SELECT cs.query
+                      FROM collection_sections cs
+                      JOIN collections c ON c.id=cs.collection_id AND c.live_version=cs.version
+                     WHERE {' AND '.join(sec_where)}""",
+                sec_params,
             )
             allowed: set[str] = set()
             for srow in await cur.fetchall():
