@@ -508,6 +508,15 @@ export const SITE_MAP: readonly Destination[] = [
     surfaces: ['index', 'quickfind'],
     keywords: 'intro welcome setup check-in',
   },
+  {
+    id: 'feedback',
+    path: '/feedback',
+    label: 'Feedback & Support',
+    section: 'you',
+    blurb: 'Report a bug, flag a question error, file a complaint, or request a past paper and track replies.',
+    surfaces: ['index', 'quickfind'],
+    keywords: 'feedback support complaint bug report contact help ticket issue',
+  },
 ] as const
 
 export const SECTION_ORDER: readonly { id: DestinationSection; title: string }[] = [

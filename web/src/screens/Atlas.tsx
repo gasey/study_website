@@ -115,9 +115,6 @@ export default function Atlas() {
         })
     }
     void load()
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load()
-    }, 30000)
     window.addEventListener('focus', load)
     const reset = () => {
       setExam(null)
@@ -128,7 +125,6 @@ export default function Atlas() {
     window.addEventListener('ism-content-change', load)
     return () => {
       live = false
-      clearInterval(timer)
       window.removeEventListener('focus', load)
       window.removeEventListener('ism-auth-change', reset)
       window.removeEventListener('ism-content-change', load)
@@ -225,7 +221,7 @@ export default function Atlas() {
 
   if (!chapter) {
     return (
-      <main className="finna-page">
+      <div className="finna-page">
         <h1>Atlas</h1>
         {issue ? (
           <p role="alert">
@@ -251,12 +247,12 @@ export default function Atlas() {
             {explored.includes(c.id) ? ' · Explored' : ''}
           </button>
         ))}
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="finna-page finna-atlas" data-screen="atlas">
+    <div className="finna-page finna-atlas" data-screen="atlas">
       <header className="finna-page-heading">
         <div>
           <Link className="text-sm font-bold text-map-dark" to="/library">
@@ -400,6 +396,6 @@ export default function Atlas() {
           onSelectChapter={select}
         />
       </div>
-    </main>
+    </div>
   )
 }

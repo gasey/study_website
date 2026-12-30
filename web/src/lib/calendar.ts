@@ -1,4 +1,5 @@
 import { deviceId } from "./device";
+import { downloadOrShareFile } from "./nativeBridge";
 import { reviewRequest } from "./review";
 export const EVENT_KINDS = {
   notification: "Notification",
@@ -114,35 +115,19 @@ const icsText = (s: string) =>
     .replace(/\r?\n/g, "\\n")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,");
-/** RFC5545 all-day intervals use an exclusive end; lines fold at UTF-8 octets. */
-export function exportCalendar(events: CalendarEvent[]) {
-  const dated = events.filter((e) => e.starts_on && e.state === "published");
-  if (!dated.length) return;
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//India Study Map//Exam Calendar//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    ...dated.flatMap((e) => [
-      "BEGIN:VEVENT",
-      `UID:${e.id}@study.hawayu.in`,
-      `SEQUENCE:${e.version}`,
-      `DTSTAMP:${new Date()
-        .toISOString()
-        .replace(/[-:]/g, "")
-        .replace(/\.\d{3}/, "")}`,
-      `DTSTART;VALUE=DATE:${e.starts_on!.replace(/-/g, "")}`,
-      `DTEND;VALUE=DATE:${addDay(e.ends_on || e.starts_on!).replace(/-/g, "")}`,
-      `SUMMARY:${icsText(e.title)}`,
-      `DESCRIPTION:${icsText(e.summary + "\nOfficial source: " + e.source_url + "\n" + e.source_reference + "\nDate only; confirm exact reporting/closing time in the notice.")}`,
-      `URL:${e.source_url}`,
-      "END:VEVENT",
-    ]),
-    "END:VCALENDAR",
-  ];
+
+export interface PersonalExamCalendarInput {
+  examId: string;
+  examTitle: string;
+  examDate: string; // YYYY-MM-DD
+  dailyGoal?: number;
+  milestones?: number[];
+  note?: string;
+}
+
+function foldIcsLines(lines: string[]): string {
   const enc = new TextEncoder();
-  const folded =
+  return (
     lines
       .map((line) => {
         let part = "",
@@ -160,15 +145,148 @@ export function exportCalendar(events: CalendarEvent[]) {
         }
         return out + part;
       })
-      .join("\r\n") + "\r\n";
-  const url = URL.createObjectURL(
-    new Blob([folded], { type: "text/calendar;charset=utf-8" }),
+      .join("\r\n") + "\r\n"
   );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "india-study-map-exams.ics";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildAlarmBlocks(title: string, milestones?: number[]): string[] {
+  const daySet = new Set<number>([7, 1]);
+  for (const d of milestones || []) {
+    if (Number.isInteger(d) && d > 0 && d <= 365) daySet.add(d);
+  }
+  const orderedDays = Array.from(daySet).sort((a, b) => b - a);
+  const blocks: string[] = [];
+  for (const days of orderedDays) {
+    blocks.push(
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `TRIGGER:-P${days}D`,
+      `DESCRIPTION:${icsText(`${title} is in ${days} ${days === 1 ? "day" : "days"} — open Finna to revise.`)}`,
+      "END:VALARM",
+    );
+  }
+  blocks.push(
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT2H",
+    `DESCRIPTION:${icsText(`${title} starts soon — stay calm and double-check your admit card.`)}`,
+    "END:VALARM",
+  );
+  return blocks;
+}
+
+/** RFC5545 all-day intervals use an exclusive end; lines fold at UTF-8 octets. */
+export function buildCalendarIcs(events: CalendarEvent[]): string {
+  const dated = events.filter((e) => e.starts_on && e.state === "published");
+  if (!dated.length) return "";
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Finna//Exam Calendar//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    ...dated.flatMap((e) => [
+      "BEGIN:VEVENT",
+      `UID:${e.id}@study.hawayu.in`,
+      `SEQUENCE:${e.version}`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${e.starts_on!.replace(/-/g, "")}`,
+      `DTEND;VALUE=DATE:${addDay(e.ends_on || e.starts_on!).replace(/-/g, "")}`,
+      `SUMMARY:${icsText(e.title)}`,
+      `DESCRIPTION:${icsText(e.summary + "\nOfficial source: " + e.source_url + "\n" + e.source_reference + "\nDate only; confirm exact reporting/closing time in the notice.")}`,
+      `URL:${e.source_url}`,
+      ...buildAlarmBlocks(e.title),
+      "END:VEVENT",
+    ]),
+    "END:VCALENDAR",
+  ];
+  return foldIcsLines(lines);
+}
+
+export function exportCalendar(events: CalendarEvent[]) {
+  const folded = buildCalendarIcs(events);
+  if (!folded) return;
+  void downloadOrShareFile(
+    new Blob([folded], { type: "text/calendar;charset=utf-8" }),
+    "finna-exams.ics",
+  );
+}
+
+export function buildPersonalExamIcs(target: PersonalExamCalendarInput): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(target.examDate)) return "";
+  const studyUrl = `https://study.hawayu.in/exams/${encodeURIComponent(target.examId)}`;
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+  const descParts = [
+    `Personal exam target set on Finna.`,
+    target.dailyGoal ? `Daily pace goal: ${target.dailyGoal} questions/day.` : "",
+    target.note?.trim() ? `Note: ${target.note.trim()}` : "",
+    `Open study module: ${studyUrl}`,
+  ].filter(Boolean);
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Finna//Exam Calendar//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:exam-target-${target.examId}-${target.examDate}@study.hawayu.in`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${target.examDate.replace(/-/g, "")}`,
+    `DTEND;VALUE=DATE:${addDay(target.examDate).replace(/-/g, "")}`,
+    `SUMMARY:${icsText(`${target.examTitle} — Exam Day`)}`,
+    `DESCRIPTION:${icsText(descParts.join("\n"))}`,
+    `URL:${studyUrl}`,
+    ...buildAlarmBlocks(target.examTitle, target.milestones),
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  return foldIcsLines(lines);
+}
+
+export function exportPersonalExamIcs(target: PersonalExamCalendarInput): string {
+  const folded = buildPersonalExamIcs(target);
+  if (!folded) return "";
+  if (typeof Blob !== "undefined" && typeof document !== "undefined") {
+    const safeSlug = target.examId.replace(/[^a-z0-9-]+/gi, "-").replace(/^-|-$/g, "") || "exam";
+    void downloadOrShareFile(
+      new Blob([folded], { type: "text/calendar;charset=utf-8" }),
+      `finna-${safeSlug}-reminder.ics`,
+    );
+  }
+  return folded;
+}
+
+export function googlePersonalExamUrl(target: PersonalExamCalendarInput): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(target.examDate)) return "";
+  const studyUrl = `https://study.hawayu.in/exams/${encodeURIComponent(target.examId)}`;
+  const details = [
+    `Personal exam target on Finna.`,
+    target.dailyGoal ? `Daily pace goal: ${target.dailyGoal} questions/day.` : "",
+    target.note?.trim() ? `Note: ${target.note.trim()}` : "",
+    `Study module: ${studyUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return (
+    "https://calendar.google.com/calendar/render?" +
+    new URLSearchParams({
+      action: "TEMPLATE",
+      text: `${target.examTitle} — Exam Day`,
+      dates:
+        target.examDate.replace(/-/g, "") +
+        "/" +
+        addDay(target.examDate).replace(/-/g, ""),
+      details,
+      ctz: "Asia/Kolkata",
+    })
+  );
 }
 export function googleCalendar(e: CalendarEvent) {
   if (!e.starts_on) return "";

@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import QuestionCard from '../components/QuestionCard'
 import ConceptLearnCard from '../components/ConceptLearnCard'
-import ModuleEssayTrends from '../components/ModuleEssayTrends'
 import { getConceptCard } from '../data/conceptCards'
 import {
   getAccountSession,
@@ -18,6 +17,7 @@ import { reviewRequest } from '../lib/review'
 import {
   readQuestionOrder,
   readStudyStatus,
+  type QuestionOrder,
   type StudyStatus,
 } from '../lib/questionBrowse'
 import { learningSubjectTitle } from '../lib/groupBStudy'
@@ -33,21 +33,23 @@ import {
 import {
   SET_SIZE,
   adoptDeckSeed,
+  clearAllSessionAnswers,
   clearSessionAnswer,
+  clearSessionAnswersForIds,
+  clearSessionScore,
   getOrCreateDeckSeed,
-  getSetInfo,
   readSessionAnswer,
   readSessionScore,
   recordSessionScore,
   rotateDeckSeed,
   saveSessionAnswer,
-  setNumberToOffset,
 } from '../lib/studyDeck'
 
 /** Exam module → Practice (design_handoff_finna_redesign → Finna Exam Module
  *  v2): student-friendly search & study toolbar, 1-click syllabus topic rail
- *  (for exams with structured syllabus units), persistent Study Deck & 25-Q
- *  Study Sets, Scroll List / One-by-one Focus modes, and clean URLs. */
+ *  (for exams with structured syllabus units), persistent Study Deck with pure
+ *  endless scroll & auto-resume, Scroll List / One-by-one Focus modes, and
+ *  clean URLs. */
 
 const PAGE = SET_SIZE
 const MODE_KEY = 'finna_practice_mode_v1'
@@ -112,27 +114,49 @@ export default function ExamPractice({
   sections,
   title,
   hasWritten = true,
+  writingTotal = 0,
+  onOpenWritingTab,
   syllabusSections,
   forcedSectionPaths,
   shelfId,
   lockedSubjectId,
+  lockedCollectionIds,
+  lockedTopicIds,
+  defaultOrder = 'mixed',
+  hideTopicRail = false,
 }: {
   collectionId: string
   sections: CollectionSection[]
   title: string
   hasWritten?: boolean
+  writingTotal?: number
+  onOpenWritingTab?: () => void
   syllabusSections?: ResolvedSection[]
   forcedSectionPaths?: string[]
   /** When set, scopes Practice to a curated /library/topics/:shelfId shelf across all MPSC exams. */
   shelfId?: string
   /** When set, scopes Practice to one bank subject across all MPSC exams (/library/subjects/:id). */
   lockedSubjectId?: string
+  /** Optional exam collection scope when practising a syllabus-tracked library subject. */
+  lockedCollectionIds?: string[]
+  /** Optional default topic scope when practising a syllabus-tracked library subject. */
+  lockedTopicIds?: string[]
+  /** Initial sort order when no `?order=` parameter is in the URL. */
+  defaultOrder?: QuestionOrder
+  /** Suppresses the generic Subject/Topic/Syllabus rail section when a custom hub handles scoping. */
+  hideTopicRail?: boolean
 }) {
   const [url, setURL] = useSearchParams()
   const isLibraryScope = Boolean(shelfId || lockedSubjectId)
-  const family = useMemo(() => (isLibraryScope ? null : examFamily(collectionId)), [collectionId, isLibraryScope])
+  const lockedCollectionsKey = (lockedCollectionIds || []).join(',')
+  const lockedTopicsKey = (lockedTopicIds || []).join(',')
+  const family = useMemo(
+    () => (isLibraryScope || Boolean(lockedTopicsKey) ? null : examFamily(collectionId)),
+    [collectionId, isLibraryScope, lockedTopicsKey],
+  )
   const includeFamily = Boolean(family) && url.get('scope') !== 'post'
   const q = url.get('q') || ''
+  const paperId = url.get('paper_id') || ''
   const rawSection = url.get('section') || ''
   const section =
     rawSection && forcedSectionPaths?.length && !forcedSectionPaths.includes(rawSection)
@@ -167,11 +191,12 @@ export default function ExamPractice({
     [url, written],
   )
   const repeatsOnly = url.get('repeat') === '1'
+  const caUpdatedOnly = url.get('ca_updated') === '1'
   const pool: 'all' | 'practice' =
     written || url.get('pool') === 'all' || selectedKeys.length > 0 ? 'all' : 'practice'
   const kind = written ? 'written' : url.get('pool') === 'all' ? 'all' : 'mcq'
   const status: StudyStatus = url.get('status') ? readStudyStatus(url.get('status')) : 'all'
-  const order = readQuestionOrder(url.get('order'))
+  const order = readQuestionOrder(url.get('order'), defaultOrder)
   const urlSeed = url.get('seed') || ''
   const [localSeed, setLocalSeed] = useState<string>(() =>
     urlSeed ? adoptDeckSeed(collectionId, urlSeed) : getOrCreateDeckSeed(collectionId),
@@ -183,12 +208,14 @@ export default function ExamPractice({
   const [search, setSearch] = useState(q)
   const [facets, setFacets] = useState<QuestionFacets | null>(null)
   const [page, setPage] = useState<{ items: Question[]; total: number } | null>(null)
+  const [exhausted, setExhausted] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [jumpInput, setJumpInput] = useState('')
-  const [deckSetInput, setDeckSetInput] = useState('')
   const [shuffleNotice, setShuffleNotice] = useState(false)
+  const [answerResetTick, setAnswerResetTick] = useState(0)
+  const [answersHiddenNotice, setAnswersHiddenNotice] = useState(false)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [resumedAt, setResumedAt] = useState<{ num: number; questionId: string } | null>(null)
   const [answered, setAnswered] = useState(() => readSessionScore(collectionId))
@@ -234,6 +261,23 @@ export default function ExamPractice({
     return () => window.clearTimeout(t)
   }, [shuffleNotice])
 
+  useEffect(() => {
+    if (!answersHiddenNotice) return
+    const t = window.setTimeout(() => setAnswersHiddenNotice(false), 4000)
+    return () => window.clearTimeout(t)
+  }, [answersHiddenNotice])
+
+  const handleHideAllAnswers = () => {
+    if (page?.items.length) {
+      clearSessionAnswersForIds(page.items.map((item) => item.id))
+    }
+    clearAllSessionAnswers()
+    clearSessionScore(collectionId)
+    setAnswered({ right: 0, n: 0 })
+    setAnswerResetTick((t) => t + 1)
+    setAnswersHiddenNotice(true)
+  }
+
   // Keep localSeed and session score synced when navigating between collections.
   useEffect(() => {
     setAnswered(readSessionScore(collectionId))
@@ -271,7 +315,7 @@ export default function ExamPractice({
   }, [urlSeed, collectionId]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setFocusIdx(0)
-  }, [collectionId, section, forcedSectionsKey, selectedSubjects, selectedTopics, selectedSubtopics, selectedYears, selectedKeys, repeatsOnly, status, q, order, seed])
+  }, [collectionId, section, forcedSectionsKey, lockedCollectionsKey, lockedTopicsKey, selectedSubjects, selectedTopics, selectedSubtopics, selectedYears, selectedKeys, repeatsOnly, caUpdatedOnly, status, q, order, seed])
   useEffect(() => {
     getAccountSession()
       .then((s) => setAccount(s.authenticated))
@@ -289,7 +333,8 @@ export default function ExamPractice({
     !q &&
     selectedYears.length === 0 &&
     selectedKeys.length === 0 &&
-    !repeatsOnly
+    !repeatsOnly &&
+    !caUpdatedOnly
 
   const bookmarkKey = useMemo(
     () =>
@@ -298,13 +343,13 @@ export default function ExamPractice({
         includeFamily,
         section: section || forcedSectionsKey,
         subjects: selectedSubjects,
-        topics: selectedTopics,
+        topics: selectedTopics.length > 0 ? selectedTopics : lockedTopicIds,
         subtopic: subtopicsKey,
         order,
         kind,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [collectionId, includeFamily, section, forcedSectionsKey, subjectsKey, topicsKey, subtopicsKey, order, kind],
+    [collectionId, includeFamily, section, forcedSectionsKey, subjectsKey, topicsKey, lockedTopicsKey, subtopicsKey, order, kind],
   )
 
   // Auto-restore the hidden per-module bookmark in stable `All` mode when no explicit offset is in URL.
@@ -335,7 +380,11 @@ export default function ExamPractice({
       shelfId
         ? { shelf_id: shelfId, pool }
         : lockedSubjectId
-          ? { subject_id: lockedSubjectId, pool }
+          ? {
+              subject_id: lockedSubjectId,
+              collection_ids: lockedCollectionIds?.length ? lockedCollectionIds : undefined,
+              pool,
+            }
           : {
               collection_id: includeFamily && family ? undefined : collectionId,
               collection_ids: includeFamily && family ? family.sharedPoolIds : undefined,
@@ -350,12 +399,19 @@ export default function ExamPractice({
       live = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collectionId, shelfId, lockedSubjectId, includeFamily, section, forcedSectionsKey, pool])
+  }, [collectionId, shelfId, lockedSubjectId, lockedCollectionsKey, includeFamily, section, forcedSectionsKey, pool])
 
   const buildQueryParams = useCallback(
     (reqOffset: number) => ({
       collection_id: isLibraryScope || (includeFamily && family) ? undefined : collectionId,
-      collection_ids: isLibraryScope ? undefined : includeFamily && family ? family.sharedPoolIds : undefined,
+      collection_ids: isLibraryScope
+        ? lockedCollectionIds?.length
+          ? lockedCollectionIds
+          : undefined
+        : includeFamily && family
+          ? family.sharedPoolIds
+          : undefined,
+      paper_id: paperId || undefined,
       shelf_id: shelfId || undefined,
       section_path: isLibraryScope ? undefined : section || undefined,
       section_paths: isLibraryScope ? undefined : !section && forcedSectionPaths?.length ? forcedSectionPaths : undefined,
@@ -367,7 +423,12 @@ export default function ExamPractice({
             : undefined,
       subject_ids: selectedSubjects.length > 1 ? selectedSubjects : undefined,
       topic_id: selectedTopics.length === 1 ? selectedTopics[0] : undefined,
-      topic_ids: selectedTopics.length > 1 ? selectedTopics : undefined,
+      topic_ids:
+        selectedTopics.length > 1
+          ? selectedTopics
+          : selectedTopics.length === 0 && lockedTopicIds?.length
+            ? lockedTopicIds
+            : undefined,
       subtopic_id: selectedSubtopics.length === 1 ? selectedSubtopics[0] : undefined,
       subtopic_ids: selectedSubtopics.length > 1 ? selectedSubtopics : undefined,
       year_from: selectedYears.length === 1 ? selectedYears[0] : undefined,
@@ -382,9 +443,10 @@ export default function ExamPractice({
       answer_statuses: !written && selectedKeys.length > 1 ? selectedKeys : undefined,
       written_kind: written ? writtenKind : undefined,
       repeats_only: repeatsOnly || undefined,
+      ca_updated: caUpdatedOnly || undefined,
       pool,
       order,
-      seed,
+      seed: order === 'mixed' ? seed : undefined,
       study_status: status,
       limit: PAGE,
       offset: reqOffset,
@@ -394,6 +456,8 @@ export default function ExamPractice({
       collectionId,
       shelfId,
       lockedSubjectId,
+      lockedCollectionsKey,
+      lockedTopicsKey,
       isLibraryScope,
       includeFamily,
       section,
@@ -406,6 +470,8 @@ export default function ExamPractice({
       written,
       writtenKind,
       repeatsOnly,
+      caUpdatedOnly,
+      paperId,
       q,
       pool,
       order,
@@ -419,11 +485,15 @@ export default function ExamPractice({
     const gen = ++fetchGen.current
     loadingMoreRef.current = false
     setLoadingMore(false)
+    setExhausted(false)
     setLoading(true)
     setError('')
     listQuestions(buildQueryParams(offset))
       .then((p) => {
-        if (fetchGen.current === gen) setPage(p)
+        if (fetchGen.current === gen) {
+          setPage(p)
+          if (p.items.length < PAGE) setExhausted(true)
+        }
       })
       .catch((e) => {
         if (fetchGen.current === gen) setError((e as Error).message)
@@ -433,10 +503,10 @@ export default function ExamPractice({
       })
   }, [buildQueryParams, offset, order, seed])
 
-  const hasMore = !!page && offset + page.items.length < page.total
+  const hasMore = !!page && !exhausted && offset + page.items.length < page.total
 
   const loadMore = useCallback(() => {
-    if (!page || loading || loadingMoreRef.current) return
+    if (!page || loading || exhausted || loadingMoreRef.current) return
     const nextOffset = offset + page.items.length
     if (nextOffset >= page.total) return
     const gen = fetchGen.current
@@ -445,12 +515,18 @@ export default function ExamPractice({
     listQuestions(buildQueryParams(nextOffset))
       .then((more) => {
         if (fetchGen.current !== gen) return
+        let added = 0
         setPage((prev) => {
-          if (!prev) return more
+          if (!prev) {
+            added = more.items.length
+            return more
+          }
           const seen = new Set(prev.items.map((x) => x.id))
           const fresh = more.items.filter((x) => !seen.has(x.id))
+          added = fresh.length
           return { items: [...prev.items, ...fresh], total: more.total }
         })
+        if (more.items.length < PAGE || added === 0) setExhausted(true)
       })
       .catch((e) => {
         if (fetchGen.current === gen) setError((e as Error).message)
@@ -461,7 +537,7 @@ export default function ExamPractice({
           setLoadingMore(false)
         }
       })
-  }, [page, loading, offset, buildQueryParams])
+  }, [page, loading, exhausted, offset, buildQueryParams])
 
   // Endless scrolling via IntersectionObserver with generous prefetch margin.
   useEffect(() => {
@@ -602,6 +678,7 @@ export default function ExamPractice({
   const availableTopics = useMemo(() => {
     const out: { id: string; title: string; questions: number }[] = []
     const seen = new Set<string>()
+    const lockedTopicSet = lockedTopicIds?.length ? new Set(lockedTopicIds) : null
     const sourceSubjects = pickedSubjectObjs.length
       ? pickedSubjectObjs
       : selectedTopics.length
@@ -612,6 +689,7 @@ export default function ExamPractice({
     for (const s of sourceSubjects) {
       for (const t of s.topics) {
         if (hasSeparateScience && s.id === 'gk-gs' && t.id === 'gk-gs:science') continue
+        if (lockedTopicSet && !lockedTopicSet.has(t.id)) continue
         if (!seen.has(t.id)) {
           seen.add(t.id)
           out.push(t)
@@ -619,7 +697,8 @@ export default function ExamPractice({
       }
     }
     return out
-  }, [pickedSubjectObjs, selectedTopics, facets, hasSeparateScience, shelfId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedSubjectObjs, selectedTopics, facets, hasSeparateScience, shelfId, lockedTopicsKey])
 
   const availableConcepts = useMemo(() => {
     const CONCEPT_SUBJECTS = new Set(['mathematics', 'reasoning-and-aptitude', 'english'])
@@ -917,6 +996,13 @@ export default function ExamPractice({
         clear: () => set({ repeat: '' }),
       })
     }
+    if (caUpdatedOnly) {
+      c.push({
+        key: 'ca-updated',
+        label: 'Verified updates (Then vs Now)',
+        clear: () => set({ ca_updated: '' }),
+      })
+    }
     for (const stId of selectedSubtopics) {
       const matched = availableConcepts.find((x) => x.id === stId)
       c.push({
@@ -933,7 +1019,7 @@ export default function ExamPractice({
       })
     }
     return c
-  }, [section, activeUnit, activeUnitSubtopics, activeUnitNarrowedTopics, selectedSubjects, selectedTopics, selectedSubtopics, availableConcepts, activeConceptCard, selectedYears, selectedKeys, repeatsOnly, status, q, facets, sections, availableTopics]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [section, activeUnit, activeUnitSubtopics, activeUnitNarrowedTopics, selectedSubjects, selectedTopics, selectedSubtopics, availableConcepts, activeConceptCard, selectedYears, selectedKeys, repeatsOnly, caUpdatedOnly, status, q, facets, sections, availableTopics]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const clearAll = () => {
     setResumedAt(null)
@@ -951,6 +1037,7 @@ export default function ExamPractice({
       keys: '',
       answer_status: written ? 'written' : '',
       repeat: '',
+      ca_updated: '',
       q: '',
     })
   }
@@ -1020,7 +1107,7 @@ export default function ExamPractice({
 
   const filterControls = (
     <>
-      {showPaperSectionTabs && (
+      {!hideTopicRail && showPaperSectionTabs && (
         <div className="fprac-group">
           <span className="fprac-label">Paper</span>
           <div className="fprac-seg is-full">
@@ -1050,7 +1137,7 @@ export default function ExamPractice({
         </div>
       )}
 
-      {useSyllabusUnits ? (
+      {!hideTopicRail && (useSyllabusUnits ? (
         <div className="fprac-group is-list">
           <span className="fprac-label">
             {section === 'gs' ? 'Paper I topics' : section === 'aptitude' ? 'Paper II topics' : 'Syllabus topics'}
@@ -1197,7 +1284,7 @@ export default function ExamPractice({
             </div>
           )}
         </>
-      )}
+      ))}
 
       <div className="fprac-group" role="group" aria-label="Progress filter">
         <span className="fprac-label">Show me</span>
@@ -1311,6 +1398,8 @@ export default function ExamPractice({
   const focusPos = Math.min(focusIdx, Math.max(0, (page?.items.length || 1) - 1))
   const focusGlobalNum = offset + focusPos + 1
   const focusPct = total > 0 ? Math.min(100, Math.round((focusGlobalNum / total) * 100)) : 0
+  const hasRevealedAnswers =
+    answered.n > 0 || Boolean(page?.items.some((q) => Boolean(readSessionAnswer(q.id))))
 
   return (
     <div className="fprac" ref={top}>
@@ -1428,6 +1517,14 @@ export default function ExamPractice({
             >
               Most asked
             </button>
+            <button
+              type="button"
+              aria-pressed={order === 'newest'}
+              className={order === 'newest' ? 'is-on' : ''}
+              onClick={() => set({ order: 'newest', seed: '' })}
+            >
+              Newest
+            </button>
             {order === 'mixed' && (
               <button
                 type="button"
@@ -1442,12 +1539,19 @@ export default function ExamPractice({
           </div>
         </div>
 
-        {written && (writtenKind === 'composition' || !writtenKind) && (
-          <ModuleEssayTrends collectionId={collectionId} examTitle={title} compact={writtenKind !== 'composition'} />
+        {written && onOpenWritingTab && writingTotal > 0 && (
+          <div className="fprac-writing-banner">
+            <span>
+              <strong>{writingTotal}</strong> past essays, letters &amp; précis grouped by year and recurring theme.
+            </span>
+            <button type="button" className="fexam-link-btn is-strong" onClick={onOpenWritingTab}>
+              Open Essays &amp; Writing tab →
+            </button>
+          </div>
         )}
 
         {/* Mobile / tablet quick-topic strip so learners can switch Paper & Syllabus Topic in 1 tap */}
-        {useSyllabusUnits && (
+        {!hideTopicRail && useSyllabusUnits && (
           <div className="fprac-quick-strip" aria-label="Quick topic switcher">
             <button
               type="button"
@@ -1497,6 +1601,47 @@ export default function ExamPractice({
               Reset
             </button>
           )}
+          {page && total > PAGE && (
+            <form
+              style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onSubmit={(e) => {
+                e.preventDefault()
+                const n = Number(jumpInput)
+                if (n >= 1) {
+                  setResumedAt(null)
+                  setFocusIdx(0)
+                  jumpToNumber(n)
+                  setJumpInput('')
+                }
+              }}
+            >
+              <label htmlFor="fprac-jump-top" className="sr-only">
+                Jump to question number
+              </label>
+              <input
+                id="fprac-jump-top"
+                type="number"
+                min={1}
+                max={total}
+                value={jumpInput}
+                onChange={(e) => setJumpInput(e.target.value)}
+                placeholder={`Jump to # (1–${total})`}
+                style={{
+                  width: 132,
+                  minHeight: 30,
+                  borderRadius: 8,
+                  border: '1px solid var(--line)',
+                  background: 'var(--bg-panel)',
+                  color: 'var(--text-primary)',
+                  padding: '0 8px',
+                  fontSize: 12,
+                }}
+              />
+              <button type="submit" className="fexam-link-btn" style={{ minHeight: 30, padding: '0 8px' }}>
+                Go
+              </button>
+            </form>
+          )}
         </div>
       </div>
 
@@ -1508,10 +1653,24 @@ export default function ExamPractice({
         <div className="fprac-list">
           <div className="fprac-head">
             <h2>{heading}</h2>
-            {answered.n > 0 && (
-              <span className="fprac-score-pill">
-                ✓ {answered.right} / {answered.n} right ({Math.round((answered.right / answered.n) * 100)}%)
-              </span>
+            {(answered.n > 0 || hasRevealedAnswers) && (
+              <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                {answered.n > 0 && (
+                  <span className="fprac-score-pill">
+                    ✓ {answered.right} / {answered.n} right ({Math.round((answered.right / answered.n) * 100)}%)
+                  </span>
+                )}
+                {hasRevealedAnswers && (
+                  <button
+                    type="button"
+                    className="fexam-link-btn"
+                    onClick={handleHideAllAnswers}
+                    title="Hide all revealed answers in this view so you can re-practice cleanly"
+                  >
+                    Hide all answers
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -1640,100 +1799,15 @@ export default function ExamPractice({
           {!page && loading && <div className="fexam-skel" style={{ height: 300 }} />}
           {shuffleNotice && (
             <div className="fprac-resume" role="status">
-              <span>New shuffle saved for {title} — starting from Set 1 (#1).</span>
+              <span>New shuffle saved for {title} — starting from #1.</span>
             </div>
           )}
-          {page && total > PAGE && (() => {
-            const setInfo = getSetInfo(offset, total, PAGE)
-            const goToSet = (targetSet: number) => {
-              const nextOffset = setNumberToOffset(targetSet, total, PAGE)
-              setResumedAt(null)
-              setFocusIdx(0)
-              set({ offset: nextOffset > 0 ? String(nextOffset) : '' }, true)
-              top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-            }
-            return (
-              <div
-                className="mb-3 rounded-[12px] border border-hairline bg-card px-3.5 py-2.5 shadow-sm"
-                aria-label="Study set navigation"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-extrabold text-ink">
-                      Set {setInfo.setNumber.toLocaleString('en-IN')} of {setInfo.totalSets.toLocaleString('en-IN')}
-                    </span>
-                    <span className="font-mono text-secondary">
-                      #{setInfo.startNum.toLocaleString('en-IN')}–{setInfo.endNum.toLocaleString('en-IN')} of {total.toLocaleString('en-IN')}
-                    </span>
-                    {order === 'mixed' && (
-                      <span
-                        className="rounded-full bg-paper px-2 py-0.5 text-[11px] font-semibold text-secondary border border-hairline"
-                        title="Your question order stays locked across page refreshes until you click ↻"
-                      >
-                        Order saved
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={!setInfo.hasPrev}
-                      onClick={() => goToSet(setInfo.setNumber - 1)}
-                      className="rounded-lg border border-hairline bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-practice disabled:opacity-40"
-                    >
-                      ← Prev set
-                    </button>
-                    <form
-                      className="inline-flex items-center gap-1"
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        const n = Number(deckSetInput)
-                        if (n >= 1) {
-                          goToSet(n)
-                          setDeckSetInput('')
-                        }
-                      }}
-                    >
-                      <label htmlFor="fprac-set-jump" className="sr-only">
-                        Jump to set number
-                      </label>
-                      <input
-                        id="fprac-set-jump"
-                        type="number"
-                        min={1}
-                        max={setInfo.totalSets}
-                        value={deckSetInput}
-                        onChange={(e) => setDeckSetInput(e.target.value)}
-                        placeholder={`Set 1–${setInfo.totalSets}`}
-                        className="w-24 rounded-lg border border-hairline bg-paper px-2 py-1 text-xs text-ink"
-                      />
-                      <button
-                        type="submit"
-                        className="rounded-lg border border-hairline bg-paper px-2 py-1 text-xs font-semibold text-ink hover:border-practice"
-                      >
-                        Go
-                      </button>
-                    </form>
-                    <button
-                      type="button"
-                      disabled={!setInfo.hasNext}
-                      onClick={() => goToSet(setInfo.setNumber + 1)}
-                      className="rounded-lg border border-hairline bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-practice disabled:opacity-40"
-                    >
-                      Next set →
-                    </button>
-                  </div>
-                </div>
-                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-paper" aria-hidden="true">
-                  <div
-                    className="h-full rounded-full bg-practice transition-all"
-                    style={{ width: `${setInfo.progressPct}%` }}
-                  />
-                </div>
-              </div>
-            )
-          })()}
-          {studyMode === 'list' && resumedAt && isBookmarkableView && offset > 0 && page && (
+          {answersHiddenNotice && (
+            <div className="fprac-resume" role="status">
+              <span>All answers hidden for fresh practice — your saved study stats remain safe.</span>
+            </div>
+          )}
+          {resumedAt && isBookmarkableView && offset > 0 && page && (
             <div className="fprac-resume">
               <span>
                 Picked up where you left off at <strong>#{resumedAt.num.toLocaleString('en-IN')}</strong>
@@ -1744,6 +1818,7 @@ export default function ExamPractice({
                 onClick={() => {
                   clearModuleBookmark(bookmarkKey)
                   setResumedAt(null)
+                  setFocusIdx(0)
                   set({ offset: '' }, true)
                   top.current?.scrollIntoView({ block: 'start' })
                 }}
@@ -1784,7 +1859,7 @@ export default function ExamPractice({
               </div>
               <div className="fprac-item is-focused">
                 <QuestionCard
-                  key={focusItem.id}
+                  key={`${focusItem.id}:${answerResetTick}`}
                   q={focusItem}
                   num={focusGlobalNum}
                   initialSessionAnswer={readSessionAnswer(focusItem.id)}
@@ -1857,6 +1932,7 @@ export default function ExamPractice({
                   className={'fprac-item' + (focusedId === item.id ? ' is-focused' : '')}
                 >
                   <QuestionCard
+                    key={`${item.id}:${answerResetTick}`}
                     q={item}
                     num={offset + i + 1}
                     initialSessionAnswer={readSessionAnswer(item.id)}

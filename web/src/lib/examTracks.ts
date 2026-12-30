@@ -16,6 +16,7 @@ export type TechnicalBranchId =
   | 'mechanical'
   | 'electronics'
   | 'computer-it'
+  | 'architecture'
   | 'agriculture-allied'
   | 'medical-health'
   | 'veterinary'
@@ -34,6 +35,7 @@ export const TECHNICAL_BRANCHES: TechnicalBranch[] = [
   { id: 'mechanical', label: 'Mechanical & Automobile', shortLabel: 'Mechanical' },
   { id: 'electronics', label: 'Electronics & Comm.', shortLabel: 'Electronics' },
   { id: 'computer-it', label: 'Computer Science & IT', shortLabel: 'CS & IT' },
+  { id: 'architecture', label: 'Architecture', shortLabel: 'Architecture' },
   { id: 'agriculture-allied', label: 'Agriculture, Forest & Allied', shortLabel: 'Agri & Forest' },
   { id: 'medical-health', label: 'Medical, Nursing & Health', shortLabel: 'Medical & Health' },
   { id: 'veterinary', label: 'Veterinary Science', shortLabel: 'Veterinary' },
@@ -56,7 +58,7 @@ interface TechnicalExamEntry {
 const TECHNICAL_EXAMS: Record<string, TechnicalExamEntry> = {
   // Multi-branch engineering & trade collections
   mes: {
-    branches: ['civil', 'electrical', 'mechanical', 'electronics', 'computer-it'],
+    branches: ['civil', 'electrical', 'mechanical', 'electronics', 'computer-it', 'architecture'],
     multiBranch: true,
   },
   'junior-engineer': {

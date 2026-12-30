@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # Answers are deliberately absent from every GET model below. The client
 # receives the correct option only after it posts an answer, via AnswerResult.
@@ -366,12 +366,78 @@ class PaperQuestionPage(BaseModel):
 class MockSelection(BaseModel):
     paper_id: str | None = Field(default=None,max_length=500)
     subject_id: str | None = Field(default=None,max_length=100)
+    subject_ids: list[str] | None = None
+    subject_weights: dict[str, int] | None = None
+    collection_ids: list[str] | None = None
     topic_id: str | None = Field(default=None,max_length=160)
     year_from: int | None = Field(default=None,ge=1900,le=2100)
     year_to: int | None = Field(default=None,ge=1900,le=2100)
     q: str | None = Field(default=None,min_length=2,max_length=120)
     study_status: Literal['all','unseen','answered','wrong','ever_wrong'] = 'all'
     answer_status: Literal['official','verified','needs-review','unsolved','written'] | None = None
+
+    @field_validator("subject_ids")
+    @classmethod
+    def _validate_subject_ids(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        if len(value) > 16:
+            raise ValueError("Select at most 16 subjects")
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for raw in value:
+            sid = raw.strip()
+            if not sid or len(sid) > 100:
+                raise ValueError("Each subject ID must be 1 to 100 characters")
+            if sid not in seen:
+                seen.add(sid)
+                cleaned.append(sid)
+        return cleaned
+
+    @field_validator("subject_weights", mode="before")
+    @classmethod
+    def _validate_subject_weights(cls, value: object) -> dict[str, int] | None:
+        if value is None:
+            return None
+        if not isinstance(value, dict):
+            raise ValueError("subject_weights must be a mapping of subject IDs to question counts")
+        if len(value) > 16:
+            raise ValueError("Specify weights for at most 16 subjects")
+        cleaned: dict[str, int] = {}
+        total = 0
+        for raw_key, count in value.items():
+            if not isinstance(raw_key, str):
+                raise ValueError("Each subject ID must be a string")
+            sid = raw_key.strip()
+            if not sid or len(sid) > 100:
+                raise ValueError("Each subject ID must be 1 to 100 characters")
+            if isinstance(count, bool) or not isinstance(count, int) or count < 1 or count > 200:
+                raise ValueError("Each subject weight must be an integer between 1 and 200")
+            if sid in cleaned:
+                raise ValueError("Duplicate subject ID in subject_weights")
+            cleaned[sid] = count
+            total += count
+        if total > 200:
+            raise ValueError("Total weighted question count cannot exceed 200")
+        return cleaned
+
+    @field_validator("collection_ids")
+    @classmethod
+    def _validate_collection_ids(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        if len(value) > 12:
+            raise ValueError("Select at most 12 collections")
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for raw in value:
+            cid = raw.strip()
+            if not cid or len(cid) > 100:
+                raise ValueError("Each collection ID must be 1 to 100 characters")
+            if cid not in seen:
+                seen.add(cid)
+                cleaned.append(cid)
+        return cleaned
 
 
 RevisionPool = Literal["due", "scheduled", "still_wrong", "ever_wrong", "all_attempted"]

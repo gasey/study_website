@@ -21,33 +21,102 @@ export default function DeskFocus({
   const [error, setError] = useState("");
   const [tick, setTick] = useState(Date.now());
   const [offset, setOffset] = useState(0);
+  // Local fallback Pomodoro state so signed-out visitors can still use the focus timer.
+  const [localSession, setLocalSession] = useState<{
+    state: "running" | "paused";
+    duration_seconds: number;
+    elapsed_seconds: number;
+    resumed_at_ms: number | null;
+  } | null>(null);
   useEffect(() => {
     setOffset(Date.parse(serverTime) - Date.now());
   }, [serverTime]);
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const active = sessions.find(
+  const serverActive = sessions.find(
     (s) => s.state === "running" || s.state === "paused",
   );
-  const elapsed = active
-    ? Math.min(
-        active.duration_seconds,
-        active.elapsed_seconds +
-          (active.resumed_at
-            ? Math.max(
-                0,
-                Math.floor(
-                  (tick + offset - Date.parse(active.resumed_at)) / 1000,
-                ),
-              )
-            : 0),
-      )
-    : 0;
-  const remaining = active
-    ? Math.max(0, active.duration_seconds - elapsed)
+  const isTicking =
+    (registered && serverActive?.state === "running") ||
+    (!registered && localSession?.state === "running");
+  useEffect(() => {
+    if (!isTicking) return;
+    setTick(Date.now());
+    const timer = window.setInterval(() => setTick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [isTicking]);
+  const active = registered ? serverActive : undefined;
+  const elapsed = registered
+    ? active
+      ? Math.min(
+          active.duration_seconds,
+          active.elapsed_seconds +
+            (active.resumed_at
+              ? Math.max(
+                  0,
+                  Math.floor(
+                    (tick + offset - Date.parse(active.resumed_at)) / 1000,
+                  ),
+                )
+              : 0),
+        )
+      : 0
+    : localSession
+      ? Math.min(
+          localSession.duration_seconds,
+          localSession.elapsed_seconds +
+            (localSession.resumed_at_ms !== null
+              ? Math.max(0, Math.floor((tick - localSession.resumed_at_ms) / 1000))
+              : 0),
+        )
+      : 0;
+  const hasActive = registered ? !!active : !!localSession;
+  const activeRunning = registered
+    ? active?.state === "running"
+    : localSession?.state === "running";
+  const totalSeconds = registered
+    ? active
+      ? active.duration_seconds
+      : minutes * 60
+    : localSession
+      ? localSession.duration_seconds
+      : minutes * 60;
+  const remaining = hasActive
+    ? Math.max(0, totalSeconds - elapsed)
     : minutes * 60;
+  function localAction(kind: "start" | "pause" | "resume" | "reset") {
+    const now = Date.now();
+    if (kind === "start") {
+      setTick(now);
+      setLocalSession({
+        state: "running",
+        duration_seconds: minutes * 60,
+        elapsed_seconds: 0,
+        resumed_at_ms: now,
+      });
+    } else if (kind === "pause" && localSession) {
+      const gained =
+        localSession.resumed_at_ms !== null
+          ? Math.max(0, Math.floor((now - localSession.resumed_at_ms) / 1000))
+          : 0;
+      setLocalSession({
+        ...localSession,
+        state: "paused",
+        elapsed_seconds: Math.min(
+          localSession.duration_seconds,
+          localSession.elapsed_seconds + gained,
+        ),
+        resumed_at_ms: null,
+      });
+    } else if (kind === "resume" && localSession) {
+      setTick(now);
+      setLocalSession({
+        ...localSession,
+        state: "running",
+        resumed_at_ms: now,
+      });
+    } else if (kind === "reset") {
+      setLocalSession(null);
+    }
+  }
   async function action(value: string) {
     setBusy(true);
     setError("");
@@ -70,9 +139,8 @@ export default function DeskFocus({
       setBusy(false);
     }
   }
-  const totalSeconds = active ? active.duration_seconds : minutes * 60;
   const pct = totalSeconds > 0 ? Math.min(100, Math.round((elapsed / totalSeconds) * 100)) : 0;
-  const fireLit = fireOverride !== null ? fireOverride : active ? active.state === "running" : true;
+  const fireLit = fireOverride !== null ? fireOverride : hasActive ? activeRunning : true;
 
   return (
     <section className="desk-focus-wrap">
@@ -108,13 +176,13 @@ export default function DeskFocus({
               <DeskBrassClock size={74} />
             </div>
 
-            {active && (
+            {hasActive && (
               <div className="desk-focus-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                 <span style={{ width: `${pct}%` }} />
               </div>
             )}
 
-            {!active && (
+            {!hasActive && (
               <div className="desk-focus-presets" role="group" aria-label="Session duration">
                 {[15, 25, 45, 60, 90].map((n) => (
                   <button
@@ -171,9 +239,43 @@ export default function DeskFocus({
                   )}
                 </>
               ) : (
-                <Link to="/login" className="desk-focus-primary">
-                  Sign in to save focus sessions
-                </Link>
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      localAction(
+                        !localSession
+                          ? "start"
+                          : remaining === 0
+                            ? "reset"
+                            : localSession.state === "running"
+                              ? "pause"
+                              : "resume",
+                      )
+                    }
+                    className="desk-focus-primary"
+                  >
+                    {!localSession
+                      ? `Start ${minutes}m focus`
+                      : remaining === 0
+                        ? "Done · Reset"
+                        : localSession.state === "running"
+                          ? "Pause"
+                          : "Resume"}
+                  </button>
+                  {localSession && (
+                    <button
+                      type="button"
+                      onClick={() => localAction("reset")}
+                      className="desk-focus-ghost"
+                    >
+                      Reset
+                    </button>
+                  )}
+                  <Link to="/login" className="desk-focus-ghost">
+                    Sign in to sync
+                  </Link>
+                </>
               )}
             </div>
             <p className="desk-focus-note">

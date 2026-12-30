@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import { focusedSession } from '../lib/navigation'
+import { registerBackHandler } from '../lib/nativeBridge'
 
 interface RouteTip {
   title: string
@@ -51,9 +52,9 @@ function tipsForRoute(pathname: string): RouteTip {
   return {
     title: 'Your Finna Study Home',
     steps: [
-      'Start from the Return block at the top to resume your last paper, due reviews or repeated mistakes.',
-      'Check the right-rail calendar for upcoming official exam dates and your recent practice days.',
-      'Press Ctrl K (or /) anytime to jump directly to any exam, subject, past paper or guide.',
+      'Pick or switch your main exam at the top to keep your past papers, countdown and daily practice aligned.',
+      'Use Revise for due FSRS flashcards and missed questions, or open Today’s Daily Brief for official current affairs.',
+      'Press Ctrl K (or /) anytime to jump directly to any exam, subject, past paper or concept guide.',
     ],
   }
 }
@@ -63,6 +64,7 @@ const SHORTCUTS: [string, string][] = [
   ['?', 'Open or close this Help & Shortcuts drawer'],
   ['Esc', 'Close any open modal, menu or drawer'],
   ['↑  ↓  Enter', 'Navigate Quick Find results or mistake review'],
+  ['A–F / 1–6, ←/→, M', 'During timed mocks: choose option, move questions, mark'],
 ]
 
 /**
@@ -106,6 +108,20 @@ export default function HelpDrawer() {
     }
   }, [open, isFocused])
 
+  useEffect(() => {
+    if (!open || isFocused) return
+    const unregisterBack = registerBackHandler(() => {
+      setOpen(false)
+      return true
+    })
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      unregisterBack()
+      document.body.style.overflow = prevOverflow
+    }
+  }, [open, isFocused])
+
   if (!open || isFocused) return null
   const tips = tipsForRoute(pathname)
 
@@ -113,7 +129,7 @@ export default function HelpDrawer() {
     <div
       className="finna-modal-backdrop"
       role="presentation"
-      onMouseDown={(e) => {
+      onClick={(e) => {
         if (e.target === e.currentTarget) setOpen(false)
       }}
     >
@@ -162,6 +178,13 @@ export default function HelpDrawer() {
         <div className="finna-help-foot">
           <Link to="/guides/using-finna" className="finna-btn" onClick={() => setOpen(false)}>
             Read Using Finna guide →
+          </Link>
+          <Link
+            to={pathname && !pathname.startsWith('/feedback') ? '/feedback?from=' + encodeURIComponent(pathname) : '/feedback'}
+            className="finna-btn finna-btn-quiet"
+            onClick={() => setOpen(false)}
+          >
+            Send feedback or file a complaint →
           </Link>
           <Link to="/index" className="finna-btn finna-btn-quiet" onClick={() => setOpen(false)}>
             All pages (/index)

@@ -9,6 +9,7 @@ import {
   EVENT_KINDS,
   indiaToday,
   dateLabel,
+  formatEventSchedule,
   dayNumber,
   exportCalendar,
   googleCalendar,
@@ -246,14 +247,11 @@ export default function ExamCalendar({
               )}
             </h3>
             <p className="mt-1 text-xs text-secondary">
-              {e.starts_on
-                ? dateLabel(e.starts_on) +
-                  (e.ends_on && e.ends_on !== e.starts_on
-                    ? " – " + dateLabel(e.ends_on)
-                    : "")
+              {e.starts_on || e.date_label
+                ? formatEventSchedule(e)
                 : "Publication notice · no event date announced"}
               {e.exam_title ? " · " + e.exam_title : ""}
-              {e.starts_on && (e.ends_on || e.starts_on) < today
+              {e.starts_on && (!e.date_precision || e.date_precision === "exact") && (e.ends_on || e.starts_on) < today
                 ? " · Date passed"
                 : ""}
             </p>

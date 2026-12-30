@@ -1,101 +1,35 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getEssayCatalog, type EssayCatalog, type EssayPromptItem } from '../lib/api'
-
-type Kind = 'essay' | 'letter' | 'precis' | 'comprehension'
-
-const KIND_META: { id: Kind; label: string; badge: string }[] = [
-  { id: 'essay', label: 'Essays', badge: 'Essay' },
-  { id: 'letter', label: 'Letters', badge: 'Letter' },
-  { id: 'precis', label: 'Précis', badge: 'Précis' },
-  { id: 'comprehension', label: 'Comprehension', badge: 'Passage' },
-]
-
-const THEME_RULES: { id: string; label: string; re: RegExp }[] = [
-  {
-    id: 'mizoram',
-    label: 'Mizoram & Regional',
-    re: /\b(mizoram|mizo|aizawl|northeast|north.?east|tlawmngaihna|zawlbuk|tribal|border|bamboo|jhum|youth of mizoram|state)\b/i,
-  },
-  {
-    id: 'governance',
-    label: 'Governance & Policy',
-    re: /\b(govern|democra|corrupt|administrat|civil service|policy|public|panchayat|constitution|law|citizen|welfare|scheme|election|police|municipal|complaint|office|department|commissioner)\b/i,
-  },
-  {
-    id: 'society',
-    label: 'Society, Youth & Education',
-    re: /\b(education|youth|student|women|gender|health|drug|substance|unemploy|social|society|family|poverty|literacy|school|college|moral|value|media|press)\b/i,
-  },
-  {
-    id: 'environment',
-    label: 'Environment & Climate',
-    re: /\b(environment|climate|forest|pollut|water|clean|plastic|sustainab|green|wildlife|disaster|flood|earth|conservation|sanitation)\b/i,
-  },
-  {
-    id: 'economy',
-    label: 'Economy & Development',
-    re: /\b(econom|develop|agricult|farmer|tourism|trade|business|startup|infrastruct|road|transport|inflation|budget|banking|rural|urban|industry)\b/i,
-  },
-  {
-    id: 'tech',
-    label: 'Digital & Technology',
-    re: /\b(technolog|digital|internet|social media|cyber|computer|mobile|smartphone|science|space|online|e-governance|information)\b/i,
-  },
-]
-
-function detectThemes(text: string): string[] {
-  const matched = THEME_RULES.filter((r) => r.re.test(text)).map((r) => r.id)
-  return matched.length ? matched : ['general']
-}
-
-/** Extract individual essay/letter topic choices from multi-option MPSC prompts. */
-function extractTopicChoices(question: string): string[] {
-  const cleaned = question.replace(/\r\n/g, '\n').trim()
-  const lines = cleaned
-    .split(/\n+/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-
-  const choices: string[] = []
-  for (const line of lines) {
-    const m = line.match(/^(?:\(?[a-f0-9ivx]{1,3}[.)]|[-•])\s+(.{6,200})$/i)
-    if (m) {
-      choices.push(m[1].replace(/\s*\(\d+\s*marks?\)\s*$/i, '').trim())
-    }
-  }
-  if (choices.length >= 2) return choices.slice(0, 8)
-
-  // Try inline (a) ... (b) ... (c) ...
-  const inline = cleaned.split(/\s+(?=\([a-f]\)\s+|\b[ivx]{1,3}\)\s+)/i)
-  if (inline.length >= 3) {
-    return inline
-      .slice(1)
-      .map((part) => part.replace(/^(?:\([a-f]\)|[ivx]{1,3}\))\s+/i, '').trim())
-      .filter((s) => s.length >= 5)
-      .slice(0, 8)
-  }
-  return []
-}
-
-function promptHeadline(question: string): string {
-  const first = question.replace(/\s+/g, ' ').trim()
-  return first.length > 180 ? first.slice(0, 177).trimEnd() + '…' : first
-}
+import {
+  ESSAY_KIND_META as KIND_META,
+  ESSAY_THEME_RULES as THEME_RULES,
+  detectEssayThemes as detectThemes,
+  essayPromptHeadline as promptHeadline,
+  extractEssayTopicChoices as extractTopicChoices,
+  type EssayKind as Kind,
+} from '../lib/essayTopics'
 
 interface Props {
   collectionId: string
   examTitle: string
   compact?: boolean
+  standalone?: boolean
 }
 
 /**
  * Exam-scoped Essay, Letter, Précis & Comprehension Trend + Year-by-Year List.
- * Renders automatically inside exam modules that have past writing papers, and
- * hides cleanly (`null`) on pure-MCQ exams.
+ * Renders cleanly inside the dedicated Essays & Writing tab (`standalone`), or
+ * hides (`null`) when embedded on pure-MCQ exams.
  */
-export default function ModuleEssayTrends({ collectionId, examTitle, compact = false }: Props) {
+export default function ModuleEssayTrends({
+  collectionId,
+  examTitle,
+  compact = false,
+  standalone = false,
+}: Props) {
   const [catalog, setCatalog] = useState<EssayCatalog | null>(null)
+  const [loading, setLoading] = useState(true)
   const [kind, setKind] = useState<Kind>('essay')
   const [yearFilter, setYearFilter] = useState<number | 'all'>('all')
   const [themeFilter, setThemeFilter] = useState<string>('all')
@@ -104,6 +38,7 @@ export default function ModuleEssayTrends({ collectionId, examTitle, compact = f
   useEffect(() => {
     let live = true
     setCatalog(null)
+    setLoading(true)
     setYearFilter('all')
     setThemeFilter('all')
     getEssayCatalog('essay', { collection_id: collectionId, include_prompts: true })
@@ -116,6 +51,9 @@ export default function ModuleEssayTrends({ collectionId, examTitle, compact = f
       })
       .catch(() => {
         if (live) setCatalog(null)
+      })
+      .finally(() => {
+        if (live) setLoading(false)
       })
     return () => {
       live = false
@@ -178,7 +116,29 @@ export default function ModuleEssayTrends({ collectionId, examTitle, compact = f
     return [...groups.entries()]
   }, [filtered])
 
-  if (!catalog || totalWriting === 0) return null
+  if (loading && standalone) {
+    return (
+      <div className="fexam-card p-6">
+        <div className="fexam-skel" style={{ height: 220 }} />
+      </div>
+    )
+  }
+
+  if (!catalog || totalWriting === 0) {
+    if (!standalone) return null
+    return (
+      <section className="fexam-card p-6 text-center">
+        <p className="text-sm text-secondary">
+          No past essays, letters, précis, or comprehension passages are archived for {examTitle} yet.
+        </p>
+        <div className="mt-4">
+          <Link to="/essay" className="fexam-btn">
+            Open MPSC Writing Studio →
+          </Link>
+        </div>
+      </section>
+    )
+  }
 
   const maxTheme = themeStats[0]?.count || 1
   const yearSpan =
@@ -191,7 +151,11 @@ export default function ModuleEssayTrends({ collectionId, examTitle, compact = f
   return (
     <section
       aria-label={`${examTitle} essays and writing trends`}
-      className="mt-6 rounded-2xl border border-hairline bg-card p-5 shadow-sm"
+      className={
+        standalone
+          ? 'rounded-[20px] border border-hairline bg-card p-5 shadow-sm sm:p-6'
+          : 'mt-6 rounded-2xl border border-hairline bg-card p-5 shadow-sm'
+      }
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

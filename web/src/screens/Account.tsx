@@ -1,7 +1,9 @@
+import '../styles/finna-auth.css'
 import {SignupReferral} from '../components/ReferralPanel'
 import GroupRateClaim from '../components/GroupRateClaim'
 import AgeCategoryCheck from '../components/AgeCategoryCheck'
 import {mobileReturn} from '../lib/mobileReturn'
+import {isCapacitorNative} from '../lib/nativeBridge'
 import GoogleSignIn from '../components/GoogleSignIn'
 import CatLoginMascot, { CAT_MOOD_TEXT, type CatMood } from '../components/CatLoginMascot'
 import {safeReturnPath,resetAccountContext} from '../lib/accountContext'
@@ -25,7 +27,7 @@ export function AccountForm({ mode }: { mode: 'login' | 'join' }) {
   const cardLift = focusField === 'password'
   const nextQs = '?next=' + encodeURIComponent(next)
 
-  return <main className="cat-auth-scene finna-account-page">
+  return <div className="cat-auth-scene finna-account-page">
     {/* 1b/1c Split Library Reading-Room Editorial Panel (desktop >= 960px) */}
     <aside className="cat-auth-hero" aria-label="About Finna">
       <img src="/images/discover/guides.webp" alt="" className="cat-auth-hero-img" loading="eager" />
@@ -50,7 +52,7 @@ export function AccountForm({ mode }: { mode: 'login' | 'join' }) {
           </ul>
         </div>
 
-        <span className="cat-auth-hero-foot">India Study Map · Aizawl</span>
+        <span className="cat-auth-hero-foot">Finna · Aizawl</span>
       </div>
     </aside>
 
@@ -239,21 +241,22 @@ export function AccountForm({ mode }: { mode: 'login' | 'join' }) {
         </p>
       </div>
     </div>
-  </main>
+  </div>
 }
 
 const planCards=[{period:'monthly',label:'Monthly',price:'₹100',note:'Billed monthly'}]
 declare global { interface Window { Razorpay?: new (options:any)=>{open:()=>void}; } }
-function loadCheckout():Promise<void>{return new Promise((resolve,reject)=>{if(window.Razorpay)return resolve();const s=document.createElement('script');s.src='https://checkout.razorpay.com/v1/checkout.js';s.onload=()=>resolve();s.onerror=()=>reject(new Error('Could not load secure checkout.'));document.body.append(s)})}
+function loadCheckout():Promise<void>{if(isCapacitorNative())return Promise.reject(new Error('Manage plans on study.hawayu.in'));return new Promise((resolve,reject)=>{if(window.Razorpay)return resolve();const s=document.createElement('script');s.src='https://checkout.razorpay.com/v1/checkout.js';s.onload=()=>resolve();s.onerror=()=>reject(new Error('Could not load secure checkout.'));document.body.append(s)})}
 
 export function Plans(){
+  const isNative=isCapacitorNative()
   const [config,setConfig]=useState<BillingConfig|null>(null);const [account,setAccount]=useState<AccountSession|null>(null);const [busy,setBusy]=useState('');const [msg,setMsg]=useState('');const [error,setError]=useState('');const nav=useNavigate()
   useEffect(()=>{getBillingConfig().then(setConfig);getAccountSession().then(setAccount)},[])
-  async function checkout(period:string){if(!account?.authenticated){nav(`/join?next=${encodeURIComponent('/plans')}`);return}setBusy(period);setError('');setMsg('');try{const checkout=await createCheckout(period);await loadCheckout();const razor=new window.Razorpay!({key:checkout.key_id,subscription_id:checkout.subscription_id,name:checkout.name,description:checkout.description,prefill:{email:checkout.email},theme:{color:'#0A7D8C'},modal:{ondismiss:()=>setBusy('')},handler:async(result:any)=>{await verifyCheckout(result);setMsg('Payment verified. Your Pro plan is being activated.');setBusy('');window.dispatchEvent(new Event('ism-auth-change'))}});razor.open()}catch(e){setError(e instanceof Error?e.message:'Checkout could not start.');setBusy('')}}
-  return <main className="finna-page at-plan-page">
+  async function checkout(period:string){if(isNative)return;if(!account?.authenticated){nav(`/join?next=${encodeURIComponent('/plans')}`);return}setBusy(period);setError('');setMsg('');try{const checkout=await createCheckout(period);await loadCheckout();const razor=new window.Razorpay!({key:checkout.key_id,subscription_id:checkout.subscription_id,name:checkout.name,description:checkout.description,prefill:{email:checkout.email},theme:{color:'#0A7D8C'},modal:{ondismiss:()=>setBusy('')},handler:async(result:any)=>{await verifyCheckout(result);setMsg('Payment verified. Your Pro plan is being activated.');setBusy('');window.dispatchEvent(new Event('ism-auth-change'))}});razor.open()}catch(e){setError(e instanceof Error?e.message:'Checkout could not start.');setBusy('')}}
+  return <div className="finna-page at-plan-page">
     <header className="av-hero">
       <div className="av-hero-copy">
-        <span className="cr-eyebrow">Plans · Razorpay Secure Checkout</span>
+        <span className="cr-eyebrow">{isNative?'Plans · Free & Pro Access':'Plans · Razorpay Secure Checkout'}</span>
         <h1>Make room to focus</h1>
         <p>The question bank, exams, and community stay free. Pro adds unlimited practice, timed mocks, and smart mistakes review.</p>
       </div>
@@ -274,15 +277,19 @@ export function Plans(){
         <div className="at-card-head"><div><h3>Pro · {p.label}</h3><p>{p.note}</p></div><span className="finna-st-pill finna-st-pill--teal">Popular</span></div>
         <div className="at-plan-price">{config?.plans.find(plan=>plan.period===p.period)?.amount_paise!=null?new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(config.plans.find(plan=>plan.period===p.period)!.amount_paise/100):p.price}<span>/mo</span></div>
         <ul className="at-plan-list"><li>✓ Unlimited timed mock papers &amp; analytics</li><li>✓ Smart Review spaced-repetition queue</li><li>✓ Cancel anytime — zero lock-in</li></ul>
-        <button disabled={!config?.enabled||busy!==''} onClick={()=>void checkout(p.period)} className="cr-primary-btn mt-4 w-full">{!config?.enabled?'Payments setting up':busy===p.period?'Opening checkout…':'Choose Pro'}</button>
+        {!isNative?(
+          <button disabled={!config?.enabled||busy!==''} onClick={()=>void checkout(p.period)} className="cr-primary-btn mt-4 w-full">{!config?.enabled?'Payments setting up':busy===p.period?'Opening checkout…':'Choose Pro'}</button>
+        ):config?.enabled?(
+          <p className="mt-4 text-xs font-medium text-secondary">Manage plans on study.hawayu.in</p>
+        ):null}
       </section>)}
     </div>
     {!config?.enabled&&<p className="text-xs text-secondary">Paid plans are not available yet. You can continue using all free features.</p>}
     <section className="at-card"><div className="at-card-head"><div><h3>Class plan</h3><p>Designed for teacher-led cohorts — currently in development and not open for purchase yet.</p></div><span className="finna-st-pill finna-st-pill--gray">Coming later</span></div></section>
-  </main>
+  </div>
 }
 
-export function Billing(){const [data,setData]=useState<any>(null);const [err,setErr]=useState('');useEffect(()=>{getBilling().then(setData).catch(e=>setErr(e.message))},[]);async function cancel(){try{await cancelBilling();setData(await getBilling())}catch(e){setErr(e instanceof Error?e.message:'Cancellation failed')}}return <main className="finna-page at-plan-page">
+export function Billing(){const [data,setData]=useState<any>(null);const [err,setErr]=useState('');useEffect(()=>{getBilling().then(setData).catch(e=>setErr(e.message))},[]);async function cancel(){try{await cancelBilling();setData(await getBilling())}catch(e){setErr(e instanceof Error?e.message:'Cancellation failed')}}return <div className="finna-page at-plan-page">
   <header className="av-hero">
     <div className="av-hero-copy">
       <span className="cr-eyebrow">Membership &amp; Receipts</span>
@@ -314,6 +321,6 @@ export function Billing(){const [data,setData]=useState<any>(null);const [err,se
     </div>
   </section>:<div className="finna-card text-sm text-secondary">Loading billing details…</div>}
   <GroupRateClaim/>
-</main>}
+</div>}
 
 export function LogoutButton(){const nav=useNavigate();return <button onClick={async()=>{await logoutAccount();window.dispatchEvent(new Event('ism-auth-change'));nav('/')}} className="rounded-pill border border-ink px-4 py-2 text-sm font-semibold">Sign out</button>}

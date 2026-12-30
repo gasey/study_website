@@ -39,16 +39,68 @@ router = APIRouter(prefix="/api/mocks", tags=["mocks"])
 GRACE_SECONDS = 20
 
 
-async def _candidate_ids(cur, collection_id: str, section_path: str | None,
-                        answer_mode: str, exam_scope: ExamScope = DEFAULT_SCOPE) -> list[str]:
-    """Scorable question ids for a collection or section.
+def _expand_subject_ids(subject_ids: list[str]) -> list[str]:
+    """Expand learner-facing subject aliases (e.g. 'gk-gs') to stored taxonomy IDs."""
+    expanded: list[str] = []
+    seen: set[str] = set()
+    for raw in subject_ids:
+        sid = raw.strip()
+        if not sid:
+            continue
+        targets = ("gk-gs", "general-knowledge", "general-studies") if sid == "gk-gs" else (sid,)
+        for target in targets:
+            if target not in seen:
+                seen.add(target)
+                expanded.append(target)
+    return expanded
 
-    Sections may use paper IDs and/or approved taxonomy-v2 IDs. The scorable
-    view remains the authority for which keys are eligible for a mock.
-    """
+
+async def _subject_label(cur, subj_id: str) -> str:
+    """Resolve a human-readable subject title for learner-facing messages."""
+    if subj_id == "gk-gs":
+        return "General Knowledge & Studies"
+    await cur.execute(
+        "SELECT label FROM review_taxonomy WHERE id = %s AND level = 'subject' LIMIT 1",
+        (subj_id,),
+    )
+    row = await cur.fetchone()
+    if row and row["label"]:
+        return row["label"]
+    await cur.execute(
+        "SELECT subject_label FROM v_question_paths WHERE subject_id = %s AND review_status = 'approved' LIMIT 1",
+        (subj_id,),
+    )
+    row = await cur.fetchone()
+    if row and row["subject_label"]:
+        return row["subject_label"]
+    return subj_id.replace("-", " ").title()
+
+
+async def _raw_candidate_ids(
+    cur,
+    collection_id: str,
+    section_path: str | None,
+    answer_mode: str,
+    exam_scope: ExamScope = DEFAULT_SCOPE,
+) -> set[str]:
+    """Un-deduplicated scorable question ids for a collection or section."""
     source_view = pool_view('mock_practice', exam_scope) if answer_mode == "derived-practice" else pool_view('scorable', exam_scope)
+    scope_sql = question_scope('v', exam_scope)
     if collection_id=='combined-prelims' and section_path=='papers':
         section_path=None
+    if collection_id == 'subject-wise-practice' and section_path is None:
+        # Cross-exam past-paper pool: all eligible non-Community questions in scope,
+        # even when subject sections have no explicit paper_ids or are not materialized yet.
+        await cur.execute(
+            f"""SELECT v.id FROM {source_view} v
+                 WHERE {scope_sql}
+                   AND NOT EXISTS (
+                     SELECT 1 FROM appearances ca
+                     JOIN papers cp ON cp.id=ca.paper_id
+                    WHERE ca.canonical_id=v.id AND cp.exam_type='Community'
+                   )"""
+        )
+        return {r["id"] for r in await cur.fetchall()}
     if section_path:
         await cur.execute(
             """SELECT s.query, s.pins, s.excludes FROM collection_sections s
@@ -72,15 +124,15 @@ async def _candidate_ids(cur, collection_id: str, section_path: str | None,
         query = row["query"] or {}
         pins = row["pins"] or []
         excludes = row["excludes"] or []
-        where = ["v.id <> ALL(%s)", "NOT EXISTS (SELECT 1 FROM appearances ca JOIN papers cp ON cp.id=ca.paper_id WHERE ca.canonical_id=v.id AND cp.exam_type='Community')"]
+        where = [scope_sql, "v.id <> ALL(%s)", "NOT EXISTS (SELECT 1 FROM appearances ca JOIN papers cp ON cp.id=ca.paper_id WHERE ca.canonical_id=v.id AND cp.exam_type='Community')"]
         params: list[object] = [excludes]
         selected = []
         if "paper_ids" in query:
             selected.append("a.paper_id = ANY(%s)")
             params.append([str(p) for p in query["paper_ids"]])
         if query.get("subject_id"):
-            selected.append("EXISTS (SELECT 1 FROM v_question_paths qc WHERE qc.question_id=v.id AND qc.review_status='approved' AND qc.subject_id=%s)")
-            params.append(query["subject_id"])
+            selected.append("EXISTS (SELECT 1 FROM v_question_paths qc WHERE qc.question_id=v.id AND qc.review_status='approved' AND qc.subject_id=ANY(%s))")
+            params.append(_expand_subject_ids([str(query["subject_id"])]))
         if query.get("topic_id"):
             selected.append("EXISTS (SELECT 1 FROM v_question_paths qc WHERE qc.question_id=v.id AND qc.review_status='approved' AND qc.topic_id=%s)")
             params.append(query["topic_id"])
@@ -98,6 +150,17 @@ async def _candidate_ids(cur, collection_id: str, section_path: str | None,
             params,
         )
         candidates.update(r["id"] for r in await cur.fetchall())
+    return candidates
+
+
+async def _candidate_ids(cur, collection_id: str, section_path: str | None,
+                        answer_mode: str, exam_scope: ExamScope = DEFAULT_SCOPE) -> list[str]:
+    """Scorable question ids for a collection or section.
+
+    Sections may use paper IDs and/or approved taxonomy-v2 IDs. The scorable
+    view remains the authority for which keys are eligible for a mock.
+    """
+    candidates = await _raw_candidate_ids(cur, collection_id, section_path, answer_mode, exam_scope)
     from ..services.repeat_selection import distinct_candidates
     return await distinct_candidates(cur,sorted(candidates))
 
@@ -314,9 +377,32 @@ async def start_mock(
             if body.learning_test_id or body.paper_id or body.selection:
                 raise HTTPException(422, "Revision mocks cannot be combined with a paper or shared test")
             body = body.model_copy(update={"collection_id": "revision-mock", "section_path": None, "paper_id": None, "paper_mode": "practice"})
+        selected_collections = (
+            body.selection.collection_ids
+            if body.selection and body.selection.collection_ids
+            else None
+        )
         if not shared_test and not revision_mode:
-            await cur.execute(f"""SELECT 1 FROM collections WHERE id=%s AND visibility='public' AND {scope_condition('collections', exam_scope)}""",(body.collection_id,))
-            if not await cur.fetchone():raise HTTPException(404,'Exam not found in this scope')
+            if selected_collections:
+                await cur.execute(
+                    f"""SELECT COUNT(DISTINCT id)::int AS n
+                          FROM collections
+                         WHERE id = ANY(%s)
+                           AND visibility='public'
+                           AND {scope_condition('collections', exam_scope)}""",
+                    (selected_collections,),
+                )
+                found_n = (await cur.fetchone())["n"]
+                if found_n != len(selected_collections):
+                    raise HTTPException(404, 'Exam not found in this scope')
+                if body.collection_id == 'revision-mock':
+                    body = body.model_copy(update={'collection_id': selected_collections[0]})
+                else:
+                    await cur.execute(f"""SELECT 1 FROM collections WHERE id=%s AND visibility='public' AND {scope_condition('collections', exam_scope)}""",(body.collection_id,))
+                    if not await cur.fetchone():raise HTTPException(404,'Exam not found in this scope')
+            else:
+                await cur.execute(f"""SELECT 1 FROM collections WHERE id=%s AND visibility='public' AND {scope_condition('collections', exam_scope)}""",(body.collection_id,))
+                if not await cur.fetchone():raise HTTPException(404,'Exam not found in this scope')
         elif revision_mode:
             await cur.execute("SELECT 1 FROM collections WHERE id = 'revision-mock'")
             if not await cur.fetchone():
@@ -426,40 +512,124 @@ async def start_mock(
                 marks_wrong=marks_correct*spec['negative_fraction']
             chosen = [r["id"] for r in paper_items]
         else:
-            ids = await _candidate_ids(cur, body.collection_id, body.section_path, body.answer_mode, exam_scope)
+            if selected_collections:
+                if body.section_path:
+                    raise HTTPException(422, "Cannot combine a section filter with multiple exam collections")
+                merged: set[str] = set()
+                for cid in selected_collections:
+                    merged.update(await _raw_candidate_ids(cur, cid, None, body.answer_mode, exam_scope))
+                from ..services.repeat_selection import distinct_candidates
+                ids = await distinct_candidates(cur, sorted(merged))
+            else:
+                ids = await _candidate_ids(cur, body.collection_id, body.section_path, body.answer_mode, exam_scope)
             if body.selection:
                 f=body.selection
+                active_collections = selected_collections or [body.collection_id]
+                cross_exam_pool = 'subject-wise-practice' in active_collections
+                if f.subject_weights:
+                    subject_filter_ids = None
+                elif f.subject_ids:
+                    subject_filter_ids = _expand_subject_ids(f.subject_ids)
+                elif f.subject_id:
+                    subject_filter_ids = _expand_subject_ids([f.subject_id])
+                else:
+                    subject_filter_ids = None
+                if cross_exam_pool:
+                    paper_clause = (
+                        f"EXISTS(SELECT 1 FROM appearances a JOIN papers p ON p.id=a.paper_id "
+                        f"WHERE a.canonical_id=q.id AND a.paper_id=%s AND p.exam_type<>'Community' "
+                        f"AND {scope_condition('p', exam_scope)})"
+                    )
+                    paper_args: tuple = (f.paper_id, f.paper_id)
+                    year_clause = (
+                        f"EXISTS(SELECT 1 FROM appearances a JOIN papers p ON p.id=a.paper_id "
+                        f"WHERE a.canonical_id=q.id AND p.exam_type<>'Community' "
+                        f"AND {scope_condition('p', exam_scope)} "
+                        f"AND (%s::int IS NULL OR p.year>=%s) AND (%s::int IS NULL OR p.year<=%s))"
+                    )
+                    year_args: tuple = (f.year_from, f.year_to, f.year_from, f.year_from, f.year_to, f.year_to)
+                else:
+                    paper_clause = (
+                        "EXISTS(SELECT 1 FROM appearances a JOIN collection_papers cp ON cp.paper_id=a.paper_id "
+                        "JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version "
+                        "WHERE a.canonical_id=q.id AND a.paper_id=%s AND c.id=ANY(%s))"
+                    )
+                    paper_args = (f.paper_id, f.paper_id, active_collections)
+                    year_clause = (
+                        "EXISTS(SELECT 1 FROM appearances a JOIN papers p ON p.id=a.paper_id "
+                        "JOIN collection_papers cp ON cp.paper_id=p.id "
+                        "JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version "
+                        "WHERE a.canonical_id=q.id AND c.id=ANY(%s) "
+                        "AND (%s::int IS NULL OR p.year>=%s) AND (%s::int IS NULL OR p.year<=%s))"
+                    )
+                    year_args = (f.year_from, f.year_to, active_collections, f.year_from, f.year_from, f.year_to, f.year_to)
                 # Intersect approved collection candidates with the browsing filters.
                 from ..services.question_readiness import answer_status_sql
                 await cur.execute(f"""SELECT q.id FROM canonical_questions q WHERE q.id=ANY(%s)
-                  AND (%s::text IS NULL OR EXISTS(SELECT 1 FROM appearances a JOIN collection_papers cp ON cp.paper_id=a.paper_id JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version WHERE a.canonical_id=q.id AND a.paper_id=%s AND c.id=%s))
-                  AND (%s::text IS NULL OR EXISTS(SELECT 1 FROM v_question_paths p WHERE p.question_id=q.id AND p.review_status='approved' AND p.subject_id=%s))
+                  AND (%s::text IS NULL OR {paper_clause})
+                  AND (%s::text[] IS NULL OR EXISTS(SELECT 1 FROM v_question_paths p WHERE p.question_id=q.id AND p.review_status='approved' AND p.subject_id=ANY(%s)))
                   AND (%s::text IS NULL OR EXISTS(SELECT 1 FROM v_question_paths p WHERE p.question_id=q.id AND p.review_status='approved' AND p.topic_id=%s))
                   AND (%s::text IS NULL OR q.question ILIKE %s)
                   AND (%s::text IS NULL OR {answer_status_sql('q')}=%s)
-                  AND ((%s::int IS NULL AND %s::int IS NULL) OR EXISTS(
-                    SELECT 1 FROM appearances a JOIN papers p ON p.id=a.paper_id
-                    JOIN collection_papers cp ON cp.paper_id=p.id JOIN collections c ON c.id=cp.collection_id AND c.live_version=cp.version
-                    WHERE a.canonical_id=q.id AND c.id=%s AND (%s::int IS NULL OR p.year>=%s) AND (%s::int IS NULL OR p.year<=%s)))
+                  AND ((%s::int IS NULL AND %s::int IS NULL) OR {year_clause})
                   AND (%s='all' OR (%s='unseen' AND NOT EXISTS(SELECT 1 FROM attempts a WHERE a.user_id=%s AND a.canonical_id=q.id))
                     OR (%s='answered' AND EXISTS(SELECT 1 FROM attempts a WHERE a.user_id=%s AND a.canonical_id=q.id))
                     OR (%s='ever_wrong' AND EXISTS(SELECT 1 FROM attempts a WHERE a.user_id=%s AND a.canonical_id=q.id AND NOT a.correct))
                     OR (%s='wrong' AND (SELECT NOT a.correct FROM attempts a WHERE a.user_id=%s AND a.canonical_id=q.id ORDER BY a.at DESC,a.id DESC LIMIT 1)))""",
-                    (ids,f.paper_id,f.paper_id,body.collection_id,f.subject_id,f.subject_id,f.topic_id,f.topic_id,f.q,'%'+(f.q or '')+'%',f.answer_status,f.answer_status,
-                     f.year_from,f.year_to,body.collection_id,f.year_from,f.year_from,f.year_to,f.year_to,
-                     f.study_status,f.study_status,user_id,f.study_status,user_id,f.study_status,user_id,f.study_status,user_id))
+                    (ids, *paper_args, subject_filter_ids, subject_filter_ids, f.topic_id, f.topic_id,
+                     f.q, '%'+(f.q or '')+'%', f.answer_status, f.answer_status,
+                     *year_args,
+                     f.study_status, f.study_status, user_id, f.study_status, user_id,
+                     f.study_status, user_id, f.study_status, user_id))
                 ids=[r['id'] for r in await cur.fetchall()]
-            if len(ids) < body.count:
-                label = "reviewed-answer" if body.answer_mode == "derived-practice" else "verified-key"
-                raise HTTPException(422, f"only {len(ids)} {label} questions available; asked for {body.count}")
-            # Draw in Python; avoid ORDER BY random() as the bank grows.
-            chosen = random.sample(ids, body.count)
+                if f.subject_weights:
+                    await cur.execute(
+                        """SELECT DISTINCT p.question_id, p.subject_id
+                             FROM v_question_paths p
+                            WHERE p.question_id = ANY(%s)
+                              AND p.review_status = 'approved'""",
+                        (ids,),
+                    )
+                    q_subjects: dict[str, set[str]] = {}
+                    for row in await cur.fetchall():
+                        q_subjects.setdefault(row["question_id"], set()).add(row["subject_id"])
+                    chosen = []
+                    picked: set[str] = set()
+                    label = "reviewed-answer" if body.answer_mode == "derived-practice" else "verified-key"
+                    for subj_id, need in f.subject_weights.items():
+                        match_ids = set(_expand_subject_ids([subj_id]))
+                        pool = [
+                            qid for qid in ids
+                            if qid not in picked and (q_subjects.get(qid, set()) & match_ids)
+                        ]
+                        if len(pool) < need:
+                            subj_title = await _subject_label(cur, subj_id)
+                            raise HTTPException(
+                                422,
+                                f"Only {len(pool)} {label} questions available for {subj_title}; asked for {need}.",
+                            )
+                        block = random.sample(pool, need)
+                        picked.update(block)
+                        chosen.extend(block)
+                else:
+                    if len(ids) < body.count:
+                        label = "reviewed-answer" if body.answer_mode == "derived-practice" else "verified-key"
+                        raise HTTPException(422, f"only {len(ids)} {label} questions available; asked for {body.count}")
+                    # Draw in Python; avoid ORDER BY random() as the bank grows.
+                    chosen = random.sample(ids, body.count)
+            else:
+                if len(ids) < body.count:
+                    label = "reviewed-answer" if body.answer_mode == "derived-practice" else "verified-key"
+                    raise HTTPException(422, f"only {len(ids)} {label} questions available; asked for {body.count}")
+                # Draw in Python; avoid ORDER BY random() as the bank grows.
+                chosen = random.sample(ids, body.count)
         # Lock in one stable order and revalidate after the draw. A concurrent
         # hold/publication cannot change the key between eligibility and freeze.
         await cur.execute("SELECT id FROM canonical_questions WHERE id=ANY(%s) ORDER BY id FOR SHARE",(chosen,))
         await cur.fetchall()
         view=pool_view('mock_practice', 'all' if (shared_test or revision_mode) else exam_scope) if body.answer_mode=='derived-practice' else pool_view('scorable', 'all' if (shared_test or revision_mode) else exam_scope)
-        await cur.execute('SELECT id FROM '+view+' WHERE id=ANY(%s)',(chosen,))
+        reval_scope = 'TRUE' if (shared_test or revision_mode) else question_scope('v', exam_scope)
+        await cur.execute(f'SELECT v.id FROM {view} v WHERE v.id=ANY(%s) AND {reval_scope}',(chosen,))
         if {r['id'] for r in await cur.fetchall()}!=set(chosen):
             raise HTTPException(409,'The bank changed while preparing this mock. Please try again.')
         appearances=[r['appearance_id'] for r in paper_items] if paper_items is not None else [None]*len(chosen)

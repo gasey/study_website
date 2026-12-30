@@ -641,7 +641,7 @@ export default function DailyBrief() {
   )
 
   return (
-    <main className="db-studio-page">
+    <div className="db-studio-page">
       <div className="mx-auto max-w-6xl min-w-0 px-3 py-4 sm:px-6 sm:py-6">
         <div className="fm-hub">
           {/* ── BAND 1: Consolidated 2-Card Top Strip (Sunburst Hero + Date Desk) ── */}
@@ -1382,6 +1382,6 @@ export default function DailyBrief() {
           )}
         </div>
       </div>
-    </main>
+    </div>
   )
 }

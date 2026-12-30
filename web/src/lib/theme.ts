@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
+import { syncNativeTheme } from './nativeBridge'
 
 export type StudyTheme = 'library' | 'paper' | 'focus' | 'night'
 export type StudyBackground = 'library' | 'grid' | 'lamp' | 'none'
+
+export const THEME_META_COLORS: Record<Exclude<StudyTheme, 'focus'>, string> = {
+  paper: '#F3F5FA',
+  library: '#F5F0E6',
+  night: '#0E1330',
+}
 
 export const STUDY_THEMES: readonly {
   id: Exclude<StudyTheme, 'focus'>
@@ -88,12 +95,18 @@ export function getStudyTheme(): StudyTheme {
 
 export function applyStudyTheme(theme: StudyTheme): void {
   const normalized: Exclude<StudyTheme, 'focus'> = theme === 'focus' ? 'paper' : theme
+  const metaColor = THEME_META_COLORS[normalized]
   try {
     if (typeof document !== 'undefined' && document.documentElement) {
       document.documentElement.setAttribute('data-design', 'finna')
       document.documentElement.setAttribute('data-theme', normalized)
       document.documentElement.classList.toggle('dark', normalized === 'night')
+      const tc = document.getElementById('finna-theme-color')
+      if (tc) {
+        tc.setAttribute('content', metaColor)
+      }
     }
+    syncNativeTheme(metaColor, normalized === 'night')
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(STORAGE_KEY, normalized)
       window.localStorage.setItem(LEGACY_KEY, normalized)
@@ -123,9 +136,15 @@ export function useStudyTheme(): [StudyTheme, (next: StudyTheme) => void, () => 
     setThemeState(initial)
     if (typeof document !== 'undefined' && document.documentElement) {
       const normalized = initial === 'focus' ? 'paper' : initial
+      const metaColor = THEME_META_COLORS[normalized]
       document.documentElement.setAttribute('data-design', 'finna')
       document.documentElement.setAttribute('data-theme', normalized)
       document.documentElement.classList.toggle('dark', normalized === 'night')
+      const tc = document.getElementById('finna-theme-color')
+      if (tc) {
+        tc.setAttribute('content', metaColor)
+      }
+      syncNativeTheme(metaColor, normalized === 'night')
     }
     if (typeof window === 'undefined' || !window.addEventListener) return
     const sync = () => setThemeState(getStudyTheme())

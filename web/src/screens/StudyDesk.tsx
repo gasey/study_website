@@ -45,6 +45,7 @@ import {
   type SharedItem,
 } from "../lib/studyDesks";
 import { reviewRequest } from "../lib/review";
+import { downloadOrShareFile } from "../lib/nativeBridge";
 const DeskLinkedNote = lazy(() => import("../components/DeskLinkedNote"));
 const DeskPracticeSessions = lazy(() => import("../components/DeskPracticeSessions"));
 const DeskPractice = lazy(() => import("../components/DeskPractice"));
@@ -249,10 +250,13 @@ export default function StudyDesk() {
         }
       } catch (e) {
         if (alive) {
-          setRoom(null);
-          setMessages([]);
-          setItems([]);
-          setError((e as Error).message);
+          const msg = (e as Error).message || 'Could not refresh study room.'
+          if (/401|403|404|not found|access|sign in|removed/i.test(msg)) {
+            setRoom(null);
+            setMessages([]);
+            setItems([]);
+          }
+          setError(msg);
         }
       }
     }, 30000);
@@ -581,8 +585,27 @@ export default function StudyDesk() {
       setPanel("share");
     });
   }
-  function exportPersonal() {
-    window.open('/api/me/data-export?'+new URLSearchParams({user_id:sync.userId}), '_blank', 'noopener,noreferrer');
+  async function exportPersonal() {
+    await execute(async () => {
+      const params = new URLSearchParams({ format: "json" });
+      if (sync.userId) params.set("user_id", sync.userId);
+      const response = await fetch("/api/me/data-export?" + params, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        let message = "Your export could not be created.";
+        try {
+          message = (await response.json()).detail || message;
+        } catch {
+          /* ignore */
+        }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      await downloadOrShareFile(blob, "finna-data.json");
+      setNotice("Your data export is ready.");
+    });
   }
   if (sync.loading)
     return (
@@ -593,7 +616,7 @@ export default function StudyDesk() {
     );
   if (roomId && !room && !loading && error)
     return (
-      <main className="desk-v3" data-desk-room={!!room}>
+      <div className="desk-v3" data-desk-room={!!room}>
         <h1 className="desk-v3-heading">This desk is unavailable</h1>
         <p role="alert" className="mt-3 text-sm text-secondary">
           {error}
@@ -601,10 +624,10 @@ export default function StudyDesk() {
         <Link to="/desk" className={B + " mt-4"}>
           Return to my private study
         </Link>
-      </main>
+      </div>
     );
   return (
-    <main className="desk-v3" data-desk-room={!!room}>
+    <div className="desk-v3" data-desk-room={!!room}>
       <section className="desk-hero">
         <div className="desk-hero-top">
           <div className="desk-hero-id">
@@ -706,7 +729,7 @@ export default function StudyDesk() {
                     >
                       Import browser desk
                     </button>
-                    <button type="button" onClick={exportPersonal}>
+                    <button type="button" onClick={() => void exportPersonal()}>
                       Export data (JSON)
                     </button>
                     <a
@@ -2336,6 +2359,6 @@ export default function StudyDesk() {
           )}
         </Modal>
       )}
-    </main>
+    </div>
   );
 }

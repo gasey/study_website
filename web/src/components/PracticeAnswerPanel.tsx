@@ -49,7 +49,7 @@ export default function PracticeAnswerPanel({qid,paperId,options,question,year,t
   window.addEventListener('ism-auth-change',authRefresh);window.addEventListener('ism-answer-viewed',answerRefresh)
   return()=>{live=false;generation.current++;window.removeEventListener('ism-auth-change',authRefresh);window.removeEventListener('ism-answer-viewed',answerRefresh)}
  },[qid,paperId,result])
- useEffect(()=>{if(!viewed)return;const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer)},[viewed])
+ useEffect(()=>{if(!viewed||deadline<=now)return;const timer=window.setInterval(()=>setNow(Date.now()),15000);return()=>window.clearInterval(timer)},[viewed,deadline,now])
  async function show(){
   if(inFlight.current||disabled||result||viewed||restoring)return
   const run=++generation.current;inFlight.current=true;setBusy(true);setError('');onBusy?.(true)

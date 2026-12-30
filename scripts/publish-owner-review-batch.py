@@ -116,7 +116,7 @@ def prepare(bank,publications,input_sha,root,registered_final_keys=None,*,comput
                     or not(clear_obsolete or clear_reviewed or flag_unresolved)
                     or len((p['patch']['disputeNote']or'').strip())<20
                     or not 2<=len(opts)<=8 or any(not isinstance(o,str)or not o.strip()for o in opts)
-                    or len({o.strip()for o in opts})!=len(opts)):
+                    or len({o.strip()for o in opts})<2):
                 raise ValueError('Defect batches require a source-evidenced unanswered item or an obsolete duplicate flag')
         else:raise ValueError('Only bounded owner source/answer repairs qualify')
         if target in targets or target not in by_id:raise ValueError('Targets must be distinct existing appearances')
@@ -174,7 +174,7 @@ def prepare(bank,publications,input_sha,root,registered_final_keys=None,*,comput
             if untouched(changed)!=untouched(original):raise ValueError('Taxonomy publication cannot change content, answers or provenance')
         if p['kind']=='explanation' and any(changed.get(k)!=original.get(k) for k in ('answerIndex','answerSource','answerKeyRef')):
             raise ValueError('Explanation publication cannot change answer or provenance')
-        if p['kind']=='answer'and(not 2<=len(opts)<=8 or any(not isinstance(o,str)or not o.strip()for o in opts)or len({o.strip()for o in opts})!=len(opts)):raise ValueError('Repair malformed options before verifying')
+        if p['kind']=='answer'and(not 2<=len(opts)<=8 or any(not isinstance(o,str)or not o.strip()for o in opts)or len({o.strip()for o in opts})<2):raise ValueError('Repair malformed options before verifying')
         ai=changed.get('answerIndex')
         if p['kind']=='answer'and(type(ai)is not int or not 0<=ai<len(opts)):raise ValueError('A usable answer is required')
         changes[qid]=changed

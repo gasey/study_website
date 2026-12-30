@@ -6,9 +6,14 @@ from zoneinfo import ZoneInfo
 from psycopg.types.json import Jsonb
 from . import youtube_current_affairs as yt
 
-PROMPT_VERSION='brief-ca-2'
+PROMPT_VERSION='brief-ca-3'
 MAX_SOURCES=8
 MAX_CHARS=80000
+MAX_VIDEO_CHARS_WITH_OFFICIAL=14000
+FLOOR_SPEECH_VIDEO_RE=re.compile(
+ r'discussion\s+under\s+rule|zero\s+hour|special\s+mention|question\s+hour|motion\s+of\s+thanks|obituary\s+reference|valedictory|\b(ls|rs)\s*\|.*remarks\b|remarks\s*\|.*discussion',
+ re.I,
+)
 TOPICS=[
  ('Mizoram',r'mizoram|aizawl|lunglei|champhai|serchhip|kolasib|mamit|lawngtlai|siaha|saitual|khawzawl|hnahthial|ropuiliani|lalduhoma|mizo'),
  ('Economy',r'inflat|price index|gdp|budget|bank|monetary|fiscal|econom|repo rate|rbi|sebi|export|import|gst|trade deficit|forex'),
@@ -35,29 +40,43 @@ def relevance(source):
  return {'topics':topics or ['General current affairs'],'priority':1 if routine else 5+min(len(topics),3),'basis':'Transparent keyword triage; source review still required','routine':routine}
 
 def _ordered_candidates(candidates):
- """Interleave candidates across agency buckets so one noisy feed cannot crowd out DIPR/PIB/AIR/RBI."""
+ """Interleave official releases across agency buckets first, then eligible videos, so noisy transcripts never crowd out DIPR/PIB/AIR/RBI."""
  scored=[(source,relevance(source)) for source in candidates]
  def sort_key(pair):
   source,rel=pair
   return (-rel['priority'],-source['published_at'].timestamp(),source['id'])
  ordered=[]
- for routine_flag in (False,True):
-  buckets={}
-  for pair in sorted((p for p in scored if p[1]['routine']==routine_flag),key=sort_key):
-   buckets.setdefault(_source_bucket(pair[0]),[]).append(pair)
-  while buckets:
-   for bucket_name in sorted(buckets.keys(),key=lambda name:sort_key(buckets[name][0])):
-    ordered.append(buckets[bucket_name].pop(0))
-    if not buckets[bucket_name]:del buckets[bucket_name]
+ for kind_is_video in (False,True):
+  for routine_flag in (False,True):
+   buckets={}
+   for pair in sorted(
+    (p for p in scored if (p[0].get('kind')=='video')==kind_is_video and p[1]['routine']==routine_flag),
+    key=sort_key,
+   ):
+    buckets.setdefault(_source_bucket(pair[0]),[]).append(pair)
+   while buckets:
+    for bucket_name in sorted(buckets.keys(),key=lambda name:sort_key(buckets[name][0])):
+     ordered.append(buckets[bucket_name].pop(0))
+     if not buckets[bucket_name]:del buckets[bucket_name]
  return ordered
 
 def snapshot(candidates):
  selected=[];omitted=[];characters=0
+ has_official=any(c.get('kind')!='video' for c in candidates)
+ videos_selected=0
  for source,rel in _ordered_candidates(candidates):
   size=sum(len(c['text']) for c in source['cues'])
+  if source.get('kind')=='video':
+   if FLOOR_SPEECH_VIDEO_RE.search(source.get('title') or ''):
+    omitted.append({'id':source['id'],'kind':source['kind'],'reason':'Parliamentary floor speech excluded from current affairs brief'});continue
+   if has_official and source.get('automatic') is True:
+    omitted.append({'id':source['id'],'kind':source['kind'],'reason':'Automatic video captions skipped because official releases are available'});continue
+   if has_official and (videos_selected>=1 or size>MAX_VIDEO_CHARS_WITH_OFFICIAL):
+    omitted.append({'id':source['id'],'kind':source['kind'],'reason':'Video source capped to preserve official release balance'});continue
   if len(selected)>=MAX_SOURCES or characters+size>MAX_CHARS:
    omitted.append({'id':source['id'],'kind':source['kind'],'reason':'Source-count or complete-evidence character limit'});continue
   selected.append((source,rel));characters+=size
+  if source.get('kind')=='video':videos_selected+=1
  units=[];seen={};sources=[]
  for source,rel in selected:
   sources.append({key:source.get(key) for key in ['id','kind','feed_id','title','source_url','content_hash','language','evidence_kind'] if key!='feed_id' or source.get(key) is not None}|{'published_at':source['published_at'].isoformat(),'relevance':rel})
@@ -83,13 +102,14 @@ def prepare(conn,now=None):
   candidates=conn.execute('''SELECT i.id,i.feed_id,'official' AS kind,r.title,r.source_url,r.content_hash,r.published_at,r.cues,r.language,'official_release' AS evidence_kind
    FROM ca_source_items i JOIN ca_source_feeds f ON f.id=i.feed_id AND f.enabled JOIN ca_source_revisions r ON r.item_id=i.id AND r.content_hash=i.current_hash
    WHERE i.published_at>=%s AND i.published_at<%s ORDER BY i.published_at DESC,i.id LIMIT 100''',(lower,upper)).fetchall()
-  candidates+=conn.execute('''SELECT v.id,'video' AS kind,v.title,t.content_hash,v.published_at,t.cues,t.language,t.evidence_kind
+  candidates+=conn.execute('''SELECT v.id,'video' AS kind,v.title,t.content_hash,v.published_at,t.cues,t.language,t.evidence_kind,t.automatic
    FROM ca_youtube_videos v JOIN ca_youtube_channels c ON c.id=v.channel_id AND c.enabled JOIN ca_youtube_transcripts t ON t.video_id=v.id AND t.content_hash=v.transcript_hash
    WHERE v.published_at>=%s AND v.published_at<%s ORDER BY v.published_at DESC,v.id LIMIT 30''',(lower,upper)).fetchall()
   for candidate in candidates:
    if candidate['kind']=='video':candidate['source_url']=yt.source_url(candidate['id'])
   inputs=snapshot(candidates)
   if not inputs['sources']:continue
+  if cadence=='daily' and not any(s.get('kind')=='official' for s in inputs['sources']):continue
   inputs['coverage']['candidate_window']='Newest 100 official releases and 30 captured videos in the stated Asia/Kolkata publication-date window. This is not full news coverage.'
   digest=hashlib.sha256(json.dumps(inputs,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest();brief_id='brief_'+cadence+'_'+period_end.isoformat()
   with conn.transaction():

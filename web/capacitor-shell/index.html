@@ -3,45 +3,204 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Finna</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Finna — You're offline</title>
     <style>
+      :root {
+        --bg: #f3f5fa;
+        --card: #ffffff;
+        --border: #dde3f3;
+        --text: #0e1330;
+        --muted: #4a5170;
+        --accent: #1f4be0;
+        --accent-pressed: #193cb8;
+        --badge-bg: #eef2ff;
+        --shadow: 0 12px 32px rgba(14, 19, 48, 0.08);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e1117;
+          --card: #161b26;
+          --border: #262f42;
+          --text: #f1f5ff;
+          --muted: #9ba5be;
+          --accent: #4f7bff;
+          --accent-pressed: #3b66e8;
+          --badge-bg: #1e2842;
+          --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
       body {
         margin: 0;
         min-height: 100dvh;
         display: grid;
         place-items: center;
-        background: #f3f5fa;
-        color: #0e1330;
-        font-family: system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         padding: 24px;
         text-align: center;
+        -webkit-font-smoothing: antialiased;
       }
       .card {
-        max-width: 340px;
-        background: #ffffff;
-        border: 1px solid #dde3f3;
-        border-radius: 20px;
-        padding: 28px 22px;
+        width: 100%;
+        max-width: 344px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 32px 24px 28px;
+        box-shadow: var(--shadow);
       }
-      h1 { margin: 0 0 8px; font-size: 24px; }
-      p { margin: 0 0 18px; color: #4a5170; font-size: 14px; line-height: 1.5; }
+      .mark {
+        width: 56px;
+        height: 56px;
+        margin: 0 auto 16px;
+        border-radius: 16px;
+        background: var(--badge-bg);
+        display: grid;
+        place-items: center;
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: var(--badge-bg);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        margin-bottom: 12px;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 22px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.55;
+      }
       button {
+        width: 100%;
         border: 0;
         border-radius: 999px;
-        background: #1f4be0;
+        background: var(--accent);
         color: #ffffff;
         font-weight: 700;
-        font-size: 14px;
-        padding: 12px 22px;
+        font-size: 15px;
+        padding: 13px 22px;
         cursor: pointer;
+        transition: opacity 0.15s ease, transform 0.1s ease, background 0.15s ease;
+      }
+      button:active:not(:disabled) {
+        background: var(--accent-pressed);
+        transform: scale(0.985);
+      }
+      button:disabled {
+        opacity: 0.72;
+        cursor: default;
+      }
+      .hint {
+        margin: 14px 0 0;
+        font-size: 12px;
+        color: var(--muted);
       }
     </style>
   </head>
   <body>
-    <div class="card">
-      <h1>Finna</h1>
-      <p>Connect to the internet to load your MPSC papers, revision queue, and Study Atlas.</p>
-      <button onclick="location.href='https://study.hawayu.in'">Retry</button>
-    </div>
+    <main class="card" role="main">
+      <div class="mark" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M13.5 2L5 13h6l-1 9 9-11h-6l.5-9z"
+            fill="var(--accent)"
+            stroke="var(--accent)"
+            stroke-width="1.25"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </div>
+      <div class="status-pill" id="status-pill">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Offline</span>
+      </div>
+      <h1>Finna couldn't connect</h1>
+      <p>
+        Check your internet connection to open your MPSC papers, revision queue, and Study Atlas.
+      </p>
+      <button id="retry-btn" type="button">Retry</button>
+      <p class="hint">Finna will reconnect automatically as soon as you're back online.</p>
+    </main>
+
+    <script>
+      (function () {
+        var TARGET_URL = 'https://study.hawayu.in';
+        var btn = document.getElementById('retry-btn');
+        var pill = document.getElementById('status-pill');
+        var reconnecting = false;
+        var resetTimer = null;
+
+        function syncNativeTheme() {
+          try {
+            var isDark =
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (window.FinnaNative && typeof window.FinnaNative.setTheme === 'function') {
+              window.FinnaNative.setTheme(isDark ? '#0E1117' : '#F3F5FA', isDark);
+            }
+          } catch (_) {}
+        }
+
+        function setReconnectingState(active) {
+          reconnecting = active;
+          if (!btn) return;
+          btn.disabled = active;
+          btn.textContent = active ? 'Reconnecting...' : 'Retry';
+          if (pill) {
+            var label = pill.querySelector('span:last-child');
+            if (label) label.textContent = active ? 'Reconnecting' : 'Offline';
+          }
+        }
+
+        function reconnect() {
+          if (reconnecting) return;
+          setReconnectingState(true);
+          clearTimeout(resetTimer);
+          resetTimer = setTimeout(function () {
+            setReconnectingState(false);
+          }, 8000);
+          window.location.replace(TARGET_URL);
+        }
+
+        syncNativeTheme();
+        if (window.matchMedia) {
+          var mq = window.matchMedia('(prefers-color-scheme: dark)');
+          if (typeof mq.addEventListener === 'function') {
+            mq.addEventListener('change', syncNativeTheme);
+          }
+        }
+
+        if (btn) {
+          btn.addEventListener('click', reconnect);
+        }
+        window.addEventListener('online', function () {
+          window.location.replace(TARGET_URL);
+        });
+      })();
+    </script>
   </body>
 </html>

@@ -39,10 +39,7 @@ export function useExamScope() {
 }
 export function syncExamScope(search: string) {
   const requested = new URLSearchParams(search).get("exam_scope");
-  if (
-    (requested === "all" || requested === "mizoram-recruitment") &&
-    requested !== documentScope
-  ) {
+  if (isExamScope(requested) && requested !== documentScope) {
     documentScope = requested;
     listeners.forEach((fn) => fn());
   }

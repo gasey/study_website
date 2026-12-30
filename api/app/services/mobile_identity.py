@@ -14,15 +14,23 @@ READ = (
     r'/api/tests(?:/(?:find|selection|[^/]+(?:/stats)?))?',
     r'/api/topic-trail',
     r'/api/mobile/(?:session|bookmarks(?:/[^/]+)?)',
-    r'/api/questions(?:/[^/]+(?:/(?:practice-state|answer-comparison))?)?',
+    r'/api/questions(?:/[^/]+(?:/(?:practice-state|answer-comparison|written-solution))?)?',
     r'/api/collections(?:/[^/]+(?:/(?:header|study-topics|paper-questions|paper-readiness))?)?',
-    r'/api/me/(?:profile|progress|exam-progress|exam-bookmarks|mistakes|score-summary|home-preferences)',
+    r'/api/me/(?:profile|progress|exam-progress|exam-bookmarks|mistakes|score-summary|home-preferences|garden|blocks)',
     # Native filter UI can inspect its account's allowance before issuing a query.
     # The read is private; no new mobile mutation route is granted.
     r'/api/me/browse-allowance',
     # Learning projections remain private; practice writes negotiate separately.
     r'/api/me/(?:mastery|review-queue|focus-subjects|today|calendar-layers)',
-    r'/api/contributions/summary',
+    # Learner personal calendar, public official exam dates, and digest preferences.
+    # /api/admin/calendar* and /api/me/calendar/feed* stay strictly excluded.
+    r'/api/me/calendar',
+    r'/api/calendar/(?:upcoming|notices|events(?:/[^/]+)?)',
+    r'/api/review-digest/preferences',
+    r'/api/vault(?:/shares/[^/]+)?',
+    r'/api/current-affairs/(?:daily-brief|frontpage)',
+    r'/api/vocabulary(?:/(?:decks|overview|curated/decks|dictionary/[^/]+|trial))?',
+    r'/api/guides(?:/(?!admin$)[^/]+)?',
     # Read-only Chronicle projection; its endpoint retains no_assessment.
     r'/api/learning-catalog/bank-dates',
     # Learner content and account-owned Inbox. No editorial/admin routes.
@@ -37,7 +45,7 @@ READ = (
     # /api/community/ so the moderation queue, post actions and question locks
     # are never matched.
     r'/api/community/feed',
-    r'/api/community/(?:contributors|contributions)',
+    r'/api/community/(?:contributors|contributions|rooms|threads(?:/[^/]+)?|answers/mine)',
     r'/api/community/questions/[^/]+/discussion',
     r'/api/community/posts/[^/]+/(?:replies|evidence)',
     r'/api/study-sessions(?:/[^/]+)?',
@@ -48,19 +56,33 @@ READ = (
     # /api/desk/admin/* is never matched here.
     r'/api/desk/(?:personal|overview|questions|rooms)',
     r'/api/desk/rooms/[^/]+(?:/(?:items|messages))?',
+    r'/api/desk-feed(?:/[^/]+/comments)?',
+    r'/api/feedback/mine',
 )
 WRITE = {
     # PATCH /me/profile only sets the display name (routers/me.py) and has no
     # cookie or origin coupling. POST /auth/password is deliberately absent: it
     # enforces _same_origin and revokes every auth_session, which would both
     # reject a native request and sign the mobile session out of itself.
-    'PATCH': (r'/api/me/profile',r'/api/me/focus-subjects'),
-    'POST': (r'/api/mobile/logout', r'/api/mobile/questions/[^/]+/(?:report|answer)',
+    'PATCH': (r'/api/me/profile',r'/api/me/focus-subjects',r'/api/creators/visibility',r'/api/vault/items/[^/]+'),
+    'POST': (r'/api/analytics/collect',
+             r'/api/mobile/logout', r'/api/mobile/questions/[^/]+/(?:report|answer)',
              r'/api/review-sessions',
              r'/api/mobile/contributions(?:/[^/]+/(?:revisions|submit|withdraw))?',
              r'/api/mobile/learning(?:/[^/]+/decision)?',
              r'/api/mobile/security/revoke',
              r'/api/me/avatar',
+             r'/api/me/blocks',
+             r'/api/me/hidden-content',
+             # Learner personal calendar entries, exam-date reminders/follows, and review-digest consent.
+             # Room-shared entries remain guarded in calendar_owned.py; /api/admin/calendar* and
+             # /api/me/calendar/feed/* stay strictly closed.
+             r'/api/me/calendar/entries/[^/]+(?:/delete)?',
+             r'/api/me/calendar/(?:reminders|follow|save)',
+             r'/api/review-digest/preferences',
+             r'/api/vault/items(?:/[^/]+/review)?',
+             r'/api/vault/shares(?:/[^/]+/clone)?',
+             r'/api/current-affairs/view',
              r'/api/topic-trail/(?:start|[^/]+/begin)',
              r'/api/materials/[^/]+/(?:reaction|report)',
              r'/api/studio/materials(?:/[^/]+/(?:save|submit))?',
@@ -71,6 +93,8 @@ WRITE = {
              r'/api/desk/rooms/[^/]+/(?:settings|invite|sharing|items|messages|leave|report)',
              r'/api/desk/invites/[^/]+',
              r'/api/desk/focus(?:/[^/]+)?',
+             r'/api/desk-feed/[^/]+/(?:vote|react|bookmark|view|comments)',
+             r'/api/feedback',
              r'/api/rewards/daily-quests/[^/]+/claim',
              r'/api/rewards/redeem',
              r'/api/questions/practice-state',
@@ -84,10 +108,11 @@ WRITE = {
              # so the learner-only boundary still holds. /api/community/admin/* is
              # never matched. Reward visibility/cohort settings and streak-shield
              # purchases remain outside this learner surface.
+             r'/api/community/threads(?:/[^/]+/(?:answers|accept))?',
              r'/api/community/questions/[^/]+/discussion(?:/open)?',
              r'/api/community/posts/[^/]+/(?:helpful|accept|report|withdraw)'),
-    'PUT': (r'/api/mobile/bookmarks/[^/]+',r'/api/me/exam-bookmarks/[^/]+',r'/api/me/home-preferences',r'/api/mocks/[^/]+/answers'),
-    'DELETE': (r'/api/mobile/bookmarks/[^/]+',r'/api/me/exam-bookmarks/[^/]+'),
+    'PUT': (r'/api/mobile/bookmarks/[^/]+',r'/api/me/exam-bookmarks/[^/]+(?:/primary)?',r'/api/me/home-preferences',r'/api/mocks/[^/]+/answers'),
+    'DELETE': (r'/api/mobile/bookmarks/[^/]+',r'/api/me/exam-bookmarks/[^/]+',r'/api/me/blocks/[^/]+',r'/api/me/hidden-content/[^/]+/[^/]+',r'/api/vault/items/[^/]+'),
 }
 
 def allowed(method, path):
@@ -120,6 +145,7 @@ FEATURES = (
     ('review_answers',tuple(('POST','/api/study-sessions/example/'+action)
                            for action in ('answer','position','viewed','finish'))),
     ('focus_subjects_write',(('PATCH','/api/me/focus-subjects'),)),
+    ('primary_exam_write',(('PUT','/api/me/exam-bookmarks/example/primary'),)),
 )
 
 

@@ -53,6 +53,7 @@ interface ActiveQuestionModal {
   answerIndex: number | null
   explanation: string | null
   submitting: boolean
+  error?: string | null
 }
 
 interface ReviewedItem {
@@ -126,6 +127,9 @@ export default function BlockBlastGame() {
   const [myStats, setMyStats] = useState<MyBlockStats | null>(null)
 
   const calloutTimer = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (calloutTimer.current) window.clearTimeout(calloutTimer.current)
+  }, [])
   const showCallout = useCallback((msg: string) => {
     setCallout(msg)
     if (calloutTimer.current) window.clearTimeout(calloutTimer.current)
@@ -233,7 +237,9 @@ export default function BlockBlastGame() {
   // Keyboard shortcuts: 1/2/3 to pick piece, Escape to exit laser mode
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (qModal || gameOver) return
+      if (qModal || gameOver || e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (target && (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable)) return
       if (e.key === '1' && tray[0]) setSelectedSlot(0)
       if (e.key === '2' && tray[1]) setSelectedSlot(1)
       if (e.key === '3' && tray[2]) setSelectedSlot(2)
@@ -576,8 +582,9 @@ export default function BlockBlastGame() {
             }
           : null,
       )
-    } catch {
-      setQModal((cur) => (cur ? { ...cur, submitting: false, chosen: null } : null))
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not check your answer. Check your connection and retry.'
+      setQModal((cur) => (cur ? { ...cur, submitting: false, chosen: null, error: msg } : null))
     }
   }
 
@@ -1229,6 +1236,19 @@ export default function BlockBlastGame() {
                 )
               })}
             </div>
+
+            {qModal.error && (
+              <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-mypick bg-mypick-soft px-3 py-2 text-xs text-mypick">
+                <span>{qModal.error}</span>
+                <button
+                  type="button"
+                  onClick={() => setQModal(null)}
+                  className="font-semibold underline"
+                >
+                  Close
+                </button>
+              </div>
+            )}
 
             {qModal.correct !== null && (
               <>

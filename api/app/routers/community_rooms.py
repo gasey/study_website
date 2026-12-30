@@ -95,12 +95,16 @@ def visible_sql(alias='p'):
       AND ({alias}.group_id IS NULL OR EXISTS(SELECT 1 FROM study_group_members gm WHERE gm.group_id={alias}.group_id AND gm.user_id=%(user)s))
       AND {audience.subject_sql(alias + '.author_id', team=True)}
       AND NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE (b.user_id=%(user)s AND b.blocked_id={alias}.author_id)
-        OR (b.user_id={alias}.author_id AND b.blocked_id=%(user)s))"""
+        OR (b.user_id={alias}.author_id AND b.blocked_id=%(user)s))
+      AND NOT EXISTS(SELECT 1 FROM user_blocks ub WHERE ub.blocker_id=%(user)s AND ub.blocked_user_id={alias}.author_id)
+      AND NOT EXISTS(SELECT 1 FROM user_hidden_content uh WHERE uh.user_id=%(user)s AND uh.target_type IN ('thread', 'post', 'community_post') AND uh.target_id={alias}.id::text)"""
 
 
 ANSWER_VISIBLE = """r.parent_id=p.id AND NOT r.hidden AND NOT r.before_fix AND (NOT r.needs_approval OR r.author_id=%(user)s)
   AND NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE (b.user_id=%(user)s AND b.blocked_id=r.author_id)
-    OR (b.user_id=r.author_id AND b.blocked_id=%(user)s))"""
+    OR (b.user_id=r.author_id AND b.blocked_id=%(user)s))
+  AND NOT EXISTS(SELECT 1 FROM user_blocks ub WHERE ub.blocker_id=%(user)s AND ub.blocked_user_id=r.author_id)
+  AND NOT EXISTS(SELECT 1 FROM user_hidden_content uh WHERE uh.user_id=%(user)s AND uh.target_type IN ('answer', 'post', 'reply', 'thread') AND uh.target_id=r.id::text)"""
 
 
 async def card(cur, pid, user):

@@ -18,6 +18,8 @@ const loadDatabaseMap=()=>import('../components/DatabaseMap')
 const loadRewardAdmin=()=>import('./Rewards').then(m=>({default:m.RewardAdmin}))
 const loadAuditTimeline=()=>import('../components/AdminAuditTimeline')
 const loadQuestionReports=()=>import('../components/QuestionReportsAdmin')
+const loadFeedbackInbox=()=>import('../components/AdminFeedbackInbox')
+const loadDeskChannel=()=>import('../components/AdminDeskChannel')
 const loadModules=()=>import('../components/ControlCentreModules')
 const loadContent=()=>import('../components/ControlCentreContent')
 const loadCommunity=()=>import('../components/ControlCentreCommunity')
@@ -42,6 +44,8 @@ const DatabaseMap=lazy(loadDatabaseMap)
 const RewardAdmin=lazy(loadRewardAdmin)
 const AdminAuditTimeline=lazy(loadAuditTimeline)
 const QuestionReportsAdmin=lazy(loadQuestionReports)
+const AdminFeedbackInbox=lazy(loadFeedbackInbox)
+const AdminDeskChannel=lazy(loadDeskChannel)
 const ControlCentreModules=lazy(loadModules)
 const CurrentAffairsAdmin=lazy(()=>import('./CurrentAffairsAdmin'))
 const PaperIntake=lazy(loadIntake)
@@ -86,6 +90,8 @@ const TAB_PREFETCH:Record<string,()=>Promise<unknown>>={
  organization:loadModules,
  'guides-studio':loadContent,
  moderation:loadCommunity,
+ feedback:loadFeedbackInbox,
+ 'desk-channel':loadDeskChannel,
  'leaderboard-picker':loadLeaderboardPicker,
  users:loadAccountViewer,
  quality:loadQuality,
@@ -149,7 +155,7 @@ export default function BankAdmin(){
  useEffect(()=>{const timer=window.setTimeout(()=>{setSearch(query.trim());setOffset(0)},250);return()=>window.clearTimeout(timer)},[query])
  useEffect(()=>{if(!session)return;if(!canOpenAdminTab(tab,session.grants)){setLoading(false);setError('');return}let live=true;setLoading(true);setError('');setRows([])
   async function load(){try{
-   if(tab==='triage'||tab==='reports'||tab==='users'||tab==='ops'||tab==='edit'||tab==='banks'||tab==='add-exam'||tab==='conflicts'||tab==='guides-studio'||tab==='organization'||tab==='intake'||tab==='quality'||tab==='retag'||tab==='current-affairs'||tab==='privacy'||tab==='moderation'||tab==='atlas'||tab==='atlas-bindings'||tab==='workbench'||tab==='editorial'||tab==='learning'||tab==='discovery'||tab==='topic-trail'||tab==='leaderboard-picker'||tab==='mcq-solver'||tab==='ca-automation'){/* Dedicated workflow owns loading. */}
+   if(tab==='triage'||tab==='reports'||tab==='feedback'||tab==='desk-channel'||tab==='users'||tab==='ops'||tab==='edit'||tab==='banks'||tab==='add-exam'||tab==='conflicts'||tab==='guides-studio'||tab==='organization'||tab==='intake'||tab==='quality'||tab==='retag'||tab==='current-affairs'||tab==='privacy'||tab==='moderation'||tab==='atlas'||tab==='atlas-bindings'||tab==='workbench'||tab==='editorial'||tab==='learning'||tab==='discovery'||tab==='topic-trail'||tab==='leaderboard-picker'||tab==='mcq-solver'||tab==='ca-automation'){/* Dedicated workflow owns loading. */}
    else if(tab==='overview'){const result=await reviewRequest<Health>('/admin/bank/summary');if(live)setHealth(result)}
    else if(tab==='exams'||tab==='pdf-library'){/* Inventory owns its requests. */}
    else if(tab==='questions'){/* The repair workspace owns its URL filters and pagination. */}
@@ -218,6 +224,7 @@ export default function BankAdmin(){
   ['intake','Add source paper','Track and import an official exam PDF'],
   ['add-exam','Add an exam','Configure a new exam, syllabus & scoring scheme'],
   ['calendar','Publish calendar notice','Add an exam date or official notification'],
+  ['desk-channel','New Desk post','Publish or schedule a Finna Desk channel post'],
   ['leaderboard-picker','Schedule event set','Preview Daily Five & Weekly Cup sets'],
  ].filter(([t])=>t==='__new_question__'||canOpenAdminTab(t,session?.grants||[]))
  return <div className="finna-admin cc-shell" data-admin-tab={tab}>
@@ -335,6 +342,8 @@ export default function BankAdmin(){
  {owner&&tab==='add-exam'&&<Suspense fallback={<p className="p-6 text-sm text-muted">Loading exam wizard…</p>}><ControlCentreAddExam/></Suspense>}
  {allowed&&!loading&&!error&&tab==='review'&&<><div className="mt-4 grid gap-2">{queue?.items.map(c=><Link key={c.id} to={'/contributions/'+c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-hairline bg-card p-4"><div><div className="font-mono text-xs uppercase text-muted">{kindLabel(c.kind)} · {c.subject_id} · {c.author}</div><h2 className="mt-1 font-display text-lg">{c.title}</h2></div><span className="rounded-pill bg-paper px-3 py-1.5 text-xs capitalize">{stateLabel(c.state)}</span></Link>)}{queue?.items.length===0&&<p className="rounded-panel border border-hairline bg-card p-6 text-secondary">No items match your permissions and filters.</p>}</div>{queue?.next_cursor&&<button onClick={moreQueue} className={INPUT+' mt-4'}>Load more</button>}</>}
  {allowed&&tab==='reports'&&<Suspense fallback={<p className="mt-5">Loading reports workspace…</p>}><QuestionReportsAdmin/></Suspense>}
+ {allowed&&tab==='feedback'&&<Suspense fallback={<p className="mt-5">Loading feedback inbox…</p>}><AdminFeedbackInbox/></Suspense>}
+ {allowed&&tab==='desk-channel'&&<Suspense fallback={<p className="mt-5">Loading Desk channel manager…</p>}><AdminDeskChannel/></Suspense>}
  {owner&&tab==='modules'&&<Suspense fallback={<p className="mt-4 text-muted">Loading module verification…</p>}><ModuleAuditIntake/></Suspense>}
  {owner&&tab==='workflow'&&<Suspense fallback={<p className="mt-4 text-muted">Loading publishing dashboard…</p>}><PublishingDashboard/></Suspense>}
  {owner&&tab==='content'&&<Suspense fallback={<p className="mt-4 text-muted">Loading content CMS…</p>}><ContentAdmin/></Suspense>}

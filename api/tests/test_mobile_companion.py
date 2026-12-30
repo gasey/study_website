@@ -165,7 +165,8 @@ def test_desk_v4_weekly_goals_are_explicitly_web_only():
 
 def test_profile_reads_and_name_edit_only():
     assert allowed('GET','/api/me/score-summary')
-    assert allowed('GET','/api/contributions/summary')
+    assert allowed('GET','/api/mobile/contributions/summary')
+    assert not allowed('GET','/api/contributions/summary')
     assert allowed('PATCH','/api/me/profile')
     # Changing the password enforces _same_origin and revokes every
     # auth_session, which would sign the mobile session out of itself.

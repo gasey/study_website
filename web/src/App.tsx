@@ -15,6 +15,7 @@ import Footer from './components/Footer'
 import Header from './components/Header'
 import RouteBackBar from './components/RouteBackBar'
 import PendingMockBar from './components/PendingMockBar'
+import OfflineBanner from './components/OfflineBanner'
 import HelpDrawer from './components/HelpDrawer'
 import { Card } from './components/ui'
 
@@ -30,6 +31,7 @@ const AccountHub = lazy(() => import('./screens/AccountHub'))
 const PolicyPages = lazy(() => import('./screens/PolicyPages'))
 const Bank = lazy(routeModules.Bank)
 const ExamModule = lazy(routeModules.ExamModule)
+const SscGuide = lazy(() => import('./screens/SscGuide'))
 const SubjectModule = lazy(routeModules.SubjectModule)
 const Exams = lazy(routeModules.Exams)
 const Papers = lazy(() => import('./screens/Papers'))
@@ -86,6 +88,7 @@ const ContributorBoard = lazy(() => import('./screens/ContributorBoard'))
 const Arithmetic = lazy(() => import('./screens/Arithmetic'))
 const English = lazy(() => import('./screens/English'))
 const Mizo = lazy(() => import('./screens/Mizo'))
+const Feedback = lazy(() => import('./screens/Feedback'))
 
 function NotFound() {
   return (
@@ -242,11 +245,14 @@ const SUBJECT_MODULE_SLUGS = new Set(['english', 'mathematics', 'reasoning', 'gk
 function ExamSubRoute({ subject = false }: { subject?: boolean }) {
   const { id = '', sub } = useParams()
   const { search } = useLocation()
-  if (subject && !sub && !SUBJECT_MODULE_SLUGS.has(id.replace(/^subject-/, ''))) {
-    return <Navigate to={{ pathname: `/library/subjects/${encodeURIComponent(id)}`, search }} replace />
+  const cleanSubjectId = id.replace(/^subject-/, '')
+  if (subject && !sub && !SUBJECT_MODULE_SLUGS.has(cleanSubjectId)) {
+    const targetSubjectId = cleanSubjectId === 'computer' ? 'computer-science' : id
+    return <Navigate to={{ pathname: `/library/subjects/${encodeURIComponent(targetSubjectId)}`, search }} replace />
   }
   if (sub === 'paper') return <PaperViewer />
   if (sub === 'mock') return <MockRunner />
+  if (!subject && !sub && id === 'ssc') return <SscGuide />
   // Both exams and cross-exam subject books use the unified Finna practice workspace.
   if (!sub) return subject ? <SubjectModule /> : <ExamModule />
   return <NotFound />
@@ -316,6 +322,59 @@ function ConsolidatedRedirect({ target }: { target: string }) {
   return <Navigate to={{ pathname: target, search, hash }} replace />
 }
 
+function routeDocumentTitle(pathname: string): string {
+  const clean = pathname.replace(/\/+$/, '') || '/home'
+  const exact: Record<string, string> = {
+    '/home': 'Finna — MPSC & Competitive Exam Prep',
+    '/exams': 'Exams · Finna',
+    '/exams/ssc': 'SSC Exam Schemes & Syllabus · Finna',
+    '/bank': 'Question Bank · Finna',
+    '/past-papers': 'Past Papers · Finna',
+    '/library': 'Study Library · Finna',
+    '/revise': 'Revise · Finna',
+    '/practice': 'Practice · Finna',
+    '/practice/build': 'Build a Test · Finna',
+    '/tests': 'Mock & Shared Tests · Finna',
+    '/guides': 'Concept Guides · Finna',
+    '/vocabulary': 'Vocabulary · Finna',
+    '/daily-brief': 'Daily Current Affairs Brief · Finna',
+    '/atlas': 'Study Atlas · Finna',
+    '/chronicle': 'Chronicle Timeline · Finna',
+    '/stats': 'India & Mizoram Stats · Finna',
+    '/garden': 'Finna Garden · Finna',
+    '/games': 'Study Games · Finna',
+    '/desk': 'Study Desk · Finna',
+    '/vault': 'Personal Question Vault · Finna',
+    '/calendar': 'Exam Calendar · Finna',
+    '/community': 'Community · Finna',
+    '/materials': 'Study Materials · Finna',
+    '/board': 'Leaderboard · Finna',
+    '/profile': 'Profile & Progress · Finna',
+    '/search': 'Search · Finna',
+    '/login': 'Sign In · Finna',
+    '/join': 'Create Account · Finna',
+    '/plans': 'Plans · Finna',
+    '/billing': 'Billing · Finna',
+    '/inbox': 'Inbox · Finna',
+    '/essay': 'Essay & Precis · Finna',
+    '/english': 'English Practice · Finna',
+    '/arithmetic': 'Arithmetic Practice · Finna',
+    '/mizo': 'Mizo Practice · Finna',
+    '/feedback': 'Feedback & Support · Finna',
+  }
+  if (exact[clean]) return exact[clean]
+  if (clean.startsWith('/exams/')) return 'Exam Workspace · Finna'
+  if (clean.startsWith('/subjects/')) return 'Subject Workspace · Finna'
+  if (clean.startsWith('/results/')) return 'Test Results · Finna'
+  if (clean.startsWith('/guides/')) return 'Concept Guide · Finna'
+  if (clean.startsWith('/atlas/')) return 'Study Atlas · Finna'
+  if (clean.startsWith('/stats/')) return 'Stats · Finna'
+  if (clean.startsWith('/games/')) return 'Study Game · Finna'
+  if (clean.startsWith('/tests/')) return 'Timed Test · Finna'
+  if (clean.startsWith('/admin')) return 'Admin · Finna'
+  return 'Finna — MPSC & Competitive Exam Prep'
+}
+
 export default function App() {
   const [accountEpoch, setAccountEpoch] = useState(0)
   useEffect(() => {
@@ -328,6 +387,7 @@ export default function App() {
   useEffect(() => syncExamScope(search), [search])
   useEffect(() => {
     trackWebPageview(pathname, search)
+    document.title = routeDocumentTitle(pathname)
   }, [pathname, search])
   useEffect(() => {
     const onVisibility = () => {
@@ -346,7 +406,8 @@ export default function App() {
     !pathname.includes('/mock')
   const adminWorkspace = pathname === '/admin' || pathname.startsWith('/admin/')
   const authWorkspace = pathname === '/login' || pathname === '/join'
-  const hideChrome = adminWorkspace || authWorkspace
+  const mockWorkspace = /^\/exams\/[^/]+\/mock$/.test(pathname) || /^\/tests\/[^/]+\/take$/.test(pathname)
+  const hideChrome = adminWorkspace || authWorkspace || mockWorkspace
   useEffect(() => {
     if (adminWorkspace) return
     void hydrateDesk()
@@ -371,6 +432,7 @@ export default function App() {
       }}
     >
       <SiteNotice />
+      <OfflineBanner />
       {!hideChrome && <Header />}
       {!hideChrome && <RouteBackBar />}
       {!hideChrome && <PendingMockBar />}
@@ -443,6 +505,8 @@ export default function App() {
                 <Route path="/policies/:page" element={<PolicyPages />} />
                 <Route path="/privacy" element={<ConsolidatedRedirect target="/policies/privacy" />} />
                 <Route path="/terms" element={<ConsolidatedRedirect target="/policies/terms" />} />
+                <Route path="/feedback" element={<Feedback />} />
+                <Route path="/support" element={<ConsolidatedRedirect target="/feedback" />} />
                 <Route path="/admin" element={<AdminRoute />} />
                 <Route path="/admin/:section" element={<AdminRoute />} />
                 {/* Consolidated legacy bookmarks — preserve parameters instead of 404ing */}

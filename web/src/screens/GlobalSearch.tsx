@@ -100,7 +100,7 @@ export default function GlobalSearch() {
       ...(position ? { offset: String(position) } : {}),
     });
   return (
-    <main className="mx-auto max-w-shell px-4 pb-24 pt-8 sm:px-6">
+    <div className="mx-auto max-w-shell px-4 pb-24 pt-8 sm:px-6">
       <h1 className="font-display text-3xl">Search</h1>
       <form
         className="mt-4 flex flex-wrap items-center gap-2"
@@ -256,6 +256,6 @@ export default function GlobalSearch() {
             </button>
           </nav>
         )}
-    </main>
+    </div>
   );
 }

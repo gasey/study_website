@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { deviceId } from './device'
-import { getProfile, type Question } from './api'
+import { getAccountSession, getProfile, type Question } from './api'
 import { scheduleFsrs, type FsrsRating } from './fsrs'
 
 export type VaultItemKind = 'saved' | 'custom'
@@ -76,9 +76,27 @@ export interface VaultTier {
 
 export const FREE_VAULT_LIMIT = 25
 const STORAGE_KEY = 'finna.personal_vault.v1'
+const OWNER_KEY = 'finna.personal_vault.owner.v1'
 const PRO_PREVIEW_KEY = 'finna.personal_vault.pro_preview.v1'
 const SHARES_KEY = 'finna.personal_vault.shares.v1'
 const VAULT_EVENT = 'finna-vault-change'
+
+function readVaultOwner(): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY) || null
+  } catch {
+    return null
+  }
+}
+
+function writeVaultOwner(owner: string | null) {
+  try {
+    if (owner) localStorage.setItem(OWNER_KEY, owner)
+    else localStorage.removeItem(OWNER_KEY)
+  } catch {
+    // Ignore storage quota issues gracefully.
+  }
+}
 
 const HTTPS_IMAGE_RE = /^https:\/\/[^\s"'<>]{4,1000}$/i
 const DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i
@@ -724,9 +742,26 @@ export function useVaultState() {
   const [proPreview, setProPreviewState] = useState<boolean>(() => readProPreview())
   const [loading, setLoading] = useState(true)
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (forceSession = false) => {
     setItems(readLocalVault())
     setProPreviewState(readProPreview())
+    const session = await getAccountSession(forceSession).catch(() => null)
+    if (session) {
+      const prevOwner = readVaultOwner()
+      const nextOwner = session.authenticated ? (session.email || 'signed-in') : null
+      // Never wipe local guest vault items when signing IN (guest -> signed-in).
+      // Only clear local storage when leaving a previously signed-in user
+      // (signed-in -> signed-out or signed-in -> different signed-in user).
+      if (prevOwner && prevOwner !== nextOwner) {
+        try {
+          localStorage.removeItem(STORAGE_KEY)
+        } catch {
+          // ignore storage errors
+        }
+        setItems([])
+      }
+      writeVaultOwner(nextOwner)
+    }
     const [remote, profile] = await Promise.all([
       vaultFetch<{ is_pro: boolean; items: VaultItem[] }>(''),
       getProfile().catch(() => null),
@@ -744,6 +779,8 @@ export function useVaultState() {
       }
     } else if (profilePro) {
       setServerPro(true)
+    } else if (session && !session.authenticated) {
+      setServerPro(false)
     }
     setLoading(false)
   }, [])
@@ -754,10 +791,14 @@ export function useVaultState() {
       setItems(readLocalVault())
       setProPreviewState(readProPreview())
     }
+    const onAuthChange = () => {
+      void refresh(true)
+    }
     window.addEventListener(VAULT_EVENT, onChange)
-    window.addEventListener('ism-auth-change', () => void refresh())
+    window.addEventListener('ism-auth-change', onAuthChange)
     return () => {
       window.removeEventListener(VAULT_EVENT, onChange)
+      window.removeEventListener('ism-auth-change', onAuthChange)
     }
   }, [refresh])
 

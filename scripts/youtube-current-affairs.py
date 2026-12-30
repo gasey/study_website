@@ -82,7 +82,7 @@ def run(conn,limit=3,collect_only=False):
    if brief_slot and not provider_deferred:
     job=conn.execute('''SELECT b.*,i.payload AS inputs FROM ca_briefs b JOIN ca_brief_inputs i ON i.brief_id=b.id AND i.content_hash=b.current_hash
      WHERE b.status<>'draft_ready' AND b.next_attempt_at<=now() AND b.period_end>=(now() AT TIME ZONE 'Asia/Kolkata')::date-2
-     ORDER BY (SELECT count(*) FROM ca_brief_drafts d WHERE d.brief_id=b.id AND d.status<>'rejected') ASC,b.period_end DESC,CASE WHEN b.cadence='daily' THEN 0 ELSE 1 END,b.id LIMIT 1''').fetchone()
+     ORDER BY (SELECT count(*) FROM ca_brief_drafts d WHERE d.brief_id=b.id AND d.content_hash=b.current_hash AND d.status<>'rejected') ASC,CASE WHEN b.cadence='daily' THEN 0 ELSE 1 END,b.period_end DESC,b.id LIMIT 1''').fetchone()
     if job:
      calls=[]
      try:

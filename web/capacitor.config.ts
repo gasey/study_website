@@ -7,9 +7,17 @@ const config: CapacitorConfig = {
   server: {
     url: 'https://study.hawayu.in',
     cleartext: false,
+    errorPath: 'index.html',
   },
   android: {
     allowMixedContent: false,
+    backgroundColor: '#F3F5FA',
+  },
+  plugins: {
+    SystemBars: {
+      insetsHandling: 'disable',
+      style: 'LIGHT',
+    },
   },
 }
 

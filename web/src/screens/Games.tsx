@@ -202,7 +202,7 @@ export default function Games() {
     now >= Date.parse(cup.opens_at) &&
     now <= Date.parse(cup.closes_at) - 750000;
   return (
-    <main className="mx-auto max-w-[1240px] px-4 pb-24 pt-8 sm:px-6">
+    <div className="mx-auto max-w-[1240px] px-4 pb-24 pt-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="font-mono text-xs uppercase tracking-[.1em] text-practice-dark">
@@ -432,7 +432,7 @@ export default function Games() {
                 Preview room
               </button>
             </form>
-            {joinPreview&&<section aria-label="Accept room rules"className="mt-3 rounded-[8px] bg-[#F6F2E9] p-3 text-sm"><h3 className="font-semibold">{joinPreview.label}</h3><p className="mt-1">{joinPreview.source_label}</p><p className="mt-1">{joinPreview.questions} questions · {joinPreview.round_seconds} seconds each · same questions for every player</p>{joinPreview.excluded_labels.length>0&&<p>Left out: {joinPreview.excluded_labels.join(', ')}</p>}<p className="mt-2">{joinPreview.players}/{joinPreview.capacity} players. You will confirm Ready in the lobby.</p><button className={BTN+' mt-3 bg-ink text-paper'}disabled={busy}onClick={()=>void acceptJoin()}>Accept area & join</button></section>}
+            {joinPreview&&<section aria-label="Accept room rules"className="mt-3 rounded-[8px] border border-hairline bg-[#F6F2E9] p-3 text-sm text-ink dark:bg-card"><h3 className="font-semibold">{joinPreview.label}</h3><p className="mt-1">{joinPreview.source_label}</p><p className="mt-1">{joinPreview.questions} questions · {joinPreview.round_seconds} seconds each · same questions for every player</p>{joinPreview.excluded_labels.length>0&&<p>Left out: {joinPreview.excluded_labels.join(', ')}</p>}<p className="mt-2">{joinPreview.players}/{joinPreview.capacity} players. You will confirm Ready in the lobby.</p><button className={BTN+' mt-3 bg-ink text-paper'}disabled={busy}onClick={()=>void acceptJoin()}>Accept area & join</button></section>}
           </section>
           <section>
             <h2 className="border-b border-ink pb-2 font-mono text-xs uppercase tracking-wider">
@@ -484,7 +484,7 @@ export default function Games() {
       {data?.setup&&<GameSetup data={data.setup}registered={data.registered}selection={selection}onChange={setSelection}mode={chosenMode}matchmaking={matchmaking}onMode={setChosenMode}onConfirm={p=>{if(chosenMode)void start(chosenMode,p,matchmaking)}}busy={busy}disabled={!!data.active||!!data.active_mock||(chosenMode==='daily'&&(!!data.daily?.entry_room||now>Date.parse(data.daily.closes_at)-100000))}/>}
 
       <CompetitiveLeaderboardSection />
-    </main>
+    </div>
   );
 }
 function CompetitiveLeaderboardSection() {
@@ -719,7 +719,7 @@ export function GamePlayer() {
     : 0;
   const mine = room?.players.find((p) => p.user_id === room.viewer_id);
   return (
-    <main className="mx-auto max-w-[1240px] px-4 pb-24 pt-9 sm:px-6">
+    <div className="mx-auto max-w-[1240px] px-4 pb-24 pt-9 sm:px-6">
       <Link to="/games" className="min-h-11 py-3 text-sm text-link">
         ← Games
       </Link>
@@ -854,9 +854,9 @@ export function GamePlayer() {
                     <span role="timer">{remaining}s</span>
                   </div>
                   {room.question.pillar === "everyday_math" && (
-                    <div className="mt-3 rounded-[10px] border border-[#D8A33A]/50 bg-[#FBF4E6] p-3">
+                    <div className="mt-3 rounded-[10px] border border-[#D8A33A]/50 bg-[#FBF4E6] p-3 dark:bg-amber-950/40">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-semibold text-[#9A6410]">
+                        <span className="font-mono text-xs font-semibold text-[#9A6410] dark:text-amber-200">
                           Everyday Class-10 Math Tools · Pace bonus normalized to {room.question.round_seconds || 40}s
                         </span>
                         <button
@@ -952,9 +952,9 @@ export function GamePlayer() {
                       <button
                         key={i}
                         className={
-                          "answer-option flex min-h-12 items-center gap-3 rounded-[6px] border p-3 text-left text-base " +
+                          "answer-option flex min-h-12 items-center gap-3 rounded-[6px] border p-3 text-left text-base text-ink " +
                           (room.answered && room.chosen_index === i
-                            ? "border-link bg-[#E3E9F8]"
+                            ? "border-link bg-practice-soft"
                             : "border-hairline bg-card")
                         }
                         disabled={
@@ -1229,6 +1229,6 @@ export function GamePlayer() {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }

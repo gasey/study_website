@@ -22,7 +22,10 @@ import {
   indiaToday,
   type CalendarEvent,
 } from '../lib/calendar'
-import OfflineBanner from '../components/OfflineBanner'
+import HomeEssayPanel from '../components/HomeEssayPanel'
+import HomeDeskFeed from '../components/HomeDeskFeed'
+import ExamCountdownBanner from '../components/ExamCountdownBanner'
+import { formatResumeTitle } from '../lib/essayTopics'
 import { accountContext } from '../lib/accountContext'
 import { reviewRequest, reviewSession } from '../lib/review'
 import { learningRequest, type ResumePage } from '../lib/learning'
@@ -44,6 +47,7 @@ import {
 } from '../lib/examBoard'
 import { cadreLabel, examCadre } from '../lib/examCadre'
 import { isTechnicalExam } from '../lib/examTracks'
+import { SSC_GUIDE, SSC_QUICK_EXAMS } from '../lib/examGuideCatalog'
 import { cachedQuestionSearch, searchQuestionsQuick, type QuickQuestionHit } from '../lib/questionSearch'
 
 /** Focused MPSC Study Home:
@@ -53,30 +57,87 @@ import { cachedQuestionSearch, searchQuestionsQuick, type QuickQuestionHit } fro
  *     paired with a compact side rail for "Continue where you left off",
  *     Your exams, and Today's current affairs. */
 
-const POPULAR_EXAM_IDS = [
-  'combined-prelims',
-  'udc',
-  'ldc',
-  'group-b-gazetted',
-  'group-b-non-gazetted',
-  'assistant',
-  'mes',
-  'acf',
-  'cooperative-audit-officer',
-  'aao-t-w-aaao-field-facilitator-2',
+type ServiceGroupId = 'group-a' | 'group-b' | 'group-c'
+
+const POPULAR_EXAM_GROUPS: readonly {
+  id: ServiceGroupId
+  badge: string
+  subtitle: string
+  ids: readonly string[]
+}[] = [
+  {
+    id: 'group-a',
+    badge: 'Group A',
+    subtitle: 'Gazetted · State Civil & Specialist Services',
+    ids: ['combined-prelims', 'mes', 'acf', 'mizoram-health-service'],
+  },
+  {
+    id: 'group-b',
+    badge: 'Group B',
+    subtitle: 'Gazetted & Non-Gazetted · UDC, Assistant & Accounts',
+    ids: [
+      'group-b-gazetted',
+      'group-b-non-gazetted',
+      'udc',
+      'assistant',
+      'cooperative-audit-officer',
+      'aao-t-w-aaao-field-facilitator-2',
+      'junior-accounts-officer',
+    ],
+  },
+  {
+    id: 'group-c',
+    badge: 'Group C',
+    subtitle: 'Clerical, Ministerial & Support Posts',
+    ids: ['ldc', 'stenographer', 'computer-operator', 'lab-technician'],
+  },
 ] as const
 
 const POPULAR_SHORT_TITLE: Record<string, string> = {
   'combined-prelims': 'MCS Prelims',
-  udc: 'UDC',
-  ldc: 'LDC',
-  'group-b-gazetted': 'Group B · Gazetted',
-  'group-b-non-gazetted': 'Group B · Non-Gazetted',
-  assistant: 'Assistant Grade',
   mes: 'MES',
   acf: 'ACF (Forest & Agri)',
+  'mizoram-health-service': 'Health Service (MHS)',
+  'group-b-gazetted': 'Group B · Gazetted',
+  'group-b-non-gazetted': 'Group B · Non-Gazetted',
+  udc: 'UDC',
+  assistant: 'Assistant Grade',
   'cooperative-audit-officer': 'Cooperative Audit (CAO)',
   'aao-t-w-aaao-field-facilitator-2': 'AAO',
+  'junior-accounts-officer': 'Junior Accounts (JAO)',
+  ldc: 'LDC',
+  stenographer: 'Stenographer (Gr. II & III)',
+  'computer-operator': 'Computer Operator',
+  'lab-technician': 'Laboratory Technician',
+}
+
+const RECENT_POPULAR_EXAMS: readonly { label: string; to: string }[] = [
+  { label: 'Junior Engineer', to: '/exams/junior-engineer' },
+  { label: 'Combined Gazetted', to: '/exams/combined-gazetted' },
+  { label: 'ITI Instructor', to: '/exams/iti-instructor-2026' },
+  { label: 'Motor Vehicle Inspector', to: '/exams/motor-vehicle-inspector' },
+  { label: 'CDPO', to: '/exams/cdpo-under-social-welfare-deptt' },
+  { label: 'Assistant LESO', to: '/exams/assistant-leso-april-2026' },
+]
+
+const SUBJECT_QUICK_LINKS: readonly { label: string; to: string }[] = [
+  { label: 'English', to: '/subjects/english' },
+  { label: 'Maths', to: '/subjects/mathematics' },
+  { label: 'Reasoning', to: '/subjects/reasoning' },
+  { label: 'GK & GS', to: '/subjects/gk-gs' },
+  { label: 'Mizo', to: '/subjects/mizo' },
+  { label: 'Computer Knowledge', to: '/library/subjects/computer-science' },
+  { label: 'Current Affairs', to: '/subjects/current-affairs' },
+]
+
+const SSC_GROUP_LABEL: Record<string, string> = {
+  cgl: 'Group B & C',
+  chsl: 'Group C',
+  mts: 'Group C',
+  gd: 'Group C',
+  cpo: 'Group B',
+  'je-civil': 'Group B',
+  steno: 'Group C',
 }
 
 const SAFE_RESUME_RE = /^\/(bank|exams|group-b|english|mizo|arithmetic|essay|library|tests|practice|revise|guides|subjects)([/?#]|$)/
@@ -124,7 +185,6 @@ export default function FinnaHome() {
   const [questionHits, setQuestionHits] = useState<QuickQuestionHit[]>([])
   const [questionTotal, setQuestionTotal] = useState(0)
   const [questionSearching, setQuestionSearching] = useState(false)
-  const [lastLoadedAt, setLastLoadedAt] = useState<number | null>(null)
   const [examProgress, setExamProgress] = useState<ExamProgressSummary[]>([])
   const [upcoming, setUpcoming] = useState<CalendarEvent[]>([])
   const [upcomingLoading, setUpcomingLoading] = useState(true)
@@ -139,7 +199,6 @@ export default function FinnaHome() {
         if (!live) return
         setExams(rows.filter((c) => c.kind === 'exam' && !isLaterExamCollection(c) && !HIDDEN_WRAPPER_EXAMS.has(c.id)))
         setSubjects(rows.filter(isSubjectModule))
-        setLastLoadedAt(Date.now())
       })
       .catch(() => {
         if (live) setFailed(true)
@@ -147,10 +206,6 @@ export default function FinnaHome() {
       .finally(() => {
         if (live) setLoading(false)
       })
-
-    void getExamBookmarks()
-      .then((saved) => hydrateTrackedExams(saved.collection_ids, saved.primary_collection_id))
-      .catch(() => {})
 
     void accountContext()
       .then(async (a) => {
@@ -168,6 +223,7 @@ export default function FinnaHome() {
           .catch(() => {})
         void getExamBookmarks()
           .then((saved) => {
+            hydrateTrackedExams(saved.collection_ids, saved.primary_collection_id)
             const exam = GARDEN_EXAMS.find((e) => e.id === gardenExamFor(saved.primary_collection_id)) || GARDEN_EXAMS[0]
             return getGarden(exam.sections.map((x) => x.gardenId)).then((g) => {
               if (live) setGarden({ exam: exam.id, wilting: g.sections.filter((x) => x.wilting).length, due: g.sections.reduce((n, x) => n + x.due, 0) })
@@ -239,12 +295,20 @@ export default function FinnaHome() {
   const q = query.trim()
 
   const searchResults = useMemo(() => {
-    if (!q) return []
+    if (!q || board !== 'mpsc') return []
     return cards.filter((c) => examMatches(c, q)).slice(0, 12)
-  }, [cards, q])
+  }, [cards, q, board])
+
+  const sscSearchResults = useMemo(() => {
+    if (!q || board !== 'ssc') return []
+    const needle = q.toLowerCase()
+    return SSC_QUICK_EXAMS.filter((item) =>
+      `${item.title} ${item.short} ${item.sub} ${item.id} ssc`.toLowerCase().includes(needle),
+    )
+  }, [q, board])
 
   useEffect(() => {
-    if (q.length < 2) {
+    if (board !== 'mpsc' || q.length < 2) {
       setQuestionHits([])
       setQuestionTotal(0)
       setQuestionSearching(false)
@@ -281,11 +345,14 @@ export default function FinnaHome() {
       window.clearTimeout(timer)
       abort.abort()
     }
-  }, [q, scope])
+  }, [q, scope, board])
 
-  const popularCards = useMemo(() => {
+  const popularGroups = useMemo(() => {
     const byId = new Map(cards.map((c) => [c.exam.id, c]))
-    return POPULAR_EXAM_IDS.map((id) => byId.get(id)).filter((c): c is ExamCard => Boolean(c))
+    return POPULAR_EXAM_GROUPS.map((group) => ({
+      ...group,
+      cards: group.ids.map((id) => byId.get(id)).filter((c): c is ExamCard => Boolean(c)),
+    })).filter((group) => group.cards.length > 0)
   }, [cards])
 
   const mine = useMemo(
@@ -327,6 +394,10 @@ export default function FinnaHome() {
   const continueRow: ContinueRow | null = mock
     ? { title: 'Timed test in progress · ' + mock.questions.length + ' questions', url: mockResumePath(mock) }
     : resume
+  const continueDisplay = useMemo(
+    () => (continueRow ? formatResumeTitle(continueRow.title) : null),
+    [continueRow],
+  )
 
   const xpPct =
     rewards && rewards.next_level_xp > rewards.level_floor_xp
@@ -343,14 +414,24 @@ export default function FinnaHome() {
 
   return (
     <div className="fhome fhome--v2">
-      <OfflineBanner lastLoadedAt={lastLoadedAt} onRetry={() => setRetry((n) => n + 1)} retrying={loading} />
-
       {/* Compact Top Search + Board Bar */}
       <section className="fhome-top">
         <div className="fhome-top-head">
           <div>
-            <h1>{signedIn ? 'MPSC Study Hub' : 'Prepare for your ' + current.label + ' exam'}</h1>
-            <p>Jump straight into popular exams, check upcoming dates, or browse the full directory.</p>
+            <h1>
+              {board === 'ssc'
+                ? signedIn
+                  ? 'SSC Study Hub'
+                  : 'Prepare for your SSC exam'
+                : signedIn
+                  ? 'MPSC Study Hub'
+                  : 'Prepare for your ' + current.label + ' exam'}
+            </h1>
+            <p>
+              {board === 'ssc'
+                ? 'Official SSC exam schemes, exact negative marking rules, syllabus checklists, and PYQ revision sheets.'
+                : 'Jump straight into popular exams, check upcoming dates, or browse the full directory.'}
+            </p>
           </div>
           <div role="tablist" aria-label="Exam board" className="fhome-boards fhome-boards--compact">
             {BOARDS.map((b) => {
@@ -378,6 +459,11 @@ export default function FinnaHome() {
           className="fhome-search fhome-search--compact"
           onSubmit={(e) => {
             e.preventDefault()
+            if (board === 'ssc') {
+              if (sscSearchResults.length === 1) navigate(sscSearchResults[0].to)
+              else if (q) navigate('/exams/ssc')
+              return
+            }
             if (q.length >= 2) {
               navigate('/search?' + new URLSearchParams({ q, category: searchResults.length ? 'all' : 'questions' }))
             }
@@ -393,7 +479,11 @@ export default function FinnaHome() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search exams or questions: MCS, UDC, Article 371G, Mizoram…"
+            placeholder={
+              board === 'ssc'
+                ? current.hint
+                : 'Search exams or questions: MCS, UDC, Article 371G, Mizoram…'
+            }
             autoComplete="off"
           />
           {query && (
@@ -414,6 +504,41 @@ export default function FinnaHome() {
 
       {/* Live Search Results (only when typing) */}
       {q ? (
+        board === 'ssc' ? (
+          <div className="fhome-search-results">
+            <section className="fhome-section" aria-label="Matching SSC exams">
+              <div className="fhome-section-head">
+                <h2 className="fhome-eyebrow">
+                  Matching SSC exams ({sscSearchResults.length})
+                </h2>
+                <Link to="/exams/ssc" className="fhome-head-link">
+                  Open full SSC Guide →
+                </Link>
+              </div>
+              {sscSearchResults.length > 0 ? (
+                <div className="fhome-pop-grid">
+                  {sscSearchResults.map((item) => (
+                    <Link key={item.id} to={item.to} className="fhome-pop-card">
+                      <span className={'fh-stamp fhome-stamp fh-slot-' + item.slot}>{item.short}</span>
+                      <span className="fhome-card-body">
+                        <span className="fhome-pop-title">{item.title}</span>
+                        <span className="fhome-card-sub">
+                          <span className="fhome-cadre-tag is-gazetted">SSC Guide</span>
+                          <span className="fhome-tech-tag">{item.sub}</span>
+                        </span>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="fhome-note">
+                  {'No SSC track matches “' + q + '”. '}
+                  <Link to="/exams/ssc">Browse all 10 SSC tracks →</Link>
+                </p>
+              )}
+            </section>
+          </div>
+        ) : (
         <div className="fhome-search-results">
           {searchResults.length > 0 && (
             <section className="fhome-section" aria-label="Matching exams">
@@ -490,13 +615,81 @@ export default function FinnaHome() {
             <p className="fhome-note">Keep typing (2+ characters) to search questions across the bank.</p>
           )}
         </div>
+        )
+      ) : board === 'ssc' ? (
+        <>
+          {/* Dedicated SSC Study Hub — zero MPSC leakage */}
+          <section className="fhome-section" aria-labelledby="home-ssc-heading">
+            <div className="fhome-section-head">
+              <h2 id="home-ssc-heading" className="fhome-eyebrow">
+                SSC Exams · Official Schemes &amp; Syllabus
+              </h2>
+              <Link to="/exams/ssc" className="fhome-head-link">
+                Open full SSC Guide ({SSC_GUIDE.branchCount} tracks) →
+              </Link>
+            </div>
+
+            <div className="fhome-pop-grid">
+              {SSC_QUICK_EXAMS.map((item) => (
+                <Link key={item.id} to={item.to} className="fhome-pop-card">
+                  <span className={'fh-stamp fhome-stamp fh-slot-' + item.slot}>{item.short}</span>
+                  <span className="fhome-card-body">
+                    <span className="fhome-pop-title">{item.title}</span>
+                    <span className="fhome-card-sub">
+                      <span className="fhome-cadre-tag is-gazetted">{SSC_GROUP_LABEL[item.id] || 'Official Scheme'}</span>
+                      <span className="fhome-tech-tag">{item.sub}</span>
+                    </span>
+                  </span>
+                </Link>
+              ))}
+              <Link to="/exams/ssc" className="fhome-pop-card">
+                <span className="fh-stamp fhome-stamp fh-slot-1">ALL</span>
+                <span className="fhome-card-body">
+                  <span className="fhome-pop-title">All 10 SSC Exam Tracks</span>
+                  <span className="fhome-card-sub">
+                    <span className="fhome-cadre-tag is-gazetted">Includes JSO &amp; JE</span>
+                    <span className="fhome-tech-tag">Current + Pre-2025</span>
+                  </span>
+                </span>
+              </Link>
+              <Link to="/materials" className="fhome-pop-card">
+                <span className="fh-stamp fhome-stamp fh-slot-3">PYQ</span>
+                <span className="fhome-card-body">
+                  <span className="fhome-pop-title">SSC PYQ Revision Sheets</span>
+                  <span className="fhome-card-sub">
+                    <span className="fhome-cadre-tag is-non-gazetted">Study Materials</span>
+                    <span className="fhome-tech-tag">High-yield notes</span>
+                  </span>
+                </span>
+              </Link>
+            </div>
+
+            <div className="fhome-dir-bar" role="navigation" aria-label="SSC study shortcuts">
+              <Link to="/exams/ssc" className="fhome-dir-pill is-primary">
+                Open SSC Exam Guide →
+              </Link>
+              <Link to="/exams/ssc?view=topics" className="fhome-dir-pill">
+                Syllabus checklists
+              </Link>
+              <Link to="/exams/ssc?view=practice&practice_mode=recall" className="fhome-dir-pill">
+                Syllabus recall
+              </Link>
+              <Link to="/exams/ssc?scheme=ssc-legacy-pre2025" className="fhome-dir-pill">
+                Historical pattern (Pre-2025)
+              </Link>
+              <Link to="/materials" className="fhome-dir-pill">
+                Study Materials →
+              </Link>
+            </div>
+          </section>
+        </>
       ) : (
         <>
-          {/* 1. Popular MPSC Exams right at the top */}
+          {/* 1. Popular MPSC Exams grouped clearly by Group A / Group B / Group C */}
           <section className="fhome-section" aria-labelledby="home-popular-heading" aria-busy={loading}>
             <div className="fhome-section-head">
               <h2 id="home-popular-heading" className="fhome-eyebrow">
-                Popular MPSC exams
+                Popular MPSC exams · Group A, B &amp; C
               </h2>
               <Link to="/exams" className="fhome-head-link">
                 Browse all {exams.length > 0 ? exams.length : ''} exams →
@@ -510,41 +703,77 @@ export default function FinnaHome() {
                   Try again
                 </button>
               </p>
-            ) : loading && popularCards.length === 0 ? (
+            ) : loading && popularGroups.length === 0 ? (
               <div className="fhome-pop-grid">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                   <div key={i} className="fhome-pop-card fhome-skel" aria-hidden="true" />
                 ))}
               </div>
             ) : (
-              <div className="fhome-pop-grid">
-                {popularCards.map((c) => {
-                  const cadre = examCadre(c.exam.id, c.exam.title)
-                  const tech = isTechnicalExam(c.exam.id, c.exam.title)
-                  const nextLabel = nextDateById.get(c.exam.id)
-                  return (
-                    <Link key={c.exam.id} to={examHref(c.exam)} className="fhome-pop-card">
-                      <span className={'fh-stamp fhome-stamp fh-slot-' + c.slot}>{c.short}</span>
-                      <span className="fhome-card-body">
-                        <span className="fhome-pop-title">
-                          {POPULAR_SHORT_TITLE[c.exam.id] || c.exam.title}
-                        </span>
-                        <span className="fhome-card-sub">
-                          <span className={'fhome-cadre-tag is-' + cadre}>{cadreLabel(cadre)}</span>
-                          {tech && <span className="fhome-tech-tag">Technical</span>}
-                          {nextLabel && <span className="fhome-date-chip">{nextLabel}</span>}
-                        </span>
-                      </span>
-                    </Link>
-                  )
-                })}
+              <div className="fhome-group-stack">
+                {popularGroups.map((group) => (
+                  <div key={group.id} className="fhome-group-band" aria-label={group.badge + ' exams'}>
+                    <div className="fhome-group-head">
+                      <span className={'fhome-group-badge is-' + group.id}>{group.badge}</span>
+                      <span className="fhome-group-sub">{group.subtitle}</span>
+                    </div>
+                    <div className="fhome-pop-grid">
+                      {group.cards.map((c) => {
+                        const cadre = examCadre(c.exam.id, c.exam.title)
+                        const tech = isTechnicalExam(c.exam.id, c.exam.title)
+                        const nextLabel = nextDateById.get(c.exam.id)
+                        return (
+                          <Link key={c.exam.id} to={examHref(c.exam)} className="fhome-pop-card">
+                            <span className={'fh-stamp fhome-stamp fh-slot-' + c.slot}>{c.short}</span>
+                            <span className="fhome-card-body">
+                              <span className="fhome-pop-title">
+                                {POPULAR_SHORT_TITLE[c.exam.id] || c.exam.title}
+                              </span>
+                              <span className="fhome-card-sub">
+                                <span className={'fhome-cadre-tag is-' + cadre}>{cadreLabel(cadre)}</span>
+                                {tech && <span className="fhome-tech-tag">Technical</span>}
+                                {nextLabel && <span className="fhome-date-chip">{nextLabel}</span>}
+                              </span>
+                            </span>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
+
+            {/* Recent 2024–2026 Popular MPSC Exams + Study by Subject note */}
+            <div className="fhome-recent-band" aria-label="Recent 2024 to 2026 popular MPSC exams">
+              <div className="fhome-recent-row">
+                <span className="fhome-recent-label">Recent 2024–2026 Popular MPSC Exams:</span>
+                <div className="fhome-recent-pills">
+                  {RECENT_POPULAR_EXAMS.map((item) => (
+                    <Link key={item.to} to={item.to} className="fhome-recent-pill">
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+              <p className="fhome-subject-reassure">
+                All other MPSC papers remain accessible via <strong>Study by Subject</strong>:{' '}
+                {SUBJECT_QUICK_LINKS.map((item, idx) => (
+                  <span key={item.to}>
+                    {idx > 0 && ' · '}
+                    <Link to={item.to}>{item.label}</Link>
+                  </span>
+                ))}
+              </p>
+            </div>
 
             {/* Clean Directory Shortcut Row (Gazetted / Non-Gazetted / Technical / LDE) */}
             <div className="fhome-dir-bar" role="navigation" aria-label="Browse exam directory by category">
               <Link to="/exams" className="fhome-dir-pill is-primary">
                 All exams →
+              </Link>
+              <Link to="/exams?exam_filter=core" className="fhome-dir-pill">
+                Stage-1 Core
               </Link>
               <Link to="/exams?track=non-technical&exam_filter=gazetted" className="fhome-dir-pill">
                 Gazetted
@@ -561,131 +790,142 @@ export default function FinnaHome() {
             </div>
           </section>
 
-          {/* 2. Main Useful Board: Upcoming Exams & Tentative Dates + Compact Study Sidebar */}
+          {/* 2. Main Useful Board: Personal Exam Countdown + Upcoming Exams + Essay & Writing Studio + Compact Study Sidebar */}
           <div className="fhome-board-grid">
-            {/* Left Main: Upcoming MPSC Exams & Tentative Exam Dates */}
-            <section className="fhome-panel" aria-labelledby="home-upcoming-heading">
-              <div className="fhome-panel-head">
-                <div>
-                  <span className="fhome-eyebrow fhome-eyebrow--link">MPSC Schedule</span>
-                  <h2 id="home-upcoming-heading" className="fhome-panel-title">
-                    Upcoming exams &amp; dates
-                  </h2>
-                </div>
-                <div className="fhome-panel-actions">
-                  {isStaff && (
-                    <Link to="/admin/bank?tab=calendar" className="fhome-staff-edit">
-                      ✎ Manage dates
-                    </Link>
-                  )}
-                  <Link to="/calendar" className="fhome-head-link">
-                    Full calendar →
-                  </Link>
-                </div>
-              </div>
-
-              <div className="fhome-filter-row" role="group" aria-label="Filter upcoming schedule">
-                {(
-                  [
-                    ['all', 'All'],
-                    ['exam', 'Exam dates'],
-                    ['deadline', 'Deadlines'],
-                    ['notification', 'Notices & keys'],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={eventFilter === k}
-                    className={'fhome-cadre-pill' + (eventFilter === k ? ' is-active' : '')}
-                    onClick={() => setEventFilter(k)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              {upcomingLoading ? (
-                <p className="fhome-empty-inline">Loading upcoming exam dates…</p>
-              ) : filteredUpcoming.length === 0 ? (
-                <div className="fhome-empty-box">
-                  <p>No upcoming dates in this category yet.</p>
-                  {isStaff ? (
-                    <Link to="/admin/bank?tab=calendar" className="fhome-head-link">
-                      + Add an upcoming exam date in CMS →
-                    </Link>
-                  ) : (
+            {/* Left Main Column: Personal Exam Countdown + Upcoming MPSC Schedule + Essay & Writing Practice */}
+            <div className="fhome-main-col">
+              <ExamCountdownBanner
+                variant="home"
+                exams={exams}
+                upcoming={upcoming}
+                signedIn={signedIn}
+              />
+              <section className="fhome-panel" aria-labelledby="home-upcoming-heading">
+                <div className="fhome-panel-head">
+                  <div>
+                    <span className="fhome-eyebrow fhome-eyebrow--link">MPSC Schedule</span>
+                    <h2 id="home-upcoming-heading" className="fhome-panel-title">
+                      Upcoming exams &amp; dates
+                    </h2>
+                  </div>
+                  <div className="fhome-panel-actions">
+                    {isStaff && (
+                      <Link to="/admin/bank?tab=calendar" className="fhome-staff-edit">
+                        ✎ Manage dates
+                      </Link>
+                    )}
                     <Link to="/calendar" className="fhome-head-link">
-                      View all MPSC notices &amp; past deadlines →
+                      Full calendar →
                     </Link>
-                  )}
+                  </div>
                 </div>
-              ) : (
-                <div className="fhome-upcoming-list">
-                  {filteredUpcoming.slice(0, 8).map((ev) => {
-                    const sched = formatEventSchedule(ev)
-                    const isTentative = Boolean(ev.tentative)
-                    return (
-                      <article
-                        key={ev.id}
-                        className={'fhome-event-row' + (ev.pinned ? ' is-pinned' : '')}
-                      >
-                        <div className={'fhome-event-date' + (isTentative ? ' is-tentative' : '')}>
-                          <span className="fhome-event-when">{sched}</span>
-                          <span className="fhome-event-status">
-                            {isTentative ? 'Tentative' : EVENT_KINDS[ev.kind]}
-                          </span>
-                        </div>
 
-                        <div className="fhome-event-body">
-                          <div className="fhome-event-top">
-                            <h3 className="fhome-event-title">{ev.title}</h3>
-                            {ev.vacancies && (
-                              <span className="fhome-event-tag">{ev.vacancies}</span>
-                            )}
+                <div className="fhome-filter-row" role="group" aria-label="Filter upcoming schedule">
+                  {(
+                    [
+                      ['all', 'All'],
+                      ['exam', 'Exam dates'],
+                      ['deadline', 'Deadlines'],
+                      ['notification', 'Notices & keys'],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={eventFilter === k}
+                      className={'fhome-cadre-pill' + (eventFilter === k ? ' is-active' : '')}
+                      onClick={() => setEventFilter(k)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {upcomingLoading ? (
+                  <p className="fhome-empty-inline">Loading upcoming exam dates…</p>
+                ) : filteredUpcoming.length === 0 ? (
+                  <div className="fhome-empty-box">
+                    <p>No upcoming dates in this category yet.</p>
+                    {isStaff ? (
+                      <Link to="/admin/bank?tab=calendar" className="fhome-head-link">
+                        + Add an upcoming exam date in CMS →
+                      </Link>
+                    ) : (
+                      <Link to="/calendar" className="fhome-head-link">
+                        View all MPSC notices &amp; past deadlines →
+                      </Link>
+                    )}
+                  </div>
+                ) : (
+                  <div className="fhome-upcoming-list">
+                    {filteredUpcoming.slice(0, 8).map((ev) => {
+                      const sched = formatEventSchedule(ev)
+                      const isTentative = Boolean(ev.tentative)
+                      return (
+                        <article
+                          key={ev.id}
+                          className={'fhome-event-row' + (ev.pinned ? ' is-pinned' : '')}
+                        >
+                          <div className={'fhome-event-date' + (isTentative ? ' is-tentative' : '')}>
+                            <span className="fhome-event-when">{sched}</span>
+                            <span className="fhome-event-status">
+                              {isTentative ? 'Tentative' : EVENT_KINDS[ev.kind]}
+                            </span>
                           </div>
-                          {ev.summary && (
-                            <p className="fhome-event-summary">{ev.summary}</p>
-                          )}
-                          <div className="fhome-event-meta">
-                            <span>{EVENT_KINDS[ev.kind]}</span>
-                            {ev.source_url && (
-                              <a
-                                href={ev.source_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="fhome-event-src"
+
+                          <div className="fhome-event-body">
+                            <div className="fhome-event-top">
+                              <h3 className="fhome-event-title">{ev.title}</h3>
+                              {ev.vacancies && (
+                                <span className="fhome-event-tag">{ev.vacancies}</span>
+                              )}
+                            </div>
+                            {ev.summary && (
+                              <p className="fhome-event-summary">{ev.summary}</p>
+                            )}
+                            <div className="fhome-event-meta">
+                              <span>{EVENT_KINDS[ev.kind]}</span>
+                              {ev.source_url && (
+                                <a
+                                  href={ev.source_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="fhome-event-src"
+                                >
+                                  MPSC source ↗
+                                </a>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="fhome-event-cta">
+                            {ev.collection_id ? (
+                              <Link
+                                to={'/exams/' + encodeURIComponent(ev.collection_id)}
+                                className="fhome-event-btn"
                               >
-                                MPSC source ↗
-                              </a>
+                                Practise →
+                              </Link>
+                            ) : (
+                              <Link to={'/calendar?event=' + encodeURIComponent(ev.id)} className="fhome-event-btn is-quiet">
+                                Details →
+                              </Link>
                             )}
                           </div>
-                        </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
 
-                        <div className="fhome-event-cta">
-                          {ev.collection_id ? (
-                            <Link
-                              to={'/exams/' + encodeURIComponent(ev.collection_id)}
-                              className="fhome-event-btn"
-                            >
-                              Practise →
-                            </Link>
-                          ) : (
-                            <Link to={'/calendar?event=' + encodeURIComponent(ev.id)} className="fhome-event-btn is-quiet">
-                              Details →
-                            </Link>
-                          )}
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              )}
-            </section>
+              {board === 'mpsc' && <HomeEssayPanel retry={retry} />}
+              <HomeDeskFeed isStaff={isStaff} retry={retry} />
+            </div>
 
             {/* Right Sidebar: Continue Where You Left Off + Your Exams + Daily Brief */}
             <aside className="fhome-side-col" aria-label="Your study activity">
-              {signedIn && continueRow && (
+              {signedIn && continueRow && continueDisplay && (
                 <section className="fhome-side-card fhome-side-card--continue" aria-label="Continue studying">
                   <div className="fhome-side-head">
                     <span className="fhome-eyebrow fhome-eyebrow--link">Continue where you left off</span>
@@ -693,7 +933,12 @@ export default function FinnaHome() {
                       <span className="fhome-streak">{'★ ' + streak + 'd'}</span>
                     )}
                   </div>
-                  <div className="fhome-side-resume-title">{continueRow.title}</div>
+                  {continueDisplay.kicker && (
+                    <span className="fhome-side-resume-kicker">{continueDisplay.kicker}</span>
+                  )}
+                  <div className="fhome-side-resume-title" title={continueRow.title}>
+                    {continueDisplay.title}
+                  </div>
                   {(rewards || garden) && (
                     <div className="fhome-continue-meta">
                       {rewards && (
@@ -761,37 +1006,56 @@ export default function FinnaHome() {
                   </Link>
                 </section>
               )}
+
+              {board === 'mpsc' && (
+                <section className="fhome-side-card" aria-label="Study by subject">
+                  <div className="fhome-side-head">
+                    <h2 className="fhome-eyebrow">Study by subject</h2>
+                    <Link to="/library" className="fhome-head-link">
+                      Library →
+                    </Link>
+                  </div>
+                  <p className="fhome-side-note">
+                    Cross-exam past questions with concept guides.
+                  </p>
+                  <nav className="fhome-side-subjects" aria-label="Subjects for every exam">
+                    {subjects.map((s) => (
+                      <Link key={s.id} to={moduleHref(s)} className="fhome-side-subj-pill">
+                        {s.title}
+                      </Link>
+                    ))}
+                    <Link to="/library/subjects/computer-science" className="fhome-side-subj-pill">
+                      Computer Knowledge
+                    </Link>
+                  </nav>
+                </section>
+              )}
+
+              {board === 'mpsc' && (
+                <section className="fhome-side-card" aria-label="Study tools for every exam">
+                  <div className="fhome-side-head">
+                    <h2 className="fhome-eyebrow">Study tools for every exam</h2>
+                  </div>
+                  <div className="fhome-side-tools">
+                    {TOOLS.map((t) => (
+                      <Link key={t.to} to={t.to} className="fhome-side-tool">
+                        <span
+                          className="fhome-side-tool-img"
+                          style={{ backgroundImage: `url('${t.img}')` }}
+                          aria-hidden="true"
+                        />
+                        <span className="fhome-side-tool-copy">
+                          <span className="fhome-side-tool-name">{t.name}</span>
+                          <span className="fhome-side-tool-line">{t.line}</span>
+                        </span>
+                        <span className="fhome-card-go" aria-hidden="true">→</span>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
             </aside>
           </div>
-
-          {/* 3. Study by Subject & Study Tools */}
-          {board === 'mpsc' && subjects.length > 0 && (
-            <nav className="fhome-subjects" aria-label="Subjects for every exam">
-              <span>Study by subject (with concept guides):</span>
-              {subjects.map((s) => (
-                <Link key={s.id} to={moduleHref(s)} className="fhome-subject">
-                  {s.title}
-                </Link>
-              ))}
-            </nav>
-          )}
-
-          {board === 'mpsc' && (
-            <section className="fhome-section">
-              <h2 className="fhome-eyebrow">Study tools for every exam</h2>
-              <div className="fhome-tools">
-                {TOOLS.map((t) => (
-                  <Link key={t.to} to={t.to} className="fhome-tool">
-                    <span className="fhome-tool-img" style={{ backgroundImage: `url('${t.img}')` }} aria-hidden="true" />
-                    <span className="fhome-tool-copy">
-                      <span className="fhome-tool-name">{t.name}</span>
-                      <span className="fhome-tool-line">{t.line}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
         </>
       )}
     </div>

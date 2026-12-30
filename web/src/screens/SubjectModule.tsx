@@ -2,11 +2,16 @@ import '../styles/exam-experience.css'
 import '../styles/exam-overview.css'
 import '../styles/finna-exam.css'
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import CurrentAffairsHub, { CURRENT_AFFAIRS_EXAM_OPTIONS } from '../components/CurrentAffairsHub'
 import { getCollection, type CollectionDetail } from '../lib/api'
 import { examCard } from '../lib/examBoard'
 
 const ExamPractice = lazy(() => import('./ExamPractice'))
+
+const ALLOWED_CA_EXAMS = new Set(
+  CURRENT_AFFAIRS_EXAM_OPTIONS.map(([id]) => id).filter(Boolean),
+)
 
 const SUBJECT_META: Record<
   string,
@@ -68,16 +73,34 @@ const SUBJECT_META: Record<
     subtitle: 'Current events asked in past MPSC papers, paired with year context and daily updates.',
     guideHref: '/daily-brief',
     guideLabel: 'Open Daily Brief →',
-    datedNotice:
-      'Past current-affairs questions are answered in the context of their original exam year. Use Daily Brief for today’s current affairs.',
+    extraHref: '/stats',
+    extraLabel: 'India & Mizoram Stats →',
   },
 }
 
 export default function SubjectModule() {
   const { id = '' } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const slug = id.replace(/^subject-/, '')
+  const isCurrentAffairs = slug === 'current-affairs'
   const meta = SUBJECT_META[slug]
   const collectionId = meta?.collectionId || (id.startsWith('subject-') ? id : `subject-${id}`)
+
+  const rawExamFilter = searchParams.get('exam_filter') || ''
+  const examFilter = isCurrentAffairs && ALLOWED_CA_EXAMS.has(rawExamFilter) ? rawExamFilter : ''
+
+  const handleExamFilterChange = (examId: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (examId && ALLOWED_CA_EXAMS.has(examId)) next.set('exam_filter', examId)
+        else next.delete('exam_filter')
+        next.delete('offset')
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   const [c, setC] = useState<CollectionDetail | null>(null)
   const [error, setError] = useState('')
@@ -171,15 +194,27 @@ export default function SubjectModule() {
           {!c ? (
             <div className="fexam-skel" style={{ height: 340 }} />
           ) : (
-            <Suspense fallback={<div className="fexam-skel" style={{ height: 340 }} />}>
-              <ExamPractice
-                key={c.id}
-                collectionId={c.id}
-                sections={c.section_list}
-                title={c.title}
-                hasWritten={false}
-              />
-            </Suspense>
+            <>
+              {isCurrentAffairs && (
+                <CurrentAffairsHub
+                  totalQuestions={c.questions}
+                  examFilter={examFilter}
+                  onExamFilterChange={handleExamFilterChange}
+                />
+              )}
+              <Suspense fallback={<div className="fexam-skel" style={{ height: 340 }} />}>
+                <ExamPractice
+                  key={isCurrentAffairs && examFilter ? `${c.id}:${examFilter}` : c.id}
+                  collectionId={isCurrentAffairs && examFilter ? examFilter : c.id}
+                  sections={isCurrentAffairs && examFilter ? [] : c.section_list}
+                  title={c.title}
+                  hasWritten={false}
+                  lockedTopicIds={isCurrentAffairs && examFilter ? ['gk-gs:current-affairs'] : undefined}
+                  defaultOrder={isCurrentAffairs ? 'newest' : 'mixed'}
+                  hideTopicRail={isCurrentAffairs}
+                />
+              </Suspense>
+            </>
           )}
         </main>
       </div>

@@ -21,7 +21,10 @@ export default function PaperPdf({url,questionPage,questionId}:{url:string;quest
  },[url,retry])
  useEffect(()=>{
   if(!frame.current)return
-  const observer=new ResizeObserver(entries=>setWidth(Math.max(180,Math.floor(entries[0].contentRect.width)-16)))
+  const observer=new ResizeObserver(entries=>{
+   const next=Math.max(180,Math.floor(entries[0].contentRect.width)-16)
+   setWidth(prev=>Math.abs(next-prev)<18?prev:next)
+  })
   observer.observe(frame.current);return()=>observer.disconnect()
  },[])
  useEffect(()=>{
@@ -35,6 +38,8 @@ export default function PaperPdf({url,questionPage,questionId}:{url:string;quest
    const output=Math.min(window.devicePixelRatio||1,2,4096/viewport.width,Math.sqrt(12000000/(viewport.width*viewport.height)))
    const canvas=window.document.createElement('canvas'),context=canvas.getContext('2d')
    if(!context)throw new Error('Canvas rendering is unavailable in this browser.')
+   canvas.className='finna-pdf-canvas'
+   canvas.setAttribute('data-pdf-canvas','true')
    canvas.width=Math.floor(viewport.width*output);canvas.height=Math.floor(viewport.height*output)
    canvas.style.width=Math.floor(viewport.width)+'px';canvas.style.height=Math.floor(viewport.height)+'px'
    canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Original PDF page '+actual+'. The question transcript is alongside this preview.')
@@ -51,7 +56,7 @@ export default function PaperPdf({url,questionPage,questionId}:{url:string;quest
   {questionPage&&actual!==questionPage&&<button type="button" onClick={()=>turn(questionPage)} className="mb-2 min-h-11 text-xs text-link underline">Return to question page {questionPage}</button>}
   {document&&page>document.numPages&&<p role="alert" className="mb-2 text-xs text-mypick">The recorded page is beyond this PDF’s {document.numPages} pages. Showing its last page; check the source mapping.</p>}
   {error&&<p role="alert" className="mb-2 text-xs text-mypick">{error} <button type="button" onClick={()=>setRetry(n=>n+1)} className="min-h-11 underline">Retry PDF</button></p>}
-  <div ref={frame} aria-busy={loading} className="max-h-[65vh] min-h-40 overflow-auto rounded-[8px] border border-hairline bg-[#dedbd4] p-2">
+  <div ref={frame} aria-busy={loading} style={{scrollbarGutter:'stable',touchAction:'pan-x pan-y pinch-zoom'}} className="finna-pdf-frame max-h-[65vh] min-h-40 overflow-auto rounded-[8px] border border-hairline bg-[#dedbd4] p-2">
    {loading&&<p role="status" className="p-4 text-sm">Rendering original PDF page…</p>}
    <div ref={host}/>
   </div>

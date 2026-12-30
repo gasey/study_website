@@ -88,14 +88,14 @@ export default function PendingMockBar() {
     <div
       role="status"
       aria-label="Mock test in progress"
-      className="border-b border-amber-300 bg-amber-50 text-amber-950 print:hidden"
+      className="border-b border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/60 dark:text-amber-100 print:hidden"
     >
       <div className="mx-auto flex max-w-shell flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" />
+          <span className="inline-flex h-2 w-2 rounded-full bg-amber-600 dark:bg-amber-400" aria-hidden="true" />
           <strong className="font-bold">Mock in progress:</strong>
           <span className="font-semibold">{pending.title}</span>
-          <span className="font-mono text-amber-900/80">
+          <span className="font-mono text-amber-900/80 dark:text-amber-200/80">
             · {pending.answered_count}/{pending.total_questions} answered ·{' '}
             {left > 0 ? `${formatClock(left)} left` : 'Time ended'}
           </span>
@@ -104,7 +104,7 @@ export default function PendingMockBar() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to={resumeHref}
-            className="rounded-md bg-practice px-3 py-1 font-bold text-white no-underline hover:opacity-95"
+            className="rounded-md bg-practice px-3 py-1 font-bold text-white no-underline hover:opacity-95 dark:text-[#0B0F24]"
           >
             Resume mock →
           </Link>
@@ -112,12 +112,12 @@ export default function PendingMockBar() {
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-950 hover:border-rose-500 hover:text-rose-800"
+              className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-950 hover:border-rose-500 hover:text-rose-800 dark:border-amber-500/50 dark:bg-card dark:text-amber-100 dark:hover:border-rose-400 dark:hover:text-rose-300"
             >
               Cancel mock
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-rose-950">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-rose-950 dark:border-rose-500/50 dark:bg-rose-950/70 dark:text-rose-100">
               <span>Discard?</span>
               <button
                 type="button"
@@ -131,13 +131,13 @@ export default function PendingMockBar() {
                 type="button"
                 disabled={cancelling}
                 onClick={() => setConfirming(false)}
-                className="rounded border border-rose-300 bg-white px-2 py-0.5 font-semibold text-rose-900"
+                className="rounded border border-rose-300 bg-white px-2 py-0.5 font-semibold text-rose-900 dark:border-rose-500/50 dark:bg-card dark:text-rose-100"
               >
                 Keep
               </button>
             </span>
           )}
-          {error && <span className="font-semibold text-rose-800">{error}</span>}
+          {error && <span className="font-semibold text-rose-800 dark:text-rose-300">{error}</span>}
         </div>
       </div>
     </div>

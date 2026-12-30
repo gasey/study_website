@@ -212,6 +212,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     return data
     }catch(error){
       if(controller?.signal.aborted)throw new ApiError(408,"This request took too long. Please try again.")
+      if(error instanceof TypeError && typeof navigator!=='undefined' && navigator.onLine===false){
+        throw new ApiError(0,"No internet connection. Check your network and try again.")
+      }
       throw error
     }finally{if(timer!==undefined)clearTimeout(timer)}
   }
@@ -706,15 +709,52 @@ export function isLaterExamCollection(collection: Pick<Collection, 'id' | 'title
   )
 }
 
-export const listCollections = () => req<Collection[]>('/collections')
+type PublicCacheEntry<T> = { value?: T; expiresAt: number; pending?: Promise<T> }
+const PUBLIC_CACHE = new Map<string, PublicCacheEntry<unknown>>()
+const PUBLIC_CACHE_TTL_MS = 60_000
+
+function clearPublicReadCache() {
+  PUBLIC_CACHE.clear()
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('ism-content-change', clearPublicReadCache)
+  window.addEventListener('ism-auth-change', clearPublicReadCache)
+}
+
+function cachedPublicReq<T>(path: string): Promise<T> {
+  const key = scopedApiPath(path)
+  const now = Date.now()
+  const hit = PUBLIC_CACHE.get(key) as PublicCacheEntry<T> | undefined
+  if (hit && hit.value !== undefined && hit.expiresAt > now) {
+    return Promise.resolve(structuredClone(hit.value))
+  }
+  if (hit?.pending) return hit.pending.then((v) => structuredClone(v))
+  const pending = req<T>(path)
+    .then((value) => {
+      PUBLIC_CACHE.set(key, { value, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS })
+      if (PUBLIC_CACHE.size > 64) {
+        const oldest = PUBLIC_CACHE.keys().next().value
+        if (oldest) PUBLIC_CACHE.delete(oldest)
+      }
+      return value
+    })
+    .catch((err) => {
+      PUBLIC_CACHE.delete(key)
+      throw err
+    })
+  PUBLIC_CACHE.set(key, { expiresAt: 0, pending })
+  return pending.then((v) => structuredClone(v))
+}
+
+export const listCollections = () => cachedPublicReq<Collection[]>('/collections')
 export type CollectionHeader = Pick<Collection,'id'|'title'|'kind'|'route'|'visibility'>
-export const getCollectionHeader = (id:string) => req<CollectionHeader>(`/collections/${encodeURIComponent(id)}/header`)
-export const getCollection = (id: string) => req<CollectionDetail>(`/collections/${id}`)
+export const getCollectionHeader = (id:string) => cachedPublicReq<CollectionHeader>(`/collections/${encodeURIComponent(id)}/header`)
+export const getCollection = (id: string) => cachedPublicReq<CollectionDetail>(`/collections/${id}`)
 export interface ExamStudySubtopic { id:string; title:string; questions:number }
 export interface ExamStudyTopic { id:string; title:string; questions:number; subtopics:ExamStudySubtopic[] }
 export interface ExamStudySubject { id:string; title:string; questions:number; topics:ExamStudyTopic[] }
 export interface ExamStudyTopics { collection_id:string; title:string; questions:number; unclassified:number; subjects:ExamStudySubject[] }
-export const getExamStudyTopics = (id:string, area?:GroupBStudyArea, section?:string, sectionPaths?:string[]) => { const params=new URLSearchParams();if(area)params.set('study_area',area);if(section)params.set('section_path',section);if(sectionPaths?.length)sectionPaths.forEach((sp)=>params.append('section_paths',sp));return req<ExamStudyTopics>(`/collections/${encodeURIComponent(id)}/study-topics?${params}`) }
+export const getExamStudyTopics = (id:string, area?:GroupBStudyArea, section?:string, sectionPaths?:string[]) => { const params=new URLSearchParams();if(area)params.set('study_area',area);if(section)params.set('section_path',section);if(sectionPaths?.length)sectionPaths.forEach((sp)=>params.append('section_paths',sp));return cachedPublicReq<ExamStudyTopics>(`/collections/${encodeURIComponent(id)}/study-topics?${params}`) }
 export const getGroupBStudyConfig = () => req<{version:string;rules:{collection_id:string;paper_id:string;role:'english'|'gk-gs'|'technical';recruitment_stream:string;evidence:string}[]}>('/collections/group-b/study-config')
 export const getGroupBRelatedModules = () => req<{hub_id:string;paper_id:string;collection_id:string;title:string;route:string|null}[]>('/collections/group-b/related-modules')
 export interface ExamProgressSummary {
@@ -818,7 +858,22 @@ export interface RevisionMockSummary {
   subjects: { id: string; title: string; count: number }[]
 }
 
+export interface MockSelection {
+  paper_id?: string | null
+  subject_id?: string | null
+  subject_ids?: string[]
+  subject_weights?: Record<string, number>
+  collection_ids?: string[]
+  topic_id?: string | null
+  year_from?: number | null
+  year_to?: number | null
+  q?: string | null
+  study_status?: 'all' | 'unseen' | 'answered' | 'wrong' | 'ever_wrong'
+  answer_status?: 'official' | 'verified' | 'needs-review' | 'unsolved' | 'written' | null
+}
+
 export interface MockStart {
+  selection?: MockSelection | null
   learning_test_id?:string|null
   learning_test_version?:number|null
   learning_test_title?:string|null

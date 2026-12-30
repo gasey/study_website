@@ -45,7 +45,6 @@ import QuickStudy from '../components/QuickStudy'
 import TodayCard from '../components/TodayCard'
 import DailyCurrentAffairsCard from '../components/DailyCurrentAffairsCard'
 import HomeCalmRightRail from '../components/HomeCalmRightRail'
-import OfflineBanner from '../components/OfflineBanner'
 import WelcomeBackBar from '../components/WelcomeBackBar'
 import ExploreDeckRail from '../components/ExploreDeckRail'
 import VaultShowcaseCard from '../components/VaultShowcaseCard'
@@ -762,12 +761,6 @@ export default function StudyHome() {
             <span className="finna-lib-tagline">A little more, every day.</span>
           </div>
         )}
-
-        <OfflineBanner
-          lastLoadedAt={data.lastLoadedAt}
-          onRetry={() => setRetry((n) => n + 1)}
-          retrying={data.loading}
-        />
 
         <WelcomeBackBar resumeUrl={returnRows[0]?.url ?? null} />
 

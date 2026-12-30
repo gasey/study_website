@@ -638,5 +638,1248 @@
         }
       ]
     }
+  },
+  {
+    "id": "ssc-cgl-2025",
+    "scheme": {
+      "title": "SSC Combined Graduate Level (CGL) Examination",
+      "exam_key": "ssc-cgl",
+      "edition": "Current Pattern (checked 29 December 2026)",
+      "period": "current",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Starting draft template pending official SSC CGL notification PDF checksum and evidence page verification. Tier-I (100 Qs, 200m, 60m, +2/-0.50) is qualifying only. Tier-II Paper-I Session I splits merit Section I (60 Qs, 180m, 60m) and Section II (70 Qs, 210m, 60m) from qualifying Section III Module I Computer Knowledge (20 Qs, 60m, 15m), all at +3/-1 (1/3). Session II DEST (15m) is qualifying. Paper-II Statistics (100 Qs, 200m, 120m, +2/-0.50) applies to JSO posts; its section keeps paths empty until Statistics taxonomy paths are registered. Historical 2022-23 AAO Paper-III is preserved separately under ssc-cgl-2023-legacy.",
+      "papers": [
+        {
+          "key": "tier-1",
+          "title": "Tier-I — Computer-Based Examination (Qualifying)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 200,
+          "questions": 100,
+          "negative_fraction": 0.25,
+          "counts_for_merit": false,
+          "instructions": "Qualifying screening stage (+2 correct, -0.50 wrong). Marks are not included in final Tier-II merit.",
+          "sections": [
+            {
+              "key": "reasoning",
+              "title": "General Intelligence and Reasoning",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "General Awareness",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "quantitative-aptitude",
+              "title": "Quantitative Aptitude",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "english",
+              "title": "English Comprehension",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "paths": [
+                "english"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-1-sec-1",
+          "title": "Tier-II Paper-I Session I — Section I (Math & Reasoning)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 180,
+          "questions": 60,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": true,
+          "instructions": "Compulsory merit section (+3 correct, -1 wrong). Dedicated 60-minute sectional timer.",
+          "sections": [
+            {
+              "key": "mathematical-abilities",
+              "title": "Module I — Mathematical Abilities",
+              "format": "mcq",
+              "questions": 30,
+              "marks": 90,
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "reasoning",
+              "title": "Module II — Reasoning and General Intelligence",
+              "format": "mcq",
+              "questions": 30,
+              "marks": 90,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-1-sec-2",
+          "title": "Tier-II Paper-I Session I — Section II (English & General Awareness)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 210,
+          "questions": 70,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": true,
+          "instructions": "Compulsory merit section (+3 correct, -1 wrong). Dedicated 60-minute sectional timer.",
+          "sections": [
+            {
+              "key": "english",
+              "title": "Module I — English Language and Comprehension",
+              "format": "mcq",
+              "questions": 45,
+              "marks": 135,
+              "paths": [
+                "english",
+                "english/grammar",
+                "english/vocabulary",
+                "english/comprehension",
+                "english/sentence-correction"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "Module II — General Awareness",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 75,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-1-computer",
+          "title": "Tier-II Paper-I Session I — Section III Module I (Computer Knowledge, Qualifying)",
+          "format": "mcq",
+          "duration_minutes": 15,
+          "marks": 60,
+          "questions": 20,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": false,
+          "instructions": "Mandatory qualifying module (+3 correct, -1 wrong, 15-minute timer). Never merged into Paper-I merit totals.",
+          "sections": [
+            {
+              "key": "computer-knowledge",
+              "title": "Computer Knowledge Module",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 60,
+              "paths": [
+                "computer-science"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-1-dest",
+          "title": "Tier-II Paper-I Session II — Section III Module II (Data Entry Speed Test, Qualifying)",
+          "format": "written",
+          "duration_minutes": 15,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "instructions": "Qualifying Data Entry Speed Test (2,000 key depressions in 15 minutes). Not counted toward merit.",
+          "sections": []
+        },
+        {
+          "key": "tier-2-paper-2-statistics",
+          "title": "Tier-II Paper-II — Statistics (Junior Statistical Officer)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 200,
+          "questions": 100,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "instructions": "Merit paper for JSO candidates only (+2 correct, -0.50 wrong).",
+          "sections": [
+            {
+              "key": "statistics",
+              "title": "Statistics",
+              "format": "mcq",
+              "questions": 100,
+              "marks": 200,
+              "instructions": "Taxonomy paths remain unset until dedicated SSC Statistics paths are approved.",
+              "paths": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "ssc-cgl-2023-legacy",
+    "scheme": {
+      "title": "SSC Combined Graduate Level (CGL) — 2022-23 Legacy Pattern (with AAO Paper-III)",
+      "exam_key": "ssc-cgl",
+      "edition": "2022-23 Legacy Pattern",
+      "period": "legacy",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Historical CGL scheme preserved separately to retain Tier-II Paper-III (General Studies — Finance & Economics for AAO posts, 100 Qs, 200m, 120m, +2/-0.50) without overwriting current ssc-cgl-2025. Starting draft pending archival notification PDF checksum verification.",
+      "papers": [
+        {
+          "key": "tier-1",
+          "title": "Tier-I — Computer-Based Examination (Qualifying)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 200,
+          "questions": 100,
+          "negative_fraction": 0.25,
+          "counts_for_merit": false,
+          "instructions": "Qualifying screening stage (+2 correct, -0.50 wrong).",
+          "sections": [
+            {
+              "key": "reasoning",
+              "title": "General Intelligence and Reasoning",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "General Awareness",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "quantitative-aptitude",
+              "title": "Quantitative Aptitude",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "english",
+              "title": "English Comprehension",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "paths": [
+                "english"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-1-sec-1",
+          "title": "Tier-II Paper-I Session I — Section I (Math & Reasoning)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 180,
+          "questions": 60,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": true,
+          "sections": [
+            {
+              "key": "mathematical-abilities",
+              "title": "Module I — Mathematical Abilities",
+              "format": "mcq",
+              "questions": 30,
+              "marks": 90,
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "reasoning",
+              "title": "Module II — Reasoning and General Intelligence",
+              "format": "mcq",
+              "questions": 30,
+              "marks": 90,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-1-sec-2",
+          "title": "Tier-II Paper-I Session I — Section II (English & General Awareness)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 210,
+          "questions": 70,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": true,
+          "sections": [
+            {
+              "key": "english",
+              "title": "Module I — English Language and Comprehension",
+              "format": "mcq",
+              "questions": 45,
+              "marks": 135,
+              "paths": [
+                "english",
+                "english/grammar",
+                "english/vocabulary",
+                "english/comprehension",
+                "english/sentence-correction"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "Module II — General Awareness",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 75,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-1-computer",
+          "title": "Tier-II Paper-I Session I — Section III Module I (Computer Knowledge, Qualifying)",
+          "format": "mcq",
+          "duration_minutes": 15,
+          "marks": 60,
+          "questions": 20,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": false,
+          "sections": [
+            {
+              "key": "computer-knowledge",
+              "title": "Computer Knowledge Module",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 60,
+              "paths": [
+                "computer-science"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-1-dest",
+          "title": "Tier-II Paper-I Session II — Section III Module II (DEST, Qualifying)",
+          "format": "written",
+          "duration_minutes": 15,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "sections": []
+        },
+        {
+          "key": "tier-2-paper-2-statistics",
+          "title": "Tier-II Paper-II — Statistics (JSO)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 200,
+          "questions": 100,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "sections": [
+            {
+              "key": "statistics",
+              "title": "Statistics",
+              "format": "mcq",
+              "questions": 100,
+              "marks": 200,
+              "paths": []
+            }
+          ]
+        },
+        {
+          "key": "tier-2-paper-3-aao",
+          "title": "Tier-II Paper-III — General Studies (Finance & Economics, AAO Legacy)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 200,
+          "questions": 100,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "instructions": "Legacy AAO merit paper (+2 correct, -0.50 wrong). Specialist Finance & Economics sections keep paths empty.",
+          "sections": [
+            {
+              "key": "finance-accounts",
+              "title": "Part A — Finance and Accounts",
+              "format": "mcq",
+              "questions": 40,
+              "marks": 80,
+              "paths": []
+            },
+            {
+              "key": "economics-governance",
+              "title": "Part B — Economics and Governance",
+              "format": "mcq",
+              "questions": 60,
+              "marks": 120,
+              "paths": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "ssc-chsl-2025",
+    "scheme": {
+      "title": "SSC Combined Higher Secondary (10+2) Level (CHSL) Examination",
+      "exam_key": "ssc-chsl",
+      "edition": "Current Pattern (checked 29 December 2026)",
+      "period": "current",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Starting draft template pending official SSC CHSL notification PDF checksum and evidence page verification. Tier-I (100 Qs, 200m, 60m with four 15-minute sectional timers, +2/-0.50) is qualifying only. Tier-II Session I scores Section I (60 Qs, 180m, 60m) and Section II (60 Qs, 180m, 60m) for merit at +3/-1 (1/3), while Section III Module I Computer Knowledge (15 Qs, 45m, 15m, +3/-1) and Session II Skill/Typing Test are strictly qualifying.",
+      "papers": [
+        {
+          "key": "tier-1",
+          "title": "Tier-I — Computer-Based Examination (Qualifying, 15-min Sectional Timers)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 200,
+          "questions": 100,
+          "negative_fraction": 0.25,
+          "counts_for_merit": false,
+          "instructions": "Qualifying screening stage (+2 correct, -0.50 wrong). Each 25-question part carries a 15-minute sectional timer.",
+          "sections": [
+            {
+              "key": "english",
+              "title": "English Language (Basic Knowledge)",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "instructions": "15-minute sectional timer.",
+              "paths": [
+                "english"
+              ]
+            },
+            {
+              "key": "reasoning",
+              "title": "General Intelligence",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "instructions": "15-minute sectional timer.",
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "quantitative-aptitude",
+              "title": "Quantitative Aptitude (Basic Arithmetic Skill)",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "instructions": "15-minute sectional timer.",
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "General Awareness",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 50,
+              "instructions": "15-minute sectional timer.",
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-sec-1",
+          "title": "Tier-II Session I — Section I (Math & Reasoning)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 180,
+          "questions": 60,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": true,
+          "instructions": "Merit section (+3 correct, -1 wrong, 60-minute sectional timer).",
+          "sections": [
+            {
+              "key": "mathematical-abilities",
+              "title": "Module I — Mathematical Abilities",
+              "format": "mcq",
+              "questions": 30,
+              "marks": 90,
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "reasoning",
+              "title": "Module II — Reasoning and General Intelligence",
+              "format": "mcq",
+              "questions": 30,
+              "marks": 90,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-sec-2",
+          "title": "Tier-II Session I — Section II (English & General Awareness)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 180,
+          "questions": 60,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": true,
+          "instructions": "Merit section (+3 correct, -1 wrong, 60-minute sectional timer).",
+          "sections": [
+            {
+              "key": "english",
+              "title": "Module I — English Language and Comprehension",
+              "format": "mcq",
+              "questions": 40,
+              "marks": 120,
+              "paths": [
+                "english",
+                "english/grammar",
+                "english/vocabulary",
+                "english/comprehension",
+                "english/sentence-correction"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "Module II — General Awareness",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 60,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-computer",
+          "title": "Tier-II Session I — Section III Module I (Computer Knowledge, Qualifying)",
+          "format": "mcq",
+          "duration_minutes": 15,
+          "marks": 45,
+          "questions": 15,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": false,
+          "instructions": "Mandatory qualifying module (+3 correct, -1 wrong, 15-minute timer). Not counted toward merit.",
+          "sections": [
+            {
+              "key": "computer-knowledge",
+              "title": "Computer Knowledge Module",
+              "format": "mcq",
+              "questions": 15,
+              "marks": 45,
+              "paths": [
+                "computer-science"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "tier-2-skill-typing",
+          "title": "Tier-II Session II — Section III Module II (Skill / Typing Test, Qualifying)",
+          "format": "written",
+          "duration_minutes": 15,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "instructions": "Qualifying Skill Test for DEOs (15 minutes) or Typing Test for LDC/JSA (10 minutes). Not counted toward merit.",
+          "sections": []
+        }
+      ]
+    }
+  },
+  {
+    "id": "ssc-mts-2025",
+    "scheme": {
+      "title": "SSC Multi-Tasking (Non-Technical) Staff and Havaldar Examination",
+      "exam_key": "ssc-mts",
+      "edition": "Current Pattern (checked 29 December 2026)",
+      "period": "current",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Starting draft template pending official SSC MTS & Havaldar notification PDF checksum and evidence page verification. Session 1 (40 Qs, 120m, 45m, +3) is strictly qualifying with ZERO negative marking (negative_fraction = 0). Session 2 (50 Qs, 150m, 45m, +3/-1, negative_fraction = 0.3333) solely determines final merit. Havaldar PET/PST is qualifying only.",
+      "papers": [
+        {
+          "key": "session-1",
+          "title": "Session 1 — Numerical & Reasoning (Qualifying, No Negative Marking)",
+          "format": "mcq",
+          "duration_minutes": 45,
+          "marks": 120,
+          "questions": 40,
+          "negative_fraction": 0,
+          "counts_for_merit": false,
+          "instructions": "Qualifying session (+3 correct, 0 negative marking). Session 2 is evaluated only if Session 1 is qualified.",
+          "sections": [
+            {
+              "key": "numerical-math",
+              "title": "Numerical and Mathematical Ability",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 60,
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "reasoning",
+              "title": "Reasoning Ability and Problem Solving",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 60,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "session-2",
+          "title": "Session 2 — General Awareness & English (Merit-Deciding)",
+          "format": "mcq",
+          "duration_minutes": 45,
+          "marks": 150,
+          "questions": 50,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": true,
+          "instructions": "Merit-deciding session (+3 correct, -1 wrong). Final MTS ranking is based exclusively on Session 2.",
+          "sections": [
+            {
+              "key": "general-awareness",
+              "title": "General Awareness",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 75,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "english",
+              "title": "English Language and Comprehension",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 75,
+              "paths": [
+                "english"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "havaldar-pet-pst",
+          "title": "Havaldar PET / PST (Qualifying)",
+          "format": "written",
+          "duration_minutes": null,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "instructions": "Physical Efficiency Test and Physical Standard Test for Havaldar (CBIC & CBN) posts only. Qualifying stage.",
+          "sections": []
+        }
+      ]
+    }
+  },
+  {
+    "id": "ssc-gd-2025",
+    "scheme": {
+      "title": "SSC Constable (GD) in CAPFs, SSF, Rifleman (GD) in Assam Rifles & Sepoy in NCB",
+      "exam_key": "ssc-gd",
+      "edition": "Current Pattern (checked 29 December 2026)",
+      "period": "current",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Starting draft template pending official SSC GD Constable notification PDF checksum and evidence page verification. CBT has 80 Qs, 160m, 60m with +2 correct and -0.25 wrong (negative_fraction = 0.125, i.e., 1/8 — never substitute 1/4 from CGL/CHSL). PET/PST and DME/RME are qualifying only.",
+      "papers": [
+        {
+          "key": "cbt",
+          "title": "Computer-Based Examination (CBT)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 160,
+          "questions": 80,
+          "negative_fraction": 0.125,
+          "counts_for_merit": true,
+          "instructions": "Merit examination (+2 correct, -0.25 wrong, 1/8 negative fraction). Part D allows candidate choice of English or Hindi.",
+          "sections": [
+            {
+              "key": "reasoning",
+              "title": "Part A — General Intelligence and Reasoning",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 40,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "gk-ga",
+              "title": "Part B — General Knowledge and General Awareness",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 40,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "elementary-math",
+              "title": "Part C — Elementary Mathematics",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 40,
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "english-hindi",
+              "title": "Part D — English / Hindi",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 40,
+              "instructions": "Candidate selects either English or Hindi language section.",
+              "paths": [
+                "english"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "pet-pst-dme",
+          "title": "PET / PST & Medical Examination (Qualifying)",
+          "format": "written",
+          "duration_minutes": null,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "instructions": "Physical Efficiency Test, Physical Standard Test, and Detailed/Review Medical Examination. Qualifying stages only.",
+          "sections": []
+        }
+      ]
+    }
+  },
+  {
+    "id": "ssc-cpo-2025",
+    "scheme": {
+      "title": "SSC CPO — Sub-Inspector in Delhi Police and CAPFs (Current Revised Pattern)",
+      "exam_key": "ssc-cpo",
+      "edition": "Revised Pattern (checked 29 December 2026)",
+      "period": "current",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Starting draft template pending official SSC CPO notification PDF checksum and evidence page verification. Revised pattern: Paper-I (100 Qs, 100m, 60m with four 15-min sectional timers, +1/-0.25) -> qualifying PET/PST -> Paper-II (160 Qs, 320m, 120m with 20/20/20/60-min sectional timers, +2/-0.50) -> qualifying DME/RME. Legacy 200-Q Paper-I and 200-Q English Paper-II are preserved separately under ssc-cpo-2024-legacy.",
+      "papers": [
+        {
+          "key": "paper-1",
+          "title": "Paper-I — Computer-Based Examination (Revised, 15-min Sectional Timers)",
+          "format": "mcq",
+          "duration_minutes": 60,
+          "marks": 100,
+          "questions": 100,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "instructions": "Merit paper (+1 correct, -0.25 wrong). Each 25-question part carries a 15-minute sectional timer.",
+          "sections": [
+            {
+              "key": "reasoning",
+              "title": "General Intelligence and Reasoning",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 25,
+              "instructions": "15-minute sectional timer.",
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "gk-ga",
+              "title": "General Knowledge and General Awareness",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 25,
+              "instructions": "15-minute sectional timer.",
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "quantitative-aptitude",
+              "title": "Quantitative Aptitude",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 25,
+              "instructions": "15-minute sectional timer.",
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "english",
+              "title": "English Comprehension",
+              "format": "mcq",
+              "questions": 25,
+              "marks": 25,
+              "instructions": "15-minute sectional timer.",
+              "paths": [
+                "english"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "pet-pst",
+          "title": "PST / PET — Physical Standard & Endurance Test (Qualifying)",
+          "format": "written",
+          "duration_minutes": null,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "instructions": "Mandatory qualifying physical screening between Paper-I and Paper-II.",
+          "sections": []
+        },
+        {
+          "key": "paper-2",
+          "title": "Paper-II — Computer-Based Examination (Revised Multi-Section Pattern)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 320,
+          "questions": 160,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "instructions": "Merit paper (+2 correct, -0.50 wrong). Sectional timers: 20m Reasoning, 20m General Awareness, 20m Quantitative Aptitude, 60m English.",
+          "sections": [
+            {
+              "key": "reasoning",
+              "title": "General Intelligence and Reasoning",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 40,
+              "instructions": "20-minute sectional timer.",
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "General Awareness",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 40,
+              "instructions": "20-minute sectional timer.",
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "quantitative-aptitude",
+              "title": "Quantitative Aptitude",
+              "format": "mcq",
+              "questions": 20,
+              "marks": 40,
+              "instructions": "20-minute sectional timer.",
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "english",
+              "title": "English Language and Comprehension",
+              "format": "mcq",
+              "questions": 100,
+              "marks": 200,
+              "instructions": "60-minute sectional timer.",
+              "paths": [
+                "english",
+                "english/grammar",
+                "english/vocabulary",
+                "english/comprehension",
+                "english/sentence-correction"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "dme-rme",
+          "title": "Detailed / Review Medical Examination (Qualifying)",
+          "format": "written",
+          "duration_minutes": null,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "instructions": "Qualifying medical examination stage following Paper-II.",
+          "sections": []
+        }
+      ]
+    }
+  },
+  {
+    "id": "ssc-cpo-2024-legacy",
+    "scheme": {
+      "title": "SSC CPO — Sub-Inspector in Delhi Police and CAPFs (2024 Legacy Pattern)",
+      "exam_key": "ssc-cpo",
+      "edition": "2024 Legacy Pattern",
+      "period": "legacy",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Historical CPO scheme preserved separately for pre-revision 200-Q Paper-I (200m, 120m, +1/-0.25) and 200-Q English-only Paper-II (200m, 120m, +1/-0.25) without overwriting current ssc-cpo-2025. Starting draft pending archival notification PDF checksum verification.",
+      "papers": [
+        {
+          "key": "paper-1",
+          "title": "Paper-I — Computer-Based Examination (Legacy 200-Q Pattern)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 200,
+          "questions": 200,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "instructions": "Legacy merit paper (+1 correct, -0.25 wrong).",
+          "sections": [
+            {
+              "key": "reasoning",
+              "title": "General Intelligence and Reasoning",
+              "format": "mcq",
+              "questions": 50,
+              "marks": 50,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "gk-ga",
+              "title": "General Knowledge and General Awareness",
+              "format": "mcq",
+              "questions": 50,
+              "marks": 50,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "quantitative-aptitude",
+              "title": "Quantitative Aptitude",
+              "format": "mcq",
+              "questions": 50,
+              "marks": 50,
+              "paths": [
+                "mathematics"
+              ]
+            },
+            {
+              "key": "english",
+              "title": "English Comprehension",
+              "format": "mcq",
+              "questions": 50,
+              "marks": 50,
+              "paths": [
+                "english"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "pet-pst",
+          "title": "PST / PET — Physical Standard & Endurance Test (Qualifying)",
+          "format": "written",
+          "duration_minutes": null,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "instructions": "Qualifying physical screening between Paper-I and Paper-II.",
+          "sections": []
+        },
+        {
+          "key": "paper-2",
+          "title": "Paper-II — English Language & Comprehension (Legacy 200-Q Pattern)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 200,
+          "questions": 200,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "instructions": "Legacy English-only merit paper (+1 correct, -0.25 wrong).",
+          "sections": [
+            {
+              "key": "english",
+              "title": "English Language and Comprehension",
+              "format": "mcq",
+              "questions": 200,
+              "marks": 200,
+              "paths": [
+                "english",
+                "english/grammar",
+                "english/vocabulary",
+                "english/comprehension",
+                "english/sentence-correction"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "ssc-je-2025",
+    "scheme": {
+      "title": "SSC Junior Engineer (JE — Civil & Structural, Electrical, Mechanical)",
+      "exam_key": "ssc-je",
+      "edition": "Current Pattern (checked 29 December 2026)",
+      "period": "current",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Starting draft template pending official SSC JE notification PDF checksum and evidence page verification. Paper-I CBT (200 Qs, 200m, 120m, +1/-0.25, negative_fraction = 0.25) combines General Intelligence, General Awareness, and branch-specific General Engineering. Paper-II CBT Objective (100 Qs, 300m, 120m, +3/-1, negative_fraction = 0.3333) is discipline-specific. Engineering sections keep paths empty until SSC technical engineering taxonomy paths are approved.",
+      "papers": [
+        {
+          "key": "paper-1",
+          "title": "Paper-I — Computer-Based Examination (General + Engineering)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 200,
+          "questions": 200,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "instructions": "Merit paper (+1 correct, -0.25 wrong). Candidate attempts Part-A Civil & Structural, Part-B Electrical, or Part-C Mechanical for General Engineering.",
+          "sections": [
+            {
+              "key": "reasoning",
+              "title": "General Intelligence and Reasoning",
+              "format": "mcq",
+              "questions": 50,
+              "marks": 50,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "General Awareness",
+              "format": "mcq",
+              "questions": 50,
+              "marks": 50,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "general-engineering",
+              "title": "General Engineering (Civil & Structural / Electrical / Mechanical)",
+              "format": "mcq",
+              "questions": 100,
+              "marks": 100,
+              "instructions": "Candidate selects one discipline: Part-A Civil & Structural, Part-B Electrical, or Part-C Mechanical. Taxonomy paths remain unset until SSC engineering branches are registered.",
+              "paths": []
+            }
+          ]
+        },
+        {
+          "key": "paper-2",
+          "title": "Paper-II — Computer-Based Objective Examination (Discipline-Specific)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 300,
+          "questions": 100,
+          "negative_fraction": 0.3333,
+          "counts_for_merit": true,
+          "instructions": "Merit objective paper (+3 correct, -1 wrong). Matches the candidate's Paper-I engineering branch.",
+          "sections": [
+            {
+              "key": "discipline-engineering",
+              "title": "General Engineering — Discipline Paper (Civil & Structural / Electrical / Mechanical)",
+              "format": "mcq",
+              "questions": 100,
+              "marks": 300,
+              "instructions": "Taxonomy paths remain unset until SSC engineering branches are registered.",
+              "paths": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "ssc-steno-2025",
+    "scheme": {
+      "title": "SSC Stenographer Grade 'C' & 'D' Examination",
+      "exam_key": "ssc-steno",
+      "edition": "Current Pattern (checked 29 December 2026)",
+      "period": "current",
+      "effective_from": null,
+      "effective_to": null,
+      "state": "draft",
+      "source_url": "https://ssc.gov.in/",
+      "source_sha256": null,
+      "evidence_page": null,
+      "source_checked": false,
+      "notes": "Starting draft template pending official SSC Stenographer Grade C & D notification PDF checksum and evidence page verification. CBT (200 Qs, 200m, 120m, +1/-0.25, negative_fraction = 0.25) has no Mathematics section. Skill Test in Stenography (10-minute dictation: Grade C 100 WPM, Grade D 80 WPM, plus computer transcription) is strictly qualifying.",
+      "papers": [
+        {
+          "key": "cbt",
+          "title": "Computer-Based Examination (CBT)",
+          "format": "mcq",
+          "duration_minutes": 120,
+          "marks": 200,
+          "questions": 200,
+          "negative_fraction": 0.25,
+          "counts_for_merit": true,
+          "instructions": "Merit examination (+1 correct, -0.25 wrong). Does not include a Mathematics section.",
+          "sections": [
+            {
+              "key": "reasoning",
+              "title": "General Intelligence and Reasoning",
+              "format": "mcq",
+              "questions": 50,
+              "marks": 50,
+              "paths": [
+                "reasoning-and-aptitude"
+              ]
+            },
+            {
+              "key": "general-awareness",
+              "title": "General Awareness",
+              "format": "mcq",
+              "questions": 50,
+              "marks": 50,
+              "paths": [
+                "general-knowledge",
+                "general-studies",
+                "science"
+              ]
+            },
+            {
+              "key": "english",
+              "title": "English Language and Comprehension",
+              "format": "mcq",
+              "questions": 100,
+              "marks": 100,
+              "paths": [
+                "english",
+                "english/grammar",
+                "english/vocabulary",
+                "english/comprehension",
+                "english/sentence-correction"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "skill-test",
+          "title": "Skill Test in Stenography (Grade C 100 WPM / Grade D 80 WPM, Qualifying)",
+          "format": "written",
+          "duration_minutes": 10,
+          "marks": null,
+          "questions": null,
+          "negative_fraction": null,
+          "counts_for_merit": false,
+          "instructions": "10-minute dictation in English or Hindi (100 WPM for Grade C, 80 WPM for Grade D) followed by computer transcription. Qualifying only.",
+          "sections": []
+        }
+      ]
+    }
   }
 ]

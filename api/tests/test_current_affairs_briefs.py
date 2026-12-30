@@ -210,3 +210,38 @@ def test_pib_discovery_accepts_press_release_page_links():
  html=b'<a href="/PressReleasePage.aspx?PRID=999991">Synthetic Page</a><a href="/PressReleaseDetail.aspx?PRID=999992">Synthetic Detail</a>'
  links=pages.discover(html,'pib-releases')
  assert links==['https://www.pib.gov.in/PressReleaseDetail.aspx?PRID=999991&reg=1&lang=1','https://www.pib.gov.in/PressReleaseDetail.aspx?PRID=999992&reg=1&lang=1']
+
+
+def test_mcq_quality_guard_rejects_speaker_trivia_cultural_reference_and_lazy_options():
+ bad_cases=[
+  ('How many years of service does the speaker claim?',['25','30','35','40'],'meta-speaker'),
+  ('Which tribal heroes are mentioned during the cultural reference?',['A hero','B hero','C hero','D hero'],'meta-speaker'),
+  ('According to the speaker, how many tribal museums exist?',['0','1','5','11'],'meta-speaker'),
+  ('Which state has a higher count of the targeted schools?',['Karnataka','Gujarat','Both equal','Data not provided'],'unanchored'),
+  ('Which state has more Eklavya Model Residential Schools in 2026?',['Karnataka','Gujarat','Odisha','Data not provided'],'lazy filler'),
+ ]
+ for question,options,expected in bad_cases:
+  q=yt.Quiz(id='q1',question=question,options=options,correct_index=0,explanation='Supported by synthetic fixture unit 0 for testing.',fact_ids=['f1'])
+  issue=yt.check_mcq_quality(q)
+  assert issue is not None and expected in issue.lower(),f'Expected {expected} issue for {question}, got {issue}'
+
+ good=yt.Quiz(
+  id='q2',
+  question='Under the Railways (Amendment) Bill, 2026 passed by Rajya Sabha, which statutory framework is updated?',
+  options=['Railways Act, 1989','Motor Vehicles Act, 1988','National Highways Act, 1956','Airports Authority Act, 1994'],
+  correct_index=0,
+  explanation='The Rajya Sabha passed the Railways (Amendment) Bill, 2026 updating the Railways Act, 1989.',
+  fact_ids=['f1'],
+ )
+ assert yt.check_mcq_quality(good) is None
+
+
+def test_snapshot_excludes_floor_speeches_and_auto_captions_when_official_exist():
+ official={'id':'pib-1','kind':'official','feed_id':'pib-releases','title':'Union Cabinet approves Rail Mission 2026','content_hash':'a'*64,'source_url':PIB,'published_at':NOW,'cues':[{'id':0,'text':BODY}],'language':'en','evidence_kind':'official_release'}
+ speech={'id':'vid-speech','kind':'video','title':'LS | G. Kumar Naik’s Remarks | Discussion Under Rule 193 | 28 December','content_hash':'b'*64,'source_url':yt.source_url('abcdefghijk'),'published_at':NOW,'cues':[{'id':0,'text':BODY}],'language':'en','evidence_kind':'captions','automatic':False}
+ auto_vid={'id':'vid-auto','kind':'video','title':'29th December 2026 Current Affairs Daily MCQs','content_hash':'c'*64,'source_url':yt.source_url('bcdefghijkl'),'published_at':NOW,'cues':[{'id':0,'text':BODY}],'language':'en','evidence_kind':'captions','automatic':True}
+ packet=briefs.snapshot([speech,auto_vid,official])
+ chosen=[s['id'] for s in packet['sources']]
+ assert chosen==['pib-1']
+ assert len(packet['coverage']['omitted'])==2
+

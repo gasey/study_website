@@ -22,13 +22,12 @@ class HideContentBody(BaseModel):
 
 
 @router.get('/blocks')
-async def list_blocks(account: Annotated[object, Depends(require_account)]):
-    uid = account.id
+async def list_blocks(uid: Annotated[str, Depends(require_account)]):
     async with cursor() as cur:
         await cur.execute(
             """
             SELECT b.blocked_user_id,
-                   COALESCE(u.display_name, u.email, b.blocked_user_id) AS display_name,
+                   COALESCE(NULLIF(btrim(u.name), ''), u.handle, b.blocked_user_id) AS display_name,
                    b.reason,
                    b.created_at
             FROM user_blocks b
@@ -74,8 +73,7 @@ async def list_blocks(account: Annotated[object, Depends(require_account)]):
 
 
 @router.post('/blocks')
-async def block_user(body: BlockUserBody, account: Annotated[object, Depends(require_account)]):
-    uid = account.id
+async def block_user(body: BlockUserBody, uid: Annotated[str, Depends(require_account)]):
     target = body.blocked_user_id.strip()
     if not target or target == uid:
         raise HTTPException(status_code=400, detail='You cannot block yourself.')
@@ -93,8 +91,7 @@ async def block_user(body: BlockUserBody, account: Annotated[object, Depends(req
 
 
 @router.delete('/blocks/{blocked_user_id}')
-async def unblock_user(blocked_user_id: str, account: Annotated[object, Depends(require_account)]):
-    uid = account.id
+async def unblock_user(blocked_user_id: str, uid: Annotated[str, Depends(require_account)]):
     async with cursor() as cur:
         await cur.execute(
             'DELETE FROM user_blocks WHERE blocker_id = %s AND blocked_user_id = %s',
@@ -104,8 +101,9 @@ async def unblock_user(blocked_user_id: str, account: Annotated[object, Depends(
 
 
 @router.post('/hidden-content')
-async def hide_content(body: HideContentBody, account: Annotated[object, Depends(require_account)]):
-    uid = account.id
+async def hide_content(body: HideContentBody, uid: Annotated[str, Depends(require_account)]):
+    target_type = body.target_type.strip()
+    target_id = body.target_id.strip()
     async with cursor() as cur:
         await cur.execute(
             """
@@ -113,14 +111,13 @@ async def hide_content(body: HideContentBody, account: Annotated[object, Depends
             VALUES (%s, %s, %s)
             ON CONFLICT (user_id, target_type, target_id) DO NOTHING
             """,
-            (uid, body.target_type.strip(), body.target_id.strip()),
+            (uid, target_type, target_id),
         )
-    return {'hidden': True, 'target_type': body.target_type, 'target_id': body.target_id}
+    return {'hidden': True, 'target_type': target_type, 'target_id': target_id}
 
 
 @router.delete('/hidden-content/{target_type}/{target_id}')
-async def unhide_content(target_type: str, target_id: str, account: Annotated[object, Depends(require_account)]):
-    uid = account.id
+async def unhide_content(target_type: str, target_id: str, uid: Annotated[str, Depends(require_account)]):
     async with cursor() as cur:
         await cur.execute(
             'DELETE FROM user_hidden_content WHERE user_id = %s AND target_type = %s AND target_id = %s',

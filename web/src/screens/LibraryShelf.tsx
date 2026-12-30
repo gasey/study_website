@@ -183,7 +183,7 @@ export default function LibraryShelf() {
       </div>
 
       <div className={'fexam-wrap fexam-body' + (view === 'practice' ? ' is-wide' : '')}>
-        <main className="fexam-main-col">
+        <div className="fexam-main-col">
           {view === 'practice' && (
             <Suspense fallback={<div className="fexam-skel" style={{ height: 340 }} />}>
               <ExamPractice
@@ -242,7 +242,7 @@ export default function LibraryShelf() {
               ))}
             </div>
           )}
-        </main>
+        </div>
       </div>
     </div>
   )

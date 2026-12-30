@@ -2,7 +2,7 @@ from datetime import date, timedelta
 import re
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -146,7 +146,9 @@ async def exam_bookmarks(user_id: Annotated[str, Depends(current_user)]) -> dict
 
 
 @router.put('/exam-bookmarks/{collection_id}/primary')
-async def primary_exam(collection_id:str,user_id:Annotated[str,Depends(require_account)]):
+async def primary_exam(collection_id:str,request:Request,user_id:Annotated[str,Depends(require_account)]):
+    from ..services.mobile_identity import require_capability
+    require_capability(request,'primary_exam_write')
     async with cursor() as cur:
         await cur.execute('SELECT id FROM users WHERE id=%s FOR UPDATE',(user_id,))
         await cur.execute("SELECT 1 FROM collections WHERE id=%s AND kind='exam' AND visibility='public'",(collection_id,))

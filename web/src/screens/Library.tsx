@@ -32,6 +32,7 @@ const CORE_SUBJECT_IDS = new Set([
   "gk-gs",
   "mizo",
   "science",
+  "computer-science",
 ]);
 
 const FEATURED_STUDY_TOOLS = [
@@ -178,6 +179,18 @@ export default function Library() {
       .filter((f) => f.title.toLowerCase().includes(query.toLowerCase()));
   }, [facets, query]);
 
+  const computerTotal = useMemo(() => {
+    let total = 0;
+    for (const f of facets) {
+      if (f.subject_id !== "computer-science") continue;
+      if (typeof f.subject_questions === "number" && f.subject_questions > 0) {
+        return f.subject_questions;
+      }
+      total += f.questions || 0;
+    }
+    return total;
+  }, [facets]);
+
   const totalShelfQuestions = useMemo(
     () => visibleShelves.reduce((sum, s) => sum + (s.questions || 0), 0),
     [visibleShelves],
@@ -250,6 +263,70 @@ export default function Library() {
               subtitle="Combined past questions from MCS, UDC, LDC, Group B and allied exams — with topic filters, concept formula cards and checked answers."
             />
           )}
+
+          {/* 1b. Computer Knowledge & Computer Science Bookshelf */}
+          <section
+            aria-label="Computer Knowledge and Computer Science"
+            className="bk-shelf-wrap"
+          >
+            <div className="bk-shelf-head">
+              <div>
+                <span className="cr-eyebrow">Computer · Based on official syllabus</span>
+                <h2>Computer Knowledge &amp; Computer Science</h2>
+                <p className="mt-1 text-sm text-secondary">
+                  Practise past computer questions by official syllabus track — basic MS Office &amp; Windows for clerical/non-technical exams, or Coding, DSA &amp; DBMS for technical posts.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {computerTotal > 0 && (
+                  <span className="finna-st-pill finna-st-pill--teal">
+                    {computerTotal.toLocaleString("en-IN")} Qs
+                  </span>
+                )}
+                <Link to="/guides/computer-fundamentals" className="fhome-head-link">
+                  Computer Guide →
+                </Link>
+              </div>
+            </div>
+
+            <div className="bk-shelf-grid">
+              <ConceptBook
+                to="/library/subjects/computer-science"
+                title="All Computer Questions"
+                subtitle="Every past computer question across both non-technical and technical exam syllabi."
+                eyebrow="All tracks"
+                meta={
+                  computerTotal > 0
+                    ? `${computerTotal.toLocaleString("en-IN")} questions`
+                    : "All topics"
+                }
+                peekTitle="All 7 syllabus units"
+                peekNote="Fundamentals, MS Office, Windows OS, Networks, DBMS, Programming & Data Structures."
+                tone="cobalt"
+              />
+              <ConceptBook
+                to="/library/subjects/computer-science?track=non-technical"
+                title="Non-Technical · Basic Computer"
+                subtitle="Basic Computer Knowledge syllabus for clerical, Group B & SSC exams."
+                eyebrow="UDC · LDC · Group B · SSC"
+                meta="5 syllabus units · MS Office, OS, Net"
+                peekTitle="Non-Technical syllabus"
+                peekNote="Hardware fundamentals, MS Word/Excel/PowerPoint, Windows OS, Internet, Cyber Security & MS Access."
+                tone="teal"
+              />
+              <ConceptBook
+                to="/library/subjects/computer-science?track=technical"
+                title="Technical · Computer Science & IT"
+                subtitle="Computer Science & IT syllabus for MES, Programmer, Computer Operator & engineering exams."
+                eyebrow="MES · Programmer · Comp. Op."
+                meta="6 syllabus units · Coding, DSA, DBMS"
+                peekTitle="Technical CS & IT syllabus"
+                peekNote="Programming Languages, Data Structures & Algorithms, DBMS & SQL, OS Internals, Networks & Digital Logic."
+                tone="plum"
+              />
+            </div>
+            <div className="bk-shelf-ledge" aria-hidden="true" />
+          </section>
 
           {/* 2. GK & GS Topic Volumes */}
           {visibleShelves.length > 0 && (

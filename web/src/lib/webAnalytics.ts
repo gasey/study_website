@@ -191,6 +191,7 @@ export function flushWebAnalyticsEngagement() {
 
 export function trackWebPageview(pathname: string, search: string) {
   startWebVitalsObservers()
+  if (pathname === '/') return
   if (pathname.startsWith('/admin') || pathname.startsWith('/api')) {
     activePath = ''
     enteredAt = 0

@@ -63,6 +63,8 @@ async def community_feed(user_id:Annotated[str,Depends(current_user)],response:R
             AND NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE (b.user_id=%(user)s AND b.blocked_id=r.author_id) OR (b.user_id=r.author_id AND b.blocked_id=%(user)s))))
           AND {audience.subject_sql('p.author_id',team=True)} AND NOT p.hidden AND NOT p.needs_approval AND NOT p.before_fix
           AND NOT EXISTS(SELECT 1 FROM creator_blocks b WHERE (b.user_id=%(user)s AND b.blocked_id=p.author_id) OR (b.user_id=p.author_id AND b.blocked_id=%(user)s))
+          AND NOT EXISTS(SELECT 1 FROM user_blocks ub WHERE ub.blocker_id=%(user)s AND ub.blocked_user_id=p.author_id)
+          AND NOT EXISTS(SELECT 1 FROM user_hidden_content uh WHERE uh.user_id=%(user)s AND uh.target_type IN ('thread', 'post', 'community_post') AND uh.target_id=p.id::text)
           AND (q.id IS NULL OR (
             NOT EXISTS(SELECT 1 FROM mock_sessions m WHERE m.user_id=%(user)s AND m.submitted_at IS NULL AND q.id=ANY(m.question_ids))
             AND NOT EXISTS(SELECT 1 FROM game_members gm JOIN game_rooms gr ON gr.id=gm.room_id

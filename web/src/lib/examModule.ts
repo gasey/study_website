@@ -6,7 +6,7 @@ import type { CollectionDetail, CollectionPaper, ExamStudyTopics } from './api'
  *  against the official 2026 syllabus) and PrelimsCommandHub.tsx. Every other
  *  exam gets facts derived from its real collection data. */
 
-export type ExamTab = 'overview' | 'syllabus' | 'papers' | 'practice' | 'mocks'
+export type ExamTab = 'overview' | 'syllabus' | 'papers' | 'practice' | 'writing' | 'mocks'
 
 export const EXAM_TABS: { id: ExamTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -16,11 +16,17 @@ export const EXAM_TABS: { id: ExamTab; label: string }[] = [
   { id: 'mocks', label: 'Mock tests' },
 ]
 
+export const WRITING_TAB: { id: ExamTab; label: string } = {
+  id: 'writing',
+  label: 'Essays & Writing',
+}
+
 /** `?view=` keeps the old page's links working (`topics`, `browse`, `progress`). */
 export function tabFromView(view: string | null): ExamTab {
   if (view === 'syllabus' || view === 'topics') return 'syllabus'
   if (view === 'papers') return 'papers'
   if (view === 'practice' || view === 'browse') return 'practice'
+  if (view === 'writing' || view === 'essays' || view === 'essay') return 'writing'
   if (view === 'mocks') return 'mocks'
   return 'overview'
 }
@@ -258,7 +264,13 @@ const PRELIMS_SECTIONS: SyllabusSection[] = [
     paper: 'I',
     sectionPath: 'gs',
     subjectId: 'mizo',
-    topicIds: ['mizo/society-and-culture', 'mizo/literature', 'gk-gs:mizoram'],
+    topicIds: [
+      'mizo/society-and-culture',
+      'mizo/history',
+      'mizo/geography-and-economy',
+      'mizo/literature',
+      'mizo/grammar',
+    ],
     practiceParams: { section: 'gs', subject_id: 'mizo' },
   },
   {
@@ -617,7 +629,10 @@ const GROUP_B_GAZ_SECTIONS: SyllabusSection[] = [
     subjectIds: ['mizo', 'science', 'reasoning-and-aptitude', 'mathematics'],
     topicIds: [
       'mizo/society-and-culture',
+      'mizo/history',
+      'mizo/geography-and-economy',
       'mizo/literature',
+      'mizo/grammar',
       'science/physics',
       'science/chemistry',
       'science/biology',
@@ -630,6 +645,14 @@ const GROUP_B_GAZ_SECTIONS: SyllabusSection[] = [
       'mathematics/mensuration',
     ],
     marks: 200,
+  },
+  {
+    code: 'CS',
+    name: 'Basic Computer Knowledge',
+    detail: 'Shared Gazetted & Computer Awareness MCQs',
+    syllabusSummary: 'Computer fundamentals, operating systems, MS Office, and internet basics from Gazetted common papers.',
+    paper: 'II',
+    subjectId: 'computer-science',
   },
   {
     code: 'ES',
@@ -734,6 +757,17 @@ const CONFIGS: Record<string, ExamConfig> = {
   acf: ACF_CONFIG,
   ldc: LDC_CONFIG,
   'group-b-non-gazetted': GROUP_B_NG_CONFIG,
+  'junior-accounts-officer': {
+    ...GROUP_B_NG_CONFIG,
+    mockIntro: 'Timed practice from Junior Accounts Officer (JAO) General English, GK, Arithmetic & Reasoning MCQs (−⅓ negative marking on wrong answers).',
+    syllabusNote: 'Follows the MPSC Group ‘B’ Non-Gazetted General Competitive Examination guidelines alongside the post-specific Junior Accounts Officer (JAO) Transport syllabus PDF linked below.',
+    officialSyllabus: {
+      label: 'Official Junior Accounts Officer (JAO) Syllabus (PDF)',
+      pdfUrl: '/syllabi/jao-transport.pdf',
+      noticeUrl: 'https://mpsc.mizoram.gov.in/page/direct-syllabus',
+      checkedOn: 'Dec 2026',
+    },
+  },
   'group-b-gazetted': GROUP_B_GAZ_CONFIG,
   'cooperative-audit-officer': {
     ...GROUP_B_GAZ_CONFIG,
@@ -1229,6 +1263,19 @@ const RELATIONS: Record<string, { lead?: [string, string]; siblings: Sibling[] }
       { id: 'junior-accounts-officer', rel: 'overlap', note: 'Related Finance & Accounts recruitment under MPSC.' },
     ],
   },
+  'junior-accounts-officer': {
+    siblings: [
+      { id: 'group-b-non-gazetted', rel: 'umbrella', note: 'Shares MPSC Group B Non-Gazetted General English, GK, Arithmetic and Reasoning papers.' },
+      { id: 'aao-t-w-aaao-field-facilitator-2', rel: 'overlap', note: 'Related Accounts Officer recruitment with overlapping General papers.' },
+      { id: 'udc', rel: 'overlap', note: 'Shares General English, GK, Arithmetic and Reasoning practice.' },
+    ],
+  },
+  'cooperative-audit-officer': {
+    siblings: [
+      { id: 'group-b-gazetted', rel: 'umbrella', note: 'Follows the 2026 MPSC Gazetted General Competitive syllabus (English, Essay & GS Papers I–III).' },
+      { id: 'combined-prelims', rel: 'overlap', note: 'Shares General Studies, Indian Polity, Economy, History and Mizoram GK topics.' },
+    ],
+  },
   'si-receptionist-combined': {
     lead: ['Shares common papers with', 'udc'],
     siblings: [
@@ -1248,6 +1295,84 @@ export const RELATED_NOTE = 'Linked, not copied: a shared question counts once, 
 
 const BOILERPLATE_EXAM_RE =
   /^(?:mizoram public service commission\s*[-–—:]?\s*)?(?:general|technical|combined|limited)?\s*(?:departmental\s+)?(?:competitive\s+)?examinations?\s+(?:for|of)\b/i
+
+const PRESERVED_ACRONYMS = new Set([
+  'MPSC', 'MCS', 'MES', 'UDC', 'LDC', 'AAO', 'AAAO', 'JAO', 'CAO', 'LESO', 'ITI', 'GAD', 'MSLSA',
+  'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
+  'GS', 'GK', 'CS', 'IT', 'PWD', 'PHE', 'MHS', 'ACF', 'JE', 'MVI', 'CDPO', 'LDE',
+  'MCQ', 'MCQS', 'PDF', 'SI', 'ASI', 'ATO', 'GDMO', 'SCERT', 'UPSC', 'SSC', 'MZU',
+  'FCS', 'CA', 'FW', 'DP', 'AR', 'LR', 'AH', 'TW', 'AE', 'EE', 'SE', 'JR', 'SR', 'GR',
+])
+
+const TITLE_CASE_MINOR = new Set([
+  'of', 'for', 'the', 'and', 'in', 'on', 'to', 'by', 'at', 'under', 'with', 'from', 'a', 'an', 'or', 'as', 'into',
+])
+
+export function normalizePaperNumber(raw?: string | null): string | null {
+  if (!raw) return null
+  const stripped = raw.trim().replace(/^paper[\s\-–—.:]*/i, '').trim()
+  if (!stripped) return null
+  if (/^[ivx]+$/i.test(stripped)) return stripped.toUpperCase()
+  return stripped
+}
+
+function titleCaseToken(token: string, forceCap: boolean): string {
+  // Handle compound tokens split by / or - or &
+  if (/[/-]|&/.test(token)) {
+    const parts = token.split(/([/-]|&)/)
+    let firstPart = true
+    return parts
+      .map((part) => {
+        if (part === '/' || part === '-' || part === '&') return part
+        if (!part) return part
+        const res = titleCaseSimpleWord(part, forceCap && firstPart)
+        firstPart = false
+        return res
+      })
+      .join('')
+  }
+  return titleCaseSimpleWord(token, forceCap)
+}
+
+function titleCaseSimpleWord(word: string, forceCap: boolean): string {
+  const m = word.match(/^([^A-Za-z0-9]*)([A-Za-z0-9']+)([^A-Za-z0-9]*)$/)
+  if (!m) return word
+  const [, lead, core, trail] = m
+  const upper = core.toUpperCase()
+  const lower = core.toLowerCase()
+  if (PRESERVED_ACRONYMS.has(upper)) {
+    return lead + (upper === 'MCQS' ? 'MCQs' : upper) + trail
+  }
+  if (!forceCap && TITLE_CASE_MINOR.has(lower)) {
+    return lead + lower + trail
+  }
+  return lead + lower.charAt(0).toUpperCase() + lower.slice(1) + trail
+}
+
+export function normalizePaperDisplayTitle(raw: string): string {
+  const typoFixed = raw.replace(/\bfac(?:i|a)latator\b/gi, (m) =>
+    m === m.toUpperCase() ? 'FACILITATOR' : m[0] === 'f' ? 'facilitator' : 'Facilitator',
+  )
+  const letters = typoFixed.replace(/[^A-Za-z]/g, '')
+  const upperLetters = typoFixed.replace(/[^A-Z]/g, '')
+  const isShoutingCaps = letters.length >= 10 && upperLetters.length / letters.length >= 0.72
+  if (!isShoutingCaps) return typoFixed
+
+  const words = typoFixed.split(/(\s+)/)
+  let prevBoundary = true
+  return words
+    .map((chunk) => {
+      if (!chunk || /^\s+$/.test(chunk)) return chunk
+      if (/^[-–—·:|()]+$/.test(chunk)) {
+        prevBoundary = true
+        return chunk
+      }
+      const next = titleCaseToken(chunk, prevBoundary)
+      prevBoundary = /[:–—·(]$/.test(chunk)
+      return next
+    })
+    .join('')
+}
 
 function cleanPaperFileStem(paperId: string): string {
   const leaf = paperId.split('/').pop() || paperId
@@ -1303,14 +1428,14 @@ function cleanPaperBase(p: CollectionPaper): string {
 }
 
 export function paperTitle(p: CollectionPaper, examId: string): { title: string; detail: string } {
-  const n = p.paper_number
+  const n = normalizePaperNumber(p.paper_number)
   if (examId === 'combined-prelims') {
     const isPaper2 = n === 'II' || p.section_path === 'aptitude'
     return isPaper2
       ? { title: 'Paper II · Aptitude Tests', detail: (p.questions || 100) + ' questions · 2 hours · 33% qualifying' }
       : { title: 'Paper I · General Studies', detail: (p.questions || 100) + ' questions · 2 hours · counts for rank' }
   }
-  const base = cleanPaperBase(p)
+  const base = normalizePaperDisplayTitle(cleanPaperBase(p))
   const short = base.length > 90 ? base.slice(0, 88) + '…' : base
   const parts =
     p.questions === 0 && p.source_pdf_url
@@ -1318,7 +1443,7 @@ export function paperTitle(p: CollectionPaper, examId: string): { title: string;
       : [p.questions + ' questions']
   if (p.duration_minutes) parts.push(Math.round(p.duration_minutes / 6) / 10 + ' hours')
   if (p.descriptive) parts.push(p.descriptive + ' written')
-  const named = /^paper[\s-]*(?:[IVX]+|\d)\b/i.test(short)
+  const named = /^paper[\s\-–—]*(?:[IVX]+|\d)\b/i.test(short)
   return { title: (n && !named ? 'Paper ' + n + ' · ' : '') + short, detail: parts.join(' · ') }
 }
 

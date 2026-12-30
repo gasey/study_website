@@ -242,3 +242,27 @@ export function clearSessionAnswer(questionId: string): void {
   delete map[questionId]
   writeAnswerMap(map)
 }
+
+/** Clear cached session answers for a specific list of question IDs. */
+export function clearSessionAnswersForIds(questionIds: string[]): void {
+  if (!questionIds.length) return
+  const map = readAnswerMap()
+  let changed = false
+  for (const id of questionIds) {
+    if (id && id in map) {
+      delete map[id]
+      changed = true
+    }
+  }
+  if (changed) writeAnswerMap(map)
+}
+
+/** Clear all cached session answers in the current browser tab. */
+export function clearAllSessionAnswers(): void {
+  try {
+    sessionStorage.removeItem(SESSION_ANSWERS_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+

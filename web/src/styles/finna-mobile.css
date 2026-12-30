@@ -1,9 +1,12 @@
 /* Phone hierarchy and dimensions from Finna Mobile.dc.html. No device frame. */
 .finna-phone-header,.finna-me-shortcuts,.finna-inbox-mobile-tabs,.finna-chat-back,.finna-home-phone-links { display:none; }
+.finna-app { min-height:100vh; min-height:100dvh; }
+.finna-pdf-frame { max-height:65vh; max-height:65dvh; touch-action:pan-x pan-y pinch-zoom; }
+.finna-screen canvas.finna-pdf-canvas { max-width:none !important; }
 @media(max-width:639px) {
  .finna-shell:not(.finna-focused) .finna-brand-row { display:none; }
  .finna-backbar { display:none; }
- .finna-phone-header { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:60px; padding:8px 16px; background:rgb(var(--ism-paper-rgb)); border-bottom:1px solid var(--line); }
+ .finna-phone-header { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:60px; padding:calc(8px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 8px calc(16px + env(safe-area-inset-left, 0px)); background:rgb(var(--ism-paper-rgb)); border-bottom:1px solid var(--line); }
  .finna-phone-heading { display:flex; align-items:center; gap:6px; min-width:0; }
  .finna-phone-heading h1 { font-size:26px; font-weight:900; letter-spacing:-.02em; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
  [data-mobile-screen="home"] .finna-phone-heading h1 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-secondary); font-weight:800; white-space:nowrap; }
@@ -32,6 +35,7 @@
  .finna-app :is(button,a,input,select,textarea):focus-visible { outline:2px solid rgb(var(--ism-practice-rgb)); outline-offset:3px; }
  .finna-screen :is(h1,h2,h3,h4,p,span,a,li,dd,dt,label,strong,em,small,blockquote,td,th) { overflow-wrap:anywhere; }
  .finna-screen :is(img,video,canvas,iframe) { max-width:100%; height:auto; }
+ .finna-screen canvas.finna-pdf-canvas { max-width:none !important; }
  .finna-screen pre { max-width:100%; overflow-x:auto; }
  .finna-screen code { overflow-wrap:anywhere; }
  .finna-page { padding-top:8px; }
@@ -120,7 +124,7 @@
  .finna-chrono-scrubber { flex-basis:100%; order:3; padding:2px 2px; }
  .finna-chrono-nav { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); padding-right:18px; }
  .chr-filter-bar .finna-segments { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent); padding-right:18px; }
- .finna-event-detail { position:fixed; z-index:75; left:0; right:0; bottom:0; max-height:72dvh; overflow:auto; overscroll-behavior:contain; box-shadow:0 -12px 36px rgba(14,19,48,.22); border-radius:22px 22px 0 0; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+ .finna-event-detail { position:fixed; z-index:75; left:0; right:0; bottom:0; max-height:72vh; max-height:72dvh; overflow:auto; overscroll-behavior:contain; box-shadow:0 -12px 36px rgba(14,19,48,.22); border-radius:22px 22px 0 0; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
  .finna-inbox { padding-top:8px; }
  .finna-inbox > div:first-child > div > h1 { font-size:30px; font-weight:900; }
  .finna-inbox > div:first-child > div > p { font-size:13px; }
@@ -170,7 +174,7 @@
  .finna-app[data-mobile-screen="desk"] .desk-v3-tabs button > span { display:none; }
  .finna-app[data-mobile-screen="desk"] .desk-v3-card { padding:14px; border-radius:18px; }
  .finna-app[data-mobile-screen="desk"] select[aria-label="Choose your study workspace"] { width:100%!important; }
- .finna-app[data-mobile-screen="games"] .finna-screen > main,.finna-app[data-mobile-screen="game-player"] .finna-screen > main { padding-top:8px; }
+ .finna-app[data-mobile-screen="games"] .finna-screen > :first-child,.finna-app[data-mobile-screen="game-player"] .finna-screen > :first-child { padding-top:8px; }
  .finna-app[data-mobile-screen="games"] h1 { font-size:30px; font-weight:900; }
  .finna-app[data-mobile-screen="games"] article { border-radius:18px; padding:16px; }
  .finna-app[data-mobile-screen="games"] .grid { gap:12px; }
@@ -180,10 +184,18 @@
  .finna-app[data-mobile-screen="mock-builder"] h1 { font-size:30px; font-weight:900; }
  .finna-app[data-mobile-screen="mock-builder"] :is(section,fieldset) { border-radius:18px; }
  .finna-app[data-mobile-screen="mock-player"] .finna-focused .finna-brand-row { display:none; }
- .finna-app[data-mobile-screen="mock-player"] .exam-session-bar > div { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; padding:12px 16px; }
- .finna-app[data-mobile-screen="mock-player"] .exam-session-bar > div > div:first-of-type { min-width:0; }
- .finna-app[data-mobile-screen="mock-player"] .exam-session-bar > div > div:first-of-type > div:first-child { font-size:15px; font-weight:800; }
- .finna-app[data-mobile-screen="mock-player"] .exam-session-bar button { grid-column:1/-1; min-height:44px; border-radius:12px; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar { padding-top:env(safe-area-inset-top, 0px); padding-left:env(safe-area-inset-left, 0px); padding-right:env(safe-area-inset-right, 0px); }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar > div { display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; grid-template-areas:"exit clock grid submit" "title title title cancel"; align-items:center; gap:4px 8px; padding:6px 12px 8px; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-exit { grid-area:exit; display:inline-flex; align-items:center; min-height:40px; font-size:13px; white-space:nowrap; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-clock { grid-area:clock; padding:4px 8px; font-size:14px; line-height:1.2; white-space:nowrap; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-clock .exam-clock-label { display:none; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-grid-btn { grid-area:grid; justify-self:center; min-height:36px; padding:4px 8px; white-space:nowrap; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-submit { grid-area:submit; justify-self:end; height:36px; min-height:36px; padding:0 12px; border-radius:10px; font-size:13px; white-space:nowrap; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-title-wrap { grid-area:title; min-width:0; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-title { font-size:13px; font-weight:700; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-subtitle { display:none; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-cancel-wrap { grid-area:cancel; justify-self:end; display:inline-flex; align-items:center; }
+ .finna-app[data-mobile-screen="mock-player"] .exam-session-bar .fmock-cancel-btn { padding:2px 8px; font-size:11.5px; line-height:1.4; white-space:nowrap; }
  .finna-app[data-mobile-screen="mock-player"] .exam-session-layout { padding:16px; gap:16px; flex-direction:column; }
  .finna-app[data-mobile-screen="mock-player"] .exam-session-layout > * { width:100%; min-width:0; flex-basis:auto; }
  .finna-app[data-mobile-screen="mock-player"] .exam-session-layout h1 { font-size:20px; line-height:1.35; }
@@ -195,19 +207,31 @@
  .finna-app[data-mobile-screen="saved"] .finna-screen > :first-child,.finna-app[data-mobile-screen="settings"] .finna-screen > :first-child,.finna-app[data-mobile-screen="more"] .finna-screen > :first-child { padding-top:8px; }
  .finna-app[data-mobile-screen="saved"] h1,.finna-app[data-mobile-screen="settings"] h1,.finna-app[data-mobile-screen="more"] h1 { font-size:30px; font-weight:900; }
  .finna-app[data-mobile-screen="settings"] section,.finna-app[data-mobile-screen="more"] section { border-radius:18px; padding:14px; }
- .finna-account-page { padding-top:8px; }
- .finna-account-page > div > div:first-child {  text-transform:none; font-size:26px; font-weight:900; letter-spacing:-.02em; color:rgb(var(--ism-ink-rgb)); margin:16px 0 20px; }
- .finna-account-page > div > section { border-radius:20px; padding:20px 16px; }
- .finna-account-page h1 { font-size:30px; font-weight:900; }
- .finna-account-page form input { height:48px; border-radius:12px; background:var(--bg-panel); }
- .finna-account-page form button { min-height:48px; border-radius:14px; background:var(--finna-primary); color:var(--finna-on-primary); font-weight:800; }
+ .finna-account-page:not(.cat-auth-scene) { padding-top:8px; }
+ .finna-account-page:not(.cat-auth-scene) > div > div:first-child {  text-transform:none; font-size:26px; font-weight:900; letter-spacing:-.02em; color:rgb(var(--ism-ink-rgb)); margin:16px 0 20px; }
+ .finna-account-page:not(.cat-auth-scene) > div > section { border-radius:20px; padding:20px 16px; }
+ .finna-account-page:not(.cat-auth-scene) h1 { font-size:30px; font-weight:900; }
+ .finna-account-page:not(.cat-auth-scene) form input { height:48px; border-radius:12px; background:var(--bg-panel); }
+ .finna-account-page:not(.cat-auth-scene) form button { min-height:48px; border-radius:14px; background:var(--finna-primary); color:var(--finna-on-primary); font-weight:800; }
 }
 @media(max-width:359px) {
- .finna-phone-header { padding-left:12px; padding-right:12px; }
+ .finna-phone-header { padding-left:calc(12px + env(safe-area-inset-left, 0px)); padding-right:calc(12px + env(safe-area-inset-right, 0px)); }
  .finna-phone-header > nav > a { min-width:32px; }
  .finna-phone-header .finna-phone-streak { display:none; }
  .finna-bottom a > span:last-child { padding:7px 9px; }
  .finna-library-grid { gap:8px; }
  .finna-library-grid > a { padding:12px; }
  .finna-hero-stats strong { font-size:26px; }
+}
+@media (hover: none) {
+ :is(.finna-btn,.cr-primary-btn,.fhome-primary,.fexam-btn,.fmock-submit,.fmock-sheet-submit,.q-opt-btn,.answer-option,.fhome-card,.fhome-pop-card,.fhome-tool,.fhome-q-row,.fhome-event-row,.finna-exam-card,.finna-library-grid > a,.fpm-row,.fpm-chip):not(:disabled):active {
+  transform:scale(0.98);
+  opacity:0.92;
+  transition:transform 90ms ease-out, opacity 90ms ease-out;
+ }
+}
+@media (hover: none) and (prefers-reduced-motion: reduce) {
+ :is(.finna-btn,.cr-primary-btn,.fhome-primary,.fexam-btn,.fmock-submit,.fmock-sheet-submit,.q-opt-btn,.answer-option,.fhome-card,.fhome-pop-card,.fhome-tool,.fhome-q-row,.fhome-event-row,.finna-exam-card,.finna-library-grid > a,.fpm-row,.fpm-chip):active {
+  transform:none;
+ }
 }

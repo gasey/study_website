@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'../..'),wr=require('node:module').createRequire(root+'/web/package.json'),React=wr('react'),ts=wr('typescript');
 const {create,act}=wr('react-test-renderer');
 global.crypto=require('node:crypto').webcrypto;
-global.window={location:{origin:'https://study.hawayu.in'},setTimeout,clearTimeout,addEventListener(){},removeEventListener(){}};
+global.window={location:{origin:'https://study.hawayu.in'},setTimeout,clearTimeout,addEventListener(){},removeEventListener(){},dispatchEvent(){}};
 global.document={title:'India Study Map'};
 let copied='',authenticated=true,params=new URLSearchParams(),route={},navigated=[],calls=[],rows=[],tree,started=[],existing=null;
 global.navigator={clipboard:{async writeText(v){copied=v}}};
@@ -29,13 +29,14 @@ const cache=new Map();
 function load(file){if(cache.has(file))return cache.get(file);const m={exports:{}};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020,esModuleInterop:false}}).outputText;
  new Function('module','exports','require',code)(m,m.exports,id=>{
-  if(id==='react-router-dom')return {Link:({children,to,...p})=>React.createElement('a',{href:to,...p},children),useParams:()=>route,useNavigate:()=>navigate,useSearchParams:()=>[params,(next)=>{params=typeof next==='function'?next(params):new URLSearchParams(next);refresh()}]};
+  if(id==='react-router-dom')return {Link:({children,to,...p})=>React.createElement('a',{href:to,...p},children),useParams:()=>route,useNavigate:()=>navigate,useLocation:()=>({state:null,pathname:'/',search:''}),useSearchParams:()=>[params,(next)=>{params=typeof next==='function'?next(params):new URLSearchParams(next);refresh()}]};
   if(id==='../lib/accountContext')return {accountContext:async()=>({authenticated}),accountGeneration:()=>1};
   if(id==='../lib/review'||id==='./review')return {reviewRequest:request};
   if(id==='../lib/api')return {currentMock:async()=>existing,getCollection:async()=>{throw Error('Shared tests must not load a hidden exam')},isLaterExamCollection:()=>false,startMock:async body=>{started.push(body);return session},saveMockAnswer:async()=>({ok:true}),submitMock:async()=>({id:'result1'}),getMockResult:async()=>({id:'result1'})};
   if(id==='../components/MockResultView')return {default:()=>null,mmss:s=>String(s)};
   if(id==='../components/AnswerLayout')return {AnswerOptions:({children})=>React.createElement('div',null,children),AnswerLayoutControl:()=>null};
   if(id==='../components/SourceQuestionText')return {SourceQuestionText:({text})=>React.createElement('span',null,text),SourceQuestionContext:()=>null};
+  if(id.endsWith('.css'))return {};
   if(id.startsWith('.')){const base=path.resolve(path.dirname(file),id);return load(fs.existsSync(base)?base:fs.existsSync(base+'.tsx')?base+'.tsx':base+'.ts')}
   return wr(id);
  });cache.set(file,m.exports);return m.exports;

@@ -72,11 +72,11 @@ export default function Mizo() {
 
   return <div className="mx-auto max-w-shell px-6 pb-24 pt-9">
     <Link to="/library" className="text-sm font-semibold text-link">← Study library</Link>
-    <header className="mt-5 rounded-[18px] bg-[#E3F1EF] px-6 py-8 sm:px-9">
-      <div className="font-mono text-xs uppercase tracking-[.12em] text-[#176F72]">Official MPSC Mizo syllabus · 5 core units</div>
-      <h1 className="mt-2 font-display text-[clamp(38px,5vw,56px)] font-medium leading-tight">Mizo &amp; Mizoram Heritage</h1>
-      <p className="mt-3 max-w-[740px] text-base leading-relaxed text-[#315A58]">Practise Mizo language, literature, society, Mizoram history, and state geography/polity from past MPSC papers — aligned with MCS Prelims, Mains, Group B, UDC, and LDC syllabi.</p>
-      <div className="mt-5 flex flex-wrap items-center gap-3"><Link to="/library/subjects/mizo" className="inline-flex min-h-11 items-center rounded-pill bg-[#176F72] px-5 text-sm font-semibold text-white">Start Mizo practice →</Link><a href="#mizo-papers" className="inline-flex min-h-11 items-center rounded-pill border border-[#8DBFBC] px-5 text-sm font-semibold text-[#176F72]">Browse source papers ↓</a><span className="font-mono text-xs text-[#315A58]">{count.toLocaleString('en-IN')} tagged questions</span></div>
+    <header className="mt-5 rounded-[18px] bg-[#E3F1EF] px-6 py-8 text-ink dark:border dark:border-teal-500/30 dark:bg-teal-950/50 sm:px-9">
+      <div className="font-mono text-xs uppercase tracking-[.12em] text-[#176F72] dark:text-teal-300">Official MPSC Mizo syllabus · 5 core units</div>
+      <h1 className="mt-2 font-display text-[clamp(38px,5vw,56px)] font-medium leading-tight text-ink">Mizo &amp; Mizoram Heritage</h1>
+      <p className="mt-3 max-w-[740px] text-base leading-relaxed text-[#315A58] dark:text-teal-100/80">Practise Mizo language, literature, society, Mizoram history, and state geography/polity from past MPSC papers — aligned with MCS Prelims, Mains, Group B, UDC, and LDC syllabi.</p>
+      <div className="mt-5 flex flex-wrap items-center gap-3"><Link to="/library/subjects/mizo" className="inline-flex min-h-11 items-center rounded-pill bg-[#176F72] px-5 text-sm font-semibold text-white dark:bg-teal-500 dark:text-[#0B0F24]">Start Mizo practice →</Link><a href="#mizo-papers" className="inline-flex min-h-11 items-center rounded-pill border border-[#8DBFBC] px-5 text-sm font-semibold text-[#176F72] dark:border-teal-400/50 dark:text-teal-200">Browse source papers ↓</a><span className="font-mono text-xs text-[#315A58] dark:text-teal-200/80">{count.toLocaleString('en-IN')} tagged questions</span></div>
     </header>
 
     <section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Mizo syllabus units">

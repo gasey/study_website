@@ -49,10 +49,28 @@ async def my_mastery(user:Account):
 
 
 @router.get('/api/me/garden')
-async def my_garden(user:Account,subject:list[str]=Query(...,min_length=1,max_length=12)):
+async def my_garden(
+    user: Account,
+    subject: list[str] | None = Query(default=None),
+    subjects: str | None = Query(default=None),
+):
     from ..services import garden
+    resolved: list[str] = []
+    if subject:
+        for raw in subject:
+            for part in raw.split(','):
+                s = part.strip()
+                if s:
+                    resolved.append(s)
+    if subjects:
+        for part in subjects.split(','):
+            s = part.strip()
+            if s:
+                resolved.append(s)
+    if not resolved or len(resolved) > 12:
+        raise HTTPException(422, 'Provide between 1 and 12 subjects')
     async with cursor() as cur:
-        try:return await garden.sections(cur,user,subject)
+        try:return await garden.sections(cur,user,resolved)
         except ValueError as e:raise HTTPException(422,str(e)) from e
 
 

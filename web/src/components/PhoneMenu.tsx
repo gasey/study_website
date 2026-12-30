@@ -1,15 +1,22 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import type { Collection } from '../lib/api'
 import { examCard } from '../lib/examBoard'
 import { PRIMARY_NAV } from '../lib/navigation'
+import { registerBackHandler } from '../lib/nativeBridge'
 
 /** Mobile-web ☰ sheet (design_handoff_finna_redesign → Phone navigation, W1–W4).
  *  Mobile web has no bottom bar, so this sheet also carries the destinations the
  *  old bottom bar held. */
 
 const STUDY_TOOLS = [
+  { label: 'Concept guides', to: '/guides' },
+  { label: 'Vocabulary', to: '/vocabulary' },
+  { label: 'Study desk', to: '/desk' },
+  { label: 'Games', to: '/games' },
+  { label: 'Vault', to: '/vault' },
+  { label: 'Study materials', to: '/materials' },
   { label: 'Atlas', to: '/atlas' },
   { label: 'Chronicle', to: '/chronicle' },
   { label: 'Stats', to: '/stats' },
@@ -38,9 +45,18 @@ export default function PhoneMenu({
   signedIn: boolean
 }) {
   const sheet = useRef<HTMLDivElement>(null)
+  const { pathname } = useLocation()
+  const feedbackHref =
+    pathname && !pathname.startsWith('/feedback')
+      ? '/feedback?from=' + encodeURIComponent(pathname)
+      : '/feedback'
 
   useEffect(() => {
     if (!open) return
+    const unregisterBack = registerBackHandler(() => {
+      onClose()
+      return true
+    })
     const prev = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -50,6 +66,7 @@ export default function PhoneMenu({
     document.body.style.overflow = 'hidden'
     requestAnimationFrame(() => sheet.current?.querySelector<HTMLElement>('a,button')?.focus())
     return () => {
+      unregisterBack()
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = overflow
       prev?.focus?.()
@@ -109,6 +126,17 @@ export default function PhoneMenu({
         </section>
         <div className="fpm-foot">
           <button type="button" className="fpm-chip" onClick={onCycleTheme}>Theme: {themeLabel}</button>
+          <button
+            type="button"
+            className="fpm-chip"
+            onClick={() => {
+              onClose()
+              window.dispatchEvent(new CustomEvent('finna-open-help'))
+            }}
+          >
+            Shortcuts &amp; Help
+          </button>
+          <Link to={feedbackHref} className="fpm-chip" onClick={onClose}>Feedback &amp; complaints</Link>
           <Link to="/index" className="fpm-chip" onClick={onClose}>All pages</Link>
           <button type="button" className="fpm-close" onClick={onClose}>Close</button>
         </div>

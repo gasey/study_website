@@ -34,8 +34,22 @@ export function RouteNavigation(){
 }
 
 export function WorkspaceLoading(){return <div role="status" aria-live="polite" className="mx-auto flex min-h-[55vh] max-w-shell flex-col items-center justify-center gap-4 px-6 py-12"><CatLoader size="lg" label="Opening workspace…"/><div aria-hidden="true" className="cat-indeterminate-bar"><span/></div></div>}
+const CHUNK_RELOAD_KEY='finna:chunk-reload:v1'
+const STALE_CHUNK_RE=/ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i
+
 export class RouteErrorBoundary extends Component<{children:ReactNode},{failed:boolean}>{
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
+  componentDidCatch(error:Error){
+    const msg=`${error?.name||''} ${error?.message||''}`
+    if(!STALE_CHUNK_RE.test(msg))return
+    try{
+      const path=window.location.pathname+window.location.search
+      if(sessionStorage.getItem(CHUNK_RELOAD_KEY)!==path){
+        sessionStorage.setItem(CHUNK_RELOAD_KEY,path)
+        window.location.reload()
+      }
+    }catch{/* ignore storage/reload errors */}
+  }
   render(){return this.state.failed?<section role="alert" className="mx-auto min-h-[50vh] max-w-shell p-8"><h1 className="font-display text-2xl">This workspace couldn’t open</h1><p className="mt-3 text-secondary">Check your connection, then reload this page. Previously saved progress is kept.</p><button className="mt-5 min-h-[44px] rounded-pill bg-ink px-5 text-paper" onClick={()=>window.location.reload()}>Reload this page</button><a className="ml-4 text-link underline" href="/">Home</a></section>:this.props.children}
 }

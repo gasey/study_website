@@ -30,6 +30,7 @@ import {
 import { examCadre, isLdeExam } from '../lib/examCadre'
 import { isTechnicalExam } from '../lib/examTracks'
 import { FLAGSHIP_EXAM_IDS } from '../lib/examPresentation'
+import { SSC_QUICK_EXAMS } from '../lib/examGuideCatalog'
 import { HIDDEN_WRAPPER_EXAMS } from '../lib/examModule'
 import { Avatar } from './ui'
 import QuickFind from './QuickFind'
@@ -53,6 +54,8 @@ const LIBRARY_GROUPS: { label: string; items: { t: string; d: string; to: string
       { t: 'Build a test', d: 'Pick subjects and length, start practising', to: '/practice/build' },
       { t: 'Revise', d: 'Saved questions and mistakes due today', to: '/revise' },
       { t: 'Finna Garden', d: 'Grow each exam section with daily practice', to: '/garden' },
+      { t: 'Games', d: 'Daily Five, Speed round, Quest and quick drills', to: '/games' },
+      { t: 'Study desk', d: 'Focus timer, personal notes and study groups', to: '/desk' },
     ],
   },
   {
@@ -71,6 +74,7 @@ const LIBRARY_GROUPS: { label: string; items: { t: string; d: string; to: string
     items: [
       { t: 'Study materials', d: 'Notes and sets shared by learners', to: '/materials' },
       { t: 'Create & contribute', d: 'Share your notes and questions', to: '/create' },
+      { t: 'Feedback & Support', d: 'Report a bug, complaint, or request a paper', to: '/feedback' },
     ],
   },
 ]
@@ -87,6 +91,7 @@ const ACCOUNT_LINKS: { label: string; to: string }[] = [
   { label: 'Rewards & avatar', to: '/profile/rewards' },
   { label: 'Plan & billing', to: '/billing' },
   { label: 'Settings', to: '/account/security' },
+  { label: 'Feedback & Support', to: '/feedback' },
 ]
 
 const USERS_ICON =
@@ -138,20 +143,21 @@ export default function Header() {
         setAccess({ grants: [], assigned: false })
         setAccount({ authenticated: false })
       }
-      getProgressSummary()
-        .then((p) => {
-          if (live && run === version) setStreak(p.current_streak)
-        })
-        .catch(() => {})
       getAccountSession(forceSession)
         .then(async (a) => {
           if (!live || run !== version) return
           setAccount(a)
           if (!a.authenticated) {
+            setStreak(null)
             setUnread(null)
             setAccess({ grants: [], assigned: false })
             return
           }
+          getProgressSummary()
+            .then((p) => {
+              if (live && run === version) setStreak(p.current_streak)
+            })
+            .catch(() => {})
           const s = await reviewSession()
           if (!live || run !== version) return
           setAccess({
@@ -561,6 +567,17 @@ export default function Header() {
                     <button type="button" role="menuitem" className="fh-account-item" onClick={cycleTheme}>
                       Theme: {themeLabel}
                     </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="fh-account-item"
+                      onClick={() => {
+                        closeMenu()
+                        window.dispatchEvent(new CustomEvent('finna-open-help'))
+                      }}
+                    >
+                      Shortcuts &amp; Help
+                    </button>
                     {staff.length > 0 && (
                       <Link to={staff[0].to} role="menuitem" className="fh-account-item" onClick={closeMenu}>
                         {staff[0].label}
@@ -599,8 +616,6 @@ export default function Header() {
                       className={'fh-board-pill' + (b.id === board ? ' is-active' : '')}
                       onClick={() => {
                         chooseBoard(b.id)
-                        closeMenu()
-                        navigate(HOME_PATH)
                       }}
                     >
                       {b.label}
@@ -609,29 +624,77 @@ export default function Header() {
                   )
                 })}
                 <Link
-                  to={EXAMS_PATH}
+                  to={board === 'ssc' ? '/exams/ssc' : EXAMS_PATH}
                   className="fh-panel-more"
                   style={{ marginLeft: 'auto', marginTop: 0 }}
                   onClick={closeMenu}
                 >
-                  Browse all MPSC exams →
+                  {board === 'ssc' ? 'Open full SSC Guide →' : 'Browse all MPSC exams →'}
                 </Link>
               </div>
-              {examGroups.map((g) => (
-                <div key={g.id} className="fh-panel-col">
-                  <span className="fh-eyebrow">{g.label}</span>
-                  {g.cards.slice(0, PANEL_ROWS).map((c) => (
-                    <Link key={c.exam.id} to={examHref(c.exam)} className="fh-exam-row" onClick={closeMenu}>
-                      <span className={'fh-stamp fh-slot-' + c.slot}>{c.short}</span>
-                      <span className="fh-exam-title">{c.exam.title}</span>
+              {board === 'ssc' ? (
+                <>
+                  <div className="fh-panel-col">
+                    <span className="fh-eyebrow">SSC Graduate &amp; 10+2</span>
+                    {SSC_QUICK_EXAMS.filter((x) => x.id === 'cgl' || x.id === 'chsl' || x.id === 'cpo').map((item) => (
+                      <Link key={item.id} to={item.to} className="fh-exam-row" onClick={closeMenu}>
+                        <span className={'fh-stamp fh-slot-' + item.slot}>{item.short}</span>
+                        <span className="fh-exam-title">{item.title}</span>
+                      </Link>
+                    ))}
+                    <Link to="/exams/ssc?branch=cgl-jso" className="fh-exam-row" onClick={closeMenu}>
+                      <span className="fh-stamp fh-slot-1">JSO</span>
+                      <span className="fh-exam-title">SSC CGL — Junior Statistical Officer</span>
                     </Link>
+                  </div>
+                  <div className="fh-panel-col">
+                    <span className="fh-eyebrow">SSC 10th, Technical &amp; Skill</span>
+                    {SSC_QUICK_EXAMS.filter((x) => x.id === 'mts' || x.id === 'gd' || x.id === 'je-civil' || x.id === 'steno').map((item) => (
+                      <Link key={item.id} to={item.to} className="fh-exam-row" onClick={closeMenu}>
+                        <span className={'fh-stamp fh-slot-' + item.slot}>{item.short}</span>
+                        <span className="fh-exam-title">{item.title}</span>
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="fh-panel-col">
+                    <span className="fh-eyebrow">SSC Resources</span>
+                    <Link to="/exams/ssc" className="fh-exam-row" onClick={closeMenu}>
+                      <span className="fh-stamp fh-slot-1">SSC</span>
+                      <span className="fh-exam-title">Official Schemes &amp; Syllabus (10 tracks)</span>
+                    </Link>
+                    <Link to="/exams/ssc?view=topics" className="fh-exam-row" onClick={closeMenu}>
+                      <span className="fh-stamp fh-slot-0">CHK</span>
+                      <span className="fh-exam-title">Syllabus Revision Checklists</span>
+                    </Link>
+                    <Link to="/exams/ssc?view=practice&practice_mode=recall" className="fh-exam-row" onClick={closeMenu}>
+                      <span className="fh-stamp fh-slot-5">RCL</span>
+                      <span className="fh-exam-title">Syllabus Recall Prompts</span>
+                    </Link>
+                    <Link to="/materials" className="fh-exam-row" onClick={closeMenu}>
+                      <span className="fh-stamp fh-slot-3">PYQ</span>
+                      <span className="fh-exam-title">SSC PYQ Revision Sheets</span>
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {examGroups.map((g) => (
+                    <div key={g.id} className="fh-panel-col">
+                      <span className="fh-eyebrow">{g.label}</span>
+                      {g.cards.slice(0, PANEL_ROWS).map((c) => (
+                        <Link key={c.exam.id} to={examHref(c.exam)} className="fh-exam-row" onClick={closeMenu}>
+                          <span className={'fh-stamp fh-slot-' + c.slot}>{c.short}</span>
+                          <span className="fh-exam-title">{c.exam.title}</span>
+                        </Link>
+                      ))}
+                      <Link to={g.moreTo} className="fh-panel-more" onClick={closeMenu}>
+                        {`${g.moreLabel} (${g.cards.length}) →`}
+                      </Link>
+                    </div>
                   ))}
-                  <Link to={g.moreTo} className="fh-panel-more" onClick={closeMenu}>
-                    {`${g.moreLabel} (${g.cards.length}) →`}
-                  </Link>
-                </div>
-              ))}
-              {examGroups.length === 0 && <p className="fh-panel-empty">Loading exams…</p>}
+                  {examGroups.length === 0 && <p className="fh-panel-empty">Loading exams…</p>}
+                </>
+              )}
             </div>
           )}
 

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 from psycopg.types.json import Jsonb
 from ..db import cursor
+from ..deps import require_account
 from ..services.review_identity import Actor, identity, require_role, grants
 from ..services.editorial_access import assigned, source_version
 from ..services import bank_review
@@ -228,11 +229,11 @@ async def decide(rid:int,body:Decision,actor:Account):
         return {'state':state}
 
 @router.post('/view')
-async def view(body:View,actor:Account):
+async def view(body:View,user_id:Annotated[str,Depends(require_account)]):
     async with cursor() as cur:
-        await no_assessment(cur,actor.id)
+        await no_assessment(cur,user_id)
         await cur.execute('''SELECT 1 WHERE EXISTS(SELECT 1 FROM answer_reveals WHERE user_id=%s AND canonical_id=%s)
-          OR EXISTS(SELECT 1 FROM attempts WHERE user_id=%s AND canonical_id=%s)''',(actor.id,body.canonical_id,actor.id,body.canonical_id))
+          OR EXISTS(SELECT 1 FROM attempts WHERE user_id=%s AND canonical_id=%s)''',(user_id,body.canonical_id,user_id,body.canonical_id))
         if not await cur.fetchone():raise HTTPException(403,'Check or show this question’s answer before viewing related dated context')
         await cur.execute('''SELECT e.*,r.payload FROM current_affairs_entities e
           JOIN current_affairs_revisions r ON r.id=e.live_revision AND r.state='published'
@@ -261,7 +262,7 @@ async def view(body:View,actor:Account):
             facts=[{**f.model_dump(mode='json'),'recheck_due':f.review_due<date.today()} for f in p.facts]
             facts.sort(key=lambda f:(f['period_end'] or f['period_start'] or f['effective_on'] or '',f['source_date'] or ''),reverse=True)
             items.append({'id':e['id'],'name':e['name'],'jurisdiction':e['jurisdiction'],'predicate':e['predicate'],'version':e['version'],'comparison':p.comparison.model_dump(mode='json'),'facts':facts,'questions':related})
-        for qid in sorted(exposed):await record_reveal(cur,actor.id,qid)
+        for qid in sorted(exposed):await record_reveal(cur,user_id,qid)
         return {'items':items,'message':'Dated context leaves historical answers and scoring unchanged. Linked questions enter the normal 30-minute review window.'}
 
 @router.get('/sources')

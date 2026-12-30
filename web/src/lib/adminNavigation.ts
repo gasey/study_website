@@ -33,6 +33,8 @@ export const ADMIN_SECTIONS=[
  ['discussions','Discussion moderation','inbox','owner','Review reported discussions and moderation decisions.'],
  ['moderation','Community moderation','inbox','owner','Inspect reported posts, profiles and community flags.'],
  ['desks','Study desk reports','inbox','owner','Investigate reports from private study desks.'],
+ ['desk-channel','Desk channel','inbox','staff','Publish, schedule, pin, edit and manage Finna Desk study channel posts, quiz polls and notices.'],
+ ['feedback','Feedback & complaints','inbox','staff','Review learner bug reports, complaints, feature ideas and question feedback, and send replies.'],
  ['privacy','Privacy requests','inbox','owner','Review and resolve owned account privacy and correction requests.'],
 
  // 2. Making and correcting bank content.
@@ -187,9 +189,11 @@ export const CONTROL_CENTRE_SECTIONS: readonly ControlCentreSection[] = [
  {
   id: 'community',
   label: 'Community',
-  description: 'Moderation queue, discussions, study desk reports, and community proposals.',
+  description: 'Finna Desk study channel, learner feedback & complaints, moderation queue, discussions, study desk reports, and community proposals.',
   defaultTab: 'moderation',
   tabs: [
+   { tab: 'desk-channel', label: 'Desk channel' },
+   { tab: 'feedback', label: 'Feedback & complaints' },
    { tab: 'moderation', label: 'Moderation' },
    { tab: 'discussions', label: 'Discussions' },
    { tab: 'desks', label: 'Desk reports' },

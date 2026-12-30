@@ -137,8 +137,14 @@ export async function deskRead<T>(path: string): Promise<T> {
     headers: { "x-device-id": deviceId() },
   });
   if (!r.ok) {
-    const e = await r.json();
-    throw new Error(e.detail || "Your desk could not load");
+    let msg = "Your desk could not load";
+    try {
+      const e = await r.json();
+      if (e?.detail) msg = typeof e.detail === "string" ? e.detail : msg;
+    } catch {
+      /* non-JSON gateway/error page */
+    }
+    throw new Error(msg);
   }
   const data = await r.json();
   if (run !== epoch || owner !== sync.userId)

@@ -279,7 +279,7 @@ export default function Community() {
           <Link to="/community/feed" className="fcom-nav-add is-quiet">Question discussions →</Link>
         </nav>
 
-        <main className="fcom-main">
+        <div className="fcom-main">
           {view === 'thread' && threadId ? (
             <ThreadView id={threadId} signedIn={!!signedIn} onBack={() => navigate(-1)} />
           ) : view === 'rooms' ? (
@@ -334,7 +334,7 @@ export default function Community() {
               />
             </>
           )}
-        </main>
+        </div>
 
         <aside className="fcom-rail">
           {view === 'room' && room && (

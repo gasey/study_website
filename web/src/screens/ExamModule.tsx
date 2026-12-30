@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   getCollection,
+  getEssayCatalog,
   getExamBookmarks,
   getExamProgress,
   getExamStudyTopics,
@@ -18,6 +19,7 @@ import {
   setPrimaryExam,
   type CollectionDetail,
   type CollectionPaper,
+  type EssayCatalog,
   type ExamProgressSummary,
   type ExamStudyTopics,
   type MockSummary,
@@ -39,9 +41,11 @@ import {
   EXAM_TABS,
   RELATED_NOTE,
   RELATION_LABEL,
+  WRITING_TAB,
   examConfig,
   examFamily,
   examRelations,
+  normalizePaperNumber,
   paperTitle,
   readRevised,
   resolveSections,
@@ -55,8 +59,8 @@ import {
   type ResolvedSection,
 } from '../lib/examModule'
 import ConceptBook from '../components/ConceptBook'
+import ExamCountdownBanner from '../components/ExamCountdownBanner'
 import ModuleEssayTrends from '../components/ModuleEssayTrends'
-import OfflineBanner from '../components/OfflineBanner'
 import { accountContext } from '../lib/accountContext'
 import { readLatestExamBookmark } from '../lib/moduleBookmark'
 
@@ -97,6 +101,7 @@ export default function ExamModule() {
   const [actionError, setActionError] = useState('')
   const [progress, setProgress] = useState<ExamProgressSummary | null>(null)
   const [mocks, setMocks] = useState<MockSummary[]>([])
+  const [writingCatalog, setWritingCatalog] = useState<EssayCatalog | null>(null)
   const [siblingTitles, setSiblingTitles] = useState<Record<string, string>>({})
   const [dismissed, setDismissed] = useState<string[]>(() => {
     try {
@@ -111,7 +116,7 @@ export default function ExamModule() {
   const branchMeta = useMemo(
     () =>
       c
-        ? extractTechnicalSections(c.section_list)
+        ? extractTechnicalSections(c.section_list.filter((s) => s.questions > 0))
         : { commonPaths: [] as string[], commonLabel: 'Common papers', branchOptions: [] },
     [c],
   )
@@ -142,10 +147,16 @@ export default function ExamModule() {
   const activeSectionPathsKey = (activeSectionPaths || []).join(',')
 
   const scopedCollection = useMemo<CollectionDetail | null>(() => {
-    if (!c || !activeSectionPaths?.length) return c
+    if (!c) return null
+    const nonEmptySections = c.section_list.filter((s) => s.questions > 0)
+    if (!activeSectionPaths?.length) {
+      return nonEmptySections.length === c.section_list.length
+        ? c
+        : { ...c, section_list: nonEmptySections }
+    }
     const allowed = new Set(activeSectionPaths)
     const paperList = c.paper_list.filter((p) => Boolean(p.section_path && allowed.has(p.section_path)))
-    const sectionList = c.section_list.filter((s) => allowed.has(s.path))
+    const sectionList = nonEmptySections.filter((s) => allowed.has(s.path))
     const questions = sectionList.reduce((acc, s) => acc + s.questions, 0)
     const scorable = sectionList.reduce((acc, s) => acc + s.scorable, 0)
     const practiceCount = paperList.reduce((acc, p) => acc + p.practice_count, 0)
@@ -234,6 +245,25 @@ export default function ExamModule() {
       live = false
     }
   }, [id, retry, activeSectionPathsKey])
+
+  const hasDescriptivePapers = Boolean(c?.paper_list.some((p) => p.descriptive > 0))
+  useEffect(() => {
+    if (!c || !hasDescriptivePapers) {
+      setWritingCatalog(null)
+      return
+    }
+    let live = true
+    getEssayCatalog('essay', { collection_id: c.id })
+      .then((res) => {
+        if (live) setWritingCatalog(res)
+      })
+      .catch(() => {
+        if (live) setWritingCatalog(null)
+      })
+    return () => {
+      live = false
+    }
+  }, [c, hasDescriptivePapers, retry])
 
   // Titles for related exams come from their own collections, never a guess.
   useEffect(() => {
@@ -340,7 +370,6 @@ export default function ExamModule() {
     return (
       <div className="fexam">
         <div className="fexam-wrap">
-          <OfflineBanner lastLoadedAt={null} onRetry={() => setRetry((n) => n + 1)} retrying={false} />
           <p className="fexam-empty">This exam could not load. <button type="button" onClick={() => setRetry((n) => n + 1)}>Try again</button></p>
         </div>
       </div>
@@ -365,6 +394,14 @@ export default function ExamModule() {
   const family = examFamily(activeC.id)
   const isSaved = saved.includes(id)
   const isMain = primary === id
+  const writingKinds = writingCatalog?.kinds || null
+  const writingTotal = writingKinds
+    ? writingKinds.essay + writingKinds.letter + writingKinds.precis + writingKinds.comprehension
+    : 0
+  const showWritingTab = writingTotal > 0 || tab === 'writing'
+  const visibleTabs = showWritingTab
+    ? [...EXAM_TABS.slice(0, 4), WRITING_TAB, ...EXAM_TABS.slice(4)]
+    : EXAM_TABS
   const sameSibling = rel.siblings.find((s) => s.rel === 'same')
   const showSuggest = !!sameSibling && signedIn && isSaved && !saved.includes(sameSibling.id) && !dismissed.includes(id + '>' + sameSibling.id)
   const dismissSuggest = () => {
@@ -425,6 +462,12 @@ export default function ExamModule() {
               </button>
             </div>
           </div>
+          <ExamCountdownBanner
+            variant="exam"
+            examId={c.id}
+            examTitle={c.title}
+            signedIn={Boolean(signedIn)}
+          />
           {actionError && <p role="alert" className="fexam-alert">{actionError}</p>}
           {showSuggest && sameSibling && (
             <div className="fexam-suggest">
@@ -566,9 +609,12 @@ export default function ExamModule() {
             </div>
           )}
           <nav role="tablist" aria-label="Exam sections" className="fexam-tabs">
-            {EXAM_TABS.map((t) => (
+            {visibleTabs.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => setTab(t.id)}>
-                {t.label}
+                <span>{t.label}</span>
+                {t.id === 'writing' && writingTotal > 0 && (
+                  <span className="fexam-tab-count">{writingTotal}</span>
+                )}
               </button>
             ))}
           </nav>
@@ -576,7 +622,7 @@ export default function ExamModule() {
       </div>
 
       <div className={'fexam-wrap fexam-body' + (tab === 'practice' ? ' is-wide' : '')}>
-        <main className="fexam-main-col">
+        <div className="fexam-main-col">
           {tab === 'overview' && (
             <Overview
               c={activeC}
@@ -589,6 +635,7 @@ export default function ExamModule() {
               saved={saved}
               busy={busy}
               siblingTitles={siblingTitles}
+              writingKinds={writingKinds}
               onSave={(sid) => void toggleSave(sid)}
               setTab={setTab}
             />
@@ -619,16 +666,29 @@ export default function ExamModule() {
               <ExamPractice
                 key={id + ':practice:' + (activeBranchKey || 'all') + ':' + (includeCommon ? '1' : '0')}
                 collectionId={activeC.id}
-                sections={activeC.section_list}
+                sections={activeC.section_list.filter((s) => s.questions > 0)}
                 title={activeBranchOpt ? `${card.short} · ${activeBranchOpt.shortLabel}` : card.short}
                 hasWritten={activeC.paper_list.some((p) => p.descriptive > 0)}
+                writingTotal={writingTotal}
+                onOpenWritingTab={() => setTab('writing')}
                 syllabusSections={activeC.id === 'combined-prelims' ? resolveSections(cfg, topics, sectionTopics) : undefined}
                 forcedSectionPaths={activeSectionPaths}
               />
             </Suspense>
           )}
-          {tab === 'mocks' && <Mocks c={activeC} intro={cfg.mockIntro} mocks={mocks} signedIn={!!signedIn} />}
-        </main>
+          {tab === 'writing' && (
+            <ModuleEssayTrends collectionId={activeC.id} examTitle={activeC.title} standalone />
+          )}
+          {tab === 'mocks' && (
+            <Mocks
+              c={activeC}
+              intro={cfg.mockIntro}
+              mocks={mocks}
+              signedIn={!!signedIn}
+              activeSectionPaths={activeSectionPaths}
+            />
+          )}
+        </div>
         {tab !== 'practice' && (
           <aside className="fexam-rail">
             <Carousel />
@@ -685,6 +745,16 @@ function useRevised() {
 
 const revisedKey = (examId: string, s: ResolvedSection, topicId: string) => examId + '|' + s.code + '|' + topicId
 
+function visibleResolvedSections(
+  cfg: ReturnType<typeof examConfig>,
+  topics: ExamStudyTopics | null,
+  sectionTopics: Record<string, ExamStudyTopics | null>,
+): ResolvedSection[] {
+  const resolved = resolveSections(cfg, topics, sectionTopics)
+  if (!topics) return resolved
+  return resolved.filter((s) => s.questions > 0 || (s.staticTopics && s.staticTopics.length > 0))
+}
+
 function RevisedRow({
   c,
   topics,
@@ -695,7 +765,7 @@ function RevisedRow({
   sectionTopics: Record<string, ExamStudyTopics | null>
 }) {
   const [revised] = useRevised()
-  const sections = resolveSections(
+  const sections = visibleResolvedSections(
     examConfig(c, { cadre: examCadre(c.id, c.title), technical: isTechnicalExam(c.id, c.title) }),
     topics,
     sectionTopics,
@@ -743,6 +813,7 @@ function Overview({
   saved,
   busy,
   siblingTitles,
+  writingKinds,
   onSave,
   setTab,
 }: {
@@ -756,10 +827,11 @@ function Overview({
   saved: string[]
   busy: boolean
   siblingTitles: Record<string, string>
+  writingKinds: EssayCatalog['kinds'] | null
   onSave: (id: string) => void
   setTab: (t: ExamTab, extra?: Record<string, string>) => void
 }) {
-  const sections = resolveSections(cfg, topics, sectionTopics)
+  const sections = visibleResolvedSections(cfg, topics, sectionTopics)
   const rel = examRelations(c.id)
   const gateMock = cfg.gate ? mocks.find((m) => m.section_path && /aptitude|ii/i.test(m.section_path) && m.n_correct != null) : undefined
   // Paper II: 100 questions × 2 marks = 200 marks; one-third lost for a wrong answer.
@@ -812,7 +884,7 @@ function Overview({
               <span className={'fexam-kicker' + (p.gate ? ' is-warn' : ' is-link')}>{p.kicker}</span>
               <h3>{p.h}</h3>
               <p>{p.text}</p>
-              {p.gate && (
+              {p.gate && c.id === 'combined-prelims' && (
                 <>
                   <div className="fexam-gate" role="img" aria-label={gatePct == null ? 'Pass mark at 33%' : 'Last Paper II mock ' + Math.round(gatePct * 100) + '%; pass mark 33%'}>
                     {gatePct != null && <span className={gatePct >= 0.33 ? 'is-pass' : 'is-fail'} style={{ width: Math.min(100, gatePct * 100) + '%' }} />}
@@ -824,6 +896,11 @@ function Overview({
                       : 'Your last Paper II mock: about ' + Math.round(gatePct * 200) + ' of 200. ' + (gatePct >= 0.33 ? 'Above the pass mark.' : 'Below the 66 pass mark.')}
                   </span>
                 </>
+              )}
+              {p.gate && c.id === 'ldc' && (
+                <span className="fexam-muted">
+                  Pass mark: 50% in Basic Computer Knowledge. Take a practice set or mock to check readiness.
+                </span>
               )}
               <div className="fexam-papercard-actions">
                 {p.sectionPath && (
@@ -919,9 +996,34 @@ function Overview({
           <div className="bk-shelf-ledge" aria-hidden="true" />
         </section>
       )}
-      {c.paper_list.some((p) => p.descriptive > 0) && (
-        <ModuleEssayTrends collectionId={c.id} examTitle={c.title} />
-      )}
+      {writingKinds &&
+        writingKinds.essay + writingKinds.letter + writingKinds.precis + writingKinds.comprehension > 0 && (
+          <section className="fexam-card fexam-writing-callout" aria-label="Essays and writing papers">
+            <div className="fexam-writing-callout-copy">
+              <span className="fexam-kicker fexam-kicker--violet">Essays &amp; Writing</span>
+              <strong>Past writing prompts &amp; recurring themes by year</strong>
+              <span className="fexam-muted">
+                {[
+                  writingKinds.essay > 0 ? `${writingKinds.essay} ${writingKinds.essay === 1 ? 'essay' : 'essays'}` : null,
+                  writingKinds.letter > 0 ? `${writingKinds.letter} ${writingKinds.letter === 1 ? 'letter' : 'letters'}` : null,
+                  writingKinds.precis > 0 ? `${writingKinds.precis} précis` : null,
+                  writingKinds.comprehension > 0
+                    ? `${writingKinds.comprehension} ${writingKinds.comprehension === 1 ? 'passage' : 'passages'}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="fexam-btn fexam-btn--violet"
+              onClick={() => setTab('writing')}
+            >
+              Open Essays &amp; Writing →
+            </button>
+          </section>
+        )}
     </div>
   )
 }
@@ -944,7 +1046,7 @@ function Syllabus({
   setTab: (t: ExamTab, extra?: Record<string, string>) => void
 }) {
   const [revised, toggle] = useRevised()
-  const sections = resolveSections(cfg, topics, sectionTopics)
+  const sections = visibleResolvedSections(cfg, topics, sectionTopics)
   const papers = Array.from(new Set(sections.map((s) => s.paper)))
   const [paper, setPaper] = useState<'all' | 'I' | 'II'>(() =>
     initialPaper === 'I' || initialPaper === 'II' ? initialPaper : 'all',
@@ -1058,9 +1160,6 @@ function Syllabus({
           <strong>Note 3:</strong> Appearing in both Paper I and Paper II is mandatory for evaluation.
         </div>
       )}
-      {c.paper_list.some((p) => p.descriptive > 0) && (
-        <ModuleEssayTrends collectionId={c.id} examTitle={c.title} />
-      )}
       <p className="fexam-muted fexam-note">
         Ticks are your own revision checklist and stay on this device. Question counts are past-paper questions in the bank, including booklet copies; they do not
         confirm full syllabus coverage.
@@ -1082,18 +1181,54 @@ interface PaperRow {
 }
 
 function paperRows(c: CollectionDetail, from?: string): PaperRow[] {
-  const groups = c.id === 'combined-prelims' ? groupMcsBooklets(c.paper_list) : groupSourceBooklets(c.paper_list)
+  const usable = c.paper_list.filter((p) => p.questions > 0 || p.descriptive > 0)
+  const groups = c.id === 'combined-prelims' ? groupMcsBooklets(usable) : groupSourceBooklets(usable)
   return groups.map((g) => {
     const p = representativeBooklet(g)
+    const normNum = normalizePaperNumber(p.paper_number)
     const paperNum: 'I' | 'II' | null =
-      p.paper_number === 'II' || p.section_path === 'aptitude'
+      normNum === 'II' || p.section_path === 'aptitude'
         ? 'II'
-        : p.paper_number === 'I' || p.section_path === 'gs'
+        : normNum === 'I' || p.section_path === 'gs'
           ? 'I'
           : null
     const seriesCount = c.id === 'combined-prelims' ? g.papers.length : g.papers.filter((x) => sourceBookletIdentity(x)).length
     return { key: c.id + ':' + g.id, paper: p, examId: c.id, year: p.year, paperNum, series: seriesCount, from }
   })
+}
+
+function disambiguatePaperTitles(rows: PaperRow[]): Map<string, { title: string; detail: string }> {
+  const base = new Map<string, { title: string; detail: string }>()
+  const counts = new Map<string, PaperRow[]>()
+  for (const r of rows) {
+    const t = paperTitle(r.paper, r.examId)
+    base.set(r.key, t)
+    const sig = `${r.examId}|${r.year ?? ''}|${t.title.toLowerCase()}`
+    const bucket = counts.get(sig)
+    if (bucket) bucket.push(r)
+    else counts.set(sig, [r])
+  }
+  for (const bucket of counts.values()) {
+    if (bucket.length <= 1) continue
+    const qSet = new Set(bucket.map((r) => r.paper.questions))
+    const labelSet = new Set(bucket.map((r) => (r.paper.paper_label || r.paper.paper_number || '').trim()).filter(Boolean))
+    bucket.forEach((r, idx) => {
+      const cur = base.get(r.key)!
+      const paperTag = normalizePaperNumber(r.paper.paper_number)
+      let suffix = ''
+      if (qSet.size > 1 && r.paper.questions > 0) {
+        suffix = `${r.paper.questions} Qs`
+      } else if (labelSet.size > 1 && r.paper.paper_label) {
+        suffix = r.paper.paper_label.trim()
+      } else if (paperTag) {
+        suffix = `Paper ${paperTag}`
+      } else {
+        suffix = `Set ${idx + 1}`
+      }
+      base.set(r.key, { ...cur, title: `${cur.title} (${suffix})` })
+    })
+  }
+  return base
 }
 
 function Papers({
@@ -1193,6 +1328,7 @@ function Papers({
         schemeFilter === 'all' ||
         (schemeFilter === 'current' ? !isEarlierRow(r) : isEarlierRow(r))),
   )
+  const shownTitles = useMemo(() => disambiguatePaperTitles(shown), [shown])
   const paperMockExtra = c.id === 'combined-prelims' ? '&minutes=120' : ''
 
   return (
@@ -1280,9 +1416,10 @@ function Papers({
       <div className="fexam-card fexam-list">
         {shown.length === 0 && <p className="fexam-empty">No papers match those filters.</p>}
         {shown.map((r) => {
-          const t = paperTitle(r.paper, r.examId)
+          const t = shownTitles.get(r.key) || paperTitle(r.paper, r.examId)
           const base = '/exams/' + encodeURIComponent(r.examId)
           const pid = encodeURIComponent(r.paper.id)
+          const canMock = r.paper.questions > 0 && (r.paper.scorable > 0 || r.paper.practice_count > 0)
           return (
             <div key={r.key} className="fexam-paper">
               <span className="fexam-year">{r.year ?? '—'}</span>
@@ -1305,8 +1442,10 @@ function Papers({
               >
                 {r.paper.questions === 0 && r.paper.source_pdf_url ? 'Open paper PDF' : 'Read & answer'}
               </Link>
-              {r.paper.allow_timed_test && r.paper.scorable >= 10 && (
-                <Link to={`${base}/mock?paper=${pid}${paperMockExtra}`} className="fexam-link-btn is-strong">Take as mock</Link>
+              {canMock && (
+                <Link to={`${base}/mock?paper=${pid}${paperMockExtra}`} className="fexam-link-btn is-strong">
+                  Take timed mock →
+                </Link>
               )}
             </div>
           )
@@ -1318,54 +1457,160 @@ function Papers({
 
 /* ---------------- Mock tests ---------------- */
 
-function Mocks({ c, intro, mocks, signedIn }: { c: CollectionDetail; intro: string; mocks: MockSummary[]; signedIn: boolean }) {
+const NEG_MARKING_EXAMS = new Set([
+  'udc',
+  'ldc',
+  'assistant',
+  'combined-prelims',
+  'group-b-non-gazetted',
+  'group-b-gazetted',
+  'aao-t-w-aaao-field-facilitator-2',
+  'cooperative-audit-officer',
+  'junior-accounts-officer',
+  'mes',
+])
+
+function Mocks({
+  c,
+  intro,
+  mocks,
+  signedIn,
+  activeSectionPaths,
+}: {
+  c: CollectionDetail
+  intro: string
+  mocks: MockSummary[]
+  signedIn: boolean
+  activeSectionPaths?: string[]
+}) {
   const isPrelims = c.id === 'combined-prelims'
-  const neg = c.id === 'udc' || c.id === 'assistant' || isPrelims ? '&neg=0.33' : ''
+  const hasNeg = NEG_MARKING_EXAMS.has(c.id)
+  const neg = hasNeg ? '&neg=0.33' : ''
   const base = '/exams/' + encodeURIComponent(c.id)
+  const quickMins = isPrelims ? 24 : 20
+  const scopedSection = activeSectionPaths?.length === 1 ? activeSectionPaths[0] : null
+  const scopedSectionParam = scopedSection ? `&section=${encodeURIComponent(scopedSection)}` : ''
   const cards: { t: string; d: string; to: string; primary?: boolean }[] = []
-  const sections = c.section_list.filter((s) => s.scorable >= 20)
-  if (sections.length >= 2) {
-    for (const s of sections.slice(0, 2)) {
-      const quickMins = isPrelims ? 24 : 20
+
+  const sections = c.section_list.filter((s) => s.questions > 0 && s.scorable >= 10)
+  if (scopedSection) {
+    const matchedSection = sections.find((s) => s.path === scopedSection) || c.section_list.find((s) => s.path === scopedSection)
+    if (matchedSection && (matchedSection.scorable > 0 || matchedSection.questions > 0)) {
+      cards.push({
+        t: matchedSection.title.replace(/^Paper\s+(I+)\s*·\s*/, 'Paper $1 · ') + ' · quick mock',
+        d: `20 questions · ${quickMins} minutes` + (hasNeg ? ' · −⅓ negative' : ''),
+        to: `${base}/mock?section=${encodeURIComponent(scopedSection)}&count=20&minutes=${quickMins}${neg}`,
+        primary: true,
+      })
+    }
+  } else if (sections.length >= 2) {
+    for (const s of sections.slice(0, 6)) {
       cards.push({
         t: s.title.replace(/^Paper\s+(I+)\s*·\s*/, 'Paper $1 · ') + ' · quick mock',
-        d: `20 questions · ${quickMins} minutes` + (isPrelims ? ' · −⅓ negative' : '') + (isPrelims && /aptitude/i.test(s.path) ? ' · 33% qualifying gate' : ''),
+        d:
+          `20 questions · ${quickMins} minutes` +
+          (hasNeg ? ' · −⅓ negative' : '') +
+          (isPrelims && /aptitude/i.test(s.path) ? ' · 33% qualifying gate' : ''),
         to: `${base}/mock?section=${encodeURIComponent(s.path)}&count=20&minutes=${quickMins}${neg}`,
         primary: true,
       })
     }
-  } else if (c.scorable >= 20 || c.practice_count >= 20) {
-    cards.push({ t: 'Quick mock', d: 'Mixed questions from past papers, timed', to: `/practice?mode=mock&exam=${encodeURIComponent(c.id)}${neg}`, primary: true })
+  } else if (sections.length === 1) {
+    const s = sections[0]
+    cards.push({
+      t: s.title.replace(/^Paper\s+(I+)\s*·\s*/, 'Paper $1 · ') + ' · quick mock',
+      d: `20 questions · ${quickMins} minutes` + (hasNeg ? ' · −⅓ negative' : ''),
+      to: `${base}/mock?section=${encodeURIComponent(s.path)}&count=20&minutes=${quickMins}${neg}`,
+      primary: true,
+    })
+  } else if (c.scorable >= 10 || c.practice_count >= 10) {
+    cards.push({
+      t: 'Quick mock',
+      d: 'Mixed questions from past papers, timed' + (hasNeg ? ' · −⅓ negative' : ''),
+      to: `/practice?mode=mock&exam=${encodeURIComponent(c.id)}${neg}`,
+      primary: true,
+    })
   }
-  // Latest full paper per paper number that the bank allows as a timed test.
-  const latest = new Map<string, CollectionPaper>()
-  for (const p of [...c.paper_list].sort((a, b) => (b.year || 0) - (a.year || 0))) {
-    if (!p.allow_timed_test || p.scorable < 10) continue
-    const k = p.paper_number || p.section_path || 'paper'
-    if (!latest.has(k)) latest.set(k, p)
-  }
-  for (const p of Array.from(latest.values()).slice(0, 2)) {
-    const t = paperTitle(p, c.id)
-    const fullExtra = isPrelims ? '&minutes=120' : ''
-    cards.push({ t: 'Full ' + t.title.split(' · ').slice(0, 2).join(' · ') + (p.year ? ' · ' + p.year : ''), d: t.detail, to: `${base}/mock?paper=${encodeURIComponent(p.id)}${fullExtra}` })
-  }
+
+  const scorablePaperRows = useMemo(() => {
+    const allRows = paperRows(c).filter(
+      (r) => r.paper.questions > 0 && (r.paper.scorable > 0 || r.paper.practice_count > 0),
+    )
+    return allRows.sort(
+      (a, b) =>
+        (b.year || 0) - (a.year || 0) ||
+        (normalizePaperNumber(a.paper.paper_number) || '').localeCompare(normalizePaperNumber(b.paper.paper_number) || '') ||
+        a.key.localeCompare(b.key),
+    )
+  }, [c])
+
+  const mockPaperTitles = useMemo(() => disambiguatePaperTitles(scorablePaperRows), [scorablePaperRows])
+  const fullExtra = isPrelims ? '&minutes=120' : ''
+  const randomBuilderHref = `/practice?mode=mock&exam=${encodeURIComponent(c.id)}&builder=random${neg}${scopedSectionParam}`
 
   return (
     <div className="fexam-stack">
       <p className="fexam-intro">{intro}</p>
-      {cards.length ? (
-        <div className="fexam-mocks">
-          {cards.map((m) => (
-            <div key={m.to} className="fexam-card fexam-mock">
-              <strong>{m.t}</strong>
-              <span className="fexam-muted">{m.d}</span>
-              <Link to={m.to} className={'fexam-btn' + (m.primary ? '' : ' is-soft')}>Start</Link>
-            </div>
-          ))}
+
+      <div className="fexam-card fexam-random-builder">
+        <div className="fexam-random-builder-copy">
+          <span className="fexam-kicker is-link">Custom Mixed Mock</span>
+          <strong>Build a random subject-mix mock paper</strong>
+          <span className="fexam-muted">
+            Pick your own question count, timer, and subject mix from {c.title} past papers{hasNeg ? ' with −⅓ negative marking' : ''}.
+          </span>
         </div>
-      ) : (
-        <p className="fexam-empty">This exam does not have enough checked answers for a scored mock yet. Past papers can still be read and answered.</p>
+        <Link to={randomBuilderHref} className="fexam-btn">
+          Generate Random Mixed Paper →
+        </Link>
+      </div>
+
+      {cards.length > 0 && (
+        <section className="fexam-section">
+          <h2 className="is-sm">Quick section mocks</h2>
+          <div className="fexam-mocks">
+            {cards.map((m) => (
+              <div key={m.to} className="fexam-card fexam-mock">
+                <strong>{m.t}</strong>
+                <span className="fexam-muted">{m.d}</span>
+                <Link to={m.to} className={'fexam-btn' + (m.primary ? '' : ' is-soft')}>Start</Link>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
+
+      {scorablePaperRows.length > 0 ? (
+        <section className="fexam-section">
+          <h2 className="is-sm">Full past-paper timed mocks ({scorablePaperRows.length})</h2>
+          <div className="fexam-card fexam-list">
+            {scorablePaperRows.map((r) => {
+              const t = mockPaperTitles.get(r.key) || paperTitle(r.paper, r.examId)
+              const pid = encodeURIComponent(r.paper.id)
+              return (
+                <div key={r.key} className="fexam-paper">
+                  <span className="fexam-year">{r.year ?? '—'}</span>
+                  <span className="fexam-paper-text">
+                    <strong>{t.title}</strong>
+                    <span className="fexam-muted">
+                      {t.detail}
+                      {r.series > 1 ? ' · ' + r.series + ' booklet series' : ''}
+                    </span>
+                  </span>
+                  <Link to={`${base}/mock?paper=${pid}${fullExtra}`} className="fexam-btn is-soft">
+                    Take timed mock →
+                  </Link>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ) : (
+        !cards.length && (
+          <p className="fexam-empty">This exam does not have enough checked answers for a scored mock yet. Past papers can still be read and answered.</p>
+        )
+      )}
+
       {signedIn && mocks.length > 0 && (
         <section className="fexam-section">
           <h2 className="is-sm">Your attempts</h2>

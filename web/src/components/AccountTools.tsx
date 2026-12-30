@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { reviewRequest } from '../lib/review'
+import { downloadOrShareFile } from '../lib/nativeBridge'
 import { accountGeneration } from '../lib/accountContext'
 import {
   getToday,
@@ -166,12 +167,7 @@ export default function AccountTools({
       }
       const blob = await response.blob()
       if (generation !== accountGeneration() || controller.signal.aborted) return
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'finna-data.json'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      await downloadOrShareFile(blob, 'finna-data.json')
     } catch (e) {
       if (!controller.signal.aborted && generation === accountGeneration())
         setError((e as Error).message)

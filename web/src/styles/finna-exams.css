@@ -234,6 +234,20 @@ html[data-theme="night"] .fdir-toggle.is-on {
 }
 
 /* Popular quick-jump row */
+.fdir-ssc-strip {
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.fdir-ssc-strip:hover {
+  border-color: rgb(var(--ism-practice-rgb));
+  box-shadow: var(--ism-card-hover-shadow);
+}
+
+.fdir-ssc-strip:hover .fdir-ssc-cta {
+  text-decoration: underline;
+}
+
 .fdir-quick {
   margin-top: 18px;
 }
@@ -350,6 +364,8 @@ html[data-theme="night"] .fdir-toggle.is-on {
 }
 
 .fdir-card {
+  position: relative;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -366,6 +382,15 @@ html[data-theme="night"] .fdir-toggle.is-on {
 .fdir-card:hover {
   border-color: rgb(var(--ism-practice-rgb));
   box-shadow: var(--ism-card-hover-shadow);
+}
+
+.fdir-card:hover .fdir-card-title {
+  color: rgb(var(--ism-link-rgb));
+}
+
+.fdir-card:has(.fdir-card-title:focus-visible) {
+  border-color: rgb(var(--ism-practice-rgb));
+  box-shadow: 0 0 0 3px rgba(31, 75, 224, 0.18);
 }
 
 .fdir-card-top {
@@ -412,9 +437,21 @@ html[data-theme="night"] .fdir-toggle.is-on {
   text-decoration: none;
 }
 
+.fdir-card-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
 .fdir-card-title:hover {
   color: rgb(var(--ism-link-rgb));
   text-decoration: underline;
+}
+
+.fdir-card-title:focus-visible {
+  outline: none;
 }
 
 .fdir-tags {
@@ -440,6 +477,8 @@ html[data-theme="night"] .fdir-branch-tag {
 }
 
 .fdir-save-btn {
+  position: relative;
+  z-index: 2;
   flex-shrink: 0;
   padding: 4px 10px;
   border-radius: 999px;

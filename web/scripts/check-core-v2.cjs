@@ -10,12 +10,13 @@ const session={id:'mock-one',collection_id:'udc',answer_mode:'official',paper_mo
 const api={currentMock:async()=>{calls.push('current');return existing},getCollection:async()=>{calls.push('metadata');if(failMetadata)throw Error('Metadata offline');return collection},isLaterExamCollection:()=>false,getPaperReadiness:async()=>null,startMock:async body=>{calls.push(['start',body]);return startImpl(body)},saveMockAnswer:async()=>{},submitMock:async()=>{},getMockResult:async()=>{}};
 function load(file){const mod={exports:{}};const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText;
  new Function('module','exports','require',code)(mod,mod.exports,id=>{
-  if(id==='react-router-dom')return {useParams:()=>params,useSearchParams:()=>[search],useNavigate:()=>navigate,Link:({to,children,...rest})=>React.createElement('a',{href:to,...rest},children)};
+  if(id==='react-router-dom')return {useParams:()=>params,useSearchParams:()=>[search],useNavigate:()=>navigate,useLocation:()=>({state:null,pathname:'/',search:''}),Link:({to,children,...rest})=>React.createElement('a',{href:to,...rest},children)};
   if(id.endsWith('/api'))return api;
   if(id.endsWith('/sharedTests'))return {...load(root+'/web/src/lib/sharedTests.ts'),getSharedTest:async()=>({id:'test-one',revision:2,title:'Published test',question_count:8,config:{duration_minutes:12,marks_correct:2,marks_wrong:0.5,answer_mode:'official'}})};
   if(id==='./review')return {};
   if(id.endsWith('/MockResultView'))return {default:()=>null,mmss:n=>String(n)};
   if(id.includes('/components/'))return new Proxy({},{get:(_,key)=>key==='AnswerOptions'?({children})=>React.createElement('div',null,children):()=>null});
+  if(id.endsWith('.css'))return {};
   if(id.startsWith('.'))return load(path.resolve(path.dirname(file),id)+'.ts');return wr(id);
  });return mod.exports;
 }

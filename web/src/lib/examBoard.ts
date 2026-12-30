@@ -6,10 +6,9 @@ import { HIDDEN_WRAPPER_EXAMS } from './examModule'
 /** Exam boards for the simplified Home and the header's Exams panel
  *  (design_handoff_finna_redesign, "Finna Home Simplified").
  *
- *  Only MPSC has real collections today. Collections carry no `board` field
- *  yet (handoff open item 1), so every exam is MPSC and the SSC / UPSC tabs
- *  render as "soon" until real exam collections exist for them. Never fill
- *  them with the prototype's sample exam lists. */
+ *  MPSC carries the live MPSC question bank; SSC provides official exam
+ *  schemes, negative marking rules, syllabus checklists, and PYQ revision
+ *  sheets. UPSC and More stay marked "soon" until real catalogs exist. */
 
 export type BoardId = 'mpsc' | 'ssc' | 'upsc' | 'more'
 
@@ -72,9 +71,9 @@ export function boardOfExam(exam: Collection): BoardId {
   return board === 'ssc' || board === 'upsc' ? board : 'mpsc'
 }
 
-/** A board is selectable only when it has at least one real exam. */
+/** A board is selectable when it has real exam collections or a published exam guide. */
 export function boardsWithExams(exams: Collection[]): Set<BoardId> {
-  const out = new Set<BoardId>(['mpsc'])
+  const out = new Set<BoardId>(['mpsc', 'ssc'])
   for (const e of exams) out.add(boardOfExam(e))
   return out
 }

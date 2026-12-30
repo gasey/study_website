@@ -270,3 +270,10 @@ app.include_router(web_analytics.router)
 
 from .routers import admin_written_solutions
 app.include_router(admin_written_solutions.router)
+
+from .routers import desk_feed
+app.include_router(desk_feed.router)
+
+from .routers import feedback
+app.include_router(feedback.router)
+

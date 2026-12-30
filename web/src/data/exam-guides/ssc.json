@@ -1,0 +1,1360 @@
+{
+  "schemaVersion": 1,
+  "id": "ssc",
+  "title": "Staff Selection Commission (SSC)",
+  "eyebrow": "Central Government · Staff Selection Commission",
+  "directorySourceId": "ssc-portal",
+  "description": "Official exam schemes, negative marking rules, and topic-by-topic syllabus checklists across SSC CGL, CHSL, MTS, GD Constable, CPO, JE, and Stenographer.",
+  "defaultSchemeId": "ssc-current-2025",
+  "defaultBranchId": "cgl",
+  "sources": [
+    {
+      "id": "ssc-portal",
+      "title": "Staff Selection Commission (SSC) Official Portal",
+      "url": "https://ssc.gov.in/",
+      "checkedOn": "2026-12-29"
+    },
+    {
+      "id": "ssc-cgl-notice",
+      "title": "SSC Combined Graduate Level (CGL) Official Examination Notice & Syllabus",
+      "url": "https://ssc.gov.in/for-candidates/examination-notice#cgl",
+      "checkedOn": "2026-12-29"
+    },
+    {
+      "id": "ssc-chsl-notice",
+      "title": "SSC Combined Higher Secondary (10+2) Level (CHSL) Official Notice & Syllabus",
+      "url": "https://ssc.gov.in/for-candidates/examination-notice#chsl",
+      "checkedOn": "2026-12-29"
+    },
+    {
+      "id": "ssc-mts-notice",
+      "title": "SSC Multi-Tasking (Non-Technical) Staff & Havaldar Official Notice & Syllabus",
+      "url": "https://ssc.gov.in/for-candidates/examination-notice#mts",
+      "checkedOn": "2026-12-29"
+    },
+    {
+      "id": "ssc-gd-notice",
+      "title": "SSC Constable (GD) in CAPFs, SSF & Rifleman (GD) in Assam Rifles Official Notice",
+      "url": "https://ssc.gov.in/for-candidates/examination-notice#gd",
+      "checkedOn": "2026-12-29"
+    },
+    {
+      "id": "ssc-cpo-notice",
+      "title": "SSC Sub-Inspector in Delhi Police & CAPFs (CPO) Official Notice & Syllabus",
+      "url": "https://ssc.gov.in/for-candidates/examination-notice#cpo",
+      "checkedOn": "2026-12-29"
+    },
+    {
+      "id": "ssc-je-notice",
+      "title": "SSC Junior Engineer (Civil, Mechanical & Electrical) Official Notice & Syllabus",
+      "url": "https://ssc.gov.in/for-candidates/examination-notice#je",
+      "checkedOn": "2026-12-29"
+    },
+    {
+      "id": "ssc-steno-notice",
+      "title": "SSC Stenographer Grade 'C' & 'D' Official Examination Notice & Syllabus",
+      "url": "https://ssc.gov.in/for-candidates/examination-notice#steno",
+      "checkedOn": "2026-12-29"
+    }
+  ],
+  "schemes": [
+    {
+      "id": "ssc-current-2025",
+      "title": "Current SSC Pattern (2025–2026)",
+      "status": "verified",
+      "description": "Current Computer Based Examination (CBE) patterns published by the Staff Selection Commission across all seven flagship recruitments. There is no interview stage for Group B (Non-Gazetted) and Group C SSC posts. Negative marking varies by exam and tier: CGL & CHSL Tier-I (+2 / -0.50, qualifying) and Tier-II (+3 / -1, merit deciding); MTS Session-I (+3 / no negative marking, qualifying) and Session-II (+3 / -1, merit deciding); GD Constable (+2 / -0.25, 1/8th penalty); CPO Paper-I & Paper-II (+1 / -0.25); JE Paper-I (+1 / -0.25) and Paper-II (+3 / -1); Stenographer CBT (+1 / -0.25). Qualifying skill modules (Computer Knowledge, DEST/Typing, Stenography, PET/PST) are mandatory where prescribed.",
+      "sourceIds": [
+        "ssc-portal",
+        "ssc-cgl-notice",
+        "ssc-chsl-notice",
+        "ssc-mts-notice",
+        "ssc-gd-notice",
+        "ssc-cpo-notice",
+        "ssc-je-notice",
+        "ssc-steno-notice"
+      ],
+      "branchIds": [
+        "cgl",
+        "cgl-jso",
+        "chsl",
+        "mts",
+        "gd",
+        "cpo",
+        "je-civil",
+        "je-electrical",
+        "je-mechanical",
+        "steno"
+      ],
+      "interviewMarks": null
+    },
+    {
+      "id": "ssc-legacy-pre2025",
+      "title": "Historical SSC Pattern (Pre-2025)",
+      "status": "archive",
+      "description": "Preserved historical SSC examination patterns kept separate from current 2025–2026 progress: SSC CGL 2022–2023 including Tier-II Paper-III (General Studies — Finance & Economics for Assistant Audit Officer / Assistant Accounts Officer posts, 100 Qs / 200 marks), and SSC CPO 2024 (Paper-I 200 Qs / 200 marks + Paper-II English Language & Comprehension 200 Qs / 200 marks). Use this archive when revising older question sets without overwriting your current-pattern syllabus checklist.",
+      "sourceIds": [
+        "ssc-portal",
+        "ssc-cgl-notice",
+        "ssc-cpo-notice"
+      ],
+      "branchIds": [
+        "cgl",
+        "cpo"
+      ],
+      "interviewMarks": null
+    }
+  ],
+  "branches": [
+    {
+      "id": "cgl",
+      "title": "SSC CGL — Combined Graduate Level (All Posts)",
+      "short": "CGL · All Posts"
+    },
+    {
+      "id": "cgl-jso",
+      "title": "SSC CGL — Junior Statistical Officer (JSO)",
+      "short": "CGL · JSO"
+    },
+    {
+      "id": "chsl",
+      "title": "SSC CHSL — LDC, JSA & DEO",
+      "short": "CHSL"
+    },
+    {
+      "id": "mts",
+      "title": "SSC MTS & Havaldar",
+      "short": "MTS & Havaldar"
+    },
+    {
+      "id": "gd",
+      "title": "SSC GD Constable (CAPFs, SSF & AR)",
+      "short": "GD Constable"
+    },
+    {
+      "id": "cpo",
+      "title": "SSC CPO — SI in Delhi Police & CAPFs",
+      "short": "CPO (SI)"
+    },
+    {
+      "id": "je-civil",
+      "title": "SSC JE — Civil & Structural Engineering",
+      "short": "JE · Civil"
+    },
+    {
+      "id": "je-electrical",
+      "title": "SSC JE — Electrical Engineering",
+      "short": "JE · Electrical"
+    },
+    {
+      "id": "je-mechanical",
+      "title": "SSC JE — Mechanical Engineering",
+      "short": "JE · Mechanical"
+    },
+    {
+      "id": "steno",
+      "title": "SSC Stenographer Grade C & D",
+      "short": "Stenographer"
+    }
+  ],
+  "syllabus": [
+    {
+      "id": "cgl-2025-tier1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cgl",
+      "title": "Tier-I · Combined Qualifying CBT",
+      "marks": 200,
+      "durationMinutes": 60,
+      "format": "CBT MCQ · 100 Qs (+2 / -0.50) · Qualifying",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "reasoning-verbal-nonverbal",
+          "title": "General Intelligence & Reasoning (25 Qs · 50 marks)",
+          "description": "Analogies, similarities and differences, space visualization, spatial orientation, problem solving, analysis, judgment, decision making, visual memory, discrimination, observation, relationship concepts, arithmetical reasoning, figural classification, number series, non-verbal series, coding-decoding, statement-conclusion and syllogistic reasoning."
+        },
+        {
+          "id": "general-awareness",
+          "title": "General Awareness (25 Qs · 50 marks)",
+          "description": "Current events of national and international importance, Indian history and culture, Indian and world geography, Indian polity and Constitution, economic scene, general policy, scientific research, and everyday physics, chemistry and biology."
+        },
+        {
+          "id": "quant-arithmetic",
+          "title": "Quantitative Aptitude — Arithmetic & Number Systems",
+          "description": "Whole numbers, decimals, fractions, relationships between numbers, percentage, ratio and proportion, square roots, averages, simple and compound interest, profit and loss, discount, partnership business, mixture and alligation, time and distance, and time and work."
+        },
+        {
+          "id": "quant-advanced",
+          "title": "Quantitative Aptitude — Algebra, Geometry, Trigonometry & Mensuration",
+          "description": "Basic algebraic identities, linear equations, graphs of linear equations, triangle congruence and similarity, circle chords and tangents, regular polygons, prisms, cones, cylinders, spheres, trigonometric ratios, heights and distances, histograms, frequency polygons, bar diagrams and pie charts."
+        },
+        {
+          "id": "english-grammar-vocab",
+          "title": "English Comprehension — Grammar & Vocabulary",
+          "description": "Spot the error, fill in the blanks, synonyms and homonyms, antonyms, spellings and detecting misspelt words, idioms and phrases, one-word substitution, improvement of sentences, active/passive voice and direct/indirect narration."
+        },
+        {
+          "id": "english-reading",
+          "title": "English Comprehension — Cloze Test, Para-jumbles & Passages",
+          "description": "Shuffling of sentence parts, shuffling of sentences in a passage, cloze passage completion, and comprehension passages testing direct recall, vocabulary in context and tone."
+        }
+      ]
+    },
+    {
+      "id": "cgl-2025-tier2-s1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cgl",
+      "title": "Tier-II Paper-I · Section I (Mathematical Abilities & Reasoning)",
+      "marks": 180,
+      "durationMinutes": 60,
+      "format": "CBT MCQ · 60 Qs (30 Maths + 30 Reasoning) · (+3 / -1) · Merit deciding",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "number-systems-arithmetic",
+          "title": "Number Systems & Fundamental Arithmetical Operations",
+          "description": "Computation of whole numbers, decimals, fractions, percentages, ratio and proportion, square roots, averages, simple and compound interest, profit and loss, discount, partnership, mixture and alligation, time and distance, and time and work."
+        },
+        {
+          "id": "algebra",
+          "title": "Algebra & Elementary Surds",
+          "description": "Basic algebraic identities of school algebra, elementary surds, simple problems on polynomial factorization, and graphs of linear equations."
+        },
+        {
+          "id": "geometry-mensuration",
+          "title": "Geometry & Mensuration (2D and 3D)",
+          "description": "Properties of triangles and their centres, congruence and similarity, circle chords, tangents and angles, quadrilaterals, regular polygons, right prisms, circular cones, right circular cylinders, spheres, hemispheres and rectangular parallelepipeds."
+        },
+        {
+          "id": "trigonometry-stats-prob",
+          "title": "Trigonometry, Statistics & Probability",
+          "description": "Trigonometric ratios, complementary angles, standard identities, heights and distances, tables and graphs, histograms, frequency polygons, bar diagrams, pie charts, measures of central tendency (mean, median, mode), standard deviation and simple probability."
+        },
+        {
+          "id": "reasoning-verbal",
+          "title": "Reasoning — Semantic, Symbolic & Number Reasoning",
+          "description": "Semantic analogy, symbolic operations, number analogy, trends, semantic classification, Venn diagrams, symbolic/number classification, semantic and number series, coding-decoding, syllogisms and critical thinking."
+        },
+        {
+          "id": "reasoning-analytical",
+          "title": "Reasoning — Puzzles, Spatial & Emotional/Social Intelligence",
+          "description": "Figural analogy, figural classification, punched hole and pattern folding/unfolding, figural series, word building, drawing inferences, embedded figures, seating arrangements, statement-assumption and problem solving."
+        }
+      ]
+    },
+    {
+      "id": "cgl-2025-tier2-s2",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cgl",
+      "title": "Tier-II Paper-I · Section II (English & General Awareness)",
+      "marks": 210,
+      "durationMinutes": 60,
+      "format": "CBT MCQ · 70 Qs (45 English + 25 GA) · (+3 / -1) · Merit deciding",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "english-vocab",
+          "title": "English Vocabulary, Idioms & One-Word Substitution",
+          "description": "High-frequency synonyms, antonyms, homonyms, idioms and phrases, one-word substitution and spelling accuracy tested in Tier-II."
+        },
+        {
+          "id": "english-grammar",
+          "title": "English Grammar, Voice, Narration & Sentence Improvement",
+          "description": "Error spotting, sentence improvement, subject-verb agreement, tenses, prepositions, conditionals, active/passive voice conversion and direct/indirect narration."
+        },
+        {
+          "id": "english-comprehension",
+          "title": "Reading Comprehension, Cloze Passage & Para-jumbles",
+          "description": "Three or more reading passages (narrative, editorial and report-based), cloze passages, and sentence rearrangement testing inference, central idea and contextual coherence."
+        },
+        {
+          "id": "ga-history-polity",
+          "title": "Indian History, Culture, Polity & Constitution",
+          "description": "Ancient, medieval and modern Indian history, freedom movement, classical arts and architecture, Indian Constitution, Parliament, Judiciary, Federalism, Panchayati Raj and constitutional bodies."
+        },
+        {
+          "id": "ga-geography-economy",
+          "title": "Geography, Environment & Indian Economy",
+          "description": "Physical and Indian geography, rivers, soils, climate, biosphere reserves, national income, inflation, RBI monetary policy, fiscal policy, Union Budget basics and major government schemes."
+        },
+        {
+          "id": "ga-science-current",
+          "title": "General Science & Current Events",
+          "description": "Everyday physics, chemistry and biology (human physiology, nutrition, diseases, optics, electricity, acids/bases), books and authors, awards, sports and recent national/international events."
+        }
+      ]
+    },
+    {
+      "id": "cgl-2025-tier2-s3",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cgl",
+      "title": "Tier-II Paper-I · Section III (Computer Knowledge & DEST)",
+      "marks": 60,
+      "durationMinutes": 30,
+      "format": "CBT MCQ · 20 Qs (+3 / -1) · 15m Computer + 15m DEST · Qualifying",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "computer-basics",
+          "title": "Computer Basics & Organization",
+          "description": "CPU architecture, input/output devices, primary and secondary computer memory, memory organization, backup devices, ports, Windows Explorer and standard keyboard shortcuts."
+        },
+        {
+          "id": "software-office",
+          "title": "Operating Systems & MS Office",
+          "description": "Windows Operating System basics, file management, and Microsoft Office applications including MS Word formatting, MS Excel formulas/functions and MS PowerPoint."
+        },
+        {
+          "id": "internet-networking",
+          "title": "Internet, Emails & Networking Fundamentals",
+          "description": "Web browsing and searching, downloading/uploading, managing email accounts, e-banking, networking devices and protocols (LAN/WAN, HTTP, TCP/IP, DNS) and cloud basics."
+        },
+        {
+          "id": "cyber-security-dest",
+          "title": "Cyber Security & Data Entry Speed Test (DEST)",
+          "description": "Network and information security threats (hacking, viruses, worms, Trojan horses, phishing) and preventive measures, plus DEST qualifying requirement of 2000 key depressions in 15 minutes."
+        }
+      ]
+    },
+    {
+      "id": "cgl-jso-2025-tier1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cgl-jso",
+      "title": "Tier-I · Combined Qualifying CBT",
+      "marks": 200,
+      "durationMinutes": 60,
+      "format": "CBT MCQ · 100 Qs (+2 / -0.50) · Qualifying",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "jso-t1-reasoning",
+          "title": "General Intelligence & Reasoning (25 Qs · 50 marks)",
+          "description": "Verbal and non-verbal analogies, coding-decoding, number and figural series, Venn diagrams, syllogisms, spatial visualization and problem solving."
+        },
+        {
+          "id": "jso-t1-ga",
+          "title": "General Awareness (25 Qs · 50 marks)",
+          "description": "Indian history, geography, polity, economy, general science, static general knowledge and current national and international developments."
+        },
+        {
+          "id": "jso-t1-quant",
+          "title": "Quantitative Aptitude (25 Qs · 50 marks)",
+          "description": "Number systems, arithmetic (percentage, ratio, profit-loss, interest, time-work), algebra, geometry, mensuration, trigonometry and data interpretation."
+        },
+        {
+          "id": "jso-t1-english",
+          "title": "English Comprehension (25 Qs · 50 marks)",
+          "description": "Grammar rules, error detection, vocabulary (synonyms, antonyms, idioms, one-word substitution), sentence improvement, cloze passage and reading comprehension."
+        }
+      ]
+    },
+    {
+      "id": "cgl-jso-2025-tier2-p1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cgl-jso",
+      "title": "Tier-II Paper-I · Compulsory Merit & Qualifying Modules",
+      "marks": 390,
+      "durationMinutes": 135,
+      "format": "CBT MCQ · 130 Merit Qs (+3 / -1) + 20 Qualifying Computer Qs · 2h 15m",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "jso-p1-maths",
+          "title": "Section I Module-I · Mathematical Abilities (30 Qs · 90 marks)",
+          "description": "Number systems, arithmetic operations, algebra, geometry, mensuration, trigonometry, basic statistics and elementary probability."
+        },
+        {
+          "id": "jso-p1-reasoning",
+          "title": "Section I Module-II · Reasoning & General Intelligence (30 Qs · 90 marks)",
+          "description": "Semantic and symbolic analogies, series, coding-decoding, drawing inferences, puzzles, spatial folding/unfolding and critical thinking."
+        },
+        {
+          "id": "jso-p1-english",
+          "title": "Section II Module-I · English Language & Comprehension (45 Qs · 135 marks)",
+          "description": "Vocabulary, grammar, active/passive voice, direct/indirect speech, sentence rearrangement, cloze test and multi-passage comprehension."
+        },
+        {
+          "id": "jso-p1-ga",
+          "title": "Section II Module-II · General Awareness (25 Qs · 75 marks)",
+          "description": "Indian history, culture, geography, polity, economy, general science, environmental issues and current affairs."
+        },
+        {
+          "id": "jso-p1-computer",
+          "title": "Section III · Computer Knowledge Test (20 Qs · Qualifying)",
+          "description": "Computer basics, CPU and memory organization, Windows OS, MS Office (Word, Excel, PowerPoint), internet, email, networking and cyber security."
+        }
+      ]
+    },
+    {
+      "id": "cgl-jso-2025-tier2-p2-stats",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cgl-jso",
+      "title": "Tier-II Paper-II · Statistics (JSO Only)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 100 Qs (+2 / -0.50) · Merit deciding for JSO",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "stats-data-collection",
+          "title": "Collection, Classification & Presentation of Statistical Data",
+          "description": "Primary and secondary data, methods of data collection, tabulation of data, graphs and charts, frequency distributions and diagrammatic presentation of frequency distributions."
+        },
+        {
+          "id": "stats-central-tendency",
+          "title": "Measures of Central Tendency",
+          "description": "Arithmetic mean, weighted mean, median, mode, geometric mean, harmonic mean, relationship between AM, GM and HM, and partition values (quartiles, deciles and percentiles)."
+        },
+        {
+          "id": "stats-dispersion-moments",
+          "title": "Measures of Dispersion, Moments, Skewness & Kurtosis",
+          "description": "Range, quartile deviation, mean deviation, standard deviation, variance, coefficient of variation, raw and central moments, Sheppard's correction, Pearson's and Bowley's skewness and kurtosis."
+        },
+        {
+          "id": "stats-correlation-regression",
+          "title": "Correlation & Regression Analysis",
+          "description": "Scatter diagram, Karl Pearson's correlation coefficient, Spearman's rank correlation, partial and multiple correlation (three variables), lines of regression, regression coefficients and properties."
+        },
+        {
+          "id": "stats-probability",
+          "title": "Probability Theory & Random Variables",
+          "description": "Classical and axiomatic definitions of probability, addition and multiplication theorems, conditional probability, Bayes' theorem, discrete and continuous random variables, mathematical expectation and moment generating functions."
+        },
+        {
+          "id": "stats-distributions",
+          "title": "Standard Probability Distributions",
+          "description": "Bernoulli, Binomial, Poisson, Geometric, Uniform, Normal, Exponential, Gamma and Beta distributions, their mean, variance, additive properties and standard normal tables."
+        },
+        {
+          "id": "stats-sampling-inference",
+          "title": "Sampling Theory, Estimation & Analysis of Variance (ANOVA)",
+          "description": "Simple random sampling (WR/WOR), stratified, systematic and cluster sampling, point estimation (unbiasedness, consistency, efficiency, MLE), testing of hypotheses (z, t, Chi-square, F-tests), confidence intervals and one-way/two-way ANOVA."
+        },
+        {
+          "id": "stats-timeseries-index",
+          "title": "Time Series Analysis & Index Numbers",
+          "description": "Components of time series (trend, seasonal, cyclical, irregular), moving averages, least-squares trend fitting, Laspeyres, Paasche, Bowley and Fisher index numbers, time and factor reversal tests, base shifting and splicing."
+        }
+      ]
+    },
+    {
+      "id": "chsl-2025-tier1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "chsl",
+      "title": "Tier-I · Combined Qualifying CBT",
+      "marks": 200,
+      "durationMinutes": 60,
+      "format": "CBT MCQ · 100 Qs (+2 / -0.50) · Qualifying",
+      "sourceId": "ssc-chsl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "chsl-t1-english",
+          "title": "English Language (25 Qs · 50 marks)",
+          "description": "Spot the error, fill in the blanks, synonyms/homonyms, antonyms, spellings, idioms and phrases, one-word substitution, sentence improvement, voice, narration, cloze passage and reading comprehension."
+        },
+        {
+          "id": "chsl-t1-reasoning",
+          "title": "General Intelligence (25 Qs · 50 marks)",
+          "description": "Semantic and figural analogy, symbolic operations, Venn diagrams, number and figural series, pattern folding/unfolding, indexing, address/date matching, coding-decoding and critical thinking."
+        },
+        {
+          "id": "chsl-t1-quant",
+          "title": "Quantitative Aptitude (25 Qs · 50 marks)",
+          "description": "Number systems, fundamental arithmetic operations (percentage, ratio, average, interest, profit-loss, time-distance, time-work), basic algebra, geometry, mensuration, trigonometry and statistical charts."
+        },
+        {
+          "id": "chsl-t1-ga",
+          "title": "General Awareness (25 Qs · 50 marks)",
+          "description": "India and its neighbouring countries, history, culture, geography, economic scene, general policy, Indian Constitution, scientific research and recent current events."
+        }
+      ]
+    },
+    {
+      "id": "chsl-2025-tier2-merit",
+      "schemeId": "ssc-current-2025",
+      "branchId": "chsl",
+      "title": "Tier-II · Session-I Sections I & II (Merit Modules)",
+      "marks": 360,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 120 Qs (30 Maths + 30 Reasoning + 40 English + 20 GA) · (+3 / -1) · Merit deciding",
+      "sourceId": "ssc-chsl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "chsl-t2-arithmetic",
+          "title": "Mathematical Abilities — Number Systems & Arithmetic",
+          "description": "Whole numbers, decimals, fractions, percentages, ratio and proportion, square roots, averages, simple and compound interest, profit and loss, discount, partnership, mixture and alligation, time-distance and time-work."
+        },
+        {
+          "id": "chsl-t2-adv-maths",
+          "title": "Mathematical Abilities — Algebra, Geometry, Trigonometry & Statistics",
+          "description": "Basic algebraic identities, linear equations, triangle properties, circles and tangents, 2D/3D mensuration, trigonometric ratios, heights and distances, mean/median/mode, standard deviation and simple probability."
+        },
+        {
+          "id": "chsl-t2-reasoning",
+          "title": "Reasoning & General Intelligence (30 Qs · 90 marks)",
+          "description": "Semantic and symbolic analogies, classification, Venn diagrams, series, paper folding/cutting, coding-decoding, syllogisms, puzzles, drawing inferences and embedded figures."
+        },
+        {
+          "id": "chsl-t2-english-grammar",
+          "title": "English Language — Grammar, Vocabulary & Usage",
+          "description": "Vocabulary, grammar, sentence structure, synonyms, antonyms, spellings, idioms and phrases, one-word substitution, active/passive voice and direct/indirect narration."
+        },
+        {
+          "id": "chsl-t2-english-rc",
+          "title": "English Comprehension — Passages, Cloze & Para-jumbles",
+          "description": "Two or more reading comprehension passages (simple narrative plus editorial/current affairs), cloze passages and sentence rearrangement."
+        },
+        {
+          "id": "chsl-t2-ga",
+          "title": "General Awareness (20 Qs · 60 marks)",
+          "description": "Indian history and culture, geography, Indian polity, economic developments, general science, books/awards/sports and national/international current affairs."
+        }
+      ]
+    },
+    {
+      "id": "chsl-2025-tier2-skill",
+      "schemeId": "ssc-current-2025",
+      "branchId": "chsl",
+      "title": "Tier-II · Section III (Computer Knowledge & Skill / Typing Test)",
+      "marks": 45,
+      "durationMinutes": 30,
+      "format": "CBT MCQ · 15 Qs (+3 / -1) · 15m Computer + 15m Skill/Typing Test · Qualifying",
+      "sourceId": "ssc-chsl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "chsl-comp-basics",
+          "title": "Computer Basics, Architecture & Shortcuts",
+          "description": "CPU organization, input and output devices, computer memory hierarchy, backup devices, ports, Windows Explorer and essential keyboard shortcuts."
+        },
+        {
+          "id": "chsl-comp-office",
+          "title": "Operating Systems & MS Office",
+          "description": "Windows Operating System fundamentals and Microsoft Office productivity tools (MS Word, MS Excel formulas/charts and MS PowerPoint)."
+        },
+        {
+          "id": "chsl-comp-net-sec",
+          "title": "Internet, Networking & Cyber Security",
+          "description": "Web browsing, email management, e-banking, basic networking devices/protocols, common cyber threats (virus, phishing, malware) and preventive practices."
+        },
+        {
+          "id": "chsl-skill-typing",
+          "title": "Skill Test (DEO) & Typing Test (LDC / JSA)",
+          "description": "Data Entry Speed Test for DEO (8,000 or 15,000 key depressions per hour depending on department) and Typing Test for LDC/JSA (35 wpm in English or 30 wpm in Hindi)."
+        }
+      ]
+    },
+    {
+      "id": "mts-2025-session1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "mts",
+      "title": "Computer Based Exam · Session-I (Qualifying)",
+      "marks": 120,
+      "durationMinutes": 45,
+      "format": "CBT MCQ · 40 Qs (+3 / No negative marking) · Qualifying",
+      "sourceId": "ssc-mts-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "mts-s1-numbers",
+          "title": "Numerical Ability — Integers, Whole Numbers, LCM/HCF & Fractions",
+          "description": "Problems relating to integers and whole numbers, LCM and HCF, decimals and fractions, relationship between numbers, fundamental arithmetic operations and BODMAS."
+        },
+        {
+          "id": "mts-s1-commercial",
+          "title": "Numerical Ability — Percentage, Ratio, Average, Profit-Loss & Interest",
+          "description": "Percentage, ratio and proportions, direct and inverse proportions, averages, simple interest, profit and loss, discount and basic commercial word problems."
+        },
+        {
+          "id": "mts-s1-work-mensuration",
+          "title": "Numerical Ability — Time-Work, Distance, Mensuration & Graphs",
+          "description": "Work and time, distance and time, area and perimeter of basic geometric figures (square, rectangle, triangle, circle), square and square roots, and reading simple tables and graphs."
+        },
+        {
+          "id": "mts-s1-reasoning",
+          "title": "Reasoning Ability & Problem Solving (20 Qs · 60 marks)",
+          "description": "Alpha-numeric series, coding and decoding, analogy, following directions, similarities and differences, jumbling, problem solving and analysis, non-verbal reasoning based on diagrams, age calculations, calendar and clock."
+        }
+      ]
+    },
+    {
+      "id": "mts-2025-session2",
+      "schemeId": "ssc-current-2025",
+      "branchId": "mts",
+      "title": "Computer Based Exam · Session-II (Merit Deciding)",
+      "marks": 150,
+      "durationMinutes": 45,
+      "format": "CBT MCQ · 50 Qs (25 GA + 25 English) · (+3 / -1) · Merit deciding",
+      "sourceId": "ssc-mts-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "mts-s2-history-geo",
+          "title": "General Awareness — Indian History, Culture & Geography",
+          "description": "Broad coverage of social studies up to 10th standard: Indian history, freedom struggle, art, dance, festivals, monuments, Indian rivers, mountains, agriculture and physical geography."
+        },
+        {
+          "id": "mts-s2-polity-econ",
+          "title": "General Awareness — Civics, Constitution & Economy",
+          "description": "Indian Constitution, fundamental rights and duties, Parliament, states and union territories, Five-Year Plans, banking basics, census facts and flagship government welfare schemes."
+        },
+        {
+          "id": "mts-s2-science-env",
+          "title": "General Awareness — General Science & Environmental Studies",
+          "description": "10th-standard physics, chemistry and biology (vitamins, diseases, units, everyday chemical compounds, ecology), plus sports, books, awards and current events."
+        },
+        {
+          "id": "mts-s2-english-grammar",
+          "title": "English Language — Grammar, Sentence Structure & Error Detection",
+          "description": "Basics of English grammar, tenses, articles, prepositions, subject-verb agreement, spot the error, sentence improvement and fill in the blanks."
+        },
+        {
+          "id": "mts-s2-english-vocab",
+          "title": "English Comprehension — Vocabulary, Idioms & Cloze Passage",
+          "description": "Synonyms, antonyms, correct spellings, idioms and phrases, one-word substitution and short reading/cloze passages testing basic comprehension."
+        }
+      ]
+    },
+    {
+      "id": "mts-2025-pet-pst",
+      "schemeId": "ssc-current-2025",
+      "branchId": "mts",
+      "title": "Havaldar · Physical Efficiency & Standard Test (PET / PST)",
+      "marks": null,
+      "durationMinutes": null,
+      "format": "Qualifying physical test for Havaldar (CBIC & CBN) posts only",
+      "sourceId": "ssc-mts-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "mts-pet-walking",
+          "title": "PET Walking Standards (Male & Female)",
+          "description": "Male candidates: 1600 metres walking in 15 minutes. Female candidates: 1 kilometre walking in 20 minutes, conducted by CBIC/CBN."
+        },
+        {
+          "id": "mts-pst-measurements",
+          "title": "PST Height, Chest & Weight Standards",
+          "description": "Male: height 157.5 cm (relaxable by 5 cm for Garhwalis, Assamese, Gorkhas and Scheduled Tribes), chest 81 cm fully expanded with minimum 5 cm expansion. Female: height 152 cm (relaxable by 2.5 cm), weight 48 kg (relaxable by 2 kg)."
+        },
+        {
+          "id": "mts-havaldar-dv",
+          "title": "Document Verification & Medical Standards",
+          "description": "Verification of matriculation certificate, age/category certificates and medical fitness criteria carried out by the indenting department."
+        },
+        {
+          "id": "mts-merit-rules",
+          "title": "Session-II Merit Preparation & Tie-Breaking Rules",
+          "description": "Session-II is evaluated only for candidates who qualify Session-I; final merit for MTS and Havaldar is drawn solely on normalized Session-II performance."
+        }
+      ]
+    },
+    {
+      "id": "gd-2025-cbe",
+      "schemeId": "ssc-current-2025",
+      "branchId": "gd",
+      "title": "Computer Based Examination (CBE)",
+      "marks": 160,
+      "durationMinutes": 60,
+      "format": "CBT MCQ · 80 Qs (+2 / -0.25, 1/8th penalty) · Merit deciding",
+      "sourceId": "ssc-gd-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "gd-reasoning",
+          "title": "Part A · General Intelligence & Reasoning (20 Qs · 40 marks)",
+          "description": "Analytical aptitude and pattern observation through non-verbal and verbal questions: analogies, similarities and differences, spatial visualization, visual memory, discrimination, relationship concepts, arithmetical reasoning, figural classification, number series and coding-decoding."
+        },
+        {
+          "id": "gd-gk-ga",
+          "title": "Part B · General Knowledge & General Awareness (20 Qs · 40 marks)",
+          "description": "India and its neighbouring countries, sports, Indian history, culture, geography, economic scene, general polity, Indian Constitution, scientific research and static GK at matriculation level."
+        },
+        {
+          "id": "gd-elem-maths",
+          "title": "Part C · Elementary Mathematics (20 Qs · 40 marks)",
+          "description": "Number systems, whole numbers, decimals and fractions, fundamental arithmetical operations, percentages, ratio and proportion, averages, interest, profit and loss, discount, mensuration, time and distance, ratio and time, and time and work."
+        },
+        {
+          "id": "gd-english-hindi",
+          "title": "Part D · English or Hindi Language (20 Qs · 40 marks)",
+          "description": "Candidate's choice of English or Hindi testing basic comprehension, vocabulary, synonyms and antonyms, idioms, fill in the blanks, error spotting, sentence correction and cloze passage."
+        },
+        {
+          "id": "gd-ncc-merit",
+          "title": "NCC Incentive Bonus & State/Area Cutoff Structure",
+          "description": "Bonus marks for NCC certificate holders (C: 5%, B: 3%, A: 2% of maximum marks) and state/UT-wise cutoff allocation across General, Border and Militancy/Naxal-affected districts."
+        }
+      ]
+    },
+    {
+      "id": "gd-2025-pet-pst",
+      "schemeId": "ssc-current-2025",
+      "branchId": "gd",
+      "title": "PET, PST & Detailed Medical Examination (DME)",
+      "marks": null,
+      "durationMinutes": null,
+      "format": "Qualifying · Race (5 km / 1.6 km), Height/Chest Standards & DME",
+      "sourceId": "ssc-gd-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "gd-pet-race",
+          "title": "Physical Efficiency Test (PET) — Race Standards",
+          "description": "General region: Male 5 km in 24 minutes, Female 1.6 km in 8.5 minutes. Ladakh region: Male 1.6 km in 7 minutes, Female 800 metres in 5 minutes."
+        },
+        {
+          "id": "gd-pst-standards",
+          "title": "Physical Standard Test (PST) — Height & Chest",
+          "description": "General height: Male 170 cm, Female 157 cm (with official category and regional relaxations for ST, North-East states, Hill areas and Left-Wing Extremism affected districts); Male chest 80 cm unexpanded with minimum 5 cm expansion."
+        },
+        {
+          "id": "gd-medical-dme",
+          "title": "Detailed Medical Examination (DME) & Vision Standards",
+          "description": "Medical fitness check by CAPF medical boards covering visual acuity (6/6 and 6/9 without correction), knock knees, flat foot, varicose veins, colour vision and general physical health."
+        },
+        {
+          "id": "gd-dv-allocation",
+          "title": "Document Verification & Force Preference Allocation",
+          "description": "Verification of domicile, category and educational certificates followed by force allocation across BSF, CISF, CRPF, SSB, ITBP, AR, SSF and NCB based on merit and preference."
+        }
+      ]
+    },
+    {
+      "id": "cpo-2025-p1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cpo",
+      "title": "Paper-I · Combined CBT (Four Sections)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 200 Qs (+1 / -0.25) · Merit deciding",
+      "sourceId": "ssc-cpo-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "cpo-p1-reasoning",
+          "title": "General Intelligence & Reasoning (50 Qs · 50 marks)",
+          "description": "Verbal and non-verbal analogies, similarities and differences, space visualization, spatial orientation, problem solving, decision making, visual memory, blood relations, number and figural series, coding-decoding, syllogisms and Venn diagrams."
+        },
+        {
+          "id": "cpo-p1-ga",
+          "title": "General Knowledge & General Awareness (50 Qs · 50 marks)",
+          "description": "Indian history, art and culture, geography, Indian economy, Indian polity and Constitution, scientific research, everyday science, national/international current affairs and neighbouring countries."
+        },
+        {
+          "id": "cpo-p1-quant-arith",
+          "title": "Quantitative Aptitude — Arithmetic & Commercial Maths (25 Qs)",
+          "description": "Whole numbers, decimals, fractions, percentage, ratio and proportion, square roots, averages, simple and compound interest, profit and loss, discount, partnership, mixture and alligation, time-distance and time-work."
+        },
+        {
+          "id": "cpo-p1-quant-adv",
+          "title": "Quantitative Aptitude — Algebra, Geometry, Trigonometry & DI (25 Qs)",
+          "description": "Basic algebraic identities, linear equations, triangles, circles, tangents, regular polygons, prisms, cones, cylinders, spheres, trigonometric identities, heights and distances, histograms, bar diagrams and pie charts."
+        },
+        {
+          "id": "cpo-p1-english",
+          "title": "English Comprehension (50 Qs · 50 marks)",
+          "description": "Error recognition, fill in the blanks, vocabulary, spellings, grammar, sentence structure, synonyms, antonyms, idioms and phrases, one-word substitution and comprehension passages."
+        }
+      ]
+    },
+    {
+      "id": "cpo-2025-pet-pst",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cpo",
+      "title": "Physical Standard Test (PST) & Physical Endurance Test (PET)",
+      "marks": null,
+      "durationMinutes": null,
+      "format": "Qualifying · 100m, 1.6km/800m run, Long Jump, High Jump & Shot Put",
+      "sourceId": "ssc-cpo-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "cpo-pet-male",
+          "title": "Male PET Events",
+          "description": "100 metres race in 16 seconds, 1.6 km race in 6.5 minutes, Long Jump 3.65 metres (3 chances), High Jump 1.2 metres (3 chances) and Shot Put (16 lbs) 4.5 metres (3 chances)."
+        },
+        {
+          "id": "cpo-pet-female",
+          "title": "Female PET Events",
+          "description": "100 metres race in 18 seconds, 800 metres race in 4 minutes, Long Jump 2.7 metres (3 chances) and High Jump 0.9 metres (3 chances)."
+        },
+        {
+          "id": "cpo-pst-measurements",
+          "title": "PST Height, Chest & Regional Relaxations",
+          "description": "Male height 170 cm and chest 80–85 cm (165 cm for specified hill areas; 162.5 cm and 77–82 cm chest for Scheduled Tribes). Female height 157 cm (155 cm for hill areas; 154 cm for ST)."
+        },
+        {
+          "id": "cpo-dl-medical",
+          "title": "Delhi Police LMV Licence & Medical Standards",
+          "description": "Valid driving licence for LMV (Motorcycle and Car) required on PET/PST date for male candidates opting for Sub-Inspector in Delhi Police, plus mandatory medical fitness after Paper-II."
+        }
+      ]
+    },
+    {
+      "id": "cpo-2025-p2",
+      "schemeId": "ssc-current-2025",
+      "branchId": "cpo",
+      "title": "Paper-II · English Language & Comprehension",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 200 Qs (+1 / -0.25) · Merit deciding",
+      "sourceId": "ssc-cpo-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "cpo-p2-error-grammar",
+          "title": "Error Recognition, Grammar & Sentence Improvement",
+          "description": "High-volume error spotting, sentence improvement, fill in the blanks, tenses, modifiers, prepositions, clauses, subject-verb agreement and parallelism."
+        },
+        {
+          "id": "cpo-p2-vocab",
+          "title": "Vocabulary, Spellings, Synonyms, Antonyms & One-Word Substitution",
+          "description": "Synonyms, antonyms, contextual word usage, spelling correction and one-word substitution across formal and journalistic registers."
+        },
+        {
+          "id": "cpo-p2-voice-narration",
+          "title": "Idioms, Phrases, Active/Passive Voice & Direct/Indirect Narration",
+          "description": "Idiomatic expressions, phrasal verbs, active-to-passive transformations and direct-to-indirect speech conversions tested in depth across 40+ questions."
+        },
+        {
+          "id": "cpo-p2-cloze-jumble",
+          "title": "Sentence Rearrangement (Para-jumbles) & Cloze Passages",
+          "description": "Sentence-part shuffling, paragraph sequencing and multi-blank cloze passages testing cohesion, connectors and contextual precision."
+        },
+        {
+          "id": "cpo-p2-rc",
+          "title": "Reading Comprehension Passages",
+          "description": "Multiple prose passages testing main idea, factual accuracy, author tone, inference and vocabulary in context."
+        }
+      ]
+    },
+    {
+      "id": "je-civil-2025-p1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "je-civil",
+      "title": "Paper-I · CBT (Reasoning, GA & Civil Engineering)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 200 Qs (50 Reasoning + 50 GA + 100 Civil) · (+1 / -0.25) · Merit deciding",
+      "sourceId": "ssc-je-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "je-civ-p1-reasoning",
+          "title": "General Intelligence & Reasoning (50 Qs · 50 marks)",
+          "description": "Analogies, similarities, differences, space visualization, problem solving, analysis, judgment, decision making, visual memory, relationship concepts, arithmetical reasoning, verbal/figural classification and number series."
+        },
+        {
+          "id": "je-civ-p1-ga",
+          "title": "General Awareness (50 Qs · 50 marks)",
+          "description": "Current events, India and neighbouring countries, Indian history, culture, geography, economic scene, general polity, Indian Constitution and general scientific research."
+        },
+        {
+          "id": "je-civ-p1-materials-survey",
+          "title": "Civil Engineering — Building Materials, Estimating & Surveying",
+          "description": "Physical and chemical properties of stone, brick, cement, timber and mortar; estimation, costing, valuation and bar bending schedule; chain, compass, plane table, levelling, contour and theodolite surveying."
+        },
+        {
+          "id": "je-civ-p1-soil-hydraulics",
+          "title": "Civil Engineering — Soil Mechanics, Hydraulics & Irrigation",
+          "description": "Soil index properties, permeability, consolidation, shear strength, earth pressure and foundations; fluid properties, hydrostatics, pipe flow, open channels, pumps/turbines, crop water requirements and canal design."
+        },
+        {
+          "id": "je-civ-p1-trans-env-struct",
+          "title": "Civil Engineering — Transportation, Environmental & Structural Basics",
+          "description": "Highway geometric design, pavements, railways, water supply and sewage treatment, solid waste basics, strength of materials, theory of structures, concrete technology and RCC/steel fundamentals."
+        }
+      ]
+    },
+    {
+      "id": "je-civil-2025-p2",
+      "schemeId": "ssc-current-2025",
+      "branchId": "je-civil",
+      "title": "Paper-II · CBT (Civil & Structural Engineering)",
+      "marks": 300,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 100 Qs (+3 / -1) · Merit deciding",
+      "sourceId": "ssc-je-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "je-civ-p2-materials-concrete",
+          "title": "Building Materials & Concrete Technology",
+          "description": "Cement hydration and tests, aggregates, admixtures, workability, water-cement ratio, mix design, curing, non-destructive testing, timber defects, paints, varnishes and bituminous materials."
+        },
+        {
+          "id": "je-civ-p2-surveying",
+          "title": "Surveying, Levelling & Estimating/Costing",
+          "description": "Traversing, tacheometry, curve setting, contouring, total station basics, detailed earthwork estimation, rate analysis, depreciation, sinking fund and valuation methods."
+        },
+        {
+          "id": "je-civ-p2-geotech",
+          "title": "Soil Mechanics & Foundation Engineering",
+          "description": "Phase diagrams, Atterberg limits, soil classification, Darcy's law, seepage and flow nets, compaction, Terzaghi consolidation, Mohr-Coulomb shear strength, Rankine/Coulomb earth pressure and shallow/deep foundations."
+        },
+        {
+          "id": "je-civ-p2-hydraulics-irrig",
+          "title": "Hydraulics, Open Channel Flow & Irrigation Engineering",
+          "description": "Bernoulli equation, Venturi/orifice meters, Darcy-Weisbach head loss, Manning's formula, hydraulic jump, specific energy, duty-delta relationships, Khosla's and Lacey's theories, weirs, barrages and drainage."
+        },
+        {
+          "id": "je-civ-p2-trans-env",
+          "title": "Transportation & Environmental Engineering",
+          "description": "Sight distances, superelevation, CBR flexible and rigid pavements, railway track geometry and points/crossings; water demand, sedimentation, filtration, disinfection, BOD/COD, trickling filters, activated sludge and air/noise pollution."
+        },
+        {
+          "id": "je-civ-p2-som-tos",
+          "title": "Strength of Materials & Theory of Structures",
+          "description": "Elastic constants, SFD and BMD, bending and shear stresses, torsion, principal stresses and Mohr's circle, Euler/Rankine columns, determinate/indeterminate trusses, slope deflection, moment distribution and influence lines."
+        },
+        {
+          "id": "je-civ-p2-rcc-steel",
+          "title": "RCC Design (IS 456) & Steel Design (IS 800)",
+          "description": "Working stress and limit state design of singly/doubly reinforced beams, T-beams, one-way and two-way slabs, shear/bond/development length, axially loaded columns, isolated footings, riveted/bolted/welded connections, tension/compression members and plate girders."
+        }
+      ]
+    },
+    {
+      "id": "je-elec-2025-p1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "je-electrical",
+      "title": "Paper-I · CBT (Reasoning, GA & Electrical Engineering)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 200 Qs (50 Reasoning + 50 GA + 100 Electrical) · (+1 / -0.25) · Merit deciding",
+      "sourceId": "ssc-je-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "je-el-p1-reasoning",
+          "title": "General Intelligence & Reasoning (50 Qs · 50 marks)",
+          "description": "Analogies, similarities, spatial visualization, problem solving, analysis, judgment, visual memory, blood relations, coding-decoding, number/figural series and syllogisms."
+        },
+        {
+          "id": "je-el-p1-ga",
+          "title": "General Awareness (50 Qs · 50 marks)",
+          "description": "Indian history, culture, geography, economy, polity, Constitution, general science and current events of national and international importance."
+        },
+        {
+          "id": "je-el-p1-circuits-mag",
+          "title": "Electrical Engineering — Basic Concepts, Circuit Laws & Magnetic Circuits",
+          "description": "Resistance, inductance, capacitance, Ohm's law, Kirchhoff's laws, network theorems (Thevenin, Norton, Superposition, Maximum Power Transfer), magnetic flux, MMF, reluctance, self/mutual inductance and hysteresis."
+        },
+        {
+          "id": "je-el-p1-ac-meas",
+          "title": "Electrical Engineering — AC Fundamentals & Measurements",
+          "description": "Sinusoidal waveforms, RMS and average values, phasors, RLC series/parallel resonance, three-phase star/delta systems, PMMC, MI, dynamometer wattmeters, energy meters, bridges and CRO."
+        },
+        {
+          "id": "je-el-p1-machines-power-elec",
+          "title": "Electrical Engineering — Machines, Power Systems & Basic Electronics",
+          "description": "DC machines, single/three-phase transformers, induction and synchronous machines, power generation/transmission/distribution, switchgear, estimation/costing, utilization and PN diodes, BJTs and op-amps."
+        }
+      ]
+    },
+    {
+      "id": "je-elec-2025-p2",
+      "schemeId": "ssc-current-2025",
+      "branchId": "je-electrical",
+      "title": "Paper-II · CBT (Electrical Engineering)",
+      "marks": 300,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 100 Qs (+3 / -1) · Merit deciding",
+      "sourceId": "ssc-je-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "je-el-p2-networks-mag",
+          "title": "Network Theorems, DC Circuits & Magnetic Circuits",
+          "description": "Mesh and nodal analysis, star-delta transformations, Thevenin, Norton, Superposition, Reciprocity and Maximum Power Transfer theorems, transient response of RL/RC circuits and coupled magnetic circuits."
+        },
+        {
+          "id": "je-el-p2-ac-3phase",
+          "title": "AC Fundamentals, Resonance & Three-Phase Circuits",
+          "description": "Complex impedance, active/reactive/apparent power, power factor improvement, Q-factor and bandwidth in series/parallel resonance, balanced/unbalanced three-phase loads and two-wattmeter power measurement."
+        },
+        {
+          "id": "je-el-p2-measurements",
+          "title": "Electrical Measurement & Measuring Instruments",
+          "description": "Errors and calibration, PMMC, moving iron, electrodynamometer and induction instruments, shunts/multipliers, CT and PT, Wheatstone/Maxwell/Schering/Wien bridges, Megger, earth tester and digital multimeters."
+        },
+        {
+          "id": "je-el-p2-dc-trans-sync",
+          "title": "DC Machines, Transformers & Synchronous Machines",
+          "description": "DC generator/motor characteristics, armature reaction, commutation, speed control; transformer equivalent circuit, OC/SC tests, regulation, efficiency, parallel operation, auto-transformers; alternator EMF equation, synchronization, V-curves and synchronous motors."
+        },
+        {
+          "id": "je-el-p2-induction",
+          "title": "Three-Phase & Fractional-kW Induction Motors",
+          "description": "Rotating magnetic field, slip, torque-slip characteristics, starting methods (DOL, star-delta, auto-transformer), speed control, cogging/crawling, double-revolving field theory and single-phase induction motor types."
+        },
+        {
+          "id": "je-el-p2-power-systems",
+          "title": "Power Generation, Transmission, Distribution & Switchgear",
+          "description": "Thermal, hydro, nuclear and renewable plants, load factor/diversity factor, tariffs, transmission line parameters, corona, string efficiency, underground cables, symmetrical/unsymmetrical faults, circuit breakers (SF6, vacuum) and protective relays."
+        },
+        {
+          "id": "je-el-p2-util-electronics",
+          "title": "Estimation, Costing, Utilization & Basic Electronics",
+          "description": "IE wiring rules, earthing, illumination laws, electric heating/welding, traction basics, semiconductor diodes, rectifiers, Zener regulators, BJT/JFET/MOSFET biasing and common transistor amplifier configurations."
+        }
+      ]
+    },
+    {
+      "id": "je-mech-2025-p1",
+      "schemeId": "ssc-current-2025",
+      "branchId": "je-mechanical",
+      "title": "Paper-I · CBT (Reasoning, GA & Mechanical Engineering)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 200 Qs (50 Reasoning + 50 GA + 100 Mechanical) · (+1 / -0.25) · Merit deciding",
+      "sourceId": "ssc-je-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "je-me-p1-reasoning",
+          "title": "General Intelligence & Reasoning (50 Qs · 50 marks)",
+          "description": "Analogies, similarities, spatial visualization, problem solving, analysis, judgment, visual memory, blood relations, coding-decoding, number/figural series and syllogisms."
+        },
+        {
+          "id": "je-me-p1-ga",
+          "title": "General Awareness (50 Qs · 50 marks)",
+          "description": "Indian history, culture, geography, economy, polity, Constitution, general science and current events of national and international importance."
+        },
+        {
+          "id": "je-me-p1-mechanics-tom",
+          "title": "Mechanical Engineering — Mechanics, SOM & Theory of Machines",
+          "description": "Equilibrium, friction, trusses, stress-strain, SFD/BMD, torsion, columns, kinematic inversions, flywheels, governors, cams, gears, clutches, belt drives and balancing."
+        },
+        {
+          "id": "je-me-p1-thermal",
+          "title": "Mechanical Engineering — Thermodynamics, IC Engines & Refrigeration",
+          "description": "Laws of thermodynamics, pure substances, Rankine cycle, Otto/Diesel/Dual cycles, IC engine performance and combustion, boilers, air compressors and vapour compression refrigeration."
+        },
+        {
+          "id": "je-me-p1-fluid-prod",
+          "title": "Mechanical Engineering — Fluid Mechanics, Hydraulic Machines & Production",
+          "description": "Fluid statics, Bernoulli equation, flow measurement, Pelton/Francis/Kaplan turbines, centrifugal pumps, casting, welding, forging, machining, metallurgy and heat treatment."
+        }
+      ]
+    },
+    {
+      "id": "je-mech-2025-p2",
+      "schemeId": "ssc-current-2025",
+      "branchId": "je-mechanical",
+      "title": "Paper-II · CBT (Mechanical Engineering)",
+      "marks": 300,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 100 Qs (+3 / -1) · Merit deciding",
+      "sourceId": "ssc-je-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "je-me-p2-mechanics-som",
+          "title": "Engineering Mechanics & Strength of Materials",
+          "description": "Equilibrium of coplanar forces, friction, centroid and moment of inertia, simple stress/strain, thermal stresses, SFD/BMD, bending and shear equations, torsion of shafts, thin/thick cylinders, principal stresses and columns."
+        },
+        {
+          "id": "je-me-p2-tom-md",
+          "title": "Theory of Machines & Machine Design",
+          "description": "Four-bar and slider-crank mechanisms, velocity/acceleration diagrams, flywheels, Watt/Porter/Proell/Hartnell governors, gear trains, riveted/welded joints, shafts, keys, couplings, springs and bearings."
+        },
+        {
+          "id": "je-me-p2-thermo",
+          "title": "Properties of Pure Substances & Laws of Thermodynamics",
+          "description": "P-v, T-s and h-s steam diagrams, dryness fraction, Zeroth, First and Second laws of thermodynamics, steady-flow energy equation, Carnot cycle, entropy, Clausius inequality and Rankine cycle with reheat/regeneration."
+        },
+        {
+          "id": "je-me-p2-ic-boilers-rac",
+          "title": "IC Engines, Steam Boilers, Compressors & Refrigeration",
+          "description": "Air standard Otto, Diesel and Dual cycles, SI/CI combustion and knocking, Morse test and heat balance, fire-tube and water-tube boilers, boiler mountings/accessories, reciprocating compressors, COP, vapour compression and psychrometry."
+        },
+        {
+          "id": "je-me-p2-fluid-turbo",
+          "title": "Fluid Mechanics & Hydraulic Machines",
+          "description": "Viscosity, manometry, buoyancy and metacentric height, continuity and Euler/Bernoulli equations, Venturimeter, Pitot tube, laminar/turbulent pipe flow, Moody chart, Pelton, Francis and Kaplan turbines, specific speed, cavitation and centrifugal/reciprocating pumps."
+        },
+        {
+          "id": "je-me-p2-manufacturing",
+          "title": "Manufacturing Processes — Casting, Welding, Forming & Machining",
+          "description": "Pattern allowances, gating/risering, casting defects, arc/gas/TIG/MIG/resistance welding, rolling, forging, extrusion, sheet-metal operations, Merchant's circle, tool life (Taylor equation), lathe, milling, drilling, grinding and unconventional machining."
+        },
+        {
+          "id": "je-me-p2-metallurgy",
+          "title": "Engineering Materials, Metallurgy & Heat Treatment",
+          "description": "Crystal structures, Iron-Carbon equilibrium diagram, TTT diagrams, annealing, normalizing, hardening, tempering, case hardening (carburizing, nitriding), cast irons, alloy steels and non-ferrous alloys."
+        }
+      ]
+    },
+    {
+      "id": "steno-2025-cbt",
+      "schemeId": "ssc-current-2025",
+      "branchId": "steno",
+      "title": "Computer Based Examination (CBE)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 200 Qs (50 Reasoning + 50 GA + 100 English) · (+1 / -0.25) · Merit deciding",
+      "sourceId": "ssc-steno-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "steno-reasoning-verbal",
+          "title": "General Intelligence & Reasoning — Verbal & Analytical (25 Qs)",
+          "description": "Analogies, similarities and differences, coding-decoding, blood relations, direction sense, number and alphabetical series, syllogisms, mathematical operations and statement-conclusion."
+        },
+        {
+          "id": "steno-reasoning-nonverbal",
+          "title": "General Intelligence & Reasoning — Non-Verbal & Visual (25 Qs)",
+          "description": "Space visualization, paper folding and cutting, mirror and water images, embedded figures, figural classification, matrix puzzles, Venn diagrams and pattern completion."
+        },
+        {
+          "id": "steno-ga-humanities",
+          "title": "General Awareness — History, Polity, Geography & Economy (25 Qs)",
+          "description": "Indian history and cultural heritage, Indian and world geography, Indian Constitution and polity, economic developments, five-year plans, static GK and neighbouring countries."
+        },
+        {
+          "id": "steno-ga-science-current",
+          "title": "General Awareness — General Science & Current Affairs (25 Qs)",
+          "description": "Everyday physics, chemistry and biology, scientific discoveries, environment, sports, awards, books and authors, government initiatives and national/international current affairs."
+        },
+        {
+          "id": "steno-english-grammar",
+          "title": "English Language — Grammar, Voice, Narration & Error Spotting (50 Qs)",
+          "description": "Spot the error, sentence improvement, fill in the blanks, active and passive voice transformations, direct and indirect narration, prepositions, tenses and subject-verb agreement."
+        },
+        {
+          "id": "steno-english-comp",
+          "title": "English Comprehension — Cloze Test, Vocabulary & Reading Passages (50 Qs)",
+          "description": "Synonyms, antonyms, idioms and phrases, one-word substitution, spellings, sentence rearrangement (para-jumbles), cloze passages (20+ Qs) and multi-passage reading comprehension."
+        }
+      ]
+    },
+    {
+      "id": "steno-2025-skill",
+      "schemeId": "ssc-current-2025",
+      "branchId": "steno",
+      "title": "Skill Test in Stenography (Grade C & Grade D)",
+      "marks": null,
+      "durationMinutes": 50,
+      "format": "Qualifying · 10-min dictation (100 wpm Grade C / 80 wpm Grade D) + transcription",
+      "sourceId": "ssc-steno-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "steno-grade-c",
+          "title": "Grade 'C' Dictation & Transcription Standards",
+          "description": "10 minutes dictation at 100 words per minute (wpm) in English or Hindi, followed by computer transcription in 40 minutes (English) or 55 minutes (Hindi)."
+        },
+        {
+          "id": "steno-grade-d",
+          "title": "Grade 'D' Dictation & Transcription Standards",
+          "description": "10 minutes dictation at 80 words per minute (wpm) in English or Hindi, followed by computer transcription in 50 minutes (English) or 65 minutes (Hindi)."
+        },
+        {
+          "id": "steno-error-limits",
+          "title": "Permissible Error Percentages by Category",
+          "description": "Official mistake thresholds distinguishing full mistakes (omission, substitution, wrong spelling) and half mistakes (punctuation, capitalization, singular/plural) for UR and reserved categories."
+        },
+        {
+          "id": "steno-allocation",
+          "title": "Medium Selection & Final Merit Allocation",
+          "description": "Candidates opting for Hindi stenography may be required to learn English stenography after appointment (and vice versa) as per user department rules; final merit is based on CBT marks among skill-test qualifiers."
+        }
+      ]
+    },
+    {
+      "id": "cgl-legacy-tier1",
+      "schemeId": "ssc-legacy-pre2025",
+      "branchId": "cgl",
+      "title": "Tier-I · Combined Qualifying CBT (2022–2023 Pattern)",
+      "marks": 200,
+      "durationMinutes": 60,
+      "format": "CBT MCQ · 100 Qs (+2 / -0.50) · Qualifying (Historical 2022–2023)",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "cgl-leg-t1-reasoning",
+          "title": "General Intelligence & Reasoning (25 Qs · 50 marks)",
+          "description": "Verbal and non-verbal reasoning, analogies, coding-decoding, series, syllogisms and figural visualization from the 2022–2023 CGL cycle."
+        },
+        {
+          "id": "cgl-leg-t1-ga",
+          "title": "General Awareness (25 Qs · 50 marks)",
+          "description": "Indian history, geography, polity, economy, general science and current events as tested in the 2022–2023 CGL notifications."
+        },
+        {
+          "id": "cgl-leg-t1-quant",
+          "title": "Quantitative Aptitude (25 Qs · 50 marks)",
+          "description": "Arithmetic, algebra, geometry, mensuration, trigonometry and data interpretation at graduate level."
+        },
+        {
+          "id": "cgl-leg-t1-english",
+          "title": "English Comprehension (25 Qs · 50 marks)",
+          "description": "Grammar, vocabulary, idioms, active/passive voice, narration, cloze test and comprehension."
+        }
+      ]
+    },
+    {
+      "id": "cgl-legacy-tier2-p1",
+      "schemeId": "ssc-legacy-pre2025",
+      "branchId": "cgl",
+      "title": "Tier-II Paper-I · All Posts Compulsory Paper (2022–2023 Pattern)",
+      "marks": 390,
+      "durationMinutes": 135,
+      "format": "CBT MCQ · 130 Merit Qs (+3 / -1) + 20 Qualifying Computer Qs · 2h 15m",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "cgl-leg-p1-maths",
+          "title": "Mathematical Abilities (30 Qs · 90 marks)",
+          "description": "Number systems, arithmetic, algebra, geometry, mensuration, trigonometry, statistics and elementary probability."
+        },
+        {
+          "id": "cgl-leg-p1-reasoning",
+          "title": "Reasoning & General Intelligence (30 Qs · 90 marks)",
+          "description": "Analogies, classification, series, puzzles, spatial folding, coding-decoding and critical reasoning."
+        },
+        {
+          "id": "cgl-leg-p1-english",
+          "title": "English Language & Comprehension (45 Qs · 135 marks)",
+          "description": "Vocabulary, grammar, sentence improvement, voice, narration, para-jumbles, cloze passages and reading comprehension."
+        },
+        {
+          "id": "cgl-leg-p1-ga",
+          "title": "General Awareness (25 Qs · 75 marks)",
+          "description": "History, polity, geography, economy, general science and national/international current affairs."
+        },
+        {
+          "id": "cgl-leg-p1-comp",
+          "title": "Computer Knowledge Module & DEST (Qualifying)",
+          "description": "20 qualifying computer MCQs (+3 / -1) covering basics, Windows, MS Office, internet and cyber security, plus 15-minute DEST."
+        }
+      ]
+    },
+    {
+      "id": "cgl-legacy-tier2-p3-aao",
+      "schemeId": "ssc-legacy-pre2025",
+      "branchId": "cgl",
+      "title": "Tier-II Paper-III · General Studies (Finance & Economics · AAO)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 100 Qs (+2 / -0.50) · Legacy AAO Paper (2022–2023)",
+      "sourceId": "ssc-cgl-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "aao-fin-principles",
+          "title": "Part A · Financial Accounting — Fundamental Principles & Basic Concepts",
+          "description": "Nature and scope of financial accounting, generally accepted accounting principles (GAAP), accounting concepts and conventions, single and double entry system, books of original entry, journal, ledger, trial balance and bank reconciliation statement."
+        },
+        {
+          "id": "aao-fin-accounts",
+          "title": "Part A · Financial Accounting — Depreciation, Bills & Final Accounts",
+          "description": "Rectification of errors, manufacturing, trading and profit & loss appropriation accounts, balance sheet, distinction between capital and revenue expenditure, depreciation accounting, valuation of inventories, non-profit organization accounts, receipts & payments, income & expenditure and bills of exchange."
+        },
+        {
+          "id": "aao-cag-fc",
+          "title": "Part B · Comptroller & Auditor General (CAG) & Finance Commission",
+          "description": "Constitutional provisions, role, duties and responsibilities of the Comptroller and Auditor General of India (Articles 148–151), and role and functions of the Finance Commission (Article 280)."
+        },
+        {
+          "id": "aao-micro-macro",
+          "title": "Part B · Micro & Macro Economics — Demand, Supply & Markets",
+          "description": "Basic concepts of economics, production possibility curve, theory of demand and supply, elasticity, consumer equilibrium, laws of production and cost, and forms of market and price determination (perfect competition, monopoly, monopolistic competition, oligopoly)."
+        },
+        {
+          "id": "aao-indian-econ-banking",
+          "title": "Part B · Indian Economy, Economic Reforms & Money/Banking",
+          "description": "Nature of Indian economy, role of agriculture, industry and services, national income, population, poverty and unemployment, infrastructure, 1991 LPG economic reforms (liberalization, privatization, globalization), monetary policy, RBI functions, commercial banks and inflation."
+        },
+        {
+          "id": "aao-fiscal-it",
+          "title": "Part B · Fiscal Policy, FRBM Act & IT in Governance",
+          "description": "Union Budget structure, fiscal deficit, revenue deficit, primary deficit, Fiscal Responsibility and Budget Management (FRBM) Act, GST basics, and role of Information Technology in governance and public financial management."
+        }
+      ]
+    },
+    {
+      "id": "cpo-legacy-p1",
+      "schemeId": "ssc-legacy-pre2025",
+      "branchId": "cpo",
+      "title": "Paper-I · Combined CBT (SSC CPO 2024 Pattern)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 200 Qs (+1 / -0.25) · Merit deciding (2024 Pattern)",
+      "sourceId": "ssc-cpo-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "cpo-leg-p1-reasoning",
+          "title": "General Intelligence & Reasoning (50 Qs · 50 marks)",
+          "description": "Analogies, similarities, spatial orientation, coding-decoding, number and figural series, syllogisms, Venn diagrams and analytical puzzles."
+        },
+        {
+          "id": "cpo-leg-p1-ga",
+          "title": "General Knowledge & General Awareness (50 Qs · 50 marks)",
+          "description": "Indian history, culture, geography, economy, Indian Constitution, general science and current national/international events."
+        },
+        {
+          "id": "cpo-leg-p1-quant",
+          "title": "Quantitative Aptitude (50 Qs · 50 marks)",
+          "description": "Number systems, arithmetic, algebra, geometry, mensuration, trigonometry, heights and distances and data interpretation."
+        },
+        {
+          "id": "cpo-leg-p1-english",
+          "title": "English Comprehension (50 Qs · 50 marks)",
+          "description": "Grammar, vocabulary, synonyms, antonyms, idioms, spellings, error spotting and short reading passages."
+        }
+      ]
+    },
+    {
+      "id": "cpo-legacy-p2",
+      "schemeId": "ssc-legacy-pre2025",
+      "branchId": "cpo",
+      "title": "Paper-II · English Language & Comprehension (SSC CPO 2024 Pattern)",
+      "marks": 200,
+      "durationMinutes": 120,
+      "format": "CBT MCQ · 200 Qs (+1 / -0.25) · English-only Paper-II (2024 Pattern)",
+      "sourceId": "ssc-cpo-notice",
+      "sourcePage": null,
+      "units": [
+        {
+          "id": "cpo-leg-p2-grammar",
+          "title": "Error Recognition & Sentence Improvement",
+          "description": "Error spotting, sentence improvement, fill in the blanks and grammar rules across tenses, prepositions, articles and clause agreement."
+        },
+        {
+          "id": "cpo-leg-p2-vocab",
+          "title": "Vocabulary, Synonyms, Antonyms, Spellings & One-Word Substitution",
+          "description": "Comprehensive English vocabulary testing synonyms, antonyms, misspellings and precise one-word substitutions."
+        },
+        {
+          "id": "cpo-leg-p2-voice-narration",
+          "title": "Active/Passive Voice, Direct/Indirect Narration & Idioms",
+          "description": "High-weightage voice and narration transformations alongside common idioms and phrasal verbs."
+        },
+        {
+          "id": "cpo-leg-p2-cloze-jumble",
+          "title": "Cloze Passages & Sentence Rearrangement",
+          "description": "Contextual cloze tests and paragraph rearrangement testing logical flow and discourse markers."
+        },
+        {
+          "id": "cpo-leg-p2-rc",
+          "title": "Reading Comprehension Passages",
+          "description": "Multi-passage comprehension testing factual detail, inference, central theme and contextual meaning."
+        }
+      ]
+    }
+  ],
+  "archive": []
+}

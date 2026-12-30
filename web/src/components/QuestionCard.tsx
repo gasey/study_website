@@ -53,12 +53,23 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
   const menuWrap = useRef<HTMLDivElement>(null)
   const menuBtn = useRef<HTMLButtonElement>(null)
 
+  const prevQidRef = useRef(initialQ.id)
   useEffect(() => {
     setQ(initialQ)
     setHeldState(Boolean(initialQ.held))
     setEditOpen(false)
     setSavedNotice(null)
-  }, [initialQ])
+    if (prevQidRef.current !== initialQ.id) {
+      prevQidRef.current = initialQ.id
+      setPicked(initialSessionAnswer?.picked ?? null)
+      setResult(initialSessionAnswer?.result ?? null)
+      setViewed(false)
+      setAnswerError('')
+      setReportOpen(false)
+      setHoldError('')
+      setConfirmError('')
+    }
+  }, [initialQ, initialSessionAnswer])
 
   const sending=useRef(false)
   const [viewed,setViewed]=useState(false)
@@ -111,21 +122,15 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
     setHoldBusy(true)
     setHoldError('')
     try {
-      const endpoint = heldState
-        ? `/api/admin/bank/questions/${encodeURIComponent(q.id)}/release`
-        : `/api/admin/bank/questions/${encodeURIComponent(q.id)}/hold`
+      const path = heldState
+        ? `/admin/bank/questions/${encodeURIComponent(q.id)}/release`
+        : `/admin/bank/questions/${encodeURIComponent(q.id)}/hold`
       const reason = heldState ? 'Released from card by admin' : 'Marked for review by admin'
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason }),
-      })
-      if (!res.ok) {
-        const msg = await res.text().catch(() => '')
-        throw new Error(msg || `Request failed (${res.status})`)
-      }
-      setHeldState(!heldState)
+      await reviewRequest(path, { reason })
+      const nextHeld = !heldState
+      setHeldState(nextHeld)
+      setQ((prev) => ({ ...prev, held: nextHeld }))
+      window.dispatchEvent(new Event('ism-content-change'))
     } catch (err) {
       setHoldError(err instanceof Error ? err.message : 'Could not update review hold.')
     } finally {
@@ -329,7 +334,7 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
       </div>
 
       {savedNotice && (
-        <div role="status" className="qc-indent mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-950">
+        <div role="status" className="qc-indent mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-950 dark:border-emerald-700/60 dark:bg-emerald-950/50 dark:text-emerald-100">
           <span>✓ {savedNotice.message}</span>
           <div className="flex items-center gap-2">
             {savedNotice.undoRev && (
@@ -337,7 +342,7 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
                 type="button"
                 disabled={undoBusy}
                 onClick={() => void handleUndoInline()}
-                className="rounded-md border border-emerald-600/40 bg-white px-2.5 py-1 font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50"
+                className="rounded-md border border-emerald-600/40 bg-white px-2.5 py-1 font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-500/50 dark:bg-emerald-900/60 dark:text-emerald-100 dark:hover:bg-emerald-900"
               >
                 {undoBusy ? 'Undoing…' : 'Undo'}
               </button>
@@ -346,7 +351,7 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
               type="button"
               aria-label="Dismiss"
               onClick={() => setSavedNotice(null)}
-              className="text-emerald-800/70 hover:text-emerald-950"
+              className="text-emerald-800/70 hover:text-emerald-950 dark:text-emerald-200/80 dark:hover:text-emerald-50"
             >
               ✕
             </button>
@@ -394,10 +399,18 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
         />
       )}
 
-      {q.options.length > 0 && (
+      {q.options.length > 0 && (() => {
+        const correctText = result && result.answer_index != null ? (q.options[result.answer_index]?.trim() ?? null) : null
+        const correctIndices = result && result.answer_index != null
+          ? q.options.reduce<number[]>((acc, opt, idx) => {
+              if (idx === result.answer_index || (correctText && opt?.trim() === correctText)) acc.push(idx)
+              return acc
+            }, [])
+          : []
+        return <>
         <AnswerOptions className="qc-options">
           {q.options.map((text, i) => {
-            const isCorrect = result?.answer_index === i
+            const isCorrect = correctIndices.includes(i)
             const isPick = picked === i
             let cls = 'bg-opt-bg border-opt-border text-ink'
             let mark = ''
@@ -432,7 +445,13 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
             )
           })}
         </AnswerOptions>
-      )}
+        {correctIndices.length > 1 && (
+          <p className="qc-indent mt-1.5 text-xs text-secondary">
+            Original paper printed this option more than once ({correctIndices.map(idx => LETTERS[idx]).join(' & ')}); all matching choices are credited.
+          </p>
+        )}
+      </>
+      })()}
 
       {answerError && (
         <p role="alert" className="qc-indent text-sm text-mypick">
@@ -454,10 +473,10 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
         <p className="qc-indent text-sm text-muted">This question is held for review or has no usable answer yet. Browse its source, compare the evidence or suggest a correction.</p>
       )}
 
-      {q.type==='mcq'&&<div className="qc-indent qc-panel"><PracticeAnswerPanel secondaryActions={revealed ? actions : undefined} options={q.options} showNext={false} qid={q.id} question={q.question} taxonomyTopicId={q.taxonomy_topic_id} currentAffairsMeta={q.current_affairs_meta} context={{reviewed:q.reviewed_derived,disputed:q.key_disputed,defect:q.source_defect,statusOverride:q.answer_status}} result={result} topic={[q.taxonomy_subject,q.taxonomy_topic].filter(Boolean).join(" / ")} paperId={source?.paper_id} year={source?.year ?? q.first_year ?? q.last_year} available={answerable} disabled={busy} onBusy={setBusy} onViewed={setViewed} onRetry={()=>{setPicked(null);setResult(null);onReset?.()}} onNext={onNext}/></div>}
+      {q.type==='mcq'&&<div className="qc-indent qc-panel"><PracticeAnswerPanel secondaryActions={revealed ? actions : undefined} options={q.options} chosenText={picked !== null ? q.options[picked] ?? null : null} showNext={false} qid={q.id} question={q.question} taxonomyTopicId={q.taxonomy_topic_id} currentAffairsMeta={q.current_affairs_meta} context={{reviewed:q.reviewed_derived,disputed:q.key_disputed,defect:q.source_defect,statusOverride:q.answer_status}} result={result} topic={[q.taxonomy_subject,q.taxonomy_topic].filter(Boolean).join(" / ")} paperId={source?.paper_id} year={source?.year ?? q.first_year ?? q.last_year} available={answerable} disabled={busy} onBusy={setBusy} onViewed={setViewed} onRetry={()=>{setPicked(null);setResult(null);onReset?.()}} onNext={onNext}/></div>}
       {canQuickFix && !isWritten && q.options.length > 0 && !editOpen && (cardStatus.status === 'needs-review' || cardStatus.status === 'unsolved') && (
         <div
-          className="qc-indent mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50/90 px-3 py-2 text-xs text-amber-950"
+          className="qc-indent mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50/90 px-3 py-2 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100"
           role="region"
           aria-label="Quick answer confirmation"
         >
@@ -478,7 +497,7 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
                   : '✓ Confirm suggested'}
             </button>
           )}
-          <span className="text-amber-900/80">
+          <span className="text-amber-900/80 dark:text-amber-200/80">
             {cardStatus.status === 'needs-review' ? 'Or set right:' : 'Set right answer:'}
           </span>
           <span className="inline-flex items-center gap-1">
@@ -489,14 +508,14 @@ export default function QuestionCard({ q: initialQ, num, onAnswered, onNext, sub
                 disabled={confirmBusy}
                 onClick={() => void handleQuickConfirm(idx)}
                 title={`Set ${LETTERS[idx]} as confirmed right answer`}
-                className="inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-amber-400/80 bg-white px-2 font-mono text-xs font-bold text-ink hover:border-emerald-600 hover:bg-emerald-600 hover:text-white disabled:opacity-50"
+                className="inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-amber-400/80 bg-card px-2 font-mono text-xs font-bold text-ink hover:border-emerald-600 hover:bg-emerald-600 hover:text-white disabled:opacity-50"
               >
                 {LETTERS[idx]}
               </button>
             ))}
           </span>
           {confirmError && (
-            <span className="w-full text-[11.5px] font-semibold text-rose-800">
+            <span className="w-full text-[11.5px] font-semibold text-rose-800 dark:text-rose-300">
               {confirmError}{' '}
               {/authenticator|account security|mfa/i.test(confirmError) && (
                 <Link to="/account/security" className="underline">

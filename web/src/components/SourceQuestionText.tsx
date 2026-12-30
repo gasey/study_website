@@ -81,23 +81,37 @@ function enumeratedParts(text: string) {
   return intro && parts.every(part => part.length > 3) ? { intro, parts } : null
 }
 
+function expandParentheticalUnderline(text: string): string {
+  if (/<u\s*>|__[^_]/i.test(text)) return text
+  const m = text.match(/\s*\(underlined\s+(?:word|words|clause|phrase|part|expression|idiom|term)s?\s*:\s*([^)]+)\)\s*$/i)
+  if (!m) return text
+  const target = m[1].trim()
+  if (!target) return text
+  const stem = text.slice(0, m.index).trimEnd()
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const wholeWord = /^\w+$/.test(target) ? new RegExp(`\\b(${escaped})\\b`) : new RegExp(`(${escaped})`)
+  if (!wholeWord.test(stem)) return text
+  return stem.replace(wholeWord, '<u>$1</u>')
+}
+
 export function SourceQuestionText({ text, className = '', instruction, formatEnumerations = false }: { text: string; className?: string; instruction?: string | null; formatEnumerations?: boolean }) {
+  const normalized = expandParentheticalUnderline(text)
   // Older imports encoded an underlined target as **bold**. Only bridge that
   // convention when the actual question instruction explicitly says underlined.
   // Explicit source underline markup takes precedence; never guess a target
   // when the question contains no marked span at all.
-  const legacyUnderline = /\bunderlined\b/i.test(instruction || '') && !/<u\s*>|__[^_]/i.test(text)
-  const enumeration = formatEnumerations ? enumeratedParts(text) : null
+  const legacyUnderline = /\bunderlined\b/i.test(instruction || '') && !/<u\s*>|__[^_]/i.test(normalized)
+  const enumeration = formatEnumerations ? enumeratedParts(normalized) : null
   return <span className={`source-question-text whitespace-pre-wrap ${legacyUnderline ? 'source-question-underline-targets' : ''} ${className}`}>
-    {enumeration ? <>{sourceText(enumeration.intro)}<span className="source-question-enumeration">{enumeration.parts.map((part, index) => <span key={index}>{sourceText(part)}</span>)}</span></> : sourceText(text)}
+    {enumeration ? <>{sourceText(enumeration.intro)}<span className="source-question-enumeration">{enumeration.parts.map((part, index) => <span key={index}>{sourceText(part)}</span>)}</span></> : sourceText(normalized)}
   </span>
 }
 
 export function SourceQuestionContext({ direction, passage, collapsed = false }: { direction?: string | null; passage?: string | null; collapsed?: boolean }) {
   if (!direction && !passage) return null
-  return <div className="mb-4 rounded-[8px] border-l-[3px] border-[#B9A579] bg-[#F6F2E9] px-4 py-3 text-sm leading-relaxed text-secondary">
+  return <div className="mb-4 rounded-[8px] border-l-[3px] border-[#B9A579] bg-[#F6F2E9] px-4 py-3 text-sm leading-relaxed text-secondary dark:border-amber-400/60 dark:bg-card">
     {direction && <p><strong className="mr-1 font-semibold text-ink">Instructions. </strong><SourceQuestionText text={direction} /></p>}
-    {passage && <details open={!collapsed} className={direction ? 'mt-2 border-t border-[#E4DDCE] pt-2' : ''}>
+    {passage && <details open={!collapsed} className={direction ? 'mt-2 border-t border-[#E4DDCE] pt-2 dark:border-hairline' : ''}>
       <summary className="cursor-pointer font-semibold text-ink">Read the shared passage</summary>
       <div className="mt-2"><SourceQuestionText text={passage} /></div>
     </details>}

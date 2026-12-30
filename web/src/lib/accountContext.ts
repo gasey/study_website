@@ -25,7 +25,15 @@ export function safeReturnPath(raw:string|null):string{
 
 export async function checkSessionRejected(identity:AccountContext){
  if(!identity.authenticated&&identity.state!=='expired')return
- try{const r=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});if(r.ok&&!(await r.json()).authenticated)window.dispatchEvent(new Event('ism-auth-expired'))}catch{/* An outage is not an expired session. */}
+ try{
+  const r=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'})
+  if(!r.ok)return
+  const fresh=await r.json() as AccountContext
+  if(!fresh.authenticated){
+   pending=Promise.resolve(fresh)
+   window.dispatchEvent(new Event('ism-auth-expired'))
+  }
+ }catch{/* An outage is not an expired session. */}
 }
 
 // Re-validate active sessions when returning to a backgrounded tab (§VII.19.1,

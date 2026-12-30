@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { getReviewQueue, startSmartReview, type ReviewQueue } from '../lib/api'
 import { estimateAverageRetention } from '../lib/fsrs'
 import { useVaultState } from '../lib/vault'
+import { nativePrintPage } from '../lib/nativeBridge'
 import UdcStudySessions from '../components/UdcStudySessions'
 
 const Mistakes = lazy(() => import('./Mistakes'))
@@ -190,7 +191,7 @@ export default function Revise() {
               <button
                 key={value}
                 type="button"
-                aria-pressed={tab === value}
+                role="tab"
                 aria-selected={tab === value}
                 onClick={() =>
                   setParams((old) => {
@@ -437,7 +438,9 @@ export default function Revise() {
                       <button
                         type="button"
                         className="finna-btn finna-btn-quiet print:hidden"
-                        onClick={() => window.print()}
+                        onClick={() => {
+                          if (!nativePrintPage()) window.print()
+                        }}
                       >
                         Print revision sheet
                       </button>

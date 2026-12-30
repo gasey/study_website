@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import Pagination from "../components/Pagination";
 import { choosePreferredExam } from "../lib/preferredExam";
 import { addLocalTrackedExam, removeLocalTrackedExam } from "../lib/trackedExams";
-import { MES_GUIDE } from "../lib/examGuideCatalog";
+import { MES_GUIDE, SSC_GUIDE } from "../lib/examGuideCatalog";
 import { FLAGSHIP_EXAM_IDS, examCategory, EXAM_CATEGORIES } from "../lib/examPresentation";
 import { examCard } from "../lib/examBoard";
 import { HIDDEN_WRAPPER_EXAMS } from "../lib/examModule";
@@ -36,19 +36,34 @@ import {
   type ExamProgressSummary,
 } from "../lib/api";
 
-type Filter = "all" | "gazetted" | "non-gazetted" | "lde" | "saved";
+type Filter = "all" | "core" | "gazetted" | "non-gazetted" | "lde" | "saved";
 type CatalogEntry =
   | { type: "collection"; collection: Collection }
-  | { type: "guide"; id: "mes" };
+  | { type: "guide"; id: "mes" | "ssc" };
 
 const PAGE_SIZE = 24;
+const STAGE1_CORE_IDS = [
+  "group-b-gazetted",
+  "group-b-non-gazetted",
+  "combined-prelims",
+  "ldc",
+  "udc",
+  "assistant",
+  "aao-t-w-aaao-field-facilitator-2",
+  "junior-accounts-officer",
+  "cooperative-audit-officer",
+  "mes",
+] as const;
 const POPULAR_NON_TECH_IDS = [
   "combined-prelims",
   "udc",
   "ldc",
+  "assistant",
   "group-b-gazetted",
   "group-b-non-gazetted",
-  "cgsle",
+  "cooperative-audit-officer",
+  "junior-accounts-officer",
+  "aao-t-w-aaao-field-facilitator-2",
 ];
 const POPULAR_TECH_IDS = [
   "mes",
@@ -79,6 +94,7 @@ const ALIASES: Record<string, string[]> = {
   gs: ["gs", "general studies", "general knowledge", "gk"],
   aao: ["aao", "aaao", "assistant accounts", "field facilitator"],
   jao: ["jao", "junior accounts officer", "accounts"],
+  cao: ["cao", "cooperative audit officer", "cooperative audit", "co-operative audit"],
   ada: ["ada", "assistant divisional accountant", "accounts"],
   mhs: ["mhs", "mizoram health service", "gdmo", "dental", "doctor"],
   mfas: ["mfas", "mizoram finance", "accounts service"],
@@ -93,7 +109,7 @@ const ALIASES: Record<string, string[]> = {
 
 const PHRASES: Record<string, string[]> = {
   "non gazetted": ["non gazetted", "ldc", "udc"],
-  "group b": ["group b", "gazetted"],
+  "group b": ["group b", "gazetted", "non gazetted", "non-gazetted"],
   "combined prelims": ["combined prelims", "preliminary"],
   "lower division clerk": ["lower division clerk", "ldc"],
   "upper division clerk": ["upper division clerk", "udc"],
@@ -134,9 +150,11 @@ const examShort = (id: string, fallback: string) =>
     "district-organiser-contract-2016": "District Organiser (Contract)",
     "high-school-teacher-science-math": "High School Teacher · Science & Mathematics",
     "assistant-jailor-2014-lde-under": "Assistant Jailor · Departmental",
-    udc: "UDC / Assistant",
+    udc: "UDC",
     ldc: "LDC",
-    assistant: "Assistant",
+    assistant: "Assistant Grade",
+    "cooperative-audit-officer": "Cooperative Audit Officer (CAO)",
+    "junior-accounts-officer": "Junior Accounts Officer (JAO)",
     "combined-prelims": "MCS Combined Prelims",
     "mcs-main": "MCS Mains",
     mes: "MES",
@@ -260,6 +278,7 @@ export default function Exams() {
 
   const rawFilter = params.get("exam_filter");
   const filter: Filter =
+    rawFilter === "core" ||
     rawFilter === "gazetted" ||
     rawFilter === "non-gazetted" ||
     rawFilter === "lde" ||
@@ -441,14 +460,27 @@ export default function Exams() {
   }, [examCollections, track, branch, directExams]);
 
   const hasMesInBank = examCollections.some((c) => c.id === "mes");
+  const coreExams = useMemo(() => {
+    const byId = new Map(examCollections.map((c) => [c.id, c]));
+    return STAGE1_CORE_IDS.map((id) => byId.get(id)).filter((c): c is Collection => Boolean(c));
+  }, [examCollections]);
   const mesVisible =
     !hasMesInBank &&
-    track === "technical" &&
-    (filter === "all" || filter === "gazetted" || hasQuery) &&
+    ((track === "technical" && (filter === "all" || filter === "gazetted")) ||
+      filter === "core" ||
+      hasQuery) &&
     filter !== "saved" &&
     filter !== "non-gazetted" &&
     filter !== "lde" &&
     matches(MES_GUIDE.title + " " + MES_GUIDE.search, query);
+
+  const sscSearchVisible =
+    hasQuery &&
+    filter !== "saved" &&
+    /\b(ssc|staff\s+selection|cgl|jso|chsl|mts|havaldar|gd|constable|cpo|capf|steno|stenographer)\b/i.test(
+      norm(query),
+    ) &&
+    matches(SSC_GUIDE.title + " " + SSC_GUIDE.search, query);
 
   const shown = useMemo<CatalogEntry[]>(() => {
     const wantsLdeSearch = /\b(lde|departmental|promotion)\b/i.test(query);
@@ -457,6 +489,8 @@ export default function Exams() {
       pool = [...examCollections, ...subjectCollections].filter((c) =>
         bookmarks.includes(c.id),
       );
+    } else if (filter === "core") {
+      pool = coreExams;
     } else if (hasQuery) {
       // Explicit search searches across all tracks so typing "JE" or "Nurse" always finds it
       pool = wantsLdeSearch ? examCollections : allDirectExams;
@@ -479,14 +513,19 @@ export default function Exams() {
         const branchesText = examTrackInfo(c.id, c.title)
           .branches.map(branchLabel)
           .join(" ");
-        return matches(`${c.title} ${c.id} ${catLabel} ${cadre} ${branchesText}`, query);
+        const shortLabel = examShort(c.id, c.title);
+        return matches(`${c.title} ${shortLabel} ${c.id} ${catLabel} ${cadre} ${branchesText}`, query);
       })
       .map((collection) => ({ type: "collection", collection }));
 
-    return mesVisible ? [{ type: "guide", id: "mes" }, ...entries] : entries;
+    const guideEntries: CatalogEntry[] = [];
+    if (mesVisible) guideEntries.push({ type: "guide", id: "mes" });
+    if (sscSearchVisible) guideEntries.push({ type: "guide", id: "ssc" });
+    return guideEntries.length ? [...guideEntries, ...entries] : entries;
   }, [
     examCollections,
     subjectCollections,
+    coreExams,
     allDirectExams,
     directExams,
     gazettedExams,
@@ -497,6 +536,7 @@ export default function Exams() {
     query,
     hasQuery,
     mesVisible,
+    sscSearchVisible,
   ]);
 
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
@@ -549,7 +589,7 @@ export default function Exams() {
   }
 
   const showSplitSections =
-    track === "technical" && includeNonTechnical && !hasQuery && filter !== "saved";
+    track === "technical" && includeNonTechnical && !hasQuery && filter !== "saved" && filter !== "core";
   const splitTechEntries = useMemo(
     () =>
       showSplitSections
@@ -571,6 +611,27 @@ export default function Exams() {
 
   function renderCatalogCard(entry: CatalogEntry) {
     if (entry.type === "guide") {
+      if (entry.id === "ssc") {
+        return (
+          <Link key="ssc-guide" to="/exams/ssc" className="fdir-card" style={{ textDecoration: "none" }}>
+            <div className="fdir-card-top">
+              <div className="fdir-card-main">
+                <span className="fdir-stamp fh-slot-1">SSC</span>
+                <div className="fdir-card-body">
+                  <span className="fdir-card-title">{SSC_GUIDE.title}</span>
+                  <div className="fdir-tags">
+                    <span className="fhome-cadre-tag is-gazetted">Central Govt</span>
+                    <span className="fdir-branch-tag">Exam Guide</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="fdir-card-foot">
+              <span>{SSC_GUIDE.branchCount} exam tracks · Official Schemes &amp; Syllabus</span>
+            </div>
+          </Link>
+        );
+      }
       return (
         <Link key="mes-guide" to="/exams/mes" className="fdir-card" style={{ textDecoration: "none" }}>
           <div className="fdir-card-top">
@@ -653,7 +714,10 @@ export default function Exams() {
           <button
             type="button"
             disabled={busyBookmark !== null}
-            onClick={() => void toggleBookmark(c)}
+            onClick={(e) => {
+              e.stopPropagation();
+              void toggleBookmark(c);
+            }}
             aria-pressed={saved}
             aria-label={`${saved ? "Remove" : "Save"} ${title}`}
             className={`fdir-save-btn${saved ? " is-on" : ""}`}
@@ -680,7 +744,7 @@ export default function Exams() {
   }
 
   return (
-    <main className="fdir" data-screen="exams">
+    <div className="fdir" data-screen="exams">
       {/* Compact Header + Search */}
       <header className="fdir-head">
         <div>
@@ -785,6 +849,19 @@ export default function Exams() {
         )}
       </section>
 
+      {/* Quiet SSC Board Strip — does not alter MPSC catalog counts */}
+      <Link
+        to="/exams/ssc"
+        className="fdir-ssc-strip mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-hairline bg-card px-4 py-2.5 text-xs text-secondary no-underline"
+      >
+        <span>
+          <strong className="text-ink">Staff Selection Commission (SSC):</strong> Official schemes, negative marking rules &amp; syllabus checklists for CGL, CHSL, MTS, GD, CPO, JE &amp; Stenographer.
+        </span>
+        <span className="fdir-ssc-cta font-bold text-link">
+          Open SSC Exam Guide →
+        </span>
+      </Link>
+
       {/* Compact Popular Quick-Jump Row (default view only) */}
       {!loading && !hasQuery && filter === "all" && page === 0 && popularExams.length > 0 && (
         <section aria-label="Popular MPSC exams" className="fdir-quick">
@@ -833,7 +910,8 @@ export default function Exams() {
           <div className="fdir-filter-group" role="group" aria-label="Filter exams">
             {(
               [
-                ["all", "All", directExams.length + extraGuideCount],
+                ["all", "All exams", directExams.length + extraGuideCount],
+                ["core", "Stage-1 Core", coreExams.length + (hasMesInBank ? 0 : 1)],
                 ["gazetted", "Gazetted", gazettedExams.length + extraGuideCount],
                 ["non-gazetted", "Non-Gazetted", nonGazettedExams.length],
                 ["lde", "Departmental (LDE)", ldeExams.length],
@@ -971,6 +1049,6 @@ export default function Exams() {
           label="Exam directory pages"
         />
       </section>
-    </main>
+    </div>
   );
 }

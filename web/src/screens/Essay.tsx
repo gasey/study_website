@@ -4,6 +4,7 @@ import {
   getAccountSession,
   getEssayCatalog,
   getEssayDraft,
+  getQuestion,
   listEssayDrafts,
   listQuestions,
   saveEssayDraft,
@@ -11,6 +12,7 @@ import {
   type Question,
 } from '../lib/api'
 import { SourceQuestionText } from '../components/SourceQuestionText'
+import { copyText, downloadOrShareFile } from '../lib/nativeBridge'
 
 type WritingKind = 'essay' | 'letter' | 'precis' | 'comprehension'
 type ExamBucket = 'all' | 'mcs' | 'clerical' | 'departmental'
@@ -350,7 +352,15 @@ export default function Essay() {
         setTotal(result.total)
         if (qParam) {
           const hit = result.items.find((it) => it.id === qParam)
-          if (hit) setSelected(hit)
+          if (hit) {
+            setSelected(hit)
+          } else {
+            void getQuestion(qParam)
+              .then((full) => {
+                if (live && full) setSelected(full)
+              })
+              .catch(() => {})
+          }
         }
       })
       .catch((e) => {
@@ -362,7 +372,7 @@ export default function Essay() {
     return () => {
       live = false
     }
-  }, [kind, selectedYear, search, offset])
+  }, [kind, selectedYear, search, offset, qParam])
 
   // Load selected prompt's saved draft + auto-detect word goal
   useEffect(() => {
@@ -541,11 +551,11 @@ export default function Essay() {
 
   async function copyDraft() {
     if (!draft.trim()) return
-    try {
-      await navigator.clipboard.writeText(draft)
+    const ok = await copyText(draft)
+    if (ok) {
       setCopyMessage('Copied!')
       window.setTimeout(() => setCopyMessage(''), 2000)
-    } catch {
+    } else {
       setCopyMessage('Copy blocked by browser')
     }
   }
@@ -563,12 +573,7 @@ export default function Essay() {
       .filter((line, idx, arr) => line !== '' || idx === arr.length - 1)
       .join('\n')
     const blob = new Blob([header + draft], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `finna-${kind}-${yr}.txt`
-    a.click()
-    URL.revokeObjectURL(url)
+    void downloadOrShareFile(blob, `finna-${kind}-${yr}.txt`)
   }
 
   const savedDraftCount = Object.keys(savedDraftMap).length

@@ -162,7 +162,7 @@ export default function Home() {
         </div>
       </div>
 
-      <footer className="bg-[#12131A] text-[#CFC7B8]"><div className="mx-auto flex max-w-shell flex-wrap justify-between gap-3 px-6 py-[22px] font-mono text-xs leading-relaxed sm:text-xs"><span>India Study Map · Aizawl</span><span>Past MPSC questions · Clearly labelled answer sources</span></div></footer>
+      <footer className="bg-[#12131A] text-[#CFC7B8]"><div className="mx-auto flex max-w-shell flex-wrap justify-between gap-3 px-6 py-[22px] font-mono text-xs leading-relaxed sm:text-xs"><span>Finna · Aizawl</span><span>Past MPSC questions · Clearly labelled answer sources</span></div></footer>
     </div>
   )
 }

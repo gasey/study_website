@@ -12,18 +12,27 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from ..db import cursor
-from ..deps import current_user
-from ..services.anti_scrape import client_ip, is_registered_account
+from ..services.account_identity import account_session
+from ..services.anti_scrape import _BoundedWindowStore, client_ip, is_registered_account
 from ..services.review_identity import Actor, identity, require_role
 from .learning import private
 
 router = APIRouter(tags=["website analytics"])
 
+_ANALYTICS_RATE_LIMIT_PER_MIN = 120
+_ANALYTICS_RATE_WINDOW_SECONDS = 60.0
+_analytics_rate_windows = _BoundedWindowStore(max_keys=10_000)
+
+
+def reset_analytics_rate_limit() -> None:
+    """Clear in-memory analytics beacon rate-limit buckets (for tests)."""
+    _analytics_rate_windows.clear()
+
 _BOT_RE = re.compile(
     r"bot|crawler|spider|headless|slurp|bingpreview|facebookexternalhit|whatsapp|telegrambot|curl/|wget/|python-requests|go-http-client|lighthouse",
     re.IGNORECASE,
 )
-_EXAM_PATH_RE = re.compile(r"^/(?:exams|subjects)/([a-z0-9][a-z0-9_-]{0,80})(?:/|$)", re.IGNORECASE)
+_EXAM_PATH_RE = re.compile(r"^/(?:exams?|subjects?)/([a-z0-9][a-z0-9_-]{0,80})(?:/|$)", re.IGNORECASE)
 _CLEAN_PATH_RE = re.compile(r"^/[A-Za-z0-9/_-]{0,180}$")
 
 
@@ -88,6 +97,12 @@ def _parse_ua(ua: str, viewport_w: int | None, declared_surface: str | None) -> 
     else:
         os_name = "Other"
 
+    if os_name == "Other":
+        if declared_surface == "android_app":
+            os_name = "Android"
+        elif declared_surface == "ios_app":
+            os_name = "iOS"
+
     if "edg/" in low or "edga/" in low:
         browser = "Edge"
     elif "opr/" in low or "opera" in low:
@@ -107,6 +122,8 @@ def _parse_ua(ua: str, viewport_w: int | None, declared_surface: str | None) -> 
         device = "tablet"
     elif "mobile" in low or "iphone" in low or ("android" in low and "mobile" in low) or (viewport_w and viewport_w < 640):
         device = "mobile"
+    elif declared_surface in ("android_app", "ios_app"):
+        device = "tablet" if (viewport_w and viewport_w >= 640) else "mobile"
     else:
         device = "desktop"
 
@@ -119,7 +136,20 @@ def _parse_ua(ua: str, viewport_w: int | None, declared_surface: str | None) -> 
     else:
         surface = "web"
 
+    if browser == "Other" and surface in ("android_app", "ios_app"):
+        browser = "Finna App"
+
     return surface, device, os_name, browser
+
+
+async def _optional_authenticated_user(request: Request) -> str | None:
+    mobile = getattr(request.state, "mobile_session", None)
+    if mobile:
+        return mobile["user_id"]
+    session = await account_session(request)
+    if session:
+        return session["user_id"]
+    return None
 
 
 def _visitor_hash(request: Request, device_id: str | None) -> str:
@@ -131,11 +161,19 @@ def _visitor_hash(request: Request, device_id: str | None) -> str:
 @router.post("/api/analytics/collect", status_code=204)
 async def collect_analytics(
     request: Request,
-    user: Annotated[str, Depends(current_user)],
 ):
     """Receive lightweight first-party pageview / engagement / vital beacons."""
     ua = request.headers.get("user-agent", "")
     if _BOT_RE.search(ua):
+        return Response(status_code=204)
+
+    ip = client_ip(request)
+    allowed_req, _ = _analytics_rate_windows.record_and_check(
+        f"analytics:{ip}",
+        _ANALYTICS_RATE_LIMIT_PER_MIN,
+        _ANALYTICS_RATE_WINDOW_SECONDS,
+    )
+    if not allowed_req:
         return Response(status_code=204)
 
     try:
@@ -157,8 +195,9 @@ async def collect_analytics(
     exam_id = _extract_exam_id(path)
 
     try:
+        user = await _optional_authenticated_user(request)
         async with cursor() as cur:
-            registered = await is_registered_account(cur, user)
+            registered = bool(user) and await is_registered_account(cur, user)
             await cur.execute(
                 """INSERT INTO web_analytics_events (
                        event_type, visitor_hash, session_id, user_id, is_authenticated,

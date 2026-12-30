@@ -75,8 +75,9 @@ test('examHrefWithBranch attaches ?branch= only to matching multi-branch exams',
   assert.equal(examHrefWithBranch('/exams/ae-civil-2016-contract-under-tra', 'ae-civil-2016-contract-under-tra', 'civil'), '/exams/ae-civil-2016-contract-under-tra')
   assert.equal(examHrefWithBranch('/exams/iti-instructor-2026', 'iti-instructor-2026', 'civil'), '/exams/iti-instructor-2026')
   assert.equal(examHrefWithBranch('/exams/mes', 'mes', 'all'), '/exams/mes')
+  assert.equal(examHrefWithBranch('/exams/mes', 'mes', 'architecture'), '/exams/mes?branch=architecture')
   assert.equal(examTrackInfo('mes').multiBranch, true)
-  assert.equal(TECHNICAL_BRANCHES.length, 10)
+  assert.equal(TECHNICAL_BRANCHES.length, 11)
 })
 
 test('extractTechnicalSections and resolveModuleBranchKey handle Engineering & ITI sections', () => {

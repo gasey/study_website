@@ -129,7 +129,7 @@ export default function Garden() {
 
   return (
     <div data-screen="garden" className="fgd">
-      <main className="fgd-wrap">
+      <div className="fgd-wrap">
         <div className="fgd-head">
           <div className="fgd-title">
             <span className="fgd-eyebrow">Finna Garden · {exam.label}</span>
@@ -182,7 +182,7 @@ export default function Garden() {
                         {busy === p.subject_id ? 'Starting…' : `Water · ${p.due} question${p.due === 1 ? '' : 's'}`}
                       </button>
                     ) : (
-                      <Link className="fgd-btn" to={`/exams/${exam.id}?view=practice`}>Practise to grow</Link>
+                      <Link className="fgd-btn" to={`/exams/${exam.id}?view=practice&subject_id=${encodeURIComponent(p.subject_id)}`}>Practise to grow</Link>
                     )}
                   </article>
                 )
@@ -243,7 +243,7 @@ export default function Garden() {
             </aside>
           </div>
         )}
-      </main>
+      </div>
     </div>
   )
 }

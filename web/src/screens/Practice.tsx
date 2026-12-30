@@ -14,6 +14,7 @@ import {
   type Collection,
   type CollectionDetail,
   type CollectionPaper,
+  type MockSelection,
   type MockSession,
   type Question,
   type TaxonomyFacet,
@@ -32,6 +33,10 @@ type PracticeQueue = 'unseen' | 'ever_wrong' | 'all'
 type PracticeFormat = 'mcq' | 'written'
 type MockPresetId = '25' | '50' | '100'
 type NegPreset = '0' | '0.25' | '0.33'
+type RandomPoolMode = 'all' | 'single' | 'multi'
+type RandomMixMode = 'equal' | 'custom'
+type MarkingSchemeId = 'mpsc' | 'ssc' | 'practice'
+type RandomYearFilter = '' | '2024' | '2022'
 
 const MOCK_PRESETS: { id: MockPresetId; count: number; minutes: number; label: string; sub: string }[] = [
   { id: '25', count: 25, minutes: 30, label: '25 Qs', sub: '30m sprint' },
@@ -39,14 +44,115 @@ const MOCK_PRESETS: { id: MockPresetId; count: number; minutes: number; label: s
   { id: '100', count: 100, minutes: 120, label: '100 Qs', sub: '120m full' },
 ]
 
-function estimateFullPaperMinutes(qCount: number, configured?: number | null): number {
-  if (configured && configured >= 10) return configured
-  return Math.max(15, Math.min(180, Math.round(Math.max(10, qCount) * 1.2)))
+const SAME_LEVEL_POOL_PRESETS: readonly {
+  id: string
+  label: string
+  sub: string
+  ids: readonly string[]
+}[] = [
+  {
+    id: 'clerical-group-c',
+    label: 'Clerical & Group C level',
+    sub: 'LDC · UDC · Assistant · Stenographer · Group B NG',
+    ids: ['ldc', 'udc', 'assistant', 'stenographer', 'group-b-non-gazetted'],
+  },
+  {
+    id: 'group-b-ng-accounts',
+    label: 'Group B Non-Gazetted & Accounts',
+    sub: 'Group B NG · UDC · Assistant · AAO · JAO',
+    ids: ['group-b-non-gazetted', 'udc', 'assistant', 'aao-t-w-aaao-field-facilitator-2', 'junior-accounts-officer'],
+  },
+  {
+    id: 'group-b-gaz-officer',
+    label: 'Group B Gazetted & Officer level',
+    sub: 'Group B Gaz · CAO · MCS Prelims · Combined Gazetted',
+    ids: ['group-b-gazetted', 'cooperative-audit-officer', 'combined-prelims', 'combined-gazetted'],
+  },
+  {
+    id: 'engineering-technical',
+    label: 'Engineering & Technical level',
+    sub: 'MES · Junior Engineer · ITI Instructor · MVI',
+    ids: ['mes', 'junior-engineer', 'iti-instructor-2026', 'motor-vehicle-inspector'],
+  },
+] as const
+
+const STAGE1_EXAM_SPECS: readonly { id: string; label: string }[] = [
+  { id: 'group-b-gazetted', label: 'Group B · Gazetted' },
+  { id: 'group-b-non-gazetted', label: 'Group B · Non-Gazetted' },
+  { id: 'combined-prelims', label: 'MCS Prelims' },
+  { id: 'ldc', label: 'LDC' },
+  { id: 'udc', label: 'UDC' },
+  { id: 'assistant', label: 'Assistant Grade' },
+  { id: 'aao-t-w-aaao-field-facilitator-2', label: 'AAO' },
+  { id: 'junior-accounts-officer', label: 'JAO' },
+  { id: 'cooperative-audit-officer', label: 'CAO' },
+  { id: 'mes', label: 'MES' },
+]
+
+const STAGE1_LABEL_MAP = new Map<string, string>(STAGE1_EXAM_SPECS.map((s) => [s.id, s.label]))
+
+function mockExamChipLabel(ex: Pick<Collection, 'id' | 'title'>): string {
+  return STAGE1_LABEL_MAP.get(ex.id) || shortExamLabel(ex)
 }
 
-function paperMockCount(p: CollectionPaper): { count: number; useOfficial: boolean } {
-  const scorable = p.scorable || p.practice_count || p.answerable_count || 0
-  return { count: scorable, useOfficial: p.scorable > 0 }
+const CORE_RANDOM_SUBJECTS: readonly { id: string; label: string }[] = [
+  { id: 'english', label: 'English' },
+  { id: 'gk-gs', label: 'General Knowledge & Studies' },
+  { id: 'mathematics', label: 'Mathematics' },
+  { id: 'reasoning-and-aptitude', label: 'Reasoning & Aptitude' },
+  { id: 'computer-science', label: 'Computer Knowledge' },
+  { id: 'mizo', label: 'Mizo' },
+  { id: 'science', label: 'Science' },
+]
+
+const MARKING_SCHEMES: readonly {
+  id: MarkingSchemeId
+  label: string
+  short: string
+  pos: number
+  neg: number
+}[] = [
+  { id: 'mpsc', label: 'MPSC Standard', short: '+2 / −⅔', pos: 2, neg: 0.6667 },
+  { id: 'ssc', label: 'SSC / 1/4th', short: '+1 / −0.25', pos: 1, neg: 0.25 },
+  { id: 'practice', label: 'Practice', short: '+1 / 0', pos: 1, neg: 0 },
+]
+
+function estimateFullPaperMinutes(qCount: number, configured?: number | null): number {
+  if (configured && configured >= 5) return configured
+  return Math.max(10, Math.min(180, Math.round(Math.max(1, qCount) * 1.2)))
+}
+
+function paperMockCount(p: CollectionPaper): {
+  count: number
+  useOfficial: boolean
+  keyLabel: string
+} {
+  const scorable = p.scorable || 0
+  const practice = p.practice_count || p.answerable_count || 0
+  if (scorable > 0) {
+    return { count: scorable, useOfficial: true, keyLabel: 'Official key' }
+  }
+  if (practice > 0) {
+    return {
+      count: practice,
+      useOfficial: false,
+      keyLabel: p.verified_solutions > 0 ? 'Verified key' : 'Practice key',
+    }
+  }
+  return { count: 0, useOfficial: false, keyLabel: 'Key pending' }
+}
+
+function distributeEvenly(subjectIds: string[], total: number): Record<string, number> {
+  if (!subjectIds.length) return {}
+  const safeTotal = Math.max(subjectIds.length, Math.min(200, Math.round(total)))
+  const base = Math.floor(safeTotal / subjectIds.length)
+  let rem = safeTotal - base * subjectIds.length
+  const out: Record<string, number> = {}
+  for (const id of subjectIds) {
+    out[id] = base + (rem > 0 ? 1 : 0)
+    if (rem > 0) rem -= 1
+  }
+  return out
 }
 
 /** Unified `/practice` studio — ONE place for both Guided Practice and real Full-Paper Mocks.
@@ -68,6 +174,19 @@ export default function Practice() {
   const trackedIds = useTrackedExamIds()
   const examCollections = useMemo(() => exams.filter((e) => e.kind === 'exam'), [exams])
 
+  const stage1Exams = useMemo(() => {
+    const out: Collection[] = []
+    const seen = new Set<string>()
+    for (const spec of STAGE1_EXAM_SPECS) {
+      const match = examCollections.find((e) => e.id === spec.id)
+      if (match && !seen.has(match.id)) {
+        out.push(match)
+        seen.add(match.id)
+      }
+    }
+    return out
+  }, [examCollections])
+
   const quickExams = useMemo(() => {
     const tracked = resolveTrackedExams(examCollections, trackedIds, preferredExam)
     const out: Collection[] = []
@@ -78,8 +197,13 @@ export default function Practice() {
         seen.add(e.id)
       }
     }
+    for (const e of stage1Exams) {
+      if (!seen.has(e.id)) {
+        out.push(e)
+        seen.add(e.id)
+      }
+    }
     for (const id of FLAGSHIP_EXAM_IDS) {
-      if (out.length >= 6) break
       if (seen.has(id)) continue
       const match = examCollections.find((e) => e.id === id)
       if (match) {
@@ -88,10 +212,13 @@ export default function Practice() {
       }
     }
     return out
-  }, [examCollections, trackedIds, preferredExam])
+  }, [examCollections, stage1Exams, trackedIds, preferredExam])
 
+  const isRandomBuilderDeepLink = params.get('builder') === 'random'
   const initialStudio: StudioMode =
-    params.get('mode') === 'mock' || params.get('timer') === 'on' ? 'mock' : 'practice'
+    params.get('mode') === 'mock' || params.get('timer') === 'on' || isRandomBuilderDeepLink
+      ? 'mock'
+      : 'practice'
 
   const [studioMode, setStudioMode] = useState<StudioMode>(initialStudio)
   const [examId, setExamId] = useState(params.get('exam') || '')
@@ -129,6 +256,36 @@ export default function Practice() {
     return ex === 'udc' || ex === 'combined-prelims' ? '0.33' : '0'
   })
   const [mockSection, setMockSection] = useState('')
+
+  // Random Past-Paper Generator (Custom Subject Mix) state
+  const randomGeneratorRef = useRef<HTMLElement | null>(null)
+  const [randomPoolMode, setRandomPoolMode] = useState<RandomPoolMode>('all')
+  const [randomSingleExamId, setRandomSingleExamId] = useState(params.get('exam') || '')
+  const [randomMixExamIds, setRandomMixExamIds] = useState<string[]>([
+    'group-b-non-gazetted',
+    'udc',
+    'ldc',
+  ])
+  const [randomMixMode, setRandomMixMode] = useState<RandomMixMode>('equal')
+  const [randomSubjectIds, setRandomSubjectIds] = useState<string[]>([
+    'english',
+    'gk-gs',
+    'mathematics',
+    'computer-science',
+  ])
+  const [randomSubjectWeights, setRandomSubjectWeights] = useState<Record<string, number>>({
+    english: 25,
+    'gk-gs': 35,
+    mathematics: 20,
+    'computer-science': 20,
+  })
+  const [randomCount, setRandomCount] = useState<number>(100)
+  const [randomTimerMode, setRandomTimerMode] = useState<'auto' | 'custom'>('auto')
+  const [randomCustomMinutes, setRandomCustomMinutes] = useState<number>(120)
+  const [randomMarkingId, setRandomMarkingId] = useState<MarkingSchemeId>('mpsc')
+  const [randomYearFilter, setRandomYearFilter] = useState<RandomYearFilter>('')
+  const [randomIncludeReviewed, setRandomIncludeReviewed] = useState(false)
+  const [moreRandomSubjectsOpen, setMoreRandomSubjectsOpen] = useState(false)
 
   // Active guided practice run state (supports 50-by-50, 25-by-25, and Step 1-by-1 progression)
   const [running, setRunning] = useState(params.get('autostart') === '1')
@@ -181,7 +338,18 @@ export default function Practice() {
     if (examInitializedRef.current || !preferredExam) return
     examInitializedRef.current = true
     setExamId(preferredExam.id)
+    setRandomSingleExamId((prev) => prev || preferredExam.id)
   }, [preferredExam])
+
+  // Auto-focus the Random Past-Paper Generator when opened via ?builder=random
+  useEffect(() => {
+    if (!isRandomBuilderDeepLink) return
+    setStudioMode('mock')
+    const id = window.setTimeout(() => {
+      randomGeneratorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 80)
+    return () => window.clearTimeout(id)
+  }, [isRandomBuilderDeepLink])
 
   // Load real papers for the selected exam whenever in Full-Paper Mock mode
   const mockExamId = examId || preferredExam?.id || examCollections[0]?.id || ''
@@ -235,7 +403,7 @@ export default function Practice() {
     const raw = examDetail?.paper_list ?? []
     const yrs = new Set<number>()
     for (const p of raw) {
-      if (paperMockCount(p).count >= 10 && p.year) yrs.add(p.year)
+      if (paperMockCount(p).count > 0 && p.year) yrs.add(p.year)
     }
     return [...yrs].sort((a, b) => b - a)
   }, [examDetail])
@@ -246,7 +414,7 @@ export default function Practice() {
     return raw
       .filter((p) => {
         const { count } = paperMockCount(p)
-        if (count < 10) return false
+        if (count <= 0) return false
         if (paperYear && String(p.year ?? '') !== paperYear) return false
         if (!needle) return true
         const id = paperIdentity(p)
@@ -254,6 +422,65 @@ export default function Practice() {
       })
       .sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || paperMockCount(b).count - paperMockCount(a).count)
   }, [examDetail, paperFilter, paperYear])
+
+  const extraRandomSubjects = useMemo(() => {
+    const coreSet = new Set<string>([
+      ...CORE_RANDOM_SUBJECTS.map((s) => s.id),
+      'general-knowledge',
+      'general-studies',
+    ])
+    return subjects
+      .filter(([id]) => !coreSet.has(id))
+      .map(([id, label]) => ({ id, label }))
+  }, [subjects])
+
+  const randomSubjectLabelMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const s of CORE_RANDOM_SUBJECTS) map.set(s.id, s.label)
+    for (const s of extraRandomSubjects) map.set(s.id, s.label)
+    return map
+  }, [extraRandomSubjects])
+
+  const customWeightTotal = useMemo(
+    () => randomSubjectIds.reduce((sum, id) => sum + Math.max(0, Math.floor(randomSubjectWeights[id] || 0)), 0),
+    [randomSubjectIds, randomSubjectWeights],
+  )
+
+  const effectiveRandomCount =
+    randomMixMode === 'custom' && randomSubjectIds.length > 0
+      ? customWeightTotal
+      : Math.max(10, Math.min(200, Math.round(randomCount || 100)))
+
+  const autoRandomMinutes = Math.max(15, Math.min(180, Math.round(Math.max(10, effectiveRandomCount) * 1.2)))
+  const effectiveRandomMinutes =
+    randomTimerMode === 'custom'
+      ? Math.max(15, Math.min(180, Math.round(randomCustomMinutes || autoRandomMinutes)))
+      : autoRandomMinutes
+
+  const activeMarkingScheme =
+    MARKING_SCHEMES.find((m) => m.id === randomMarkingId) || MARKING_SCHEMES[0]
+
+  const activeRandomSingleExamId = randomSingleExamId || mockExamId || examCollections[0]?.id || 'udc'
+
+  const randomValidationError = useMemo(() => {
+    if (randomPoolMode === 'multi' && randomMixExamIds.length === 0) {
+      return 'Pick at least one exam to mix.'
+    }
+    if (randomMixMode === 'custom') {
+      if (randomSubjectIds.length === 0) {
+        return 'Select at least one subject to set per-subject counts.'
+      }
+      if (customWeightTotal < 10) {
+        return 'Total questions across subjects must be at least 10.'
+      }
+      if (customWeightTotal > 200) {
+        return 'Total questions across subjects cannot exceed 200.'
+      }
+    } else if (effectiveRandomCount < 10 || effectiveRandomCount > 200) {
+      return 'Total questions must be between 10 and 200.'
+    }
+    return ''
+  }, [randomPoolMode, randomMixExamIds, randomMixMode, randomSubjectIds, customWeightTotal, effectiveRandomCount])
 
   const generatedFullPaper = useMemo(() => {
     if (!examDetail) return null
@@ -451,6 +678,109 @@ export default function Practice() {
     setShowAllPapers(false)
   }
 
+  function toggleRandomSubject(id: string) {
+    setRandomSubjectIds((prev) => {
+      const exists = prev.includes(id)
+      const next = exists ? prev.filter((x) => x !== id) : [...prev, id]
+      if (randomMixMode === 'custom') {
+        setRandomSubjectWeights((w) => {
+          if (exists) {
+            const { [id]: _drop, ...rest } = w
+            return rest
+          }
+          const suggested = Math.max(5, Math.min(40, Math.round(100 / Math.max(1, next.length))))
+          return { ...w, [id]: w[id] || suggested }
+        })
+      }
+      return next
+    })
+  }
+
+  function switchRandomMixMode(nextMode: RandomMixMode) {
+    setRandomMixMode(nextMode)
+    if (nextMode === 'custom') {
+      const targets =
+        randomSubjectIds.length > 0
+          ? randomSubjectIds
+          : ['english', 'gk-gs', 'mathematics', 'computer-science']
+      if (randomSubjectIds.length === 0) setRandomSubjectIds(targets)
+      setRandomSubjectWeights((prev) => {
+        const hasAll = targets.every((id) => (prev[id] || 0) > 0)
+        if (hasAll) return prev
+        return distributeEvenly(targets, randomCount || 100)
+      })
+    }
+  }
+
+  function setSubjectWeight(id: string, rawVal: number) {
+    const clamped = Math.max(1, Math.min(200, Math.floor(Number.isFinite(rawVal) ? rawVal : 1)))
+    setRandomSubjectWeights((prev) => ({ ...prev, [id]: clamped }))
+  }
+
+  function toggleMixExam(id: string) {
+    setRandomMixExamIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  function startRandomMixMock() {
+    if (randomValidationError) return
+    const targetCollection =
+      randomPoolMode === 'single' ? activeRandomSingleExamId : 'subject-wise-practice'
+    const selection: MockSelection = {}
+    const qs = new URLSearchParams()
+
+    qs.set('count', String(effectiveRandomCount))
+    qs.set('minutes', String(effectiveRandomMinutes))
+    qs.set('pos', String(activeMarkingScheme.pos))
+    qs.set('neg', String(activeMarkingScheme.neg))
+    if (randomIncludeReviewed) qs.set('mode', 'derived')
+
+    if (randomPoolMode === 'multi' && randomMixExamIds.length > 0) {
+      selection.collection_ids = randomMixExamIds
+      qs.set('collections', randomMixExamIds.join(','))
+    }
+
+    if (randomMixMode === 'custom' && randomSubjectIds.length > 0) {
+      const weights: Record<string, number> = {}
+      for (const sid of randomSubjectIds) {
+        const w = Math.max(1, Math.floor(randomSubjectWeights[sid] || 1))
+        weights[sid] = w
+      }
+      selection.subject_weights = weights
+      selection.subject_ids = [...randomSubjectIds]
+      qs.set('weights', Object.entries(weights).map(([k, v]) => `${k}:${v}`).join(','))
+      qs.set('subjects', randomSubjectIds.join(','))
+    } else if (randomSubjectIds.length > 0) {
+      selection.subject_ids = [...randomSubjectIds]
+      qs.set('subjects', randomSubjectIds.join(','))
+    }
+
+    if (randomYearFilter) {
+      const yr = Number(randomYearFilter)
+      selection.year_from = yr
+      qs.set('year_from', randomYearFilter)
+    }
+
+    const poolTitle =
+      randomPoolMode === 'single'
+        ? examCollections.find((e) => e.id === targetCollection)?.title || targetCollection.toUpperCase()
+        : randomPoolMode === 'multi'
+          ? `Multi-Exam Mix (${randomMixExamIds.length} exams)`
+          : 'All MPSC Past Papers'
+    const customTitle = `Random Past-Paper Mock · ${poolTitle}`
+    qs.set('title', customTitle)
+
+    navigate(`/exams/${encodeURIComponent(targetCollection)}/mock?${qs.toString()}`, {
+      state: {
+        title: customTitle,
+        selection,
+        count: effectiveRandomCount,
+        minutes: effectiveRandomMinutes,
+        marksCorrect: activeMarkingScheme.pos,
+        marksWrong: activeMarkingScheme.neg,
+      },
+    })
+  }
+
   function startFullPaperMock(paper?: CollectionPaper) {
     const target = mockExamId || 'udc'
     const qs = new URLSearchParams()
@@ -469,7 +799,7 @@ export default function Practice() {
     navigate(`/exams/${encodeURIComponent(target)}/mock?${qs.toString()}`)
   }
 
-  const visiblePapers = showAllPapers ? eligiblePapers : eligiblePapers.slice(0, 10)
+  const visiblePapers = showAllPapers ? eligiblePapers : eligiblePapers.slice(0, 12)
   const mockSections = (examDetail?.section_list ?? []).filter((s) => (s.scorable || s.questions) >= 10)
 
   return (
@@ -607,10 +937,10 @@ export default function Practice() {
                 <MasonryCheckboxFilter
                   label="Quick exam picks"
                   compact
-                  options={[
-                    { id: '', label: 'All exams' },
-                    ...quickExams.map((ex) => ({ id: ex.id, label: shortExamLabel(ex) })),
-                  ]}
+                    options={[
+                      { id: '', label: 'All exams' },
+                      ...quickExams.map((ex) => ({ id: ex.id, label: mockExamChipLabel(ex) })),
+                    ]}
                   selectedIds={[examId]}
                   onToggle={(id) => {
                     examInitializedRef.current = true
@@ -761,14 +1091,552 @@ export default function Practice() {
           </div>
         </form>
       ) : (
-        /* Consolidated 2-Column Timed Mock Studio */
-        <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,370px)_minmax(0,1fr)]">
+        /* Timed Mock Studio: Random Subject-Mix Past-Paper Generator + Complete Past-Paper Mocks */
+        <div className="mt-4 space-y-4">
+          {/* Random Past-Paper Generator (Custom Subject Mix) */}
+          <section
+            id="random-paper-generator"
+            ref={randomGeneratorRef}
+            aria-label="Random Past-Paper Generator"
+            className={
+              'scroll-mt-24 rounded-2xl border bg-card p-4 shadow-sm sm:p-5 ' +
+              (isRandomBuilderDeepLink
+                ? 'border-indigo-500 ring-2 ring-indigo-500/25'
+                : 'border-hairline')
+            }
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-hairline pb-3">
+              <div>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  Random Past-Paper Generator · Custom Subject Mix
+                </span>
+                <h2 className="font-display text-lg font-bold text-ink">
+                  Build a Timed Mock from Real Past Papers
+                </h2>
+                <p className="mt-0.5 text-xs text-secondary">
+                  Choose any exam pool, pick the exact subjects and per-subject question counts you want, and sit a timed paper.
+                </p>
+              </div>
+              <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 font-mono text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                {effectiveRandomCount} Qs · {effectiveRandomMinutes}m · {activeMarkingScheme.short}
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
+              {/* Left: Pool & Subjects */}
+              <div className="space-y-4">
+                <div>
+                  <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                    1 · Past-Paper Pool
+                  </span>
+                  <div className="mt-1.5 grid gap-1.5 sm:grid-cols-3" role="group" aria-label="Past-paper pool">
+                    {(
+                      [
+                        ['all', 'All MPSC Past Papers', 'Full mixed bank'],
+                        ['single', 'Selected Exam', 'One exam pool'],
+                        ['multi', 'Mix Multiple Exams', 'Combine exams'],
+                      ] as const
+                    ).map(([id, label, sub]) => {
+                      const active = randomPoolMode === id
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setRandomPoolMode(id)}
+                          className={
+                            'flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ' +
+                            (active
+                              ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                              : 'border-hairline bg-paper text-ink hover:border-indigo-500/60')
+                          }
+                        >
+                          <strong className="text-xs font-bold">{label}</strong>
+                          <span className={`text-[10px] ${active ? 'text-white/85' : 'text-muted'}`}>
+                            {sub}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {/* Same-level exam pool shortcuts (MPSC level bands + future SSC slot) */}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                      Same-level pools:
+                    </span>
+                    {SAME_LEVEL_POOL_PRESETS.map((preset) => {
+                      const availableIds = examCollections.length
+                        ? preset.ids.filter((id) => examCollections.some((c) => c.id === id))
+                        : [...preset.ids]
+                      if (availableIds.length === 0) return null
+                      const isPicked =
+                        randomPoolMode === 'multi' &&
+                        availableIds.length === randomMixExamIds.length &&
+                        availableIds.every((id) => randomMixExamIds.includes(id))
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          title={preset.sub}
+                          aria-pressed={isPicked}
+                          onClick={() => {
+                            setRandomPoolMode('multi')
+                            setRandomMixExamIds(availableIds)
+                          }}
+                          className={
+                            'rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ' +
+                            (isPicked
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : 'border-hairline bg-paper text-ink hover:border-indigo-500/60')
+                          }
+                        >
+                          {preset.label}
+                        </button>
+                      )
+                    })}
+                    <span
+                      className="rounded-full border border-dashed border-hairline bg-paper/60 px-2.5 py-1 text-[11px] font-medium text-muted"
+                      title="SSC CGL, CHSL & MTS same-level pools stay isolated until the SSC question bank is enabled"
+                    >
+                      SSC same-level (CGL · CHSL · MTS · soon)
+                    </span>
+                  </div>
+
+                  {randomPoolMode === 'single' && (
+                    <select
+                      aria-label="Exam pool for random mock"
+                      value={activeRandomSingleExamId}
+                      onChange={(e) => setRandomSingleExamId(e.target.value)}
+                      className="mt-2.5 h-10 w-full truncate rounded-xl border border-hairline bg-paper px-3 text-xs font-semibold text-ink"
+                    >
+                      {examCollections.map((ex) => (
+                        <option key={ex.id} value={ex.id}>
+                          {ex.title} ({(ex.scorable || ex.questions).toLocaleString('en-IN')} Qs)
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {randomPoolMode === 'multi' && (
+                    <div className="mt-2.5 space-y-1.5 rounded-xl border border-hairline bg-paper p-2.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-secondary">
+                          Pick 2 or more Stage-1 exams to mix ({randomMixExamIds.length} selected)
+                        </span>
+                        {randomMixExamIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setRandomMixExamIds([])}
+                            className="font-bold text-link hover:underline"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(stage1Exams.length > 0
+                          ? stage1Exams.map((ex) => ({ id: ex.id, label: mockExamChipLabel(ex) }))
+                          : STAGE1_EXAM_SPECS
+                        ).map((ex) => {
+                          const checked = randomMixExamIds.includes(ex.id)
+                          return (
+                            <button
+                              key={ex.id}
+                              type="button"
+                              aria-pressed={checked}
+                              onClick={() => toggleMixExam(ex.id)}
+                              className={
+                                'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ' +
+                                (checked
+                                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                                  : 'border-hairline bg-card text-ink hover:border-indigo-500/60')
+                              }
+                            >
+                              <span aria-hidden="true">{checked ? '✓' : '+'}</span>
+                              <span>{ex.label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                      2 · Subjects You Decide
+                    </span>
+                    <div
+                      className="inline-flex items-center gap-1 rounded-full border border-hairline bg-paper p-0.5"
+                      role="group"
+                      aria-label="Subject weighting mode"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={randomMixMode === 'equal'}
+                        onClick={() => switchRandomMixMode('equal')}
+                        className={
+                          'rounded-full px-2.5 py-1 text-[11px] font-bold transition ' +
+                          (randomMixMode === 'equal'
+                            ? 'bg-ink text-paper'
+                            : 'text-secondary hover:text-ink')
+                        }
+                      >
+                        Equal / Random Mix
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={randomMixMode === 'custom'}
+                        onClick={() => switchRandomMixMode('custom')}
+                        className={
+                          'rounded-full px-2.5 py-1 text-[11px] font-bold transition ' +
+                          (randomMixMode === 'custom'
+                            ? 'bg-ink text-paper'
+                            : 'text-secondary hover:text-ink')
+                        }
+                      >
+                        Custom Per-Subject Counts
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {CORE_RANDOM_SUBJECTS.map((subj) => {
+                      const on = randomSubjectIds.includes(subj.id)
+                      return (
+                        <button
+                          key={subj.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => toggleRandomSubject(subj.id)}
+                          className={
+                            'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ' +
+                            (on
+                              ? 'border-ink bg-ink text-paper shadow-sm'
+                              : 'border-hairline bg-paper text-ink hover:border-ink')
+                          }
+                        >
+                          <span aria-hidden="true">{on ? '✓' : '+'}</span>
+                          <span>{subj.label}</span>
+                        </button>
+                      )
+                    })}
+                    {extraRandomSubjects.length > 0 && (
+                      <button
+                        type="button"
+                        aria-expanded={moreRandomSubjectsOpen}
+                        onClick={() => setMoreRandomSubjectsOpen((v) => !v)}
+                        className="inline-flex min-h-8 items-center rounded-full border border-dashed border-hairline bg-transparent px-3 py-1 text-xs font-bold text-link hover:border-ink"
+                      >
+                        {moreRandomSubjectsOpen
+                          ? 'Hide extra subjects ▴'
+                          : `+ ${extraRandomSubjects.length} more subjects ▾`}
+                      </button>
+                    )}
+                    {randomSubjectIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setRandomSubjectIds([])}
+                        className="inline-flex min-h-8 items-center px-2 text-xs font-bold text-secondary hover:text-ink"
+                      >
+                        All subjects
+                      </button>
+                    )}
+                  </div>
+
+                  {moreRandomSubjectsOpen && extraRandomSubjects.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 rounded-xl border border-hairline bg-paper p-2.5">
+                      {extraRandomSubjects.map((subj) => {
+                        const on = randomSubjectIds.includes(subj.id)
+                        return (
+                          <button
+                            key={subj.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleRandomSubject(subj.id)}
+                            className={
+                              'inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ' +
+                              (on
+                                ? 'border-ink bg-ink text-paper'
+                                : 'border-hairline bg-card text-ink hover:border-ink')
+                            }
+                          >
+                            <span aria-hidden="true">{on ? '✓' : '+'}</span>
+                            <span>{subj.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {randomMixMode === 'custom' && randomSubjectIds.length > 0 && (
+                    <div className="mt-2.5 space-y-2 rounded-xl border border-hairline bg-paper p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-ink">
+                          Per-subject question split · Total: {customWeightTotal} Qs
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRandomSubjectWeights(
+                              distributeEvenly(randomSubjectIds, randomCount || 100),
+                            )
+                          }
+                          className="text-[11px] font-bold text-link hover:underline"
+                        >
+                          Split evenly
+                        </button>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {randomSubjectIds.map((sid) => {
+                          const val = randomSubjectWeights[sid] || 10
+                          return (
+                            <div
+                              key={sid}
+                              className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-card px-2.5 py-1.5"
+                            >
+                              <span className="min-w-0 truncate text-xs font-semibold text-ink">
+                                {randomSubjectLabelMap.get(sid) || sid}
+                              </span>
+                              <div className="inline-flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  aria-label={`Decrease ${randomSubjectLabelMap.get(sid) || sid} questions`}
+                                  onClick={() => setSubjectWeight(sid, Math.max(1, val - 5))}
+                                  className="h-7 w-7 rounded-md border border-hairline bg-paper text-xs font-bold text-ink hover:border-ink"
+                                >
+                                  −
+                                </button>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={200}
+                                  aria-label={`${randomSubjectLabelMap.get(sid) || sid} question count`}
+                                  value={val}
+                                  onChange={(e) => setSubjectWeight(sid, Number(e.target.value))}
+                                  className="h-7 w-14 rounded-md border border-hairline bg-paper px-1.5 text-center font-mono text-xs font-bold text-ink"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Increase ${randomSubjectLabelMap.get(sid) || sid} questions`}
+                                  onClick={() => setSubjectWeight(sid, Math.min(200, val + 5))}
+                                  className="h-7 w-7 rounded-md border border-hairline bg-paper text-xs font-bold text-ink hover:border-ink"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Questions, Timer, Marking & Launch */}
+              <div className="flex flex-col justify-between gap-3.5 rounded-xl border border-hairline bg-paper p-3.5">
+                <div className="space-y-3.5">
+                  <div>
+                    <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                      3 · Questions &amp; Timer
+                    </span>
+                    {randomMixMode === 'equal' ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {[25, 50, 100].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            aria-pressed={randomCount === n}
+                            onClick={() => setRandomCount(n)}
+                            className={
+                              'h-8 rounded-lg border px-3 text-xs font-bold transition ' +
+                              (randomCount === n
+                                ? 'border-indigo-600 bg-indigo-600 text-white'
+                                : 'border-hairline bg-card text-ink hover:border-indigo-500/60')
+                            }
+                          >
+                            {n} Qs
+                          </button>
+                        ))}
+                        <label className="inline-flex items-center gap-1.5 text-xs text-secondary">
+                          <span className="sr-only">Custom question count</span>
+                          <input
+                            type="number"
+                            min={10}
+                            max={200}
+                            value={randomCount}
+                            onChange={(e) =>
+                              setRandomCount(Math.max(10, Math.min(200, Number(e.target.value) || 10)))
+                            }
+                            className="h-8 w-20 rounded-lg border border-hairline bg-card px-2 font-mono text-xs font-bold text-ink"
+                          />
+                          <span>(10–200)</span>
+                        </label>
+                      </div>
+                    ) : (
+                      <p className="mt-1.5 text-xs font-semibold text-ink">
+                        Auto-summed from your subjects:{' '}
+                        <span className="font-mono text-indigo-700 dark:text-indigo-300">
+                          {customWeightTotal} questions
+                        </span>
+                      </p>
+                    )}
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={randomTimerMode === 'auto'}
+                        onClick={() => setRandomTimerMode('auto')}
+                        className={
+                          'h-8 rounded-lg border px-2.5 text-xs font-semibold transition ' +
+                          (randomTimerMode === 'auto'
+                            ? 'border-ink bg-ink text-paper'
+                            : 'border-hairline bg-card text-secondary hover:text-ink')
+                        }
+                      >
+                        Auto timer ({autoRandomMinutes}m)
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={randomTimerMode === 'custom'}
+                        onClick={() => {
+                          setRandomTimerMode('custom')
+                          setRandomCustomMinutes(autoRandomMinutes)
+                        }}
+                        className={
+                          'h-8 rounded-lg border px-2.5 text-xs font-semibold transition ' +
+                          (randomTimerMode === 'custom'
+                            ? 'border-ink bg-ink text-paper'
+                            : 'border-hairline bg-card text-secondary hover:text-ink')
+                        }
+                      >
+                        Custom timer
+                      </button>
+                      {randomTimerMode === 'custom' && (
+                        <label className="inline-flex items-center gap-1 text-xs text-secondary">
+                          <span className="sr-only">Custom duration in minutes</span>
+                          <input
+                            type="number"
+                            min={15}
+                            max={180}
+                            value={randomCustomMinutes}
+                            onChange={(e) =>
+                              setRandomCustomMinutes(
+                                Math.max(15, Math.min(180, Number(e.target.value) || 15)),
+                              )
+                            }
+                            className="h-8 w-16 rounded-lg border border-hairline bg-card px-2 font-mono text-xs font-bold text-ink"
+                          />
+                          <span>min</span>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                      4 · Marking Scheme
+                    </span>
+                    <div className="mt-1.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Marking scheme">
+                      {MARKING_SCHEMES.map((scheme) => {
+                        const active = randomMarkingId === scheme.id
+                        return (
+                          <button
+                            key={scheme.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setRandomMarkingId(scheme.id)}
+                            className={
+                              'flex flex-col items-center rounded-lg border px-2 py-1.5 text-center transition ' +
+                              (active
+                                ? 'border-ink bg-ink text-paper'
+                                : 'border-hairline bg-card text-ink hover:border-ink')
+                            }
+                          >
+                            <strong className="text-[11px] font-bold">{scheme.label}</strong>
+                            <span className={`font-mono text-[10px] ${active ? 'text-paper/85' : 'text-muted'}`}>
+                              {scheme.short}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                      Year Filter (Optional)
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Past paper year filter">
+                      {(
+                        [
+                          ['', 'All years'],
+                          ['2024', '2024–2026 only'],
+                          ['2022', '2022–2026'],
+                        ] as const
+                      ).map(([val, label]) => {
+                        const active = randomYearFilter === val
+                        return (
+                          <button
+                            key={val || 'all'}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setRandomYearFilter(val)}
+                            className={
+                              'h-7 rounded-full border px-3 text-xs font-semibold transition ' +
+                              (active
+                                ? 'border-ink bg-ink text-paper'
+                                : 'border-hairline bg-card text-secondary hover:text-ink')
+                            }
+                          >
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={randomIncludeReviewed}
+                      onChange={(e) => setRandomIncludeReviewed(e.target.checked)}
+                      className="h-4 w-4 rounded border-hairline accent-indigo-600"
+                    />
+                    <span>Include reviewed practice keys for a larger pool</span>
+                  </label>
+                </div>
+
+                <div className="space-y-2 border-t border-hairline pt-3">
+                  {randomValidationError && (
+                    <p role="alert" className="text-xs font-semibold text-wrong-dark">
+                      {randomValidationError}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={Boolean(randomValidationError)}
+                    onClick={startRandomMixMock}
+                    className="inline-flex h-11 w-full items-center justify-center rounded-full bg-indigo-600 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-45"
+                  >
+                    Start Random Timed Mock ({effectiveRandomCount} Qs · {effectiveRandomMinutes}m) →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Consolidated 2-Column Timed Mock Studio */}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,370px)_minmax(0,1fr)]">
           {/* Left Sticky Column: Instant Timed Mock Builder */}
           <aside className="space-y-4 rounded-2xl border border-hairline bg-card p-4 shadow-sm lg:sticky lg:top-20">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                  1 · Instant Timed Mock
+                  1 · Instant Exam Mock
                 </span>
                 {examDetail && (
                   <span className="font-mono text-[11px] font-semibold text-muted">
@@ -782,7 +1650,7 @@ export default function Practice() {
                   <MasonryCheckboxFilter
                     label="Quick exam picks for mock"
                     compact
-                    options={quickExams.map((ex) => ({ id: ex.id, label: shortExamLabel(ex) }))}
+                    options={quickExams.map((ex) => ({ id: ex.id, label: mockExamChipLabel(ex) }))}
                     selectedIds={mockExamId ? [mockExamId] : []}
                     onToggle={(id) => selectMockExam(id)}
                   />
@@ -921,12 +1789,12 @@ export default function Practice() {
             </p>
           </aside>
 
-          {/* Right Main Column: Exact Original Past Papers */}
+          {/* Right Main Column: Complete Past-Paper Booklets */}
           <section className="min-w-0 space-y-3 rounded-2xl border border-hairline bg-card p-4 shadow-sm sm:p-5">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
-                  Exact Past-Paper Booklets
+                  Complete Past-Paper Booklets
                 </span>
                 <h2 className="font-display text-lg font-bold text-ink">
                   {examDetail ? `${examDetail.title} Past Papers` : 'Original Past Papers'}
@@ -966,14 +1834,14 @@ export default function Practice() {
               </div>
             ) : eligiblePapers.length === 0 ? (
               <div className="rounded-xl border border-hairline bg-paper p-5 text-center text-xs text-secondary">
-                No past papers matched this filter. Clear the year/search or launch the Instant Timed Mock on the left.
+                No past papers matched this filter. Clear the year/search or launch an Instant Exam Mock on the left.
               </div>
             ) : (
               <>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {visiblePapers.map((p) => {
                     const id = paperIdentity(p)
-                    const { count } = paperMockCount(p)
+                    const { count, useOfficial, keyLabel } = paperMockCount(p)
                     const mins = estimateFullPaperMinutes(count, p.duration_minutes)
                     return (
                       <article
@@ -981,12 +1849,24 @@ export default function Practice() {
                         className="flex flex-col justify-between gap-2.5 rounded-xl border border-hairline bg-paper p-3.5 transition hover:border-indigo-500/60"
                       >
                         <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
-                              {p.year || 'Paper'}
-                            </span>
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                                {p.year || 'Paper'}
+                              </span>
+                              <span
+                                className={
+                                  'rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ' +
+                                  (useOfficial
+                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-amber-500/10 text-amber-800 dark:text-amber-300')
+                                }
+                              >
+                                {keyLabel}
+                              </span>
+                            </div>
                             <span className="font-mono text-[11px] font-semibold text-muted">
-                              {count} Qs · {mins}m
+                              {count} Qs{p.questions > count ? ` / ${p.questions}` : ''} · {mins}m
                             </span>
                           </div>
                           <h3 className="mt-1.5 line-clamp-2 font-display text-sm font-bold leading-snug text-ink">
@@ -1003,14 +1883,14 @@ export default function Practice() {
                           onClick={() => startFullPaperMock(p)}
                           className="inline-flex h-9 items-center justify-center rounded-full bg-ink px-3.5 text-xs font-bold text-paper transition hover:bg-indigo-600"
                         >
-                          Sit Full Paper ({count} Qs) →
+                          Sit Complete Paper ({count} Qs) →
                         </button>
                       </article>
                     )
                   })}
                 </div>
 
-                {eligiblePapers.length > 10 && (
+                {eligiblePapers.length > 12 && (
                   <div className="pt-1 text-center">
                     <button
                       type="button"
@@ -1019,13 +1899,14 @@ export default function Practice() {
                     >
                       {showAllPapers
                         ? 'Show fewer papers'
-                        : `Show all ${eligiblePapers.length} mockable papers`}
+                        : `Show all ${eligiblePapers.length} past papers`}
                     </button>
                   </div>
                 )}
               </>
             )}
           </section>
+          </div>
         </div>
       )}
 

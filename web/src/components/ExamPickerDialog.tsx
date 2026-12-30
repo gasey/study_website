@@ -73,12 +73,12 @@ function PickerBody({
         const cLabel = cadreLabel(examCadre(e.id, e.title))
         return `${e.id} ${e.title} ${pres.short} ${pres.category} ${cLabel}`.toLowerCase().includes(q)
       }
-      const tech = isTechnicalExam(e.id, e.title)
-      if (track === 'non-technical' && tech) return false
-      if (track === 'technical' && !tech) return false
       const lde = isLdeExam(e.id, e.title)
       if (cadre === 'lde') return lde
       if (lde) return false
+      const tech = isTechnicalExam(e.id, e.title)
+      if (track === 'non-technical' && tech) return false
+      if (track === 'technical' && !tech) return false
       if (cadre === 'gazetted') return examCadre(e.id, e.title) === 'gazetted'
       if (cadre === 'non-gazetted') return examCadre(e.id, e.title) === 'non-gazetted'
       return true
@@ -174,6 +174,7 @@ function PickerBody({
               onClick={() => {
                 setQuery('')
                 setCadre('all')
+                setTrack('non-technical')
               }}
             >
               Reset filters

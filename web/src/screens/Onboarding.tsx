@@ -34,7 +34,7 @@ export default function Onboarding(){
   finally{if(run===generation.current){inFlight.current=false;setBusy(false)}}
  }
  const card=introStep>=0&&introStep<INTRO_CARDS.length?INTRO_CARDS[introStep]:null
- return <main className="mx-auto max-w-[850px] px-4 py-8 pb-24 sm:px-6"><header className="border-b border-hairline pb-5"><p className="font-mono text-xs uppercase tracking-[0.08em] text-muted">Study setup · optional</p><h1 className="mt-1 text-2xl font-bold text-ink">Getting started on Finna</h1><p className="mt-2 text-base text-secondary">Browse past papers, practice with or without a timer, and read guides.</p></header>
+ return <div className="mx-auto max-w-[850px] px-4 py-8 pb-24 sm:px-6"><header className="border-b border-hairline pb-5"><p className="font-mono text-xs uppercase tracking-[0.08em] text-muted">Study setup · optional</p><h1 className="mt-1 text-2xl font-bold text-ink">Getting started on Finna</h1><p className="mt-2 text-base text-secondary">Browse past papers, practice with or without a timer, and read guides.</p></header>
   {!sid&&card&&<section aria-label="Quick introduction" className="mt-6 rounded-xl border border-hairline bg-card p-6">
    <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs uppercase tracking-[0.08em] text-muted">{card.step}</span><button type="button" onClick={finishIntro} className="min-h-11 px-2 text-sm font-semibold text-secondary hover:text-ink">Skip intro</button></div>
    <h2 className="mt-2 text-xl font-bold text-ink">{card.title}</h2>
@@ -53,5 +53,5 @@ export default function Onboarding(){
    </>}
   </section>}
   <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold text-link"><Link className="inline-flex min-h-11 items-center" to="/home">Back to Home →</Link><Link className="inline-flex min-h-11 items-center" to="/guides/using-finna">Read the Finna guide →</Link></div>
- </main>
+ </div>
 }

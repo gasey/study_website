@@ -1,4 +1,5 @@
 import '../styles/vault.css'
+import '../styles/finna-auth.css'
 import {
   useEffect,
   useMemo,
@@ -9,6 +10,7 @@ import {
 } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import VaultSafeIllustration from '../components/VaultSafeIllustration'
+import { copyText, downloadOrShareFile } from '../lib/nativeBridge'
 import {
   estimateAverageRetention,
   formatScheduleLabel,
@@ -470,11 +472,11 @@ export default function PersonalVault() {
   }
 
   async function copyToClipboard(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text)
+    const ok = await copyText(text)
+    if (ok) {
       setCopiedText(label)
       window.setTimeout(() => setCopiedText(''), 2000)
-    } catch {
+    } else {
       flash('Could not access clipboard — copy manually.')
     }
   }
@@ -485,12 +487,7 @@ export default function PersonalVault() {
       [JSON.stringify({ app: 'finna-vault', exported_at: new Date().toISOString(), items: pool }, null, 2)],
       { type: 'application/json' },
     )
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `finna-vault-${pool.length}-questions.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    void downloadOrShareFile(blob, `finna-vault-${pool.length}-questions.json`)
   }
 
   const testScore = useMemo(() => {

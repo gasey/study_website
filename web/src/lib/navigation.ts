@@ -97,6 +97,7 @@ export function mobileTitle(path: string) {
         tests: 'Shared tests',
         vocabulary: 'Vocabulary',
         essay: 'Essay',
+        feedback: 'Feedback',
       } as Record<string, string>
     )[mobileScreen(path)] || 'Finna'
   )

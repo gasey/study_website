@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import requests
 from .explanation_voice import HUMAN_VOICE_PROMPT_RULES, check_ai_leak
 
-PROMPT_VERSION='yt-ca-3'
+PROMPT_VERSION='yt-ca-4'
 VIDEO_RE=re.compile(r'^[A-Za-z0-9_-]{11}$')
 CHANNEL_RE=re.compile(r'^UC[A-Za-z0-9_-]{22}$')
 MAX_CAPTION_BYTES=2_000_000
@@ -168,9 +168,70 @@ Return only JSON with summary, facts, mcqs, flashcards and warnings.
 Summary rules: Write "summary" as crisp, factual, exam-ready study prose — 3 to 5 short thematic paragraphs separated by blank lines (\\n\\n) for multi-source briefs (or 1 to 2 short paragraphs for a single release). Group developments naturally by theme as supported by the sources (for example: Mizoram & Northeast, National & Governance, Economy & Banking, International Affairs, Science/Environment & Sports). Start each paragraph directly with the substantive news and embed concrete names, institutions, schemes, figures, and reporting periods. NEVER use meta-openers such as "This brief covers...", "Weekly current affairs brief covering...", "This recap discusses...", or "The following summary...".
 Always return an empty list [] for flashcards and reallocate that full output budget into a rich multi-paragraph summary, deeper exam-ready facts, and high-yield MPSC/UPSC-style MCQs with thorough explanations. Facts have id f1 etc, text, topic and cue_ids from the source units. MCQs have id q1 etc, question, four distinct plausible options, correct_index 0–3, detailed explanation citing the concrete figure/date/body, fact_ids. Target 10–15 MCQs and 15–22 facts for multi-source daily/weekly briefs whenever the sources support them (never pad unsupported questions). Each MCQ must be supported by a listed fact. Maximum 30 facts, 25 MCQs, 0 flashcards. At most ten short warnings. No difficulty scores. Never claim source verification or official MPSC provenance. Output is pending source review.'''
 SYSTEM_PROMPT+=''' For multi_source_daily_brief or multi_source_weekly_brief: select exam-relevant developments, combine repeated coverage of the same claim into one fact with all supporting cue_ids, and prefer original official evidence to a video recap. Keep different reporting periods separate. Flag contradictions instead of resolving them by vote. Do not infer an effective/event date from publication dates. Source_refs identify the original captured evidence. Unknown-language or model-produced video evidence needs an explicit review warning. Never translate an uncertain name or number into an asserted fact.'''
+SYSTEM_PROMPT+='''
+MCQ Crafting Rules (STRICT — MPSC / UPSC Standard):
+1. 100% Self-Contained Stems: Every MCQ must make complete sense on its own to an exam aspirant who has NEVER seen any video, speech, or article. Explicitly name the exact scheme, Act, Bill, Ministry, organisation, state, report, person, or event inside the stem.
+2. NEVER write meta-source or speech references: STRICTLY FORBIDDEN phrases include "the speaker", "the presenter", "the anchor", "the narrator", "the host", "in the video", "in the clip", "in the speech", "during the cultural reference", "mentioned in the passage/article/transcript", "mentioned above", "the targeted schools", or "the recent changes" without naming the specific policy/state.
+3. NEVER craft personal or political-rally trivia: Skip rhetorical floor claims, a speaker's personal years of service, partisan demands, condolences, felicitations, routine transfers, or minor local ceremonies. Focus strictly on high-yield exam topics: Government Schemes & Bills/Acts, Constitutional & Legal rulings, Mizoram & Northeast governance, RBI/Economy/Banking/Budget/Inflation data, Appointments, Awards, Sports, Science/ISRO/Defence, Environment/Wildlife, and International Summits/Treaties.
+4. Skip corrupted or uncertain captions: If a transcript has speech-to-text errors or mangled proper nouns/acronyms, omit that claim entirely rather than quoting garbled words or inventing acronym expansions.
+5. Plausible Same-Category Options: All 4 options must share the same type/unit and be realistic exam distractors. NEVER use lazy filler options such as "Data not provided", "Not mentioned", "Cannot be determined", or "Information unavailable".'''
 SYSTEM_PROMPT+=' '+HUMAN_VOICE_PROMPT_RULES
 
 META_SUMMARY_RE=re.compile(r'^(this|the|a|daily|weekly)\s+(current\s+affairs\s+)?(brief|recap|summary|digest|edition)\s+(covers|covering|summarizes|summarizing|highlights|highlighting|presents|presenting|discusses|discussing|outlines|outlining|provides|providing|focuses|focusing)\b',re.I)
+META_SOURCE_RE=re.compile(
+ r'\b(the\s+speaker|the\s+presenter|the\s+anchor|the\s+narrator|the\s+host|speaker\s+(?:claims?|mentions?|wants?|urges?|celebrates?|references?|states?|notes?)|in\s+(?:this|the)\s+(?:video|clip|speech|transcript|broadcast|recording)|during\s+the\s+(?:speech|video|clip|cultural\s+reference|address|remarks)|mentioned\s+(?:during\s+the\s+cultural\s+reference|in\s+the\s+(?:video|clip|speech|transcript|passage))|according\s+to\s+the\s+(?:speaker|presenter|video|clip|speech|narrator|anchor))\b',
+ re.I,
+)
+UNANCHORED_STEM_RE=re.compile(
+ r'\b(the\s+targeted\s+schools?|mentioned\s+above|discussed\s+above|the\s+aforementioned|this\s+video|this\s+clip|this\s+speech)\b',
+ re.I,
+)
+POLITICAL_TRIVIA_RE=re.compile(
+ r'\b(years\s+of\s+service\s+does\s+the\s+speaker|speaker\s+has\s+served|urges\s+the\s+minister\s+to\s+amend)\b',
+ re.I,
+)
+LAZY_OPTION_RE=re.compile(
+ r'^\s*(data\s+not\s+provided|not\s+mentioned|not\s+specified|information\s+(?:not\s+available|unavailable)|cannot\s+be\s+determined(?:\s+from.*)?|none\s+provided)\s*$',
+ re.I,
+)
+
+
+def check_mcq_quality(mcq:Quiz)->str|None:
+ for label,pattern in (
+  ('meta-speaker/video reference',META_SOURCE_RE),
+  ('unanchored stem reference',UNANCHORED_STEM_RE),
+  ('speech/personal trivia',POLITICAL_TRIVIA_RE),
+ ):
+  m=pattern.search(mcq.question)
+  if m:
+   return f'MCQ {mcq.id} has {label} ("{m.group(0)}"). Rewrite as a self-contained MPSC/UPSC exam question naming the exact scheme, institution, state, or event, or drop it.'
+ for opt in mcq.options:
+  if LAZY_OPTION_RE.match(opt):
+   return f'MCQ {mcq.id} uses a lazy filler option ("{opt}"). Provide four plausible same-category exam options.'
+ return None
+
+
+def check_fact_quality(fact:Fact)->str|None:
+ for label,pattern in (
+  ('meta-speaker/video reference',META_SOURCE_RE),
+  ('speech/personal trivia',POLITICAL_TRIVIA_RE),
+ ):
+  m=pattern.search(fact.text)
+  if m:
+   return f'Fact {fact.id} has {label} ("{m.group(0)}"). State the objective official fact directly without referring to "the speaker" or a video/speech.'
+ return None
+
+
+def prune_low_quality_items(generated:Generated,source_kind:str)->Generated:
+ """Final deterministic safety net on the last attempt: drop any MCQ that still fails exam-quality rules."""
+ kept_mcqs=[q for q in generated.mcqs if check_mcq_quality(q) is None]
+ if len(kept_mcqs)==len(generated.mcqs):
+  return generated
+ if source_kind.startswith('multi_source_') and len(generated.mcqs)>=3 and len(kept_mcqs)<3:
+  raise ValueError('Too few exam-grade self-contained MCQs remained after filtering meta-speaker/speech questions')
+ referenced={fid for q in kept_mcqs for fid in q.fact_ids} | {fid for fc in generated.flashcards for fid in fc.fact_ids}
+ kept_facts=[f for f in generated.facts if check_fact_quality(f) is None or f.id in referenced]
+ return generated.model_copy(update={'mcqs':kept_mcqs,'facts':kept_facts})
 
 def _extract_json_object(text:str)->dict:
  cleaned=text.strip()
@@ -223,10 +284,16 @@ def _normalize_model_output(value:dict)->dict:
  return out
 
 def _summary_quality_issue(generated:Generated,source_kind:str,cues:list[dict])->str|None:
- for field_name,text in [('summary',generated.summary),*(('fact '+f.id,f.text) for f in generated.facts),*(('mcq '+q.id+' explanation',q.explanation) for q in generated.mcqs)]:
+ for field_name,text in [('summary',generated.summary),*(('fact '+f.id,f.text) for f in generated.facts),*(('mcq '+q.id,q.question) for q in generated.mcqs),*(('mcq '+q.id+' explanation',q.explanation) for q in generated.mcqs)]:
   leaks=check_ai_leak(text)
   if leaks:
    return f'Remove AI/model/prompt wording ({leaks[0]["match"]}) from {field_name}. Write naturally like a human exam-prep editor without mentioning AI, prompts, models, or source units.'
+ mcq_issues=[issue for q in generated.mcqs if (issue:=check_mcq_quality(q))]
+ if mcq_issues:
+  return ' '.join(mcq_issues[:3])
+ fact_issues=[issue for f in generated.facts if (issue:=check_fact_quality(f))]
+ if fact_issues:
+  return ' '.join(fact_issues[:2])
  if not source_kind.startswith('multi_source_') or len(cues)<3 or len(generated.facts)<4:return None
  summary=generated.summary.strip()
  if META_SUMMARY_RE.match(summary):
@@ -258,6 +325,7 @@ def generate_groq(title:str,published_at:str,cues:list[dict],before_call=None,so
    if attempt==0:
     issue=_summary_quality_issue(generated,source_kind,cues)
     if issue:last_error=issue;continue
+   generated=prune_low_quality_items(generated,source_kind)
    return generated,'groq/'+model,attempt+1
   except (ValueError,KeyError,IndexError) as error:last_error=str(error)[:1200]
   except requests.RequestException:raise PipelineError('Groq generation provider is unavailable') from None
@@ -284,6 +352,7 @@ def _generate_gemini(title:str,published_at:str,cues:list[dict],before_call=None
    if attempt==0:
     issue=_summary_quality_issue(generated,source_kind,cues)
     if issue:last_error=issue;continue
+   generated=prune_low_quality_items(generated,source_kind)
    return generated,model,attempt+1
   except (ValueError,KeyError,IndexError) as error:last_error=str(error)[:1200]
   except requests.RequestException:raise PipelineError('Generation provider is unavailable') from None

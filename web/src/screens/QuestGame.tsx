@@ -263,11 +263,18 @@ export default function QuestGame() {
                 .map((e) => (e.crit ? '⚡' : e.correct ? '🟩' : e.shielded ? '🛡️' : '🟥'))
                 .join('')
             : prev.lastDailyGrid
+        const yesterdayKey = (() => {
+          const d = new Date(Date.now() - 86_400_000)
+          const ist = new Date(d.getTime() + 5.5 * 3600 * 1000)
+          return ist.toISOString().slice(0, 10)
+        })()
         const nextDailyStreak =
           runMode === 'daily'
             ? prev.lastDailyDate === todayKey
               ? Math.max(1, prev.dailyStreak)
-              : prev.dailyStreak + 1
+              : prev.lastDailyDate === yesterdayKey
+                ? prev.dailyStreak + 1
+                : 1
             : prev.dailyStreak
 
         const next: QuestProfile = {
@@ -514,17 +521,15 @@ export default function QuestGame() {
   useEffect(() => {
     if (phase !== 'battle' || checking || resolved || freezeActive || !!battleError) return
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id)
-          void submitPick(null)
-          return 0
-        }
-        return prev - 1
-      })
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1))
     }, 1000)
     return () => window.clearInterval(id)
-  }, [phase, checking, resolved, freezeActive, submitPick])
+  }, [phase, checking, resolved, freezeActive, battleError])
+
+  useEffect(() => {
+    if (phase !== 'battle' || checking || resolved || freezeActive || !!battleError) return
+    if (secondsLeft === 0) void submitPick(null)
+  }, [phase, checking, resolved, freezeActive, battleError, secondsLeft, submitPick])
 
   const usePowerUp = useCallback(
     (id: Exclude<PowerUpId, 'heal'>) => {
@@ -574,7 +579,9 @@ export default function QuestGame() {
   useEffect(() => {
     if (phase !== 'battle') return
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (target && (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable)) return
       if (resolved && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault()
         advanceAfterResolution(bossHp, hearts, score, battleLog)

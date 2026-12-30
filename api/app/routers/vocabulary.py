@@ -68,6 +68,121 @@ async def card_payload(cur,card):
     return {'id':card['id'],'question_id':card['question_id'],'exam_scope':card['exam_scope'],'expires_at':card['expires_at'],
             'question':safe,'stage':vocabulary_scheduler.stage(queued),'started':queued is not None,'seen':state['seen'],'policy':POLICY}
 
+@router.get('')
+async def search_vocabulary(
+    response:Response,
+    q:str=Query(default='',max_length=80),
+    limit:int=Query(default=10,ge=1,le=20),
+):
+    """Lightweight public vocabulary search across free curated decks and cached dictionary entries."""
+    response.headers['Cache-Control']='public, max-age=60'
+    cleaned=' '.join(q.strip().split())
+    escaped=cleaned.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
+    pattern=f'%{escaped}%'
+    prefix=f'{escaped}%'
+    items:list[dict]=[]
+    seen:set[str]=set()
+
+    async with cursor() as cur:
+        if cleaned:
+            await cur.execute(
+                """SELECT id, deck_id, deck_title, payload
+                     FROM v_curated_vocabulary
+                    WHERE access = 'free'
+                      AND (
+                        COALESCE(payload->>'word', '') ILIKE %s
+                        OR COALESCE(payload->>'meaning', '') ILIKE %s
+                      )
+                    ORDER BY
+                      CASE WHEN COALESCE(payload->>'word', '') ILIKE %s THEN 0 ELSE 1 END,
+                      position,
+                      id
+                    LIMIT %s""",
+                (pattern, pattern, prefix, limit),
+            )
+        else:
+            await cur.execute(
+                """SELECT id, deck_id, deck_title, payload
+                     FROM v_curated_vocabulary
+                    WHERE access = 'free'
+                    ORDER BY position, id
+                    LIMIT %s""",
+                (limit,),
+            )
+        for row in await cur.fetchall():
+            payload=row['payload'] or {}
+            word=(payload.get('word') or '').strip()
+            if not word:
+                continue
+            key=word.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            meaning=(payload.get('meaning') or '').strip() or None
+            items.append({
+                'id':row['id'],
+                'word':word,
+                'meaning':meaning,
+                'definition':meaning,
+                'part_of_speech':payload.get('part_of_speech'),
+                'phonetic':None,
+                'deck_title':row.get('deck_title'),
+            })
+            if len(items)>=limit:
+                return {'items':items}
+
+        remaining=limit-len(items)
+        if remaining>0:
+            fetch_limit=min(40, remaining+len(seen)+5)
+            if cleaned:
+                await cur.execute(
+                    """SELECT word_key, headword, phonetic, part_of_speech, definitions
+                         FROM vocab_dictionary_entries
+                        WHERE status = 'ready'
+                          AND (headword ILIKE %s OR word_key ILIKE %s)
+                        ORDER BY
+                          CASE WHEN headword ILIKE %s OR word_key ILIKE %s THEN 0 ELSE 1 END,
+                          length(headword),
+                          headword
+                        LIMIT %s""",
+                    (pattern, pattern, prefix, prefix, fetch_limit),
+                )
+            else:
+                await cur.execute(
+                    """SELECT word_key, headword, phonetic, part_of_speech, definitions
+                         FROM vocab_dictionary_entries
+                        WHERE status = 'ready'
+                        ORDER BY headword
+                        LIMIT %s""",
+                    (fetch_limit,),
+                )
+            for row in await cur.fetchall():
+                word=(row.get('headword') or row.get('word_key') or '').strip()
+                if not word:
+                    continue
+                key=word.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                defs=row.get('definitions') or []
+                first_def=defs[0] if defs and isinstance(defs[0], dict) else {}
+                meaning=(first_def.get('definition') or '').strip() or None
+                pos=row.get('part_of_speech') or first_def.get('part_of_speech') or None
+                items.append({
+                    'id':f"dict:{row['word_key']}",
+                    'word':word,
+                    'meaning':meaning,
+                    'definition':meaning,
+                    'part_of_speech':pos,
+                    'phonetic':row.get('phonetic'),
+                    'deck_title':None,
+                })
+                if len(items)>=limit:
+                    break
+
+    return {'items':items}
+
+
 @router.get('/decks')
 async def decks(actor:Account,response:Response,exam_scope:ExamScope=DEFAULT_SCOPE):
     private(response)

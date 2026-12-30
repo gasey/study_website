@@ -1,6 +1,7 @@
 import {mobileReturn} from '../lib/mobileReturn'
 import {accountContext,safeReturnPath} from '../lib/accountContext'
 import {extractApiError} from '../lib/extractError'
+import {isCapacitorNative} from '../lib/nativeBridge'
 import {useEffect,useState} from 'react'
 
 export interface GoogleAuthConfig{
@@ -52,8 +53,13 @@ export default function GoogleSignIn({
  const [error,setError]=useState('')
  const [notice,setNotice]=useState('')
  const [busy,setBusy]=useState(false)
+ const nativeApp=isCapacitorNative()
 
  useEffect(()=>{
+  if(nativeApp){
+   onEnabledChange?.(false)
+   return
+  }
   let live=true
   googleRequest<GoogleAuthConfig>('config')
    .then(x=>{
@@ -65,7 +71,7 @@ export default function GoogleSignIn({
     if(live)onEnabledChange?.(false)
    })
   return()=>{live=false}
- },[onEnabledChange])
+ },[nativeApp,onEnabledChange])
 
  async function start(){
   if(busy||disabled)return
@@ -106,7 +112,7 @@ export default function GoogleSignIn({
   }
  }
 
- if(!cfg?.enabled)return null
+ if(nativeApp||!cfg?.enabled)return null
 
  if(link){
   return (

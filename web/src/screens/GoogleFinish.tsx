@@ -56,7 +56,7 @@ export default function GoogleFinish(){
  const autoCompleting=Boolean(pending&&!pending.linking&&!pending.mfa_required&&busy&&!error)
 
  return (
-  <main className="mx-auto max-w-lg px-4 py-14">
+  <div className="mx-auto max-w-lg px-4 py-14">
    <section className="rounded-2xl border border-hairline bg-card p-7 shadow-sm">
     <p className="text-xs font-semibold uppercase tracking-wider text-secondary">Google sign-in</p>
     <h1 className="mt-1 font-display text-3xl text-ink">
@@ -121,6 +121,6 @@ export default function GoogleFinish(){
      {pending?.linking&&<Link to="/account/security" className="text-secondary underline">Account security</Link>}
     </div>
    </section>
-  </main>
+  </div>
  )
 }
