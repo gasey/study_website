@@ -771,7 +771,8 @@ function cachedPublicReq<T>(path: string): Promise<T> {
   return pending.then((v) => structuredClone(v))
 }
 
-export const listCollections = () => cachedPublicReq<Collection[]>('/collections')
+export const listCollections = (examScope?: string) =>
+  cachedPublicReq<Collection[]>(examScope ? `/collections?exam_scope=${encodeURIComponent(examScope)}` : '/collections')
 export type CollectionHeader = Pick<Collection,'id'|'title'|'kind'|'route'|'visibility'>
 export const getCollectionHeader = (id:string) => cachedPublicReq<CollectionHeader>(`/collections/${encodeURIComponent(id)}/header`)
 export const getCollection = (id: string) => cachedPublicReq<CollectionDetail>(`/collections/${id}`)

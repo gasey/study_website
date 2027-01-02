@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { Collection } from './api'
 import { EXAM_CATEGORIES, FLAGSHIP_EXAM_IDS, examCategory, examPresentation, type ExamCategoryId } from './examPresentation'
 import { HIDDEN_WRAPPER_EXAMS } from './examModule'
+import { setExamScopeSilent } from './examScope'
 
 /** Exam boards for the simplified Home and the header's Exams panel
  *  (design_handoff_finna_redesign, "Finna Home Simplified").
@@ -58,6 +59,7 @@ export function chooseBoard(id: BoardId) {
   } catch {
     /* The board still applies for this page view. */
   }
+  if (id === 'mpsc') setExamScopeSilent('mizoram-recruitment')
   window.dispatchEvent(new Event(BOARD_EVENT))
 }
 

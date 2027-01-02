@@ -1,3 +1,15 @@
+## 2027-01-02 — Live Website QA Sweep & SSC↔MPSC `exam_scope` Navigation Fix
+
+- **Fixed SSC↔MPSC Scope Navigation & First-Render 404 (`web/src/lib/examScope.ts`, `web/src/App.tsx`, `web/src/lib/examBoard.ts`, `web/src/lib/api.ts`, `web/src/components/Header.tsx`)**:
+  - `currentExamScope()` and `scopedApiPath()` now read `window.location.search` / `/exams/ssc-*` synchronously so opening `/exams/ssc-general-awareness?exam_scope=ssc` never flashes an initial `404` before React effects run.
+  - `syncExamScope(search, pathname)` automatically restores `mizoram-recruitment` when navigating away from SSC routes (and `chooseBoard('mpsc')` clears any stale SSC scope) so Home, Exams, Subjects, and Library never stay stuck in SSC scope.
+  - `scopeLink()` preserves `exam_scope=ssc` on question-detail/discuss/revise links from SSC questions; `Header` keeps MPSC exams and subject modules populated in the top dropdown while browsing SSC (`listCollections('mizoram-recruitment')`), and adds a direct **SSC General Awareness PYQ Bank** link under `Exams ▾ → SSC Resources`.
+- **Verification**:
+  - `web`: `npm run typecheck`, `npm run check:voice` (`258` public screens & components clean), `check-dead-links` (`67` routes), `check-admin-nav` (`46` sections), `check-guides-and-quest` (`11` guides / `81` chapters), `vite build`.
+  - `api`: `pytest -q tests/test_exam_scope_drift.py` (`7/7` pass).
+  - `finna-mobile`: `npm run contracts:check` pass.
+  - Deployed via `./scripts/deploy.sh web`; verified `https://study.hawayu.in/api/health` (`200`, `98,553` total / `87,681` scorable), `https://family.hawayu.in/` (`307`), and `19/19` public routes + SEO/PWA assets (`200`).
+
 ## 2027-01-02 — Final Real MPSC PYQ Parity Sweep from `map.hawayu.in` (`+278` Net-New 2025–2026 PYQs, `100%` MCS Prelims Parity Verified, `0/0/0/0/0/0/0` Live Purity)
 
 - **Paper-by-Paper Verification**:

@@ -384,7 +384,7 @@ export default function App() {
   }, [])
   const { pathname, search, hash } = useLocation()
   const examScope = useExamScope()
-  useEffect(() => syncExamScope(search), [search])
+  useEffect(() => syncExamScope(search, pathname), [search, pathname])
   useEffect(() => {
     trackWebPageview(pathname, search)
     document.title = routeDocumentTitle(pathname)

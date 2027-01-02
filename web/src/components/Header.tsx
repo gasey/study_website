@@ -201,7 +201,7 @@ export default function Header() {
 
   useEffect(() => {
     let live = true
-    listCollections()
+    listCollections(scope === 'ssc' ? 'mizoram-recruitment' : undefined)
       .then((rows) => {
         if (!live) return
         setExams(rows.filter((c) => c.kind === 'exam' && !isLaterExamCollection(c)))
@@ -658,6 +658,10 @@ export default function Header() {
                   </div>
                   <div className="fh-panel-col">
                     <span className="fh-eyebrow">SSC Resources</span>
+                    <Link to="/exams/ssc-general-awareness?exam_scope=ssc" className="fh-exam-row" onClick={closeMenu}>
+                      <span className="fh-stamp fh-slot-0">GA</span>
+                      <span className="fh-exam-title">SSC General Awareness PYQ Bank</span>
+                    </Link>
                     <Link to="/exams/ssc" className="fh-exam-row" onClick={closeMenu}>
                       <span className="fh-stamp fh-slot-1">SSC</span>
                       <span className="fh-exam-title">Official Schemes &amp; Syllabus (10 tracks)</span>

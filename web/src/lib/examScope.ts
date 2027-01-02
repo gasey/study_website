@@ -38,14 +38,43 @@ const subscribe = (listener: () => void) => {
 export function useExamScope() {
   return useSyncExternalStore(subscribe, currentExamScope, currentExamScope);
 }
-export function syncExamScope(search: string) {
+export function syncExamScope(search: string, pathname = "") {
   const requested = new URLSearchParams(search).get("exam_scope");
-  if (isExamScope(requested) && requested !== documentScope) {
-    documentScope = requested;
+  if (isExamScope(requested)) {
+    if (requested !== documentScope) {
+      documentScope = requested;
+      listeners.forEach((fn) => fn());
+    }
+    return;
+  }
+  if (/^\/exams\/ssc-/.test(pathname)) {
+    if (documentScope !== "ssc") {
+      documentScope = "ssc";
+      listeners.forEach((fn) => fn());
+    }
+    return;
+  }
+  // Leaving an explicit SSC route without an exam_scope query restores MPSC
+  // cleanly so Home, Exams, Subjects, and Library never stay stuck on SSC.
+  if (documentScope === "ssc") {
+    documentScope = "mizoram-recruitment";
+    listeners.forEach((fn) => fn());
+  }
+}
+export function setExamScopeSilent(scope: ExamScope) {
+  if (scope !== documentScope) {
+    documentScope = scope;
     listeners.forEach((fn) => fn());
   }
 }
 export function currentExamScope(): ExamScope {
+  if (typeof window !== "undefined") {
+    const explicit = new URLSearchParams(window.location.search || "").get(
+      "exam_scope",
+    );
+    if (isExamScope(explicit)) return explicit;
+    if (/^\/exams\/ssc-/.test(window.location.pathname || "")) return "ssc";
+  }
   return documentScope;
 }
 export function changeExamScope(scope: ExamScope) {
@@ -78,16 +107,24 @@ export function scopedApiPath(path: string): string {
     return path;
   const [base, query = ""] = path.split("?");
   const params = new URLSearchParams(query);
-  if (!params.has("exam_scope")) params.set("exam_scope", currentExamScope());
+  if (!params.has("exam_scope")) {
+    const effective = /^\/collections\/ssc-/.test(base)
+      ? "ssc"
+      : currentExamScope();
+    params.set("exam_scope", effective);
+  }
   return base + "?" + params;
 }
 export function scopeLink(path: string): string {
-  if (currentExamScope() !== "all") return path;
+  const active = currentExamScope();
+  if (active !== "all" && active !== "ssc") return path;
   const [base, hash] = path.split("#");
+  if (base.includes("exam_scope=")) return path;
   return (
     base +
     (base.includes("?") ? "&" : "?") +
-    "exam_scope=all" +
+    "exam_scope=" +
+    active +
     (hash ? "#" + hash : "")
   );
 }
