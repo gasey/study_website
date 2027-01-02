@@ -45,6 +45,13 @@ function decodeEntities(s) {
     .replace(/&ne;/gi, "≠")
     .replace(/&deg;/gi, "°")
     .replace(/&plusmn;/gi, "±")
+    .replace(/&empty;/gi, "∅")
+    .replace(/&uarr;/gi, "↑")
+    .replace(/&darr;/gi, "↓")
+    .replace(/&isin;/gi, "∈")
+    .replace(/&sube;/gi, "⊆")
+    .replace(/&cup;/gi, "∪")
+    .replace(/&cap;/gi, "∩")
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
 }

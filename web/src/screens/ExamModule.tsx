@@ -478,17 +478,25 @@ export default function ExamModule() {
     <div className="fexam">
       <div className="fexam-head">
         <div className="fexam-wrap fexam-head-in">
-          <Link to="/exams" className="fexam-back">← All exams</Link>
+          <Link to={activeC.id.startsWith('ssc-') ? '/exams/ssc' : '/exams'} className="fexam-back">
+            {activeC.id.startsWith('ssc-') ? '← SSC Guide & Tracks' : '← All exams'}
+          </Link>
           <div className="fexam-id">
             <span className="fexam-stamp" style={{ background: `var(--subj-${card.slot}-bg)`, color: `var(--subj-${card.slot}-ink)` }}>{card.short}</span>
             <div className="fexam-titles">
               <span className="fexam-eyebrow">
-                MPSC · {categoryLabel(card.category)} · {cadreLabel(examCadre(activeC.id, activeC.title))}
-                {activeBranchKey === 'common'
-                  ? ' · Non-Technical & Common'
-                  : activeBranchOpt
-                    ? ` · ${activeBranchOpt.shortLabel}`
-                    : ''}
+                {activeC.id.startsWith('ssc-')
+                  ? 'SSC · CENTRAL STAFF SELECTION COMMISSION · GENERAL AWARENESS PYQ BANK'
+                  : (
+                    <>
+                      MPSC · {categoryLabel(card.category)} · {cadreLabel(examCadre(activeC.id, activeC.title))}
+                      {activeBranchKey === 'common'
+                        ? ' · Non-Technical & Common'
+                        : activeBranchOpt
+                          ? ` · ${activeBranchOpt.shortLabel}`
+                          : ''}
+                    </>
+                  )}
               </span>
               <h1>{activeC.title}</h1>
               {rel.lead && leadTitle && (

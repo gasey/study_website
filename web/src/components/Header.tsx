@@ -328,7 +328,9 @@ export default function Header() {
     ]
     return groups.filter((g) => g.cards.length > 0)
   }, [exams, board])
-  const subjects = board === 'mpsc' ? subjectModules : []
+  const subjects = board === 'mpsc'
+    ? subjectModules
+    : subjectModules.filter((s) => s.id !== 'subject-mizo')
   const onCommunity = /^\/community(\/|$)/.test(pathname)
   const wide = !(pathname === '/home' || pathname === '/')
   const themeLabel = theme === 'library' ? 'Library' : theme === 'night' ? 'Dark' : 'Light'

@@ -594,7 +594,9 @@ export function MaterialReaderContent({
                 <h2 className="mt-aside-title">About this study sheet</h2>
                 <p className="mt-aside-copy">
                   {isOfficial
-                    ? 'Compiled by the Finna editorial desk from authentic SSC previous-year papers for rapid subject revision. Cross-check exact statutory updates where applicable.'
+                    ? (doc.tags?.some((t) => t.toLowerCase() === 'ssc') && !doc.tags?.some((t) => t.toLowerCase() === 'mpsc')
+                        ? 'Compiled by the Finna editorial desk from authentic SSC previous-year papers for rapid subject revision. Cross-check exact statutory updates where applicable.'
+                        : 'Prepared by the Finna editorial desk as a structured study guide for MPSC, SSC, and competitive exam revision. Cross-check exact statutory updates where applicable.')
                     : 'Community-authored content is distinct from official exam sources. Each question includes its original paper and answer source. Upvotes signal usefulness, not verified correctness.'}
                 </p>
                 <p className="mt-aside-note">

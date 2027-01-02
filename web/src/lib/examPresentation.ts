@@ -122,6 +122,7 @@ export function examPresentation(id: string, title = '') {
     acf: { tone: 'indigo', short: 'ACF', category: 'Civil Services & Forest' },
     'staff-nurse': { tone: 'teal', short: 'NRS', category: 'Medical & Health' },
     'motor-vehicle-inspector': { tone: 'indigo', short: 'MVI', category: 'Police, Excise & Transport' },
+    'ssc-general-awareness': { tone: 'blue', short: 'SSC', category: 'Central Staff Selection' },
     'subject-english': { tone: 'teal', short: 'ENG', category: 'All-exam subject book' },
     'subject-mathematics': { tone: 'blue', short: 'MTH', category: 'All-exam subject book' },
     'subject-reasoning': { tone: 'violet', short: 'RSN', category: 'All-exam subject book' },

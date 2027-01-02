@@ -1,3 +1,15 @@
+## 2027-01-02 — Production Browser QA Sweep & Surgical Fixes (Desktop `1440×900` + Mobile `390×844`)
+
+- **Live Browser Verification Caught & Fixed 6 Production Polish Issues**:
+  - **Fixed HTTP `422` on `/subjects/current-affairs` checkpoint save (`api/app/routers/rewards.py`)**: Extended `ExamCheckpoint.order` to accept `'newest'` and `'oldest'` alongside `'repeated'` and `'mixed'`.
+  - **Fixed SSC General Awareness Overview metadata (`web/src/screens/ExamModule.tsx`, `web/src/lib/examModule.ts`, `web/src/lib/examPresentation.ts`)**: Replaced MPSC clerical fallback eyebrow & scheme cards on `/exams/ssc-general-awareness` with accurate SSC General Awareness PYQ Bank metadata (`895` shifts, `+2 / −0.50` Tier-I marking, `← SSC Guide & Tracks`).
+  - **Fixed empty `Library → Subjects · SSC` dropdown (`web/src/components/Header.tsx`)**: Show all 5 universal core subjects (`English`, `Mathematics & Arithmetic`, `Reasoning & Aptitude`, `General Knowledge & Studies`, `Current Affairs`) when the board toggle is set to SSC.
+  - **Fixed `/materials` sidebar boilerplate (`web/src/screens/Materials.tsx`)**: Scoped the `"authentic SSC previous-year papers"` note strictly to SSC-only PYQ sheets; general MPSC/CS/Science/Polity/English/Mizo guides show neutral Finna editorial guide copy.
+  - **DB & Content Polish**: Published revision `2` of `guide-dbms-normal-forms-normalization` decoding `&empty;` → `∅` and stripping `&uarr; Back to top` (also added entities to `scripts/extract_safe_study_resources.mjs`), cleaned all `27` unclosed parentheses in `appearance_sittings.raw_label` (`0` remaining), and fixed `Jr Grade oh MHS` → `Jr Grade of MHS` in `papers`.
+- **Verification**:
+  - `web`: `npm run typecheck`, `npm run check:voice` (`258` public screens & components clean), `vite build`.
+  - Deployed both API & Web via `./scripts/deploy.sh`; verified `https://study.hawayu.in/api/health` (`200`, `99,510` total / `88,535` scorable) and `https://family.hawayu.in/` (`307`).
+
 ## 2027-01-02 — Play Store Policy/SEO Alignment & Safe Study Resource Import (`+957` Net-New Questions, `17` Published Study Guides, `0/0/0/0/0/0/0` Live Purity)
 
 - **Play Store & SEO Alignment (`web/src/screens/PolicyPages.tsx`, `web/public/manifest.webmanifest`, `web/public/sitemap.xml`)**:

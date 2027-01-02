@@ -270,7 +270,7 @@ class ExamCheckpoint(BaseModel):
     subtopic_id:str=Field(default='',max_length=160)
     pool:Literal['all','scorable','practice']='scorable'
     status:Literal['all','unseen','answered','wrong','ever_wrong']='all'
-    order: Literal['repeated','mixed'] = 'repeated'
+    order: Literal['repeated','mixed','newest','oldest'] = 'repeated'
     seed: str = Field(default='', max_length=64, pattern=r'^[A-Za-z0-9_-]*$')
     offset:int=Field(default=0,ge=0,le=100000)
 

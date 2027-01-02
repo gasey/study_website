@@ -1118,6 +1118,35 @@ export function examConfig(
     { v: c.scorable.toLocaleString('en-IN'), l: 'with a checked answer' },
   ]
 
+  if (c.id.startsWith('ssc-')) {
+    return {
+      facts: [
+        { v: String(c.paper_list.length), l: 'subject compilations' },
+        { v: '895', l: 'SSC exam shifts' },
+        { v: c.questions.toLocaleString('en-IN'), l: 'questions' },
+        { v: c.scorable.toLocaleString('en-IN'), l: 'with a checked answer' },
+      ],
+      paperCards: [
+        {
+          kicker: 'General Studies · SSC Tier-I & Tier-II',
+          h: 'History, Polity, Geography & Economy',
+          text: 'Shift-tagged past questions across SSC CGL, CHSL, JE, MTS, CPO, GD, Selection Post & Stenographer examinations.',
+          paper: 'I',
+        },
+        {
+          kicker: 'General Science & Static GK',
+          h: 'Physics, Chemistry, Biology, Computer & Static GK',
+          text: 'Filter by SSC exam family (CHSL, CGL, JE, MTS, CPO, GD, Selection Post, Steno) and inspect every asked shift on each card.',
+          paper: 'II',
+        },
+      ],
+      mockIntro: 'Timed General Awareness practice drawn from verified SSC past-shift questions (+2 marks right, −0.50 negative marking per standard SSC Tier-I rules).',
+      marking: { right: 2, wrong: 0.5 },
+      syllabusNote: 'Compiled from official SSC General Awareness past examination shifts (CGL, CHSL, JE, MTS, CPO, GD, Selection Post & Stenographer). See the SSC Guide for full Tier-I/Tier-II exam schemes and official syllabi.',
+      officialSyllabus: ownSyllabus,
+    }
+  }
+
   if (isLde) {
     return {
       facts,
