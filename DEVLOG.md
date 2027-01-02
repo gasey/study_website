@@ -1,3 +1,15 @@
+## 2027-01-02 — SSC Exam Branch Go-Live (`4,653` Approved PYQs Live Under `exam_scope=ssc`; `0` MPSC Leakage; `0/0/0/0/0/0/0` Live Purity)
+
+- **Pre-Launch Quality Polish on Oracle**:
+  - Spot-checked all `4,723` imported SSC rows: restored **`80`** clean leading-verb fill-in-the-blank stems (`______ is/was/are ...`) across `canonical_questions` & `appearances`, and cleanly held **`70`** truncated / missing-statement compilation fragments (`status = 'held'`, `held_reason = 'truncated-compilation-stem'`).
+  - Approved all **`4,653`** live SSC `question_classifications` (`review_status = 'approved'`), re-verified D1 (`0` explanations) & D2 (`0` bad sources), flipped `exam_scopes('ssc')` to **`launch_enabled = true, listing = 'live'`**, and restarted `ism-api.service` to flush catalog caches.
+- **Live End-to-End Verification**:
+  - `GET /api/exam-scopes` → returns both `mizoram-recruitment` (`90,749`, `live`) and `ssc` (`4,653`, `live`).
+  - **Strict MPSC Isolation**: `/api/questions?exam_scope=mizoram-recruitment` = **`90,749`** (unchanged), `/api/collections?exam_scope=mizoram-recruitment` omits `ssc-general-awareness`, and `/api/collections/ssc-general-awareness?exam_scope=mizoram-recruitment` returns **`404`**.
+  - **SSC Live Surface**: `/api/questions?exam_scope=ssc` = **`4,653`** (`answer_source='derived'/'none'`, `verified=false`), `/api/collections/ssc-general-awareness?exam_scope=ssc` = `200` (`6` topic sections, `11` Compilation papers, `4,653` questions, `4,138` answerable, `0` unclassified), and `FinnaHome` SSC Hub dynamically renders the **SSC General Awareness PYQ Bank** card (`4,653 PYQs`).
+  - Live 7-check `audit_taxonomy_leaks.py --dsn 'dbname=mpsc' --fail-above 0` → **`0 / 0 / 0 / 0 / 0 / 0 / 0`**.
+  - `https://study.hawayu.in/api/health` (`200`, `96,925` total / `86,103` scorable DB rows) and shared `https://family.hawayu.in/` (`307`).
+
 ## 2027-01-02 — SSC Phase F Hidden Production Import, Official Syllabus/Collection (`0186`), `/api/exam-scopes` & Owner Launch Controls
 
 - **Hidden Production Import on Oracle (`api/scripts/ingest_ssc_bank.py`)**:
