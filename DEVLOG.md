@@ -1,3 +1,21 @@
+## 2027-01-02 — Play Store Policy/SEO Alignment & Safe Study Resource Import (`+957` Net-New Questions, `17` Published Study Guides, `0/0/0/0/0/0/0` Live Purity)
+
+- **Play Store & SEO Alignment (`web/src/screens/PolicyPages.tsx`, `web/public/manifest.webmanifest`, `web/public/sitemap.xml`)**:
+  - Listed Android package `in.hawayu.finna.app` alongside `in.hawayu.finna` in About, Privacy Policy, and `manifest.webmanifest`.
+  - Expanded `sitemap.xml` from `20` → `25` URLs by adding `/exams/ssc`, `/exams/ssc-general-awareness`, `/subjects/current-affairs`, `/materials`, and `/essay`.
+- **Safe Study Resource & Study Guide Import (`scripts/extract_safe_study_resources.mjs`, `api/scripts/ingest_safe_study_resources.py`)**:
+  - Imported **`+957`** net-new live questions (`16` exact duplicates skipped, `0` M1 integrity skips, `0` unclassified, all approved `v2.3` `question_classifications`) across `5` compilations:
+    - `mshb-2024-statistical-handbook`: `+176` (`169` MCQs + `7` descriptive) from Mizoram Statistical Handbook 2024 (`mizo/geography-and-economy`).
+    - `polity-codex-reference-bank`: `+130` Indian Polity MCQs (`general-studies/indian-polity`).
+    - `ncert-history-mcq-bank`: `+80` NCERT Indian History MCQs (`general-studies/indian-history`).
+    - `english-tenses-voice-grammar-bank`: `+475` English Grammar, Tenses & Voice MCQs (`english/grammar`).
+    - `mpsc-past-essay-writing-prompts`: `+96` net-new MPSC past essay & writing prompts (`english/writing`, wired into `/essay`).
+  - Published **`17`** structured Study Guides (`796` total blocks, every guide validated via `Content Studio Document` + `validate_document(publish=True)`, zero raw HTML, zero restricted terms) into `materials` + `material_revisions`: `10` Subject Concept Primers, `4` Everyday Science Guides (Physics, Chemistry, Biology & Health, Earth & Space), `1` Indian Polity Complete Reference Guide (21 chapters), `1` English Tenses & Active/Passive Voice Guide, and `1` DBMS Normal Forms & Normalization Guide.
+- **Verification**:
+  - Live 7-check `audit_taxonomy_leaks.py --dsn 'dbname=mpsc' --fail-above 0` → **`0 / 0 / 0 / 0 / 0 / 0 / 0`**, `live_unclassified = 0`.
+  - All `17/17` new `/api/materials/:id` endpoints verified HTTP `200`; `/api/questions/essay-catalog` live (`218` essay, `134` letter, `78` precis, `69` comprehension).
+  - Deployed web via `./scripts/deploy.sh web`; verified `https://study.hawayu.in/api/health` (`200`, **`99,510` total / `88,535` scorable**), `manifest.webmanifest`, `sitemap.xml` (`25` URLs), and `https://family.hawayu.in/` (`307`).
+
 ## 2027-01-02 — Live Website QA Sweep & SSC↔MPSC `exam_scope` Navigation Fix
 
 - **Fixed SSC↔MPSC Scope Navigation & First-Render 404 (`web/src/lib/examScope.ts`, `web/src/App.tsx`, `web/src/lib/examBoard.ts`, `web/src/lib/api.ts`, `web/src/components/Header.tsx`)**:

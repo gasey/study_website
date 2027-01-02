@@ -10,7 +10,7 @@ const copy: Record<string, { title: string; sections: { heading: string; text: s
     sections: [
       {
         heading: 'Independent exam preparation platform',
-        text: 'Finna (web at study.hawayu.in and Android app in.hawayu.finna) provides MPSC Mizoram and competitive exam past papers, practice questions, FSRS spaced revision, study guides, and mock tests. Answer labels clearly distinguish official keys, verified answers, and worked solutions. Study progress does not guarantee an examination result.',
+        text: 'Finna (web at study.hawayu.in and Android apps in.hawayu.finna.app / in.hawayu.finna) provides MPSC Mizoram, SSC, and competitive exam past papers, practice questions, FSRS spaced revision, study guides, and mock tests. Answer labels clearly distinguish official keys, verified answers, and worked solutions. Study progress does not guarantee an examination result.',
       },
       {
         heading: 'Non-government disclaimer',
@@ -65,7 +65,7 @@ const copy: Record<string, { title: string; sections: { heading: string; text: s
     sections: [
       {
         heading: '1. Who we are',
-        text: 'This Privacy Policy applies to Finna — MPSC Exam Prep (Android package: in.hawayu.finna) and the Finna web platform (https://study.hawayu.in), operated by Hruaitluanga, trading as Finna.\n\nContact email: ' + support + '\nAddress: ' + contactAddress + '\nEffective Date: ' + effectiveDate,
+        text: 'This Privacy Policy applies to Finna — MPSC & Competitive Exam Prep (Android packages: in.hawayu.finna.app and in.hawayu.finna) and the Finna web platform (https://study.hawayu.in), operated by Hruaitluanga, trading as Finna.\n\nContact email: ' + support + '\nAddress: ' + contactAddress + '\nEffective Date: ' + effectiveDate,
       },
       {
         heading: '2. Information we collect',
