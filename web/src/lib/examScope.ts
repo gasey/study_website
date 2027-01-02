@@ -6,6 +6,7 @@ export const KNOWN_EXAM_SCOPES = [
   "all",
   "mizoram-recruitment",
   "outside-mizoram",
+  "ssc",
 ] as const;
 export type ExamScope = (typeof KNOWN_EXAM_SCOPES)[number];
 function isExamScope(value: string | null): value is ExamScope {

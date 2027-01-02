@@ -43,7 +43,7 @@ def test_the_default_is_a_known_scope():
 def test_an_unknown_scope_is_refused_rather_than_defaulted():
     """The regression this phase exists to prevent: with an open type, a typo or a
     probe must not quietly return the Mizoram pool."""
-    for bad in ('ssc', 'MIZORAM-RECRUITMENT', '', "all'; DROP TABLE papers--"):
+    for bad in ('upsc', 'MIZORAM-RECRUITMENT', '', "all'; DROP TABLE papers--"):
         with pytest.raises(ValueError):
             scope_condition('p', bad)
         with pytest.raises(ValueError):
@@ -52,11 +52,11 @@ def test_an_unknown_scope_is_refused_rather_than_defaulted():
             pool_view('all', bad)
 
 
-def test_the_two_shipped_scopes_behave_exactly_as_before():
-    """V.19 is a type change, not a behaviour change."""
-    assert scope_condition('p', ALL) == 'TRUE'
-    assert question_scope('v', ALL) == 'TRUE'
-    assert pool_view('scorable', ALL) == 'v_scorable'
+def test_the_shipped_scopes_isolate_hidden_exams():
+    """ALL serves only enabled scopes; Mizoram keeps its materialised launch views."""
+    assert 'launch_enabled' in scope_condition('p', ALL)
+    assert 'launch_enabled' in question_scope('v', ALL)
+    assert pool_view('scorable', ALL) == 'v_enabled_scorable'
 
     assert scope_condition('p', 'mizoram-recruitment') == "p.exam_scope_id='mizoram-recruitment'"
     assert question_scope('v', 'mizoram-recruitment') == 'v.id IN (SELECT canonical_id FROM launch_question_ids)'
@@ -65,17 +65,19 @@ def test_the_two_shipped_scopes_behave_exactly_as_before():
 
 
 def test_a_registered_scope_without_launch_views_gets_a_correct_predicate():
-    """`outside-mizoram` is a seeded row with no materialised views. It must filter
-    by its own scope, not silently fall back to Mizoram's launch pool."""
-    condition = scope_condition('p', 'outside-mizoram')
-    assert condition == "p.exam_scope_id='outside-mizoram'"
-    assert 'mizoram-recruitment' not in condition
+    """`outside-mizoram` and `ssc` have no materialised views. They must filter
+    by their own scope AND require launch_enabled=true so hidden exams never leak."""
+    for sc in ('outside-mizoram', 'ssc'):
+        condition = scope_condition('p', sc)
+        assert f"p.exam_scope_id='{sc}'" in condition
+        assert 'launch_enabled' in condition
+        assert 'mizoram-recruitment' not in condition
 
-    predicate = question_scope('v', 'outside-mizoram')
-    assert 'launch_question_ids' not in predicate
-    assert "p.exam_scope_id='outside-mizoram'" in predicate
-    # Unmaterialised scopes read the global pool plus the predicate above.
-    assert pool_view('scorable', 'outside-mizoram') == 'v_scorable'
+        predicate = question_scope('v', sc)
+        assert 'launch_question_ids' not in predicate
+        assert f"p.exam_scope_id='{sc}'" in predicate
+        assert 'launch_enabled' in predicate
+        assert pool_view('scorable', sc) == 'v_enabled_scorable'
 
 
 def test_sql_aliases_are_still_validated():

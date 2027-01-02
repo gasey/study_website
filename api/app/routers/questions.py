@@ -13,7 +13,7 @@ from ..services.selector import (
 from ..services.source_identity import identities_for, display_identity
 from ..services.group_b_study import StudyArea, english_role_source, general_science_source, study_membership
 from ..services.public_catalog_cache import public_catalog
-from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope
+from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope, pool_scope_filter
 from psycopg.types.json import Jsonb
 from typing import Annotated, Literal
 
@@ -163,8 +163,12 @@ async def list_questions(
         # The candidate set is small. Probe its source scope by canonical ID
         # instead of DISTINCT-ing every appearance in the launch archive.
         view = pool_view(pool, 'all')
-        where.append("""EXISTS (SELECT 1 FROM appearances qa JOIN papers qp ON qp.id=qa.paper_id
-            WHERE qa.canonical_id=v.id AND qp.exam_scope_id='mizoram-recruitment' OFFSET 0)""")
+        where.append(f"""EXISTS (SELECT 1 FROM appearances qa JOIN papers qp ON qp.id=qa.paper_id
+            WHERE qa.canonical_id=v.id AND {scope_condition('qp', exam_scope)} OFFSET 0)""")
+    else:
+        scope_pred = pool_scope_filter('v', exam_scope)
+        if scope_pred != 'TRUE':
+            where.append(scope_pred)
 
     if atlas_layer and not atlas_chapter:
         raise HTTPException(422,'Choose an Atlas chapter before a layer')
@@ -891,8 +895,12 @@ async def _question_facets(
     params: dict[str, object] = {}
     if exam_scope != "all" and (collection_id or collection_ids or paper_id):
         view = pool_view(pool, "all")
-        where.append("""EXISTS (SELECT 1 FROM appearances qa JOIN papers qp ON qp.id=qa.paper_id
-            WHERE qa.canonical_id=v.id AND qp.exam_scope_id='mizoram-recruitment' OFFSET 0)""")
+        where.append(f"""EXISTS (SELECT 1 FROM appearances qa JOIN papers qp ON qp.id=qa.paper_id
+            WHERE qa.canonical_id=v.id AND {scope_condition('qp', exam_scope)} OFFSET 0)""")
+    else:
+        scope_pred = pool_scope_filter("v", exam_scope)
+        if scope_pred != "TRUE":
+            where.append(scope_pred)
 
     merged_cids = list(dict.fromkeys(([collection_id] if collection_id and collection_id != "group-b" else []) + (collection_ids or [])))
 
@@ -1171,10 +1179,12 @@ async def taxonomy_facets(
 
 async def _taxonomy_facets(pool,exam_scope,learning=False):
     view = pool_view(pool, exam_scope)
+    scope_pred = pool_scope_filter("v", exam_scope)
     async with cursor() as cur:
         await cur.execute(
             f"""WITH eligible AS MATERIALIZED (
                  SELECT p.* FROM ({path_projection() if learning else "SELECT * FROM v_question_paths"}) p JOIN {view} v ON v.id=p.question_id
+                 WHERE {scope_pred}
                ), totals AS (
                  SELECT subject_id,count(DISTINCT question_id)::int AS subject_questions FROM eligible GROUP BY subject_id
                ), facets AS (

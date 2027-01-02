@@ -27,7 +27,7 @@ ALL = "all"
 #: SQL: the allowlist is what makes the interpolation below safe. A new exam body
 #: adds its id here **and** to `web/src/lib/examScope.ts`;
 #: `test_exam_scope_drift.py` fails if the two disagree.
-KNOWN_SCOPES = frozenset({ALL, "mizoram-recruitment", "outside-mizoram"})
+KNOWN_SCOPES = frozenset({ALL, "mizoram-recruitment", "outside-mizoram", "ssc"})
 
 #: Scopes with pre-materialised launch views (migration 0046). Any other
 #: registered scope is served by an explicit predicate instead — correct, just not
@@ -36,8 +36,8 @@ _LAUNCH_VIEW_SCOPES = frozenset({"mizoram-recruitment"})
 
 DEFAULT_SCOPE = "mizoram-recruitment"
 
-_POOLS = {"all": "v_all_questions", "practice": "v_practice",
-          "scorable": "v_scorable", "mock_practice": "v_mock_practice"}
+_ENABLED_POOLS = {"all": "v_enabled_all", "practice": "v_enabled_practice",
+                  "scorable": "v_enabled_scorable", "mock_practice": "v_enabled_mock_practice"}
 _LAUNCH_POOLS = {"all": "v_launch_all", "practice": "v_launch_practice",
                  "scorable": "v_launch_scorable", "mock_practice": "v_launch_mock_practice"}
 
@@ -65,26 +65,51 @@ def pool_view(pool: str, exam_scope: ExamScope) -> str:
     if exam_scope not in KNOWN_SCOPES:
         raise ValueError("Unknown exam scope")
     if exam_scope == ALL:
-        return _POOLS[pool]
+        return _ENABLED_POOLS[pool]
     if exam_scope in _LAUNCH_VIEW_SCOPES:
         return _LAUNCH_POOLS[pool]
-    # Registered but not materialised: callers pair this with question_scope(),
-    # which supplies the per-scope predicate.
-    return _POOLS[pool]
+    # Registered but not materialised: read only enabled scopes and pair with
+    # question_scope()/pool_scope_filter() so hidden scopes never leak.
+    return _ENABLED_POOLS[pool]
 
 
 def scope_condition(alias: str, exam_scope: ExamScope) -> str:
     _check(alias, exam_scope)
     if exam_scope == ALL:
-        return "TRUE"
-    return alias + ".exam_scope_id='" + exam_scope + "'"
+        return alias + ".exam_scope_id IN (SELECT id FROM exam_scopes WHERE launch_enabled)"
+    if exam_scope in _LAUNCH_VIEW_SCOPES:
+        return alias + ".exam_scope_id='" + exam_scope + "'"
+    return (
+        "(" + alias + ".exam_scope_id='" + exam_scope + "'"
+        " AND EXISTS (SELECT 1 FROM exam_scopes es WHERE es.id='" + exam_scope + "' AND es.launch_enabled))"
+    )
 
 
 def question_scope(alias: str, exam_scope: ExamScope) -> str:
     _check(alias, exam_scope)
     if exam_scope == ALL:
-        return "TRUE"
+        return (
+            alias + ".id IN (SELECT a.canonical_id FROM appearances a"
+            " JOIN papers p ON p.id=a.paper_id"
+            " JOIN exam_scopes es ON es.id=p.exam_scope_id WHERE es.launch_enabled)"
+        )
     if exam_scope in _LAUNCH_VIEW_SCOPES:
         return alias + ".id IN (SELECT canonical_id FROM launch_question_ids)"
-    return (alias + ".id IN (SELECT a.canonical_id FROM appearances a"
-            " JOIN papers p ON p.id=a.paper_id WHERE p.exam_scope_id='" + exam_scope + "')")
+    return (
+        alias + ".id IN (SELECT a.canonical_id FROM appearances a"
+        " JOIN papers p ON p.id=a.paper_id"
+        " JOIN exam_scopes es ON es.id=p.exam_scope_id"
+        " WHERE p.exam_scope_id='" + exam_scope + "' AND es.launch_enabled)"
+    )
+
+
+def pool_scope_filter(alias: str, exam_scope: ExamScope) -> str:
+    """Extra WHERE predicate for queries reading `pool_view(pool, exam_scope)`.
+
+    `v_launch_*` already isolates `_LAUNCH_VIEW_SCOPES` and `v_enabled_*` already
+    isolates `ALL` to enabled scopes; unmaterialised scopes need `question_scope()`.
+    """
+    _check(alias, exam_scope)
+    if exam_scope == ALL or exam_scope in _LAUNCH_VIEW_SCOPES:
+        return "TRUE"
+    return question_scope(alias, exam_scope)

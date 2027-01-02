@@ -22,3 +22,6 @@ web/public/vendor/pdfjs/
 /state/ai-review/
 /state/answer-review/
 /state/tagging-coordination/
+
+# Generated SSC standalone bank artifact (regenerable via scripts/prepare_ssc_bank.py).
+/data/ssc/

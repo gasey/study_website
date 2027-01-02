@@ -1,3 +1,28 @@
+## 2027-01-02 — SSC Exam Branch Foundation (Phases A, B, D & E Rehearsal Complete; Locked Decisions D1–D5)
+
+- **Owner Decisions Locked (D1–D5)**:
+  - **D1**: Question + options + answer only (strip 100% of coaching explanations).
+  - **D2**: `answer_source = 'derived'` where answered, `'none'` where unanswered (`verified = false`).
+  - **D3**: Separate standalone `ssc_bank_v1.json`, same Postgres DB, strictly isolated under `exam_scope_id = 'ssc'`.
+  - **D4**: Link cross-exam overlaps with MPSC via `dupe_candidates` (`blocked = true`) only — never merge across exams (enforced at DB level by `dc_blocked_cannot_merge`).
+  - **D5**: Hidden (`launch_enabled = false`, `listing = 'hidden'`) until reviewed, zero leakage into MPSC or `exam_scope = all`.
+- **Phase A — Schema Foundation (`api/migrations/0185_ssc_exam_branch_foundation.sql`, applied on Oracle checksum `cf6a7b09354e4d28`)**:
+  - Widened `exam_scopes` (`listing`, `short_title`, `position`, check constraint `listing <> 'live' OR launch_enabled`), marked `mizoram-recruitment` live (`short_title='MPSC'`), registered `ssc` (`launch_enabled=false`, `listing='hidden'`, `short_title='SSC'`).
+  - Added `'ssc'` and `'ssc-pyq-compilation'` to `bank_source_providers`, widened `papers_exam_type_check` to include `'Compilation'`, widened `sittings` (`exam_scope_id`, `exam_family`, `tier`, `held_on`, `shift`), added `appearance_sittings` and `exam_syllabus`.
+  - Created 4 enabled-scope pool views (`v_enabled_all`, `v_enabled_practice`, `v_enabled_scorable`, `v_enabled_mock_practice`) filtering strictly to `exam_scopes.launch_enabled = true`.
+- **Phase B — Exam-Scope Isolation & Leak Closure (`api/app/exam_scope.py`, `web/src/lib/examScope.ts`, `api/app/routers/{questions,home,search,library,shareable_tests,mocks}.py`, `scripts/sync-bank.sh`)**:
+  - Registered `'ssc'` in `KNOWN_SCOPES` / `KNOWN_EXAM_SCOPES`; routed `ALL` and unmaterialised scopes (`ssc`, `outside-mizoram`) through `v_enabled_*` + `pool_scope_filter` + `launch_enabled = true` enforcement.
+  - Replaced hardcoded `qp.exam_scope_id='mizoram-recruitment'` in `questions.py`, switched direct `v_mock_practice` / `v_scorable` / `v_all_questions` in `shareable_tests.py` & `mocks.py` to `v_enabled_*`, and scoped `scripts/sync-bank.sh` rebuild/deletes to `mizoram-recruitment`.
+  - Added `test_ssc_hidden_scope_appears_on_no_learner_endpoint` in `api/tests/test_launch_scope.py`.
+- **Phase D — Standalone SSC Bank Preparation (`scripts/prepare_ssc_bank.py` → `data/ssc/ssc_bank_v1.json`)**:
+  - Normalized 11 DOCX-derived subject compilations into `11` honest `Compilation` papers, `895` normalized sittings (`CHSL: 317`, `CGL: 282`, `MTS: 114`, `JE: 89`, `GD: 33`, `CPO: 31`, `Selection-Post: 10`, `Steno: 4`, `Other: 15`), and **`4,723`** clean 4-option MCQs (`4,183` `derived`, `540` `none`, `0` explanations, `60` MPSC cross-exam overlaps flagged).
+- **Phase E — Local Scratch-DB Rehearsal (`api/scripts/ingest_ssc_bank.py`)**:
+  - Full 4,723-question dry-run + `--apply` + idempotent re-apply passed on a disposable migrated PostgreSQL database (`11` papers, `895` sittings, `4,723` canonicals/appearances/pending classifications, `5,087` `appearance_sittings`, `0` D1/D2/D5 violations, `0` rows in `v_launch_*` & `v_enabled_*`, identical MPSC/all HTTP counts before & after, and `dc_blocked_cannot_merge` verified).
+  - **Production Oracle remains untouched by SSC data** pending owner trigger for Phase F.
+- **Verification**:
+  - `pytest -q tests/test_exam_scope_drift.py tests/test_launch_scope.py tests/test_taxonomy_guardrail.py` (`18 passed`); `web` `npm run typecheck` (PASS).
+  - Phase A+B deployed live via `./scripts/deploy.sh api`: `study.hawayu.in/api/health` (`92,202` questions / `81,965` scorable), `exam_scope=ssc` → `200 total=0`, `family.hawayu.in/` (`307`).
+
 ## 2027-01-02 — Complete MPSC PYQ Parity Sweep from `india-study-map` (Batches 1–4: `85` Single-Booklet Papers, `+6,764` Net-New MPSC PYQs, `0/0/0/0/0/0/0` Live Purity)
 
 - **Single-Subject Question Facets Guard (`70e7a697f`, `api/app/routers/questions.py`, `api/app/routers/collections.py`)**:

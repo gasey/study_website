@@ -1,5 +1,5 @@
 """Unified search respects the audience of every underlying product."""
-from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope
+from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope, pool_scope_filter
 
 import re
 from typing import Annotated, Literal
@@ -99,7 +99,7 @@ async def search(
                        {q_rank} AS rank
                 FROM {pool_view('all', exam_scope)} v
                 LEFT JOIN question_classifications qc ON qc.question_id=v.id AND qc.review_status='approved'
-                WHERE {q_match}""",
+                WHERE {pool_scope_filter('v', exam_scope)} AND {q_match}""",
             q_args,
         ),
         "people": (

@@ -31,29 +31,46 @@ def test_outside_and_unassigned_imports_do_not_enter_launch_pools(client,actor,d
     r=client.post('/api/games/rooms',headers=h,json={'mode':'speed','subject_id':sid,'request_key':uuid4().hex});assert r.status_code==422,r.text
     assert client.post('/api/mocks',headers=h,json={'collection_id':cid,'count':1,'duration_minutes':1}).status_code==404
     assert next(s['questions'] for s in client.get('/api/library/shelves').json() if s['id']=='geography')==before_geo
-    # Explicit All exams opens the full engine, preserving source and grading.
-    assert client.get('/api/questions?q=OutsideScopeSentinel&exam_scope=all').json()['total']==12
-    detail=client.get('/api/questions/'+ids[0]+'?exam_scope=all')
-    assert detail.status_code==200 and detail.json()['appearances'][0]['paper_id']==pid
-    assert client.post('/api/questions/'+ids[0]+'/answer?exam_scope=all',headers=h,json={'chosen_index':1}).json()['correct'] is True
-    assert client.get('/api/collections/'+cid+'?exam_scope=all').json()['paper_list'][0]['id']==pid
-    assert cid in [c['id'] for c in client.get('/api/collections?exam_scope=all').json()]
-    assert pid in [p['id'] for p in client.get('/api/questions/papers?exam_scope=all').json()['items']]
-    assert any(f['subject_id']==sid for f in client.get('/api/questions/taxonomy?exam_scope=all').json())
-    global_search=client.get('/api/search?q=OutsideScopeSentinel&exam_scope=all').json()
-    assert next(g['total'] for g in global_search['groups'] if g['category']=='questions')==12
-    assert next(s['questions'] for s in client.get('/api/library/shelves?exam_scope=all').json() if s['id']=='geography')==before_geo+12
-    assert cid in [e['id'] for e in client.get('/api/library/shelves/geography?exam_scope=all').json()['exams']]
-    assert client.get('/api/questions?exam_scope=bogus').status_code==422
-    conn.execute("INSERT INTO collection_sections(collection_id,version,path,title,position,query) VALUES (%s,1,'general','General',1,%s)",(cid,Jsonb({'paper_ids':[pid]})))
-    mock=client.post('/api/mocks?exam_scope=all',headers=h,json={'collection_id':cid,'count':1,'duration_minutes':1})
-    assert mock.status_code==200,mock.text
-    assert mock.json()['questions'][0]['id'] in ids
-    assert client.post('/api/mocks/'+mock.json()['id']+'/submit',headers=h,json={'answers':[]}).status_code==200
-    # All does not make private or retired exam collections public.
-    conn.execute("UPDATE collections SET visibility='hidden' WHERE id=%s",(cid,))
+    # While a scope is disabled (launch_enabled=false), even explicit exam_scope=all
+    # and direct exam_scope=<scope> probes must serve ZERO rows from it (Phase B).
+    assert client.get('/api/questions?q=OutsideScopeSentinel&exam_scope=all').json()['total']==0
+    assert client.get('/api/questions?q=OutsideScopeSentinel&exam_scope=outside-mizoram').json()['total']==0
+    assert client.get('/api/questions/'+ids[0]+'?exam_scope=all').status_code==404
     assert client.get('/api/collections/'+cid+'?exam_scope=all').status_code==404
-    conn.execute("UPDATE collections SET visibility='public' WHERE id=%s",(cid,))
+    assert cid not in [c['id'] for c in client.get('/api/collections?exam_scope=all').json()]
+    assert pid not in [p['id'] for p in client.get('/api/questions/papers?exam_scope=all').json()['items']]
+    assert not any(f['subject_id']==sid for f in client.get('/api/questions/taxonomy?exam_scope=all').json())
+    assert next(s['questions'] for s in client.get('/api/library/shelves?exam_scope=all').json() if s['id']=='geography')==before_geo
+    # Once launch_enabled=true on the scope, exam_scope=all and exam_scope=<scope> serve it
+    # while default exam_scope=mizoram-recruitment remains 100% isolated.
+    conn.execute("UPDATE exam_scopes SET launch_enabled=true WHERE id='outside-mizoram'")
+    try:
+        assert client.get('/api/questions?q=OutsideScopeSentinel').json()['total']==0
+        assert client.get('/api/questions?q=OutsideScopeSentinel&exam_scope=all').json()['total']==12
+        assert client.get('/api/questions?q=OutsideScopeSentinel&exam_scope=outside-mizoram').json()['total']==12
+        detail=client.get('/api/questions/'+ids[0]+'?exam_scope=all')
+        assert detail.status_code==200 and detail.json()['appearances'][0]['paper_id']==pid
+        assert client.post('/api/questions/'+ids[0]+'/answer?exam_scope=all',headers=h,json={'chosen_index':1}).json()['correct'] is True
+        assert client.get('/api/collections/'+cid+'?exam_scope=all').json()['paper_list'][0]['id']==pid
+        assert cid in [c['id'] for c in client.get('/api/collections?exam_scope=all').json()]
+        assert pid in [p['id'] for p in client.get('/api/questions/papers?exam_scope=all').json()['items']]
+        assert any(f['subject_id']==sid for f in client.get('/api/questions/taxonomy?exam_scope=all').json())
+        global_search=client.get('/api/search?q=OutsideScopeSentinel&exam_scope=all').json()
+        assert next(g['total'] for g in global_search['groups'] if g['category']=='questions')==12
+        assert next(s['questions'] for s in client.get('/api/library/shelves?exam_scope=all').json() if s['id']=='geography')==before_geo+12
+        assert cid in [e['id'] for e in client.get('/api/library/shelves/geography?exam_scope=all').json()['exams']]
+        assert client.get('/api/questions?exam_scope=bogus').status_code==422
+        conn.execute("INSERT INTO collection_sections(collection_id,version,path,title,position,query) VALUES (%s,1,'general','General',1,%s)",(cid,Jsonb({'paper_ids':[pid]})))
+        mock=client.post('/api/mocks?exam_scope=all',headers=h,json={'collection_id':cid,'count':1,'duration_minutes':1})
+        assert mock.status_code==200,mock.text
+        assert mock.json()['questions'][0]['id'] in ids
+        assert client.post('/api/mocks/'+mock.json()['id']+'/submit',headers=h,json={'answers':[]}).status_code==200
+        # All does not make private or retired exam collections public.
+        conn.execute("UPDATE collections SET visibility='hidden' WHERE id=%s",(cid,))
+        assert client.get('/api/collections/'+cid+'?exam_scope=all').status_code==404
+        conn.execute("UPDATE collections SET visibility='public' WHERE id=%s",(cid,))
+    finally:
+        conn.execute("UPDATE exam_scopes SET launch_enabled=false WHERE id='outside-mizoram'")
     # Canonical source truth remains available to the future multi-scope engine.
     conn.execute("UPDATE collections SET exam_scope_id='mizoram-recruitment' WHERE id=%s",(cid,))
     assert client.get('/api/collections/'+cid).json()['paper_list']==[]
@@ -66,3 +83,84 @@ def test_outside_and_unassigned_imports_do_not_enter_launch_pools(client,actor,d
     assert client.get('/api/questions?q=OutsideScopeSentinel').json()['total']==12
     assert sid in [s['id'] for s in client.get('/api/games').json()['subjects']]
     conn.execute("UPDATE papers SET exam_scope_id='outside-mizoram' WHERE id=%s",(pid,))
+
+
+def test_ssc_hidden_scope_appears_on_no_learner_endpoint(client, actor, database):
+    """Phase A + B gate: a Compilation question under hidden scope 'ssc' must appear
+    on NO learner endpoint under default scope, exam_scope=all, or exam_scope=ssc,
+    and setting listing='live' without launch_enabled must fail at the DB constraint."""
+    import psycopg
+    import pytest
+
+    conn = database[1]
+    tag = uuid4().hex[:8]
+    pid = f'ssc-comp-{tag}'
+    cid = f'ssc-col-{tag}'
+    qid = f'cq_ssc_{tag}'
+    aid = f'a_ssc_{tag}'
+    sid = f'sit_ssc_{tag}'
+    sentinel = f'SscHiddenSentinel{tag}'
+
+    # Constraint guard: listing='live' is impossible while launch_enabled=false
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute("UPDATE exam_scopes SET listing='live' WHERE id='ssc'")
+
+    conn.execute(
+        "INSERT INTO papers(id,exam_type,exam_name,year,exam_scope_id) VALUES (%s,'Compilation','SSC Polity Compilation',2024,'ssc')",
+        (pid,),
+    )
+    conn.execute(
+        "INSERT INTO sittings(id,exam_name,year,exam_scope_id,exam_family,tier,shift) VALUES (%s,'SSC CGL 2024',2024,'ssc','CGL','Tier-I','Shift-1')",
+        (sid,),
+    )
+    conn.execute(
+        "INSERT INTO collections(id,title,kind,visibility,live_version,exam_scope_id) VALUES (%s,%s,'exam','public',1,'ssc')",
+        (cid, f'{sentinel} Exam'),
+    )
+    conn.execute("INSERT INTO collection_papers(collection_id,version,paper_id) VALUES (%s,1,%s)", (cid, pid))
+    conn.execute(
+        "INSERT INTO canonical_questions(id,type,question,options,answer_text,answer_source) VALUES (%s,'mcq',%s,%s,'B','derived')",
+        (qid, f'{sentinel} which article grants equality?', Jsonb(['A', 'B', 'C', 'D'])),
+    )
+    conn.execute(
+        "INSERT INTO appearances(id,paper_id,type,question,options,answer_index,answer_source,canonical_id,is_primary) VALUES (%s,%s,'mcq',%s,%s,1,'derived',%s,true)",
+        (aid, pid, f'{sentinel} which article grants equality?', Jsonb(['A', 'B', 'C', 'D']), qid),
+    )
+    conn.execute(
+        "INSERT INTO appearance_sittings(appearance_id,sitting_id,raw_label) VALUES (%s,%s,'SSC CGL 2024 Tier-I Shift-1')",
+        (aid, sid),
+    )
+    conn.execute(
+        "INSERT INTO question_classifications(question_id,subject_id,subject_label,topic_id,topic_label,taxonomy_version,source,review_status) "
+        "VALUES (%s,'general-studies','General Studies','general-studies/indian-polity','Indian Polity','2.3','manual','approved')",
+        (qid,),
+    )
+
+    h = actor('author')
+    for sc in ('mizoram-recruitment', 'all', 'ssc'):
+        assert client.get(f'/api/questions?q={sentinel}&exam_scope={sc}').json()['total'] == 0
+        assert client.get(f'/api/questions?q={sentinel}&pool=practice&exam_scope={sc}').json()['total'] == 0
+        assert client.get(f'/api/questions/{qid}?exam_scope={sc}').status_code == 404
+        assert client.post(f'/api/questions/{qid}/answer?exam_scope={sc}', headers=h, json={'chosen_index': 1}).status_code == 404
+        assert client.get(f'/api/collections/{cid}?exam_scope={sc}').status_code == 404
+        assert cid not in [c['id'] for c in client.get(f'/api/collections?exam_scope={sc}').json()]
+        assert pid not in [p['id'] for p in client.get(f'/api/questions/papers?exam_scope={sc}').json()['items']]
+        srch = client.get(f'/api/search?q={sentinel}&exam_scope={sc}').json()
+        assert all(g['total'] == 0 for g in srch['groups'] if g['category'] in ('questions', 'exams'))
+
+    # Test builder endpoints must not leak hidden SSC questions either
+    assert client.get(f'/api/tests/find?q={sentinel}&answer_mode=derived-practice', headers=h).json()['total'] == 0
+    assert client.get(f'/api/tests/selection?ids={qid}', headers=h).json()['items'] == []
+
+    # When launch_enabled is turned on, SSC serves ONLY under ssc & all, NEVER under mizoram-recruitment
+    conn.execute("UPDATE exam_scopes SET launch_enabled=true WHERE id='ssc'")
+    try:
+        assert client.get(f'/api/questions?q={sentinel}&pool=practice&exam_scope=mizoram-recruitment').json()['total'] == 0
+        assert client.get(f'/api/questions?q={sentinel}&pool=practice&exam_scope=ssc').json()['total'] == 1
+        assert client.get(f'/api/questions?q={sentinel}&pool=practice&exam_scope=all').json()['total'] == 1
+        # D2 check: answer_source='derived' is clearly marked unofficial (verified=False)
+        ssc_res = client.get(f'/api/questions?q={sentinel}&pool=practice&exam_scope=ssc').json()
+        assert ssc_res['items'][0]['answer_source'] == 'derived'
+        assert ssc_res['items'][0]['verified'] is False
+    finally:
+        conn.execute("UPDATE exam_scopes SET launch_enabled=false WHERE id='ssc'")

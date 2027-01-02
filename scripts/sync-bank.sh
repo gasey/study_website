@@ -137,7 +137,14 @@ ON CONFLICT (question_id) DO UPDATE SET
 WHERE (question_classifications.subject_id,question_classifications.subject_label,question_classifications.topic_id,question_classifications.topic_label,question_classifications.subtopic_id,question_classifications.subtopic_label,question_classifications.taxonomy_version,question_classifications.source,question_classifications.review_status,question_classifications.confidence,question_classifications.evidence,question_classifications.is_primary)
  IS DISTINCT FROM (EXCLUDED.subject_id,EXCLUDED.subject_label,EXCLUDED.topic_id,EXCLUDED.topic_label,EXCLUDED.subtopic_id,EXCLUDED.subtopic_label,EXCLUDED.taxonomy_version,EXCLUDED.source,EXCLUDED.review_status,EXCLUDED.confidence,EXCLUDED.evidence,EXCLUDED.is_primary);
 DELETE FROM question_classifications qc
- WHERE NOT EXISTS (SELECT 1 FROM s_classifications s JOIN appearances a ON a.id=s.question_id
+ WHERE EXISTS (
+         SELECT 1 FROM appearances ma JOIN papers mp ON mp.id=ma.paper_id
+          WHERE ma.canonical_id=qc.question_id AND mp.exam_scope_id='mizoram-recruitment'
+       )
+   AND qc.question_id NOT LIKE 'cq_ismb%'
+   AND qc.question_id NOT LIKE 'cq_gbn26_%'
+   AND qc.question_id NOT LIKE 'cq_st1_%'
+   AND NOT EXISTS (SELECT 1 FROM s_classifications s JOIN appearances a ON a.id=s.question_id
                     WHERE a.canonical_id=qc.question_id);
 
 CREATE TEMP TABLE s_links (question_id TEXT,path_id TEXT,subject_id TEXT,subject_label TEXT,topic_id TEXT,topic_label TEXT,subtopic_id TEXT,subtopic_label TEXT,taxonomy_version TEXT,source TEXT,review_status TEXT,evidence TEXT) ON COMMIT DROP;
@@ -150,7 +157,12 @@ INSERT INTO question_topic_links
  FROM s_links l JOIN appearances a ON a.id=l.question_id
  ORDER BY a.canonical_id,l.path_id,a.is_primary DESC,a.id
  ON CONFLICT(question_id,path_id) DO UPDATE SET subject_id=EXCLUDED.subject_id,subject_label=EXCLUDED.subject_label,topic_id=EXCLUDED.topic_id,topic_label=EXCLUDED.topic_label,subtopic_id=EXCLUDED.subtopic_id,subtopic_label=EXCLUDED.subtopic_label,taxonomy_version=EXCLUDED.taxonomy_version,source=EXCLUDED.source,review_status=EXCLUDED.review_status,evidence=EXCLUDED.evidence;
-DELETE FROM question_topic_links l WHERE NOT EXISTS(SELECT 1 FROM s_links s JOIN appearances a ON a.id=s.question_id WHERE a.canonical_id=l.question_id AND s.path_id=l.path_id);
+DELETE FROM question_topic_links l
+ WHERE EXISTS (
+         SELECT 1 FROM appearances ma JOIN papers mp ON mp.id=ma.paper_id
+          WHERE ma.canonical_id=l.question_id AND mp.exam_scope_id='mizoram-recruitment'
+       )
+   AND NOT EXISTS(SELECT 1 FROM s_links s JOIN appearances a ON a.id=s.question_id WHERE a.canonical_id=l.question_id AND s.path_id=l.path_id);
 
 SELECT review_status,COUNT(*) FROM question_classifications GROUP BY review_status ORDER BY review_status;
 INSERT INTO collections (id,title,kind,route,visibility,position,live_version)
@@ -164,7 +176,7 @@ SELECT 'subject-wise-practice',1,'subject/'||subjects.subject_id,subjects.subjec
        row_number() OVER (ORDER BY subjects.subject_label)::int-1,'{}',
        jsonb_build_object('subject_id',subjects.subject_id)
   FROM (SELECT DISTINCT qc.subject_id,qc.subject_label
-          FROM question_classifications qc JOIN v_scorable v ON v.id=qc.question_id
+          FROM question_classifications qc JOIN v_launch_scorable v ON v.id=qc.question_id
          WHERE qc.review_status='approved') AS subjects;
 COMMIT;
 SQL
@@ -398,7 +410,14 @@ WHERE (question_classifications.subject_id,question_classifications.subject_labe
  IS DISTINCT FROM (EXCLUDED.subject_id,EXCLUDED.subject_label,EXCLUDED.topic_id,EXCLUDED.topic_label,EXCLUDED.subtopic_id,EXCLUDED.subtopic_label,EXCLUDED.taxonomy_version,EXCLUDED.source,EXCLUDED.review_status,EXCLUDED.confidence,EXCLUDED.evidence,EXCLUDED.is_primary);
 
 DELETE FROM question_classifications qc
- WHERE NOT EXISTS (SELECT 1 FROM s_classifications s JOIN appearances a ON a.id=s.question_id
+ WHERE EXISTS (
+         SELECT 1 FROM appearances ma JOIN papers mp ON mp.id=ma.paper_id
+          WHERE ma.canonical_id=qc.question_id AND mp.exam_scope_id='mizoram-recruitment'
+       )
+   AND qc.question_id NOT LIKE 'cq_ismb%'
+   AND qc.question_id NOT LIKE 'cq_gbn26_%'
+   AND qc.question_id NOT LIKE 'cq_st1_%'
+   AND NOT EXISTS (SELECT 1 FROM s_classifications s JOIN appearances a ON a.id=s.question_id
                     WHERE a.canonical_id=qc.question_id);
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM s_links l LEFT JOIN appearances a ON a.id=l.question_id WHERE a.canonical_id IS NULL) THEN RAISE EXCEPTION 'Related link target missing'; END IF;
@@ -408,7 +427,12 @@ INSERT INTO question_topic_links
  FROM s_links l JOIN appearances a ON a.id=l.question_id
  ORDER BY a.canonical_id,l.path_id,a.is_primary DESC,a.id
  ON CONFLICT(question_id,path_id) DO UPDATE SET subject_id=EXCLUDED.subject_id,subject_label=EXCLUDED.subject_label,topic_id=EXCLUDED.topic_id,topic_label=EXCLUDED.topic_label,subtopic_id=EXCLUDED.subtopic_id,subtopic_label=EXCLUDED.subtopic_label,taxonomy_version=EXCLUDED.taxonomy_version,source=EXCLUDED.source,review_status=EXCLUDED.review_status,evidence=EXCLUDED.evidence;
-DELETE FROM question_topic_links l WHERE NOT EXISTS(SELECT 1 FROM s_links s JOIN appearances a ON a.id=s.question_id WHERE a.canonical_id=l.question_id AND s.path_id=l.path_id);
+DELETE FROM question_topic_links l
+ WHERE EXISTS (
+         SELECT 1 FROM appearances ma JOIN papers mp ON mp.id=ma.paper_id
+          WHERE ma.canonical_id=l.question_id AND mp.exam_scope_id='mizoram-recruitment'
+       )
+   AND NOT EXISTS(SELECT 1 FROM s_links s JOIN appearances a ON a.id=s.question_id WHERE a.canonical_id=l.question_id AND s.path_id=l.path_id);
 
 EOSQL
 )

@@ -280,7 +280,7 @@ async def revision_mock_summary(
                  COUNT(*) FILTER (WHERE r.due_on <= (now() AT TIME ZONE 'Asia/Kolkata')::date)::int AS due,
                  COUNT(*)::int AS scheduled
                FROM v_bank_review_items r
-               JOIN v_mock_practice v ON v.id = r.canonical_id
+               JOIN v_enabled_mock_practice v ON v.id = r.canonical_id
               WHERE r.user_id = %s AND r.due_on IS NOT NULL""",
             (user_id,),
         )
@@ -304,7 +304,7 @@ async def revision_mock_summary(
                  COUNT(*) FILTER (WHERE e.had_wrong)::int AS ever_wrong,
                  COUNT(*)::int AS all_attempted
                FROM ever e
-               JOIN v_mock_practice v ON v.id = e.canonical_id
+               JOIN v_enabled_mock_practice v ON v.id = e.canonical_id
                LEFT JOIN latest l ON l.canonical_id = e.canonical_id""",
             (user_id, user_id),
         )
@@ -331,7 +331,7 @@ async def revision_mock_summary(
                  END AS title,
                  COUNT(DISTINCT p.canonical_id)::int AS count
                FROM pool p
-               JOIN v_mock_practice v ON v.id = p.canonical_id
+               JOIN v_enabled_mock_practice v ON v.id = p.canonical_id
                JOIN question_classifications qc ON qc.question_id = v.id AND qc.review_status = 'approved'
               GROUP BY 1, 2
               ORDER BY count DESC, title ASC

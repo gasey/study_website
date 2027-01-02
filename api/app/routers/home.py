@@ -1,4 +1,4 @@
-from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope
+from ..exam_scope import ExamScope, DEFAULT_SCOPE, pool_view, scope_condition, question_scope, pool_scope_filter
 from ..services.public_catalog_cache import public_catalog
 from datetime import date
 
@@ -22,13 +22,14 @@ async def homepage(exam_scope: ExamScope = DEFAULT_SCOPE) -> HomeResponse:
 
 
 async def _homepage(exam_scope: ExamScope) -> HomeResponse:
+    scope_pred = pool_scope_filter("v", exam_scope)
     async with cursor() as cur:
         await cur.execute(
             f"""SELECT (SELECT COUNT(*) FROM canonical_questions WHERE {question_scope('canonical_questions', exam_scope)})::int AS total,
-                      (SELECT COUNT(*) FROM {pool_view('scorable', exam_scope)})::int AS scorable,
-                      (SELECT COUNT(*) FROM {pool_view('practice', exam_scope)})::int AS practice,
-                      (SELECT COUNT(*) FROM {pool_view('scorable', exam_scope)}
-                        WHERE type='mcq' AND jsonb_array_length(options) >= 2)::int AS featured_pool"""
+                      (SELECT COUNT(*) FROM {pool_view('scorable', exam_scope)} v WHERE {scope_pred})::int AS scorable,
+                      (SELECT COUNT(*) FROM {pool_view('practice', exam_scope)} v WHERE {scope_pred})::int AS practice,
+                      (SELECT COUNT(*) FROM {pool_view('scorable', exam_scope)} v
+                        WHERE {scope_pred} AND v.type='mcq' AND jsonb_array_length(v.options) >= 2)::int AS featured_pool"""
         )
         counts = await cur.fetchone() or {}
         await cur.execute(
@@ -69,7 +70,7 @@ async def _homepage(exam_scope: ExamScope) -> HomeResponse:
                      FROM {pool_view('scorable', exam_scope)} v
                      LEFT JOIN question_classifications qc
                        ON qc.question_id=v.id AND qc.review_status='approved'
-                    WHERE v.type='mcq' AND jsonb_array_length(v.options) >= 2
+                    WHERE {scope_pred} AND v.type='mcq' AND jsonb_array_length(v.options) >= 2
                     ORDER BY v.id
                     OFFSET %s LIMIT 1""",
                 (day_offset,),

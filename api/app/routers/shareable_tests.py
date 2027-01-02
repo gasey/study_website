@@ -28,7 +28,7 @@ async def directory(q:str=Query('',max_length=120),offset:int=Query(0,ge=0,le=10
 @router.get('/find')
 async def find_questions(request:Request,user:User,q:str=Query('',max_length=120),subject:str=Query('',max_length=160),
     answer_mode:Literal['official','derived-practice']='official',offset:int=Query(0,ge=0,le=100000)):
-    view='v_mock_practice' if answer_mode=='derived-practice' else 'v_scorable'
+    view='v_enabled_mock_practice' if answer_mode=='derived-practice' else 'v_enabled_scorable'
     async with cursor() as cur:
         await no_assessment(cur,user)
         staff = await is_staff_account(cur, user)
@@ -67,7 +67,7 @@ async def selection(request:Request,user:User,ids:Annotated[list[str],Query(max_
     async with cursor() as cur:
         await no_assessment(cur,user)
         staff = await is_staff_account(cur, user)
-        await cur.execute('SELECT id,question,options,answer_source FROM v_all_questions WHERE id=ANY(%s)',(ids,))
+        await cur.execute('SELECT id,question,options,answer_source FROM v_enabled_all WHERE id=ANY(%s)',(ids,))
         rows=await cur.fetchall()
         enforce_question_quota(
             request,
