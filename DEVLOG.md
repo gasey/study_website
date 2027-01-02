@@ -1,3 +1,16 @@
+## 2027-01-02 — Legacy `map.hawayu.in` 8-Hub Parity Sweep (`+1,330` Live Net-New PYQs across `18` Papers, `945` Official Keys, `4` Published Mizo Study Guides, `0/0/0/0/0/0/0` Live Purity)
+
+- **Audited All 8 Legacy `map.hawayu.in` Hubs vs Live Finna**:
+  - Audited `/embed/mizo-subject-study`, `/embed/quick-revision`, `/embed/mpsc-mcq-practice-hub`, `/embed/jao-gk`, `/state-tax-officer`, `/udc-ldc`, `/embed/practice-hub-2`, and `/embed/mpsc-group-c-study`.
+- **Extracted & Imported All Genuinely Missing Content (`scripts/extract_map_hawayu_hubs.mjs`, `api/scripts/ingest_map_hawayu_hubs.py`)**:
+  - **`13` Real Missing MPSC PYQ Papers**: `LDC Transport Dept 2024 P-I/II`, `LDC Accounts & Treasuries 2026 P-I/II`, `ESI Transport Dept 2024 P-I/II`, `SAS-I 2026 GK & English`, `DSWO 2026 GS-1`, `Inspector of Taxes 2018 GS-1/2`, `Inspector of Taxes 2016 GS-3`, and `Geologist Junior 2023 English-II`.
+  - **Curated Study Sets & Historical UDC Writing**: `155` Mizo & Mizoram curated MCQs (with explanations), `50` JAO Paper-2 GK & Current Affairs MCQs (deduplicated against Finna), and `30` historical 2014–2018 UDC essay/writing prompts (`Cooperation 2016`, `Health/Coop 2014`, `EF&CC 2018`).
+  - **Deduplication & Purity**: `1,350` net-new canonical questions (`1,454` appearances, `104` reused existing canonical questions, **`945` official keys**); held `20` passage-less comprehension MCQs (`missing-comprehension-passage`) → **`+1,330` live net-new questions**, **`0` unclassified**, wired into `ldc`, `udc`, `group-b-non-gazetted`, `group-b-gazetted`, and `junior-accounts-officer`.
+  - **`4` Published Mizo & Mizoram Study Guides (`materials` + `material_revisions`, `108` structured blocks)**: `mizo-study-guide-culture-customs`, `mizo-study-guide-society-history`, `mizo-study-guide-governance-land`, and `mizo-study-guide-admin-economy-geo` (all verified HTTP `200` on `/api/materials/:id`).
+- **Verification**:
+  - Live 7-check `audit_taxonomy_leaks.py --dsn 'dbname=mpsc' --fail-above 0` → **`0 / 0 / 0 / 0 / 0 / 0 / 0`**.
+  - `https://study.hawayu.in/api/health` → `200` (**`98,275` total / `87,405` scorable**), `https://family.hawayu.in/` → `307`.
+
 ## 2027-01-02 — Production Ops & Classification Sweep (`0` Unclassified Live Questions, `0` Failed Oracle Services, `0/0/0/0/0/0/0` Live Purity)
 
 - **Classified All `2,272` Unclassified 2026 MPSC PYQs (`api/migrations/0187_classify_unclassified_2026_mpsc_papers.sql`, Oracle checksum `a6e8...` recorded in `schema_migrations`)**:
