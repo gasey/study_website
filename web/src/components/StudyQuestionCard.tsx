@@ -219,6 +219,23 @@ export default function StudyQuestionCard({q: initialQ,collectionId,paperId='',p
                   {q.times_asked}× papers ↗
                 </Link>
               )}
+              {q.sittings && q.sittings.length > 0 && (
+                <span className="mt-1 flex flex-wrap items-center gap-1.5" aria-label="Asked in SSC shifts">
+                  {q.sittings.slice(0, 3).map((sit) => (
+                    <span
+                      key={sit}
+                      className="inline-flex items-center rounded-md border border-hairline bg-paper px-2 py-0.5 text-[11px] font-medium text-secondary"
+                    >
+                      Asked in {sit}
+                    </span>
+                  ))}
+                  {q.sittings.length > 3 && (
+                    <span className="text-[11px] font-semibold text-secondary">
+                      +{q.sittings.length - 3} more shifts
+                    </span>
+                  )}
+                </span>
+              )}
               {isStaff && (
                 <Link
                   to={adminFixHref}

@@ -91,6 +91,8 @@ class QuestionBase(BaseModel):
     figure_image_url: str | None = None
     has_diagram: bool = False
     current_affairs_meta: CurrentAffairsMeta | None = None
+    #: Normalized exam sittings for compilation questions (e.g. "SSC CGL 2022 Tier-I Shift-1").
+    sittings: list[str] = Field(default_factory=list)
 
 
 class QuestionListItem(QuestionBase):

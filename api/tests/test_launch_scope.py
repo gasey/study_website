@@ -162,8 +162,21 @@ def test_ssc_hidden_scope_appears_on_no_learner_endpoint(client, actor, database
         ssc_res = client.get(f'/api/questions?q={sentinel}&pool=practice&exam_scope=ssc').json()
         assert ssc_res['items'][0]['answer_source'] == 'derived'
         assert ssc_res['items'][0]['verified'] is False
+        # Phase F polish: sitting provenance + exam_family filter + /api/exam-scopes/ssc/families
+        assert ssc_res['items'][0]['sittings'] == ['SSC CGL 2024 Tier-I Shift-1']
+        assert client.get(f'/api/questions?q={sentinel}&exam_family=CGL&exam_scope=ssc').json()['total'] == 1
+        assert client.get(f'/api/questions?q={sentinel}&exam_family=MTS&exam_scope=ssc').json()['total'] == 0
+        det = client.get(f'/api/questions/{qid}?exam_scope=ssc').json()
+        assert det['sittings'] == ['SSC CGL 2024 Tier-I Shift-1']
+        conn.execute("UPDATE exam_scopes SET listing='live' WHERE id='ssc'")
+        from app.services.public_catalog_cache import catalog_cache
+        catalog_cache.clear()
+        fams = client.get('/api/exam-scopes/ssc/families').json()['items']
+        assert any(f['exam_family'] == 'CGL' and f['questions'] >= 1 for f in fams)
     finally:
-        conn.execute("UPDATE exam_scopes SET launch_enabled=false WHERE id='ssc'")
+        conn.execute("UPDATE exam_scopes SET launch_enabled=false, listing='hidden' WHERE id='ssc'")
+        from app.services.public_catalog_cache import catalog_cache
+        catalog_cache.clear()
 
 
 def test_exam_scopes_and_ssc_readiness_controls(client, actor, database):

@@ -1,3 +1,18 @@
+## 2027-01-02 — SSC Sitting Provenance Badges, Exam-Family Filter (`CHSL`/`CGL`/`JE`/`MTS`/`CPO`/`GD`), Control Centre SSC Card & Phase C Backup Hardening
+
+- **API Sitting Provenance & Exam-Family Filter (`api/app/schemas.py`, `api/app/routers/questions.py`, `api/app/routers/exam_scopes.py`)**:
+  - Added `sittings: list[str]` to `QuestionBase` and batch-loaded normalized `"Asked in ..."` SSC shift labels via `_sittings_for()` inside `question_items()` and `get_question()` (skipped for MPSC pages → zero extra query cost on MPSC).
+  - Added `exam_family` filter parameter to `GET /api/questions` (filtering via `appearance_sittings` + `sittings`) and added `GET /api/exam-scopes/{scope_id}/families` returning live exam-family counts (`404` for hidden/unlaunched scopes).
+- **Web & Admin UI (`web/src/components/{QuestionCard,StudyQuestionCard,AdminSscBranchCard,AdminHome}.tsx`, `web/src/screens/ExamPractice.tsx`, `web/src/lib/api.ts`)**:
+  - Rendered `"Asked in …"` shift pills on SSC question cards across both `QuestionCard` and `StudyQuestionCard` (up to 3 + `"+N more shifts"`).
+  - Added interactive **SSC Exam** filter pills (`All SSC`, `CHSL (1,563)`, `CGL (1,299)`, `JE (813)`, `MTS (529)`, `CPO (273)`, `GD (136)`, `Selection Post (92)`, `Steno (4)`) on `ssc-general-awareness` practice view.
+  - Mounted `AdminSscBranchCard` in Control Centre Overview (`AdminHome`) displaying live SSC inventory, D1–D5 guardrail status, and owner-only `Hidden` / `Coming soon` / `Live` toggle.
+- **Phase C Backup Hardening (`scripts/oracle-workshop-backup.py`)**:
+  - Updated Oracle's nightly `ism-workshop-backup.service` script to archive `/srv/study/data/ssc/ssc_bank_v1.json` inside `workshop.tar.gz`, verify its SHA-256 read-back inside the archive, and record `ssc_bank_sha256` & `ssc_questions` in `receipt.json`.
+- **Verification & Deploy**:
+  - `pytest` (`36 passed`), `web` `npm run typecheck` + `npm run check:voice` (`258` files clean), `./scripts/deploy.sh api && ./scripts/deploy.sh web`, updated `/srv/study/workshop/india-study-map-app/scripts/oracle-workshop-backup.py` verified via `py_compile`.
+  - Live verified: `/api/exam-scopes/ssc/families` (`9` families), `exam_family=CGL` → `1,299` Qs with populated `sittings`, MPSC untouched (`90,749`, `sittings=[]`), `study.hawayu.in/api/health` (`200`), `family.hawayu.in/` (`307`). Also synced sitting pills & contracts into `finna-mobile` (`e8fa60e`, `83/83` tests).
+
 ## 2027-01-02 — SSC Exam Branch Go-Live (`4,653` Approved PYQs Live Under `exam_scope=ssc`; `0` MPSC Leakage; `0/0/0/0/0/0/0` Live Purity)
 
 - **Pre-Launch Quality Polish on Oracle**:

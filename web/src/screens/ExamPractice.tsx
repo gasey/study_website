@@ -7,9 +7,11 @@ import { getConceptCard } from '../data/conceptCards'
 import {
   getAccountSession,
   getQuestionFacets,
+  listExamScopeFamilies,
   listQuestions,
   submitAnswer,
   type CollectionSection,
+  type ExamFamilyStat,
   type Question,
   type QuestionFacets,
 } from '../lib/api'
@@ -204,8 +206,11 @@ export default function ExamPractice({
   const seed = urlSeed || localSeed
   const hasExplicitOffset = url.has('offset')
   const offset = Math.max(0, Math.min(100000, Number(url.get('offset')) || 0))
+  const isSscCollection = collectionId.startsWith('ssc-')
+  const examFamilyFilter = isSscCollection ? (url.get('exam_family') || '').trim() : ''
 
   const [search, setSearch] = useState(q)
+  const [sscFamilies, setSscFamilies] = useState<ExamFamilyStat[]>([])
   const [facets, setFacets] = useState<QuestionFacets | null>(null)
   const [page, setPage] = useState<{ items: Question[]; total: number } | null>(null)
   const [exhausted, setExhausted] = useState(false)
@@ -260,6 +265,22 @@ export default function ExamPractice({
     const t = window.setTimeout(() => setShuffleNotice(false), 3200)
     return () => window.clearTimeout(t)
   }, [shuffleNotice])
+
+  useEffect(() => {
+    if (!isSscCollection) {
+      setSscFamilies([])
+      return
+    }
+    let live = true
+    listExamScopeFamilies('ssc')
+      .then((res) => {
+        if (live) setSscFamilies(res.items || [])
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [isSscCollection])
 
   useEffect(() => {
     if (!answersHiddenNotice) return
@@ -412,6 +433,7 @@ export default function ExamPractice({
           ? family.sharedPoolIds
           : undefined,
       paper_id: paperId || undefined,
+      exam_family: examFamilyFilter || undefined,
       shelf_id: shelfId || undefined,
       section_path: isLibraryScope ? undefined : section || undefined,
       section_paths: isLibraryScope ? undefined : !section && forcedSectionPaths?.length ? forcedSectionPaths : undefined,
@@ -472,6 +494,7 @@ export default function ExamPractice({
       repeatsOnly,
       caUpdatedOnly,
       paperId,
+      examFamilyFilter,
       q,
       pool,
       order,
@@ -1673,6 +1696,61 @@ export default function ExamPractice({
               </div>
             )}
           </div>
+
+          {isSscCollection && sscFamilies.length > 0 && (
+            <div className="mb-3 rounded-[14px] border border-hairline bg-card px-3.5 py-3 shadow-sm" aria-label="Filter by SSC exam family">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11.5px] font-extrabold uppercase tracking-wider text-ink">
+                    SSC Exam
+                  </span>
+                  <span className="text-xs font-medium text-secondary">
+                    Filter PYQs by the SSC exam where they were asked
+                  </span>
+                </div>
+                {examFamilyFilter && (
+                  <button
+                    type="button"
+                    onClick={() => set({ exam_family: '' })}
+                    className="text-xs font-bold text-link hover:underline"
+                  >
+                    Clear ({examFamilyFilter})
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => set({ exam_family: '' })}
+                  className={`min-h-8 rounded-full border px-3 text-xs font-semibold transition ${
+                    !examFamilyFilter
+                      ? 'border-ink bg-ink text-paper'
+                      : 'border-hairline bg-paper text-ink hover:border-ink'
+                  }`}
+                >
+                  All SSC
+                </button>
+                {sscFamilies.map((fam) => {
+                  const active = examFamilyFilter === fam.exam_family
+                  const label = fam.exam_family === 'Selection-Post' ? 'Selection Post' : fam.exam_family
+                  return (
+                    <button
+                      key={fam.exam_family}
+                      type="button"
+                      onClick={() => set({ exam_family: active ? '' : fam.exam_family })}
+                      className={`min-h-8 rounded-full border px-3 text-xs font-semibold transition ${
+                        active
+                          ? 'border-ink bg-ink text-paper'
+                          : 'border-hairline bg-paper text-ink hover:border-ink'
+                      }`}
+                    >
+                      {label} ({fam.questions.toLocaleString('en-IN')})
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {availableConcepts.length > 0 && (
             <div className="mb-3 rounded-[14px] border border-hairline bg-card px-3.5 py-3 shadow-sm">

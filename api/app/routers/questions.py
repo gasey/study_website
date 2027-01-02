@@ -109,6 +109,7 @@ async def list_questions(
     section_paths: Annotated[list[str] | None, Query()] = None,
     paper_id: str | None = Query(None, min_length=1, max_length=500),
     source_papers: Annotated[list[str] | None, Query()] = None,
+    exam_family: str | None = Query(None, min_length=2, max_length=40),
     essay_kind: Literal["essay", "letter", "precis", "comprehension"] | None = None,
     written_kind: Literal["objective", "structured", "composition"] | None = None,
     study_status: Literal["all", "unseen", "answered", "wrong", "ever_wrong"] = "all",
@@ -211,6 +212,17 @@ async def list_questions(
         params["answer_statuses"] = chosen_statuses
     if repeats_only:
         where.append("times_asked >= 2")
+    if exam_family:
+        clean_family = exam_family.strip()
+        if not clean_family or not all(c.isascii() and (c.isalnum() or c in "-_ ") for c in clean_family):
+            raise HTTPException(422, "Invalid exam_family filter")
+        where.append(
+            "EXISTS (SELECT 1 FROM appearances fa"
+            " JOIN appearance_sittings aps ON aps.appearance_id=fa.id"
+            " JOIN sittings fs ON fs.id=aps.sitting_id"
+            " WHERE fa.canonical_id=v.id AND fs.exam_family=%(exam_family)s)"
+        )
+        params["exam_family"] = clean_family
 
     browse_allowance = None
     async with cursor() as cur:
@@ -660,6 +672,31 @@ async def current_affairs_meta_for(cur, rows: list[dict]) -> dict[str, CurrentAf
     return out
 
 
+async def _sittings_for(cur, qids: list[str]) -> dict[str, list[str]]:
+    """Batch-load normalized compilation sitting labels (e.g. SSC CGL/CHSL/MTS shifts)."""
+    if not qids:
+        return {}
+    await cur.execute(
+        """SELECT a.canonical_id, aps.raw_label, s.year, s.exam_family
+             FROM appearances a
+             JOIN appearance_sittings aps ON aps.appearance_id = a.id
+             JOIN sittings s ON s.id = aps.sitting_id
+            WHERE a.canonical_id = ANY(%s)
+            ORDER BY s.year DESC NULLS LAST, s.exam_family, aps.raw_label""",
+        (qids,),
+    )
+    out: dict[str, list[str]] = {}
+    for r in await cur.fetchall():
+        cid = r["canonical_id"]
+        label = (r.get("raw_label") or "").strip().strip("()")
+        if not label:
+            continue
+        bucket = out.setdefault(cid, [])
+        if label not in bucket:
+            bucket.append(label)
+    return out
+
+
 async def question_items(cur, selected_rows, atlas_user=None):
     """Shared answer-free serializer for catalog pages and saved study sets."""
     if not selected_rows:
@@ -672,6 +709,12 @@ async def question_items(cur, selected_rows, atlas_user=None):
     atlas_links = await reverse(cur,[r['id'] for r in selected_rows],atlas_user)
     source_identities = await identities_for(cur, [r["source_paper_id"] for r in selected_rows if r.get("source_paper_id")])
     ca_meta = await current_affairs_meta_for(cur, selected_rows)
+    sitting_qids = [
+        r["id"]
+        for r in selected_rows
+        if r["id"].startswith("cq_ssc_") or (r.get("source_paper_id") or "").startswith("ssc/")
+    ]
+    sittings_map = await _sittings_for(cur, sitting_qids) if sitting_qids else {}
     written_kinds: dict[str, str] = {}
     solved_written_ids: set[str] = set()
     desc_ids = [r["id"] for r in selected_rows if r.get("type") == "descriptive"]
@@ -703,7 +746,8 @@ async def question_items(cur, selected_rows, atlas_user=None):
         items.append(QuestionListItem(
             **{**row, "figure_image_url": figure_image_url(row.get("figure_image")),
                "source_appearance": source,
-               "current_affairs_meta": ca_meta.get(row["id"])}
+               "current_affairs_meta": ca_meta.get(row["id"]),
+               "sittings": sittings_map.get(row["id"], [])}
         ))
     return items
 
@@ -1579,8 +1623,13 @@ async def get_question(
         ).model_copy(update=display_identity(r["paper_id"], r.get("qnum"), source_identities)) for r in appearance_rows]
 
         ca_meta = await current_affairs_meta_for(cur, [{**row, "source_year": appearances[0].year if appearances else None}])
+        sittings_map = (
+            await _sittings_for(cur, [row["id"]])
+            if row["id"].startswith("cq_ssc_") or any((a.paper_id or "").startswith("ssc/") for a in appearances)
+            else {}
+        )
 
-    return QuestionDetail(**row, appearances=appearances, current_affairs_meta=ca_meta.get(row["id"]))
+    return QuestionDetail(**row, appearances=appearances, current_affairs_meta=ca_meta.get(row["id"]), sittings=sittings_map.get(row["id"], []))
 
 
 @router.get("/{question_id}/written-solution", response_model=WrittenModelSolutionOut)

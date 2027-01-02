@@ -5,6 +5,7 @@ import { canOpenAdminTab, adminTabHref, type AdminGrant } from '../lib/adminNavi
 import { AdminRecentActivity } from './AdminAuditTimeline'
 import AdminPipelineSummary from './AdminPipelineSummary'
 import AdminBankProgress from './AdminBankProgress'
+import AdminSscBranchCard from './AdminSscBranchCard'
 
 const BankOverview = lazy(() => import('./BankOverview'))
 
@@ -429,6 +430,8 @@ export default function AdminHome({
               </div>
             ))}
           </div>
+
+          <AdminSscBranchCard owner={owner} />
 
           <div className="cc-shortcut-card">
             <strong>Shortcuts</strong> · ⌘K search everything · N quick new · / focus search · Esc close panel

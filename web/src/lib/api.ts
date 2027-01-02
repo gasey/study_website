@@ -79,6 +79,7 @@ export interface Question {
   figure_image_url?: string | null
   has_diagram?: boolean
   source_appearance?: Appearance | null
+  sittings?: string[]
 }
 
 export interface QuestionDetail extends Question {
@@ -256,6 +257,7 @@ export interface ListParams {
   collection_id?: string
   collection_ids?: string[]
   paper_id?: string
+  exam_family?: string
   /** Exact paper IDs within the active collection, used for an exam's source set. */
   source_papers?: string[]
   essay_kind?: 'essay' | 'letter' | 'precis' | 'comprehension'
@@ -627,6 +629,17 @@ export interface ExamScopeInfo {
 }
 
 export const listExamScopes = () => req<{ items: ExamScopeInfo[] }>('/exam-scopes')
+
+export interface ExamFamilyStat {
+  exam_family: string
+  questions: number
+  sittings: number
+  first_year: number | null
+  last_year: number | null
+}
+
+export const listExamScopeFamilies = (scopeId: string) =>
+  req<{ scope_id: string; items: ExamFamilyStat[] }>(`/exam-scopes/${encodeURIComponent(scopeId)}/families`)
 
 export const getCommunityFeed = (tab: CommunityFeedResponse['tab'] = 'for-you', offset = 0, discussion: 'all' | 'doubts' | 'unanswered' = 'all', shelfId?:string) =>
   req<CommunityFeedResponse>(`/community/feed?content_version=2&tab=${encodeURIComponent(tab)}&offset=${offset}&discussion=${discussion}${shelfId?`&shelf_id=${encodeURIComponent(shelfId)}`:''}`)
