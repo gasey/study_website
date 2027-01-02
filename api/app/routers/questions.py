@@ -688,7 +688,21 @@ async def _sittings_for(cur, qids: list[str]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for r in await cur.fetchall():
         cid = r["canonical_id"]
-        label = (r.get("raw_label") or "").strip().strip("()")
+        label = (r.get("raw_label") or "").strip()
+        if label.startswith("(") and label.endswith(")"):
+            # Only unwrap an outer pair that wraps the whole label, never chop a trailing "(Shift-I)"
+            depth = 0
+            wraps_all = True
+            for idx, ch in enumerate(label):
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0 and idx < len(label) - 1:
+                        wraps_all = False
+                        break
+            if wraps_all and depth == 0:
+                label = label[1:-1].strip()
         if not label:
             continue
         bucket = out.setdefault(cid, [])
