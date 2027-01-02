@@ -1,3 +1,17 @@
+## 2027-01-02 — Production Ops & Classification Sweep (`0` Unclassified Live Questions, `0` Failed Oracle Services, `0/0/0/0/0/0/0` Live Purity)
+
+- **Classified All `2,272` Unclassified 2026 MPSC PYQs (`api/migrations/0187_classify_unclassified_2026_mpsc_papers.sql`, Oracle checksum `a6e8...` recorded in `schema_migrations`)**:
+  - Backfilled approved primary `question_classifications` across all `2,272` live unclassified questions from 2026 MPSC papers (`LDC Nov/Dec 2026`, `MVI Oct 2026`, `JE Civil Oct 2026`, `Staff Nurse Aug 2026`, `Legal Officer Nov 2026`, plus 2 stragglers) — including `+200` LDC Computer Science, `+345` English (with Guardrail C1 `english/comprehension` for passage-backed MCQs), `+541` GK/GS, `+397` Mechanical/Automobile Engineering, `+198` Civil Engineering, `+198` Nursing, `+143` Law, `+120` Reasoning, `+80` Maths, `+27` Science, and `+23` Mizo.
+  - Live unclassified questions across the entire `96,925`-question bank (`MPSC + SSC`) dropped from **`2,272` → `0`**.
+- **Fixed Nightly Vocabulary Dictionary Sync (`scripts/deploy.sh`)**:
+  - Added `/srv/api/refresh-vocabulary-dictionary.py` installation to `scripts/deploy.sh` so API deploys no longer delete the script required by `finna-vocabulary-dictionary.service`. Installed on Oracle and verified `finna-vocabulary-dictionary.service` exits `0`.
+- **Retired Broken RBI RSS Endpoints & Cleared Failed Systemd Units**:
+  - Disabled retired `rbi-press` / `rbi-notifications` feeds in `ca_source_feeds` (now redirecting to `www.rbi.org.in` WAF) so the 6 healthy official Current Affairs feeds (`AIR ×4`, `Mizoram DIPR`, `PIB`) run cleanly without false failure alerts. Reset stale transient units (`run-u700`, `run-u705`).
+- **Verification**:
+  - `systemctl --failed` on Oracle → **`0` failed units**.
+  - Live 7-check `audit_taxonomy_leaks.py --dsn 'dbname=mpsc' --fail-above 0` → **`0 / 0 / 0 / 0 / 0 / 0 / 0`**.
+  - `study.hawayu.in/api/health` (`200`) and shared `family.hawayu.in/` (`307`).
+
 ## 2027-01-02 — SSC Sitting Provenance Badges, Exam-Family Filter (`CHSL`/`CGL`/`JE`/`MTS`/`CPO`/`GD`), Control Centre SSC Card & Phase C Backup Hardening
 
 - **API Sitting Provenance & Exam-Family Filter (`api/app/schemas.py`, `api/app/routers/questions.py`, `api/app/routers/exam_scopes.py`)**:
