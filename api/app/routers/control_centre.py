@@ -1711,3 +1711,215 @@ async def bulk_update_paper_answers(
         "skipped": skipped,
         "answers": changed_answers,
     }
+
+
+# ---------------------------------------------------------------------------
+# SSC Exam Branch Readiness & Owner Launch Controls (Phase F)
+# ---------------------------------------------------------------------------
+
+
+class SscBranchStateBody(StrictModel):
+    listing: Literal["hidden", "coming_soon", "live"]
+    launch_enabled: bool
+    approve_pending_tags: bool = False
+
+
+@router.get("/ssc/readiness")
+async def ssc_branch_readiness(actor: Staff) -> dict:
+    """Admin/staff readiness summary for the SSC exam branch (works while hidden)."""
+    async with cursor() as cur:
+        await cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        await cur.execute("SET LOCAL statement_timeout='6s'")
+        await _require_any_staff(cur, actor)
+
+        await cur.execute(
+            "SELECT id, title, short_title, launch_enabled, listing, position FROM exam_scopes WHERE id = 'ssc'"
+        )
+        scope = await cur.fetchone()
+        if not scope:
+            raise HTTPException(404, "SSC exam scope is not registered")
+
+        await cur.execute(
+            """
+            SELECT
+              (SELECT COUNT(*)::int FROM papers WHERE exam_scope_id = 'ssc') AS papers,
+              (SELECT COUNT(*)::int FROM sittings WHERE exam_scope_id = 'ssc') AS sittings,
+              (SELECT COUNT(DISTINCT a.canonical_id)::int
+                 FROM appearances a JOIN papers p ON p.id = a.paper_id
+                WHERE p.exam_scope_id = 'ssc') AS questions,
+              (SELECT COUNT(DISTINCT a.canonical_id)::int
+                 FROM appearances a JOIN papers p ON p.id = a.paper_id
+                 JOIN canonical_questions q ON q.id = a.canonical_id
+                WHERE p.exam_scope_id = 'ssc' AND q.answer_source = 'derived') AS answered_derived,
+              (SELECT COUNT(DISTINCT a.canonical_id)::int
+                 FROM appearances a JOIN papers p ON p.id = a.paper_id
+                 JOIN canonical_questions q ON q.id = a.canonical_id
+                WHERE p.exam_scope_id = 'ssc' AND q.answer_source = 'none') AS unanswered,
+              (SELECT COUNT(*)::int FROM appearance_sittings aps
+                 JOIN sittings s ON s.id = aps.sitting_id
+                WHERE s.exam_scope_id = 'ssc') AS sitting_links,
+              (SELECT COUNT(*)::int FROM exam_syllabus WHERE exam_scope_id = 'ssc') AS syllabus_rows,
+              (SELECT COUNT(*)::int FROM collections WHERE exam_scope_id = 'ssc') AS collections,
+              (SELECT COUNT(*)::int FROM question_classifications qc
+                WHERE qc.question_id IN (
+                  SELECT DISTINCT a.canonical_id FROM appearances a
+                  JOIN papers p ON p.id = a.paper_id WHERE p.exam_scope_id = 'ssc'
+                ) AND qc.review_status = 'pending') AS tags_pending,
+              (SELECT COUNT(*)::int FROM question_classifications qc
+                WHERE qc.question_id IN (
+                  SELECT DISTINCT a.canonical_id FROM appearances a
+                  JOIN papers p ON p.id = a.paper_id WHERE p.exam_scope_id = 'ssc'
+                ) AND qc.review_status = 'approved') AS tags_approved,
+              (SELECT COUNT(*)::int FROM canonical_questions q
+                WHERE q.id IN (
+                  SELECT DISTINCT a.canonical_id FROM appearances a
+                  JOIN papers p ON p.id = a.paper_id WHERE p.exam_scope_id = 'ssc'
+                ) AND q.explanation IS NOT NULL) AS d1_explanations_nonzero,
+              (SELECT COUNT(*)::int FROM canonical_questions q
+                WHERE q.id IN (
+                  SELECT DISTINCT a.canonical_id FROM appearances a
+                  JOIN papers p ON p.id = a.paper_id WHERE p.exam_scope_id = 'ssc'
+                ) AND q.answer_source NOT IN ('derived', 'none')) AS d2_bad_answer_source,
+              (SELECT COUNT(*)::int FROM dupe_candidates
+                WHERE blocked = true AND checks->>'cross_exam' = 'true') AS d4_blocked_cross_exam_dupes,
+              (SELECT COUNT(*)::int FROM v_launch_all
+                WHERE id LIKE 'cq_ssc_%') AS leak_v_launch_all
+            """
+        )
+        counts = dict(await cur.fetchone() or {})
+
+        await cur.execute(
+            """
+            SELECT COALESCE(s.exam_family, 'Other') AS exam_family,
+                   COUNT(DISTINCT a.canonical_id)::int AS questions,
+                   COUNT(DISTINCT s.id)::int AS sittings,
+                   MIN(s.year)::int AS first_year,
+                   MAX(s.year)::int AS last_year
+              FROM appearance_sittings aps
+              JOIN sittings s ON s.id = aps.sitting_id
+              JOIN appearances a ON a.id = aps.appearance_id
+             WHERE s.exam_scope_id = 'ssc'
+             GROUP BY COALESCE(s.exam_family, 'Other')
+             ORDER BY questions DESC, exam_family
+            """
+        )
+        families = [dict(r) for r in await cur.fetchall()]
+
+        await cur.execute(
+            """
+            SELECT p.id, p.paper_subject, COUNT(a.id)::int AS questions,
+                   COUNT(a.id) FILTER (WHERE a.answer_source = 'derived')::int AS answered
+              FROM papers p
+              LEFT JOIN appearances a ON a.paper_id = p.id
+             WHERE p.exam_scope_id = 'ssc'
+             GROUP BY p.id, p.paper_subject
+             ORDER BY p.paper_subject
+            """
+        )
+        papers = [dict(r) for r in await cur.fetchall()]
+
+        await cur.execute(
+            """
+            SELECT q.id, q.question, q.answer_text, q.answer_source,
+                   p.paper_subject,
+                   ARRAY(
+                     SELECT aps.raw_label
+                       FROM appearance_sittings aps
+                      WHERE aps.appearance_id = a.id
+                      ORDER BY aps.raw_label
+                      LIMIT 4
+                   ) AS sittings
+              FROM appearances a
+              JOIN papers p ON p.id = a.paper_id
+              JOIN canonical_questions q ON q.id = a.canonical_id
+             WHERE p.exam_scope_id = 'ssc'
+             ORDER BY q.id
+             LIMIT 5
+            """
+        )
+        samples = [dict(r) for r in await cur.fetchall()]
+
+    return {
+        "scope": dict(scope),
+        "counts": counts,
+        "guardrails_clean": (
+            counts.get("d1_explanations_nonzero", 0) == 0
+            and counts.get("d2_bad_answer_source", 0) == 0
+            and counts.get("leak_v_launch_all", 0) == 0
+        ),
+        "exam_families": families,
+        "papers": papers,
+        "samples": samples,
+    }
+
+
+@router.post("/ssc/state")
+async def update_ssc_branch_state(body: SscBranchStateBody, actor: Staff) -> dict:
+    """Owner-only transition for SSC scope visibility/launch and optional tag approval."""
+    if body.listing == "live" and not body.launch_enabled:
+        raise HTTPException(400, "listing='live' requires launch_enabled=true")
+
+    async with cursor() as cur:
+        await _require_owner_with_mfa(cur, actor, read_only=False)
+
+        if body.launch_enabled:
+            await cur.execute(
+                """
+                SELECT
+                  (SELECT COUNT(*)::int FROM canonical_questions q
+                    WHERE q.id IN (
+                      SELECT DISTINCT a.canonical_id FROM appearances a
+                      JOIN papers p ON p.id = a.paper_id WHERE p.exam_scope_id = 'ssc'
+                    ) AND q.explanation IS NOT NULL) AS d1_expl,
+                  (SELECT COUNT(*)::int FROM canonical_questions q
+                    WHERE q.id IN (
+                      SELECT DISTINCT a.canonical_id FROM appearances a
+                      JOIN papers p ON p.id = a.paper_id WHERE p.exam_scope_id = 'ssc'
+                    ) AND q.answer_source NOT IN ('derived', 'none')) AS d2_bad
+                """
+            )
+            g = await cur.fetchone() or {}
+            if g.get("d1_expl", 0) > 0 or g.get("d2_bad", 0) > 0:
+                raise HTTPException(
+                    409,
+                    f"SSC guardrails failed (d1_explanations={g.get('d1_expl')}, d2_bad_answer_source={g.get('d2_bad')})",
+                )
+
+        tags_approved = 0
+        if body.approve_pending_tags:
+            await cur.execute(
+                """
+                UPDATE question_classifications
+                   SET review_status = 'approved',
+                       updated_at = now()
+                 WHERE review_status = 'pending'
+                   AND question_id IN (
+                     SELECT DISTINCT a.canonical_id
+                       FROM appearances a
+                       JOIN papers p ON p.id = a.paper_id
+                      WHERE p.exam_scope_id = 'ssc'
+                   )
+                """
+            )
+            tags_approved = cur.rowcount
+
+        await cur.execute(
+            """
+            UPDATE exam_scopes
+               SET launch_enabled = %s,
+                   listing = %s
+             WHERE id = 'ssc'
+         RETURNING id, title, short_title, launch_enabled, listing, position
+            """,
+            (body.launch_enabled, body.listing),
+        )
+        updated_scope = await cur.fetchone()
+        if not updated_scope:
+            raise HTTPException(404, "SSC exam scope is not registered")
+
+    from ..services.public_catalog_cache import catalog_cache
+    catalog_cache.clear()
+    return {
+        "scope": dict(updated_scope),
+        "tags_approved": tags_approved,
+    }

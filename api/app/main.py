@@ -277,3 +277,6 @@ app.include_router(desk_feed.router)
 from .routers import feedback
 app.include_router(feedback.router)
 
+from .routers import exam_scopes
+app.include_router(exam_scopes.router)
+

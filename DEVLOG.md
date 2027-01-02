@@ -1,3 +1,20 @@
+## 2027-01-02 — SSC Phase F Hidden Production Import, Official Syllabus/Collection (`0186`), `/api/exam-scopes` & Owner Launch Controls
+
+- **Hidden Production Import on Oracle (`api/scripts/ingest_ssc_bank.py`)**:
+  - Uploaded `/srv/study/data/ssc/ssc_bank_v1.json` and applied the hidden SSC branch import under `exam_scope_id = 'ssc'` (`launch_enabled = false`, `listing = 'hidden'`):
+    - **`11`** Compilation papers, **`895`** normalized sittings, **`4,723`** `canonical_questions` & `appearances` (`4,183` `derived`, `540` `none`), **`5,087`** `appearance_sittings`, **`4,723`** pending `question_classifications`, and **`60`** real cross-exam MPSC overlaps recorded as blocked `dupe_candidates` (`D4`).
+    - Zero violations across D1 (`0` explanations), D2 (`0` bad sources), and D5 (`0` leaks in `v_launch_*` / `v_enabled_*`).
+- **Official SSC Syllabus & Hidden PYQ Collection (`api/migrations/0186_ssc_collections_and_syllabus.sql`, Oracle checksum `3d177de9153c1cb9`)**:
+  - Seeded `8` `exam_syllabus` rows for SSC General Awareness across Geography, Biology, Static GK, Polity, History, Economy, Chemistry, and Physics.
+  - Created `ssc-general-awareness` (`exam_scope_id = 'ssc'`, `6` paper-backed topic sections, all `11` SSC Compilation papers linked with `+2 / -0.50` Tier-I scheme and unofficial-key notice, `as_mock = false`). Completely invisible to learners (`404`) while `ssc.launch_enabled = false`.
+- **Public Scope Catalog, Admin Readiness & Dynamic Web Wiring**:
+  - Added `GET /api/exam-scopes` (`api/app/routers/exam_scopes.py`) exposing only `listing <> 'hidden'` scopes (`questions = 0` unless `launch_enabled = true`).
+  - Added staff-only `GET /api/admin/cc/ssc/readiness` and owner+MFA `POST /api/admin/cc/ssc/state` (with automatic D1/D2 guardrail gate, optional pending-tag approval, and catalog cache clear) in `api/app/routers/control_centre.py`.
+  - Wired `web/src/lib/api.ts` (`listExamScopes`) and `web/src/screens/FinnaHome.tsx` so the SSC Study Hub automatically reveals the live **SSC General Awareness PYQ Bank** card the instant the owner flips `ssc` to `launch_enabled = true, listing = 'live'` — zero frontend redeploy needed and zero change while hidden.
+- **Verification & Deploy**:
+  - `pytest` (`36 passed` including `test_exam_scopes_and_ssc_readiness_controls`), `web` `npm run typecheck` + `npm run check:voice` (`257` files clean), `./scripts/deploy.sh api && ./scripts/deploy.sh web`.
+  - Live `study.hawayu.in/api/health` (`96,925` total / `86,148` scorable DB rows), `exam_scope=mizoram-recruitment` = `90,749`, `exam_scope=all` = `90,749`, `exam_scope=ssc` = `0`, `/api/exam-scopes` = MPSC only, `/api/collections/ssc-general-awareness` = `404`, live 7-check `audit_taxonomy_leaks.py` = **`0/0/0/0/0/0/0`**, `family.hawayu.in/` = `307`.
+
 ## 2027-01-02 — SSC Exam Branch Foundation (Phases A, B, D & E Rehearsal Complete; Locked Decisions D1–D5)
 
 - **Owner Decisions Locked (D1–D5)**:

@@ -9,9 +9,11 @@ import {
   isLaterExamCollection,
   isSubjectModule,
   listCollections,
+  listExamScopes,
   moduleHref,
   type Collection,
   type ExamProgressSummary,
+  type ExamScopeInfo,
   type MockSession,
 } from '../lib/api'
 import { GARDEN_EXAMS, HIDDEN_WRAPPER_EXAMS, gardenExamFor } from '../lib/examModule'
@@ -189,6 +191,22 @@ export default function FinnaHome() {
   const [upcoming, setUpcoming] = useState<CalendarEvent[]>([])
   const [upcomingLoading, setUpcomingLoading] = useState(true)
   const [eventFilter, setEventFilter] = useState<'all' | 'exam' | 'deadline' | 'notification'>('all')
+  const [sscScope, setSscScope] = useState<ExamScopeInfo | null>(null)
+
+  useEffect(() => {
+    if (board !== 'ssc') return
+    let live = true
+    listExamScopes()
+      .then((res) => {
+        if (!live) return
+        const found = (res.items || []).find((x) => x.id === 'ssc') || null
+        setSscScope(found)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [board])
 
   useEffect(() => {
     let live = true
@@ -630,6 +648,18 @@ export default function FinnaHome() {
             </div>
 
             <div className="fhome-pop-grid">
+              {sscScope && sscScope.launch_enabled && sscScope.listing === 'live' && sscScope.questions > 0 && (
+                <Link to="/exams/ssc-general-awareness?exam_scope=ssc" className="fhome-pop-card">
+                  <span className="fh-stamp fhome-stamp fh-slot-0">GA</span>
+                  <span className="fhome-card-body">
+                    <span className="fhome-pop-title">SSC General Awareness PYQ Bank</span>
+                    <span className="fhome-card-sub">
+                      <span className="fhome-cadre-tag is-gazetted">{sscScope.questions.toLocaleString()} PYQs</span>
+                      <span className="fhome-tech-tag">Unofficial keys · 6 subjects</span>
+                    </span>
+                  </span>
+                </Link>
+              )}
               {SSC_QUICK_EXAMS.map((item) => (
                 <Link key={item.id} to={item.to} className="fhome-pop-card">
                   <span className={'fh-stamp fhome-stamp fh-slot-' + item.slot}>{item.short}</span>

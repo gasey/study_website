@@ -164,3 +164,59 @@ def test_ssc_hidden_scope_appears_on_no_learner_endpoint(client, actor, database
         assert ssc_res['items'][0]['verified'] is False
     finally:
         conn.execute("UPDATE exam_scopes SET launch_enabled=false WHERE id='ssc'")
+
+
+def test_exam_scopes_and_ssc_readiness_controls(client, actor, database):
+    """Phase F gate: /api/exam-scopes hides 'hidden' scopes, keeps ssc-general-awareness
+    invisible while unlaunched, and exposes staff-only SSC readiness + owner-only state controls."""
+    from app.services.public_catalog_cache import catalog_cache
+
+    conn = database[1]
+    catalog_cache.clear()
+
+    # 1. While ssc is hidden, /api/exam-scopes only exposes live/coming_soon scopes (never ssc)
+    scopes = client.get('/api/exam-scopes').json()['items']
+    ids = [s['id'] for s in scopes]
+    assert 'mizoram-recruitment' in ids
+    assert 'ssc' not in ids
+
+    # 2. Seeded ssc-general-awareness collection must be 404 everywhere while hidden
+    for sc in ('mizoram-recruitment', 'all', 'ssc'):
+        assert client.get(f'/api/collections/ssc-general-awareness?exam_scope={sc}').status_code == 404
+        assert 'ssc-general-awareness' not in [c['id'] for c in client.get(f'/api/collections?exam_scope={sc}').json()]
+
+    # 3. Learners get 403 on SSC readiness; owner gets 200 with syllabus & collection metadata
+    assert client.get('/api/admin/cc/ssc/readiness', headers=actor('outsider')).status_code == 403
+    readiness = client.get('/api/admin/cc/ssc/readiness', headers=actor('owner'))
+    assert readiness.status_code == 200
+    body = readiness.json()
+    assert body['scope']['id'] == 'ssc'
+    assert body['scope']['launch_enabled'] is False
+    assert body['scope']['listing'] == 'hidden'
+    assert body['counts']['syllabus_rows'] == 8
+    assert body['counts']['collections'] >= 1
+    assert body['guardrails_clean'] is True
+
+    # 4. Owner state control rejects listing='live' with launch_enabled=false
+    bad = client.post(
+        '/api/admin/cc/ssc/state',
+        headers=actor('owner'),
+        json={'listing': 'live', 'launch_enabled': False},
+    )
+    assert bad.status_code == 400
+
+    # 5. Coming-soon listing shows SSC in /api/exam-scopes with questions=0
+    try:
+        r_soon = client.post(
+            '/api/admin/cc/ssc/state',
+            headers=actor('owner'),
+            json={'listing': 'coming_soon', 'launch_enabled': False},
+        )
+        assert r_soon.status_code == 200
+        scopes_soon = {s['id']: s for s in client.get('/api/exam-scopes').json()['items']}
+        assert 'ssc' in scopes_soon
+        assert scopes_soon['ssc']['listing'] == 'coming_soon'
+        assert scopes_soon['ssc']['questions'] == 0
+    finally:
+        conn.execute("UPDATE exam_scopes SET launch_enabled=false, listing='hidden' WHERE id='ssc'")
+        catalog_cache.clear()

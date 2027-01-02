@@ -616,6 +616,18 @@ export interface HomeData {
 
 export const getHome = () => req<HomeData>('/home')
 
+export interface ExamScopeInfo {
+  id: string
+  title: string
+  short_title: string
+  listing: 'hidden' | 'coming_soon' | 'live'
+  launch_enabled: boolean
+  position: number
+  questions: number
+}
+
+export const listExamScopes = () => req<{ items: ExamScopeInfo[] }>('/exam-scopes')
+
 export const getCommunityFeed = (tab: CommunityFeedResponse['tab'] = 'for-you', offset = 0, discussion: 'all' | 'doubts' | 'unanswered' = 'all', shelfId?:string) =>
   req<CommunityFeedResponse>(`/community/feed?content_version=2&tab=${encodeURIComponent(tab)}&offset=${offset}&discussion=${discussion}${shelfId?`&shelf_id=${encodeURIComponent(shelfId)}`:''}`)
 
