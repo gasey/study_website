@@ -1,3 +1,16 @@
+## 2027-01-02 — Final Real MPSC PYQ Parity Sweep from `map.hawayu.in` (`+278` Net-New 2025–2026 PYQs, `100%` MCS Prelims Parity Verified, `0/0/0/0/0/0/0` Live Purity)
+
+- **Paper-by-Paper Verification**:
+  - Confirmed **`11/11`** single-booklet MCS Combined Prelims papers (2014–2025) and all real MPSC/MUDAL papers inside JSO Paper III & IV are already 100% present in Finna (`0%` missing; excluded Series B/C/D duplicates and non-MPSC UGC-NET/Forensic agency questions).
+  - Identified and imported the final **`3`** genuinely missing 2025–2026 real MPSC PYQ papers from `mpsc-group-b-general.ts` & `assistant-controller-of-mines-2026.ts`:
+    - `AAO / AAAO / Field Facilitator 2025 · Paper-II` (`100` Qs, wired into `aao-t-w-aaao-field-facilitator-2` & `group-b-non-gazetted`).
+    - `Inspector of Statistics 2026 · Paper-II` (`100` Qs, wired into `group-b-non-gazetted`).
+    - `Assistant Controller of Mines (ACM) 2026 · General Studies` (`100` Qs, wired into `group-b-gazetted`).
+  - Inserted **`+278`** net-new canonical questions (`300` appearances, `22` cleanly deduplicated into existing canonical questions, `278` approved primary `question_classifications`).
+- **Verification**:
+  - Live 7-check `audit_taxonomy_leaks.py --dsn 'dbname=mpsc' --fail-above 0` → **`0 / 0 / 0 / 0 / 0 / 0 / 0`**.
+  - `https://study.hawayu.in/api/health` → `200` (**`98,553` total / `87,681` scorable**), `https://family.hawayu.in/` → `307`.
+
 ## 2027-01-02 — Legacy `map.hawayu.in` 8-Hub Parity Sweep (`+1,330` Live Net-New PYQs across `18` Papers, `945` Official Keys, `4` Published Mizo Study Guides, `0/0/0/0/0/0/0` Live Purity)
 
 - **Audited All 8 Legacy `map.hawayu.in` Hubs vs Live Finna**:

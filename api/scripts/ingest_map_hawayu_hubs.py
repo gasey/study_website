@@ -35,6 +35,7 @@ SECTION_MAP = {
     "ldc": "papers",
     "udc": "papers",
     "junior-accounts-officer": "papers",
+    "aao-t-w-aaao-field-facilitator-2": "paper-2",
     "group-b-non-gazetted": "general/common",
     "group-b-gazetted": "general/common",
 }
